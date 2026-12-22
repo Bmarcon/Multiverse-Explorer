@@ -83,7 +83,7 @@ function plan(p: WorldProfile, poi: number, depth: number, salt: number): Dungeo
         pack(q, 3, depth > 1); break;
       case 'braziers': {
         // Three braziers and a stone that says which order. Get it wrong and the dark answers.
-        for (let i = 0; i < 3; i++) add(12, x + (i - 1) * 74, y + (i === 1 ? -34 : 4), 26, 14, { kind: 'use', tag: `brazier${i}`, label: 'Light the brazier', sprite: 'pr_deep_12', data: { brazier: i }, light: undefined });
+        for (let i = 0; i < 3; i++) add(12, x + (i - 1) * 74, y + (i === 1 ? -34 : 4), 26, 14, { kind: 'use', tag: `brazier${i}`, label: 'Light brazier', sprite: 'pr_deep_12', data: { brazier: i }, light: undefined });
         add(14, x, y + 66, 44, 18, { kind: 'landmark', tag: 'sealed', label: undefined }); break;
       }
       case 'treasure':
