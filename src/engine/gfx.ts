@@ -14,11 +14,25 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
     i.src = url;
   });
 }
+/** In a locked-down web frame the game may show its own pictures but not copy them, and recolouring needs a copy. */
+function copyable(i: HTMLImageElement): boolean {
+  const c = document.createElement('canvas'), x = c.getContext('2d')!;
+  c.width = c.height = 1; x.drawImage(i, 0, 0);
+  try { x.getImageData(0, 0, 1, 1); return true; } catch { return false; }
+}
+/** tools/page.mjs puts the same picture beside the original as a script, which every frame allows. */
+async function embedded(p: string, url: string): Promise<string> {
+  await new Promise<void>((ok, no) => { const s = document.createElement('script'); s.src = url; s.onload = () => ok(); s.onerror = () => no(new Error('Could not load ' + url)); document.head.append(s); });
+  return (globalThis as { MVX_ART?: Record<string, string> }).MVX_ART![p]!;
+}
 export async function loadAtlas(json: AtlasJson, base: string, onStep: (done: number, of: number) => void): Promise<void> {
   S = json.s;
   F = json.f;
   let n = 0;
-  await Promise.all(json.pages.map(async (p, i) => { pages[i] = await loadImage(base + p); onStep(++n, json.pages.length); }));
+  await Promise.all(json.pages.map(async (p, i) => {
+    let m = await loadImage(base + p);
+    if (!copyable(m)) m = await loadImage(await embedded(p, base + p.replace('.png', '.js')));
+    pages[i] = m; onStep(++n, json.pages.length); }));
 }
 export async function image(url: string): Promise<HTMLImageElement> {
   const hit = images.get(url);

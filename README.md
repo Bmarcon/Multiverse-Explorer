@@ -45,6 +45,7 @@ npm install
 npm run build        # dist/, the game as a web page
 npm run dev          # the same, on a local server
 npm run android      # release/*.apk (needs a JDK, Gradle and the Android SDK, platform 35)
+node tools/page.mjs   # release/page, a copy to put on a website
 npm run windows      # release/*.zip (works from any system; downloads Electron once)
 ```
 
@@ -56,6 +57,7 @@ npm test             # world generation, saves, dungeons, written content
 npm run e2e          # plays it in a browser: all three endings, every strange place, phones, a folding phone
 node tests/e2e/fights.mjs            # fights every boss fairly and reports how it went
 node tests/e2e/apk.mjs               # plays the files inside the finished Android package
+node tests/e2e/frame.mjs             # plays the web copy inside an ordinary frame and a strict one
 xvfb-run -a node tests/e2e/desktop.mjs   # runs the desktop shell, saves, quits, and comes back
 ```
 
