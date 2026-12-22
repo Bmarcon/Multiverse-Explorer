@@ -1,6 +1,6 @@
 // Plays the whole story through the real interface, from the title screen to an ending.
-//   node tests/e2e/story.mjs [answered|walk|stay] [shot dir]
-import { open, begin, talk, use, enter, leave, travel, beat, state } from './lib.mjs';
+//   node tests/e2e/story.mjs [answered|walk|stay] [shot dir]     MVX_GUN=1 makes every trip with the real portal button
+import { open, begin, talk, use, enter, leave, travel, beat, state, gunTrips } from './lib.mjs';
 const end = process.argv[2] ?? 'walk', dir = process.argv[3], T0 = Date.now();
 const { page, errors, close } = await open();
 let n = 0; const shot = async (k) => { if (dir) await page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${k}.png` }); };
@@ -66,7 +66,7 @@ try {
   await talk(page, [{ answered: 'All six', walk: 'Let him hold', stay: 'Hold the door yourself' }[end]], 90000); await page.waitForTimeout(600); await shot('home'); await say('ending');
   const e = await page.evaluate(() => MVX.G.save.story.ending);
   if (e !== end) throw new Error('wrong ending: ' + e);
-  console.log('PASS', end);
+  console.log('PASS', end, gunTrips() ? `with ${gunTrips()} trips by portal gun` : '');
 } catch (e) { console.log('FAIL', e.message); await shot('fail'); try { await say('at'); } catch {} process.exitCode = 1; }
 if (errors.length) { console.log('page errors:', errors.slice(0, 5)); process.exitCode = 1; }
 await close();

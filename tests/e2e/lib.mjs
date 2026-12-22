@@ -67,7 +67,19 @@ export async function enter(page, role) {
   await page.waitForTimeout(250);
 }
 export const leave = (page) => page.evaluate(() => MVX.places.leaveRoom());
-export async function travel(page, seed, choices = []) { await page.evaluate((s) => void MVX.places.travel(s), seed); await page.waitForTimeout(1200); await talk(page, choices, 20000); }
+/** With MVX_GUN=1, trips that start away from the garage are made as a player makes them: the button, the number, Enter. */
+async function byGun(page, seed) {
+  for (let i = 0; i < 8; i++) {
+    await page.waitForFunction(() => !MVX.G.busy && !MVX.ui.modal(), null, { timeout: 15000 });
+    await page.evaluate(() => { for (const a of MVX.G.actors) if (a.team === 'foe') a.gone = true; MVX.G.player.hp = MVX.G.player.maxHp; });
+    await page.keyboard.press('r'); await page.waitForTimeout(120);
+    if (seed === -1) await page.keyboard.press('Enter'); else if (seed === -2) await page.getByRole('button', { name: 'The Citadel' }).click(); else { for (const d of String(seed)) { await page.keyboard.press(d); await page.waitForTimeout(40); } await page.keyboard.press('Enter'); }
+    for (let k = 0; k < 60; k++) { await page.waitForTimeout(100); const r = await page.evaluate(() => [MVX.G.seed, MVX.G.recallT, MVX.G.busy]); if (r[0] === seed) { byGun.trips = (byGun.trips ?? 0) + 1; return; } if (r[1] < 0 && !r[2] && k > 3) break; }
+  }
+  throw new Error('the gun never reached ' + seed);
+}
+export const gunTrips = () => byGun.trips ?? 0;
+export async function travel(page, seed, choices = []) { if (process.env.MVX_GUN && (await page.evaluate(() => MVX.G.kind)) !== 'garage') { await byGun(page, seed); await page.waitForTimeout(1200); await talk(page, choices, 20000); return; } await page.evaluate((s) => void MVX.places.travel(s), seed); await page.waitForTimeout(1200); await talk(page, choices, 20000); }
 /** Defeats everything with this tag, in as many real blows as the game wants. */
 export async function beat(page, test, choices = [], ms = 40000) {
   const t0 = Date.now();
