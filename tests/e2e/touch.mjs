@@ -40,7 +40,7 @@ const run = async (k) => {
       return [...new Set(out)]; })) bad.set(p, 'the thumb buttons');
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/touch-${k}.png` });
     // Every window, and every tab in it.
-    if (PART !== 'people') for (const [p, arg] of [['menu', 0], ['bench'], ['dial'], ['locker'], ['case'], ['board', { bounty: false }], ['board', { bounty: true }], ['gift', { who: 'Somebody With A Long Name' }], ['shop', 'stock']]) {
+    if (PART !== 'people') for (const [p, arg] of [['menu', 0], ['bench'], ['dial'], ['dial', { away: true }], ['locker'], ['case'], ['board', { bounty: false }], ['board', { bounty: true }], ['gift', { who: 'Somebody With A Long Name' }], ['shop', 'stock']]) {
       await page.evaluate(([p, arg]) => { const a = arg === 'stock' ? { stock: ['medgel', 'copper', 'rift', 'tea', 'record', 'battery'].map((id) => ({ id, n: 3, price: 12 })), factor: 1, who: 'Somebody With A Long Name', buys: true, portrait: 'scholar', seed: 1008, id: 'x' } : arg; void MVX.ui.open(p, a); }, [p, arg]);
       await page.waitForTimeout(150); const tabs = await page.locator('#ui .tab').count();
       for (let i = 0; i < Math.max(1, tabs); i++) { if (tabs) await page.locator('#ui .tab').nth(i).click({ timeout: 3000 }); await check(`${p}${tabs ? ' tab ' + (i + 1) : ''}`); screens++; if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/touch-${k}-${p}${i}.png` }); }

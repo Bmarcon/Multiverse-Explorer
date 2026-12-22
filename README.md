@@ -13,8 +13,8 @@ Somebody stepped into your garage, killed your dog, and vanished. You build a po
 
 | Where | How |
 | --- | --- |
-| Android 8 or newer | Copy `MultiverseExplorer-1.0.1.apk` to the phone, open it, and allow installing from that source when Android asks. |
-| Windows 10 or 11 | Unzip `MultiverseExplorer-1.0.1-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
+| Android 8 or newer | Copy `MultiverseExplorer-1.0.2.apk` to the phone, open it, and allow installing from that source when Android asks. |
+| Windows 10 or 11 | Unzip `MultiverseExplorer-1.0.2-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
 
 Neither version uses the internet. The Android app does not even hold the permission for it.
 
@@ -31,7 +31,7 @@ Neither version uses the internet. The Android app does not even hold the permis
 | Use item | F | RT | Item |
 | Swap weapon | X | LB | Swap |
 | Talk, open, use | E | A | Amber button |
-| Portal home | R | L3 | Portal button |
+| Portal gun: go home, or dial another world | R | L3 | Portal button |
 | Notebook, map | Tab, M | Start, Back | Buttons at the top |
 
 Raise the forcefield just before a blow lands and it costs almost nothing, and staggers whoever swung.

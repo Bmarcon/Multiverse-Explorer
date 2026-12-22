@@ -169,7 +169,7 @@ async function argument(): Promise<void> {
     await hero('That is the thing about arguments. They are still having it when you go home.');
   });
   G.persist();
-  hint('recall', `Hold on to where you are and press ${key('recall')} to go home from any world`, 62);
+  hint('recall', `Press ${key('recall')} to go home from any world, or to dial another one`, 62);
 }
 
 // ---- Bram's tin --------------------------------------------------------------------------------------

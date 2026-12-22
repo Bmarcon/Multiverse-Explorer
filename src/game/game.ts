@@ -49,7 +49,7 @@ export class Game {
   flowT = 0;
   shots: Shot[] = []; zones: Zone[] = []; teles: Tele[] = []; waves: Wave[] = []; fx: Fx[] = []; pickups: Pickup[] = []; texts: FloatText[] = [];
   cam = { x: 0, y: 0, shake: 0, lead: { x: 0, y: 0 }, focus: null as { x: number; y: number } | null };
-  time = 0; hitstop = 0; combatT = 0; busy = 0; recallT = -1; portal: { x: number; y: number; t: number; closing: boolean } | null = null;
+  time = 0; hitstop = 0; combatT = 0; busy = 0; recallT = -1; recallTo = -1; portal: { x: number; y: number; t: number; closing: boolean } | null = null;
   gloom = 0; meter: { label: string; v: number; bad?: boolean } | null = null;
   slow = 0;                                                // seconds of slowed time left
   deep: { poi: string; pi: number; depth: number; order: number[]; levers: number; lit: number[]; boss: string; seen: Set<number> } | null = null;

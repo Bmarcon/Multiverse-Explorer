@@ -105,7 +105,7 @@ export function optionsPane(box: HTMLElement, close?: () => void): void {
       step('Screen shake', Math.round(s.shake * 100) + '%', () => (s.shake = c(s.shake - 0.25, 0, 1.5)), () => (s.shake = c(s.shake + 0.25, 0, 1.5))), step('Button size', Math.round(s.buttons * 100) + '%', () => (s.buttons = c(s.buttons - 0.1, 0.7, 1.4)), () => (s.buttons = c(s.buttons + 0.1, 0.7, 1.4))),
       flag('Left-handed buttons', s.left, () => (s.left = !s.left)), flag('Vibration', s.haptics, () => (s.haptics = !s.haptics)), flag('Hints', s.hints, () => (s.hints = !s.hints)),
       platform() !== 'android' ? h('div', { class: 'opt-row' }, h('span', {}, 'Full screen'), button('Toggle', toggleFullscreen, { cls: 'mini wide' })) : null,
-      h('details', { class: 'keys' }, h('summary', { 'data-f': 1 }, 'Controls'), h('table', {}, ...[['', 'Keyboard and mouse', 'Controller'], ['Move', 'WASD or arrows', 'Left stick'], ['Light attack', 'J or left click', 'X'], ['Heavy (hold)', 'K or right click', 'Y'], ['Special', 'Q or L', 'RB'], ['Roll, hold to run', 'Space', 'B'], ['Forcefield (hold)', 'Shift', 'LT'], ['Quick item', 'F', 'RT'], ['Swap weapon', 'X', 'LB'], ['Talk, use', 'E', 'A'], ['Go home', 'R', 'Left stick click'], ['Menu / map', 'Tab / M', 'Right stick click / Back']].map((r, i) => h('tr', {}, ...r.map((t) => h(i ? 'td' : 'th', {}, t)))))),
+      h('details', { class: 'keys' }, h('summary', { 'data-f': 1 }, 'Controls'), h('table', {}, ...[['', 'Keyboard and mouse', 'Controller'], ['Move', 'WASD or arrows', 'Left stick'], ['Light attack', 'J or left click', 'X'], ['Heavy (hold)', 'K or right click', 'Y'], ['Special', 'Q or L', 'RB'], ['Roll, hold to run', 'Space', 'B'], ['Forcefield (hold)', 'Shift', 'LT'], ['Quick item', 'F', 'RT'], ['Swap weapon', 'X', 'LB'], ['Talk, use', 'E', 'A'], ['Portal gun', 'R', 'Left stick click'], ['Menu / map', 'Tab / M', 'Right stick click / Back']].map((r, i) => h('tr', {}, ...r.map((t) => h(i ? 'td' : 'th', {}, t)))))),
       close && G.save ? h('div', { class: 'acts end' }, button('Save now', () => G.persist(false)), button('Save and quit to title', () => { G.persist(); close(); toTitle(); }), platform() !== 'web' ? button('Save and close the game', () => { G.persist(); quitApp(); }) : null) : null));
   });
   show();
@@ -204,11 +204,13 @@ export function scanLines(p: WorldProfile, lv: number, known: boolean): [string,
   if (lv >= 5) L.push(['What changed', DIVERGENCES[p.divergence]!.short], ['You there', { unborn: 'never born', loved: 'well loved', wanted: 'wanted', buried: 'buried', ordinary: 'an ordinary life' }[p.echo]]);
   return L;
 }
-function dialPanel(): Promise<number | 'citadel' | undefined> {
-  let v = '';
-  return panel<number | 'citadel'>('Dial a world', (box, close) => {
+function dialPanel(away: boolean): Promise<number | 'citadel' | 'home' | undefined> {
+  let v = '', offered = false;                                              // a number the story filled in, not one you typed
+  return panel<number | 'citadel' | 'home'>('Dial a world', (box, close) => {
     const s = G.save, lv = S.scanLevel(s), o = objectiveOf() as { seed?: number } | null;
     const disp = h('div', { class: 'disp' }), read = h('div', { class: 'read' }), go = button('Open the door', () => { if (v) close(Number(v)); }, { cls: 'go' });
+    // Out in a world the gun can also take you home. Handing it to a thumbstick first keeps that one press away.
+    const home = away ? button('Go home', () => close('home'), { cls: 'go' }) : null; if (home) home.dataset.first = '1';
     const upd = () => {
       disp.textContent = v.padStart(1, '_'); go.disabled = !v; read.replaceChildren();
       if (!v) { read.append(h('p', {}, 'Any number is a world. The same number is always the same world.')); return; }
@@ -217,16 +219,17 @@ function dialPanel(): Promise<number | 'citadel' | undefined> {
       if (w?.visits) read.append(h('p', { class: 'fine' }, `You have been there ${w.visits} time${w.visits > 1 ? 's' : ''}. They remember.`));
       if (s.marks[n]) read.append(h('p', { class: 'fine' }, s.marks[n]!));
       if (n === s.zero && !s.up.null) { read.append(h('p', { class: 'warn' }, 'The needle goes to zero and stays there. The gun cannot hold a door open on that.')); go.disabled = true; }
+      if (away && G.kind === 'world' && n === G.seed) { read.append(h('p', { class: 'warn' }, 'You are standing in it.')); go.disabled = true; }
     };
-    const key = (k: string) => { audio.sfx('dial', 0.7, 0.9 + Number(k || 5) * 0.03); if (k === '<') v = v.slice(0, -1); else if (v.length < 9) v = String(Math.min(MAX_SEED, Number(v + k))); upd(); };
+    const key = (k: string) => { audio.sfx('dial', 0.7, 0.9 + Number(k || 5) * 0.03); if (offered && k !== '<') v = ''; offered = false; if (k === '<') v = v.slice(0, -1); else if (v.length < 9) v = String(Math.min(MAX_SEED, Number(v + k))); upd(); };
     const pad = h('div', { class: 'pad' }, ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '<', '0', '?'].map((k) => h('button', { 'data-f': 1, 'aria-label': k === '<' ? 'Delete' : k === '?' ? 'Random' : k, on: () => { if (k === '?') { v = String(1000 + Math.floor(Math.random() * 98999)); audio.sfx('dial'); upd(); } else key(k); } }, k === '<' ? 'DEL' : k === '?' ? 'ANY' : k)));
     const ent = (n: number, t: string, cls = '') => h('button', { class: 'rowb ' + cls, 'data-f': 1, on: () => { v = String(n); audio.sfx('dial'); upd(); } }, h('b', {}, String(n)), h('span', {}, t));
     const marks = Object.entries(s.marks).filter(([n]) => !s.worlds[Number(n)]?.visits), seen = [...s.dialled].reverse();
     const obj = o?.seed !== undefined ? [ent(o.seed, s.worlds[o.seed]?.visits ? G.profile(o.seed).name : 'Where the trail leads', 'own')] : [];
-    box.replaceChildren(h('div', { class: 'cols dial' }, h('div', { class: 'left' }, disp, pad, go), h('div', { class: 'mid' }, read), h('div', { class: 'right list' }, s.story.citadel ? button('The Citadel', () => close('citadel'), { icon: 62, cls: 'cit' }) : null, ...obj, marks.length ? h('h3', {}, 'Numbers people gave you') : null, ...marks.map(([n, t]) => ent(Number(n), t, 'can')), seen.length ? h('h3', {}, 'Been there') : null, ...seen.map((n) => ent(n, G.profile(n).name)))));
-    const onKey = (e: KeyboardEvent) => { if (!box.isConnected) { window.removeEventListener('keydown', onKey); return; } if (/^\d$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') { e.stopPropagation(); key('<'); } };
+    box.replaceChildren(h('div', { class: 'cols dial' }, h('div', { class: 'left' }, disp, pad, home ? h('div', { class: 'ways' }, go, home) : go), h('div', { class: 'mid' }, read), h('div', { class: 'right list' }, s.story.citadel && G.kind !== 'citadel' ? button('The Citadel', () => close('citadel'), { icon: 62, cls: 'cit' }) : null, ...obj, marks.length ? h('h3', {}, 'Numbers people gave you') : null, ...marks.map(([n, t]) => ent(Number(n), t, 'can')), seen.length ? h('h3', {}, 'Been there') : null, ...seen.map((n) => ent(n, G.profile(n).name)))));
+    const onKey = (e: KeyboardEvent) => { if (!box.isConnected) { window.removeEventListener('keydown', onKey); return; } if (/^\d$/.test(e.key)) { key(e.key); if (!go.disabled) go.focus(); } else if (e.key === 'Backspace') { e.stopPropagation(); key('<'); } };
     window.addEventListener('keydown', onKey, true);
-    if (o?.seed !== undefined && !s.worlds[o.seed]?.visits) v = String(o.seed);
+    if (o?.seed !== undefined && !s.worlds[o.seed]?.visits) { v = String(o.seed); offered = true; }
     upd();
   }, { cls: 'wide teal' });
 }
@@ -305,7 +308,7 @@ setOpener(async (p, a) => {
     case 'menu': return menu((a as number) ?? 0);
     case 'bench': return bench();
     case 'timing': return needle(a as NeedleArg);
-    case 'dial': return (await dialPanel()) ?? null;
+    case 'dial': return (await dialPanel(!!(a as { away?: boolean } | undefined)?.away)) ?? null;
     case 'shop': return shop(a as ShopArg);
     case 'gift': return (await gift(a as { who: string })) ?? null;
     case 'board': return board(a as { bounty: boolean });

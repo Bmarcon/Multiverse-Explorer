@@ -1,5 +1,5 @@
 // Things that must work with nothing but real buttons: no shortcuts into the rules.
-//   node tests/e2e/real.mjs [grey|touch|tasks|friends|light ...]
+//   node tests/e2e/real.mjs [gun|thumb|grey|touch|tasks|friends|light ...]
 import { open, begin, talk } from './lib.mjs';
 const ok = (c, t) => { if (!c) throw new Error(t); };
 const ready = async (o) => { const g = await open(o); await begin(g.page); await g.page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(g.page); return g; };
@@ -35,6 +35,33 @@ const T = {
       MVX.places.enterWorld(47); const daro = G.people.find((x) => x.id === 'daro'), poi = G.map.pois.find((x) => x.tag === daro.quest.poi); out.push(poi.kind); for (const g of G.map.groups) if (g.tag === 'camp') G.d.cleared[g.i] = -1; const c = Q.offer(daro).q; Q.accept(c); out.push(c.state); return out; });
     ok(r.join() === 'ready,active,1,failed,0,camp,ready', 'tasks: ' + r.join()); return [errors, close, ''];
   },
+  /** The portal gun out in the field: on to another world by typing it, then home, all with the keyboard. */
+  async gun() {
+    const { page, errors, close } = await ready(), at = () => page.evaluate(() => MVX.G.seed), open_ = () => page.evaluate(() => !!document.querySelector('.panel .dial')), key = async (...k) => { for (const x of k) { await page.keyboard.press(x); await page.waitForTimeout(90); } }, calm = () => page.evaluate(() => { for (const a of MVX.G.actors) if (a.team === 'foe') a.gone = true; MVX.G.map.groups.length = 0; });
+    const arrive = async (n) => { for (let i = 0; i < 60 && (await at()) !== n; i++) { await calm(); await page.waitForTimeout(120); } ok((await at()) === n, `wanted ${n}, still in ${await at()}`); await page.waitForTimeout(700); await talk(page); };
+    await page.evaluate(() => { MVX.G.save.act = 6; MVX.G.save.story.gun = MVX.G.save.story.citadel = 1; });
+    await key('r'); ok(!(await open_()), 'the garage has the ring for this');
+    await page.evaluate(() => void MVX.places.travel(1017)); await arrive(1017);
+    await key('r'); ok(await open_(), 'no dial'); await key('Escape'); await page.waitForTimeout(3600); ok((await at()) === 1017 && !(await open_()), 'closing it should change nothing');
+    await key('r', '1', '0', '1', '7'); ok(await page.evaluate(() => document.querySelector('.btn.go').disabled), 'dialled the world it is in'); await key('Escape');
+    await key('r', '1', '0', '6', '0', 'Enter'); ok(!(await open_()), 'Enter does not open the door'); await calm();
+    await page.evaluate(() => { const { G, hurt } = MVX; G.player.hurtT = 0; hurt(G.player, 1, { from: null, x: G.player.x, y: G.player.y }); }); ok(await page.evaluate(() => MVX.G.recallT < 0), 'a hit should break it');
+    await key('r', '1', '0', '6', '0', 'Enter'); await arrive(1060);
+    const d = await page.evaluate(() => ({ where: MVX.G.save.where.seed, book: [1017, 1060].every((n) => MVX.G.save.dialled.includes(n)), foes: MVX.G.actors.some((a) => a.ally && a.gone) })); ok(d.where === 1060 && d.book, JSON.stringify(d));
+    await page.evaluate(() => { const G = MVX.G; if (G.map.buildings[0]) MVX.places.enterRoom(G.map.buildings[0]); }); if (await page.evaluate(() => MVX.G.kind === 'interior')) { await key('r'); ok(!(await open_()), 'opened indoors'); await page.evaluate(() => MVX.places.leaveRoom()); await page.waitForTimeout(200); }
+    await page.evaluate(() => { MVX.G.d.flags.norecall = 1; }); await key('r'); ok(!(await open_()), 'opened where the story holds the door'); await page.evaluate(() => { delete MVX.G.d.flags.norecall; });
+    // A number the story offers gives way to one you type.
+    await page.evaluate(() => { const s = MVX.G.save; s.act = 2; s.story.nine = s.story.ixi = 1; }); await key('r'); const shows = () => page.evaluate(() => document.querySelector('.disp').textContent); ok((await shows()) === '47', 'offers ' + (await shows())); await key('8', '8'); ok((await shows()) === '88', 'typed over it: ' + (await shows())); await key('Escape');
+    await key('r', 'Enter'); await arrive(-1); return [errors, close, ''];
+  },
+  /** The same with a thumb. */
+  async thumb() {
+    const { page, errors, close } = await ready({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), calm = () => page.evaluate(() => { for (const a of MVX.G.actors) if (a.team === 'foe') a.gone = true; MVX.G.map.groups.length = 0; });
+    const arrive = async (n) => { for (let i = 0; i < 60 && (await page.evaluate(() => MVX.G.seed)) !== n; i++) { await calm(); await page.waitForTimeout(120); } ok((await page.evaluate(() => MVX.G.seed)) === n, 'did not reach ' + n); await page.waitForTimeout(700); await talk(page); };
+    await page.evaluate(() => { MVX.G.save.act = 6; MVX.G.save.story.gun = 1; void MVX.places.travel(1017); }); await arrive(1017);
+    const gun = page.locator('#sys [aria-label="Portal gun"]'); await gun.tap(); await page.locator('.dial .pad button', { hasText: 'DEL' }).waitFor(); for (const c of '1060') await page.locator('.dial .pad button', { hasText: new RegExp(`^${c}$`) }).tap(); await page.getByRole('button', { name: 'Open the door' }).tap(); await arrive(1060);
+    await gun.tap(); await page.getByRole('button', { name: 'Go home' }).tap(); await arrive(-1); return [errors, close, ''];
+  },
   /** Ids repeat between worlds. A friend from elsewhere must not hand in, or be offered, a stranger's task. */
   async friends() {
     const { page, errors, close } = await ready();
@@ -52,5 +79,6 @@ const T = {
 };
 const list = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(T);
 let good = true;
-await Promise.all(list.map(async (k) => { try { const [e, close, t] = await T[k](); await close(); ok(!e.length, [...new Set(e)].join('\n')); console.log(`PASS ${k} ${t}`); } catch (e) { good = false; console.log(`FAIL ${k}: ${e.stack?.slice(0, 500)}`); } }));
+const left = [...list], worker = async () => { for (let k; (k = left.shift()); )  try { const [e, close, t] = await T[k](); await close(); ok(!e.length, [...new Set(e)].join('\n')); console.log(`PASS ${k} ${t}`); } catch (e) { good = false; console.log(`FAIL ${k}: ${e.stack?.slice(0, 500)}`); } };
+await Promise.all([worker(), worker(), worker()]);
 process.exit(good ? 0 : 1);

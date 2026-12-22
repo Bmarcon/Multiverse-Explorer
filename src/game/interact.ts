@@ -8,7 +8,7 @@ import type { Actor } from './actor.ts';
 import { witnesses, activeCompanion } from './folk.ts';
 import { deepKey } from './foes.ts';
 import { G } from './game.ts';
-import { enterRoom, leaveRoom, story, travel, GARAGE, CITADEL } from './places.ts';
+import { canRecall, enterRoom, leaveRoom, startRecall, story, travel, GARAGE, CITADEL } from './places.ts';
 import { useClue } from './quests.ts';
 import * as S from './state.ts';
 import { compass, talkTo } from './talk.ts';
@@ -171,11 +171,23 @@ export function caravanStock() {
 }
 export async function dial(): Promise<void> {
   if (G.busy > 1) return;
-  const to = (await G.ui.open('dial')) as number | 'citadel' | null;
-  if (to === null || to === undefined) return;
-  const no = to === 'citadel' ? undefined : story.block(to);
-  if (no) { G.sfx('uiBad'); await G.ui.say(null, no); G.ui.endTalk(); return; }
-  await travel(to === 'citadel' ? CITADEL : to);
+  const to = await choose(false);
+  if (to !== null) await travel(to);
+}
+/** The portal gun, away from the garage: home, or straight on to another world. */
+export async function openGun(): Promise<void> {
+  if (!canRecall()) return;
+  const to = await choose(true);
+  if (to !== null) startRecall(to);
+}
+async function choose(away: boolean): Promise<number | null> {
+  const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | null;
+  if (to === null || to === undefined) return null;
+  if (to === 'home') return GARAGE;
+  if (to === 'citadel') return CITADEL;
+  const no = story.block(to);
+  if (no) { G.sfx('uiBad'); await G.ui.say(null, no); G.ui.endTalk(); return null; }
+  return to;
 }
 /** Walking near a landmark is enough to put it on the map. */
 export function discover(): void {

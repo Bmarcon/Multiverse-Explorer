@@ -8,7 +8,7 @@ import { hurt, setPlayerDeath, useItem, updatePlayer, updateShots, playerState, 
 import { updateFoes, updateGroups, groupCleared } from './game/foes.ts';
 import { updateFolk } from './game/folk.ts';
 import { G } from './game/game.ts';
-import { dial, discover, findTarget, interact, updatePickups } from './game/interact.ts';
+import { dial, openGun, discover, findTarget, interact, updatePickups } from './game/interact.ts';
 import { initSights } from './game/sights.ts';
 import { initEvents, startEvent } from './game/events.ts';
 import { findSeed, matches, profile } from './world/profile.ts';
@@ -18,7 +18,7 @@ import { makeFoe } from './game/foes.ts';
 import { talkTo } from './game/talk.ts';
 import { crewOf, favourOf, favourReady, initFavours } from './game/favours.ts';
 import { initPets } from './game/pets.ts';
-import { die, enterGarage, startRecall, updateRecall, story, GARAGE } from './game/places.ts';
+import { die, enterGarage, updateRecall, story, GARAGE } from './game/places.ts';
 import * as places from './game/places.ts';
 import * as quests from './game/quests.ts';
 import { canOffer, local, onKill, refreshFetch, questOf } from './game/quests.ts';
@@ -49,7 +49,7 @@ function step(dt: number): void {
     if (!modal() && !G.busy && !G.dead) {
       if (input.pressed('menu') || input.pressed('pause')) { void ui.open('menu', input.pressed('pause') ? 7 : 0).then(afterMenu); }
       else if (input.pressed('map')) void ui.open('menu', 2).then(afterMenu);
-      else if (input.pressed('recall')) { if (G.recallT >= 0) G.recallT = -1; else startRecall(); }
+      else if (input.pressed('recall')) { if (G.recallT >= 0) G.recallT = -1; else void openGun(); }
     }
     for (let i = G.waits.length - 1; i >= 0; i--) { const w = G.waits[i]!; w.t -= dt; if (w.t <= 0) { G.waits.splice(i, 1); w.ok(); } }
     if (G.portal) { G.portal.t += dt; if (G.portal.closing && G.portal.t > 1.4) G.portal = null; }

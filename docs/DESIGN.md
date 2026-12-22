@@ -54,6 +54,8 @@ An epilogue shows a card for each person whose life you changed. Free play conti
 
 explore → investigate or fight → learn → return to the garage → craft and upgrade → next world
 
+The portal gun can also be dialled out in the field, so a trip may cross several worlds before it ends at home.
+
 ## 5. Worlds
 
 * Dial 0 to 999,999,999. Generation is a pure function of the seed. What the player changed is

@@ -202,7 +202,7 @@ export function buildHud(): void {
     h('div', { class: 'vitals' }, h('div', { class: 'bar hp' }, q('hpGhost'), q('hpFill'), q('hpText')), h('div', { class: 'bar en' }, q('enFill')), h('div', { class: 'row' }, q('hands'), q('quick'), q('coins'))),
     h('div', { class: 'goal' }, q('arrow', h('i')), q('goal')),
     q('boss', h('b'), h('div', { class: 'bar' }, h('i'))),
-    q('place'), q('buffs'), q('sys', h('button', { class: 'sq', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Go home', on: () => input.tap('recall') }, icon(62, 0.8))));
+    q('place'), q('buffs'), q('sys', h('button', { class: 'sq', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
 }
 const once = (k: string, v: string, f: () => void) => { if (hudKey[k] !== v) { hudKey[k] = v; f(); } };
 let ghost = 1;

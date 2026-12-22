@@ -344,18 +344,24 @@ export async function travel(to: number): Promise<void> {
 export const wait = (t: number): Promise<void> => new Promise((ok) => G.waits.push({ t, ok }));
 
 export const recallTime = () => (G.save.up.recall1 ? 1.6 : 3.2);
-export function startRecall(): void {
-  if (G.kind === 'garage' || G.busy || G.dead || G.recallT >= 0) return;
-  if (G.d?.flags.norecall) { G.toast('The gun will not open here. Not yet.', 47); return; }
-  if (G.kind === 'interior') { G.toast('Not enough room. Step outside.', 47); return; }
-  if (G.kind === 'under') { G.toast('Too much stone overhead. Find the stairs.', 47); return; }
-  G.recallT = 0; G.sfx('portalOpen');
+/** Whether the portal gun can open a door where you are standing. Says why, if not. */
+export function canRecall(): boolean {
+  if (G.kind === 'garage' || G.busy || G.dead || G.recallT >= 0) return false;
+  if (G.d?.flags.norecall) { G.toast('The gun will not open here. Not yet.', 47); return false; }
+  if (G.kind === 'interior') { G.toast('Not enough room. Step outside.', 47); return false; }
+  if (G.kind === 'under') { G.toast('Too much stone overhead. Find the stairs.', 47); return false; }
+  return true;
+}
+/** Starts opening a door home, or to any other seed. */
+export function startRecall(to: number = GARAGE): void {
+  if (!canRecall()) return;
+  G.recallTo = to; G.recallT = 0; G.sfx('portalOpen');
 }
 export function updateRecall(dt: number): void {
   if (G.recallT < 0) return;
   G.recallT += dt;
   if (Math.random() < 0.5) G.sparks(G.player.x, G.player.y - 10, 1, '#4fe8d0', 60, -90);
-  if (G.recallT >= recallTime()) { G.recallT = -1; void travel(GARAGE); }
+  if (G.recallT >= recallTime()) { G.recallT = -1; void travel(G.recallTo); }
 }
 
 // ---- losing a fight ------------------------------------------------------------------------------------------
