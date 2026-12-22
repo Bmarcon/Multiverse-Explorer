@@ -1,0 +1,166 @@
+# Multiverse Explorer: design
+
+Offline, top-down pixel-art RPG for Android and Windows. One codebase, one save format.
+
+## 1. The idea in one paragraph
+
+You are a scientist who lives in a converted garage. One night a man in a grey coat stepped out of
+the air, killed your dog Biscuit, said he was sorry, and left. You built a portal gun out of the
+residue he left behind. Any number you dial is a world, and the same number is always the same
+world. You cannot find him by being strong. You find him because people in other worlds met him,
+and they decide whether to tell you.
+
+**Theme.** In every world you are the same person after a different day. The enemy is not a man,
+it is being unanswered. The Quiet eats what nobody talks to. The way to beat it is company.
+
+## 2. The force that drives the player
+
+| Pressure | How the player feels it |
+|---|---|
+| Who was he, and why the dog? | Every act answers one question and opens a worse one. |
+| His home seed is five digits long | Five people each know one digit. The digits are different in every save, so they must be learned. |
+| The Quiet | From Act III it spreads into worlds the player knows. Seed Three, the first place that was kind to you, starts losing its voices. |
+| The garage | It changes after every act: the answering machine, the neighbour, the empty bowl, who is sitting at the bench. |
+| Traces | Random worlds carry signs of him: a cold camp, a dog treat, a person who will not discuss it. |
+
+A persistent objective line and compass always say what to do next. The player may ignore it.
+
+## 3. Story spine
+
+**The truth.** The stranger is you, from Seed Zero. In his world Biscuit ran through the first rift,
+came home a week later, and something came back wearing her. It took everyone's voices, then
+everyone. He worked out that the first rift always opens on one night, on one bench, and that the
+dog always goes first. So he goes from world to world and gets there before she does. Yours is
+number 412. He has never been right: the empty worlds lie along *his* route. He is the carrier.
+
+| Act | Place | What happens | What is learned |
+|---|---|---|---|
+| Prologue: The Coil | Garage | Fix the coil with Biscuit underfoot. He arrives. Nineteen days later the gun works. | The number **3** is burned into the residue. |
+| I: Seed Three | Hollowmere, a frozen village built around a clinic | A boy sees you arrive. The clinic boiler is dying and Dr. Ilse Maren wants three ember crystals. Bram Holt is hoarding three for his own family; a crab the size of a cart is sitting on more. | A man with a dog bite paid for silence. He wept while she stitched him. Digit 1, a blood vial, the Citadel channel. |
+| II: The Names He Used | The Citadel, then three worlds in any order | **Seed 47, Cinder Key**: a cartel on an ash island bought its rift gate from him. **Seed 112, Moss Choir**: they call him a saint, and they are going quiet. **Seed 808, Halden**: nobody left at all, and a dog waiting outside a garage. | Three digits. A crate of 411 dog collars. A log recorded in your own voice. |
+| III: Four Hundred and Twelve | Citadel, garage, Hollowmere | The blood is yours. He is sitting at your bench. Then Hollowmere goes quiet and you hold the clinic with whoever still likes you. | He believes the dogs carry it. |
+| IV: The Witness | Seed 2600, the glass desert | Juno Azar used to travel with him. Your face frightens her. She opens the archive only for evidence or a good name. | The dead worlds follow his route. Digit 5. The Null Stabilizer design. |
+| V: Seed Zero | His garage | Allies come if they have reason to. Tell him, or fight him. Then the Quiet, wearing Biscuit. | |
+
+**Endings**
+1. *The Long Walk Home*: he learns the truth and holds the door from the inside.
+2. *Four Hundred and Thirteen*: you kill him, and you hold the door yourself.
+3. *The Answered*: six people in six worlds each hold an anchor, so nobody has to stay. It needs
+   real relationships, and it is the best ending because the theme says so.
+
+An epilogue shows a card for each person whose life you changed. Free play continues afterwards.
+
+## 4. The loop
+
+explore → investigate or fight → learn → return to the garage → craft and upgrade → next world
+
+## 5. Worlds
+
+* Dial 0 to 999,999,999. Generation is a pure function of the seed. What the player changed is
+  stored separately as a per-seed record and applied on top.
+* A seed fixes: biome, landform, civilisation state, architecture, species mix, danger 1 to 10,
+  weather, palette, wildlife, resource richness, points of interest, people and their ties, one
+  **divergence** (what went differently) and one **echo** (who *you* are in that world).
+* **Biomes (9):** frost, ash, verdant, fungal, glass desert, drowned coast, meadow, crystal waste, ruined city.
+* **Landforms (6):** island, valley, river, lake ring, archipelago, open plain.
+* **States (7):** thriving, village, outpost, cartel-held, at odds, hermit, lonely.
+* **Lonely worlds** have no people. They have belongings, logs, and a reason that can be pieced together.
+* **Echo:** never born, well loved here, wanted here, buried here, ordinary. It shifts first impressions.
+* **Points of interest:** crash site, crystal grotto, raider camp, den, shrine, vault with three
+  pylons, monolith, radio mast, cold camp, grave, caravan, old well.
+* **Seed tips are true.** When someone says "dial this, the ground glows", the game searched real
+  seeds and found one where it does.
+* Authored seeds: 3, 47, 112, 808, 2600, the player's personal Seed Zero, plus small secrets such
+  as 0, 42, 404, 777 and 1337.
+
+## 6. People
+
+Each person has two **personality traits**, a species, a job, a home, ties to other people
+(family, friend, rival, owes), likes, a **danger level 1 to 10**, and secrets.
+
+Per-person memory: relationship −100 to 100, fear 0 to 100, gifts, promises, silence bought,
+grudge, locked topics, whose side you took.
+
+| Action | Rule |
+|---|---|
+| Talk | Small gain once a day. Voice depends on trait and tier. |
+| Ask about the stranger or seeds | Needs trust, payment, or fear. |
+| Help | Side quest built from who they are and what the world has. |
+| Trade | Goods depend on job and biome. Price depends on relationship. |
+| Gift | Liked, neutral, disliked. |
+| Buy silence | Appears only if they saw something: your arrival, a theft, violence. Unbought witnesses may talk, and hunters come later. |
+| Frighten | Works if your **renown** is at least their danger level. Otherwise it costs you. |
+| Weigh in | Two people disagree. Back one, back the other, or find the clue that allows a third answer. Both remember. |
+| Travel together | Trusted or better, and able. Companions fight, comment, disapprove, and can leave. |
+| Fight | Always possible. Death is permanent in that seed. Family hold grudges. |
+
+Tiers: Hostile, Cold, Wary, Friendly, Trusted, Bound. Harming someone can lock their secrets for good.
+
+People turn to face each other while chatting, trade lines with emotes, look up when you approach,
+and greet you by how they feel about you.
+
+## 7. Combat
+
+Real time. **Light** (three-hit combo), **Heavy** (hold to charge), **Special** (unique to each
+weapon, costs energy), **Dodge** (brief invulnerability), **Forcefield** (hold to block, drains energy;
+raising it at the last moment reflects shots and staggers), **Item** quick slot.
+
+Running away is a real choice: enemies have leashes, sprinting breaks aggro, smoke breaks it at
+once, and an emergency recall fires the portal gun if you survive the channel.
+
+Status effects: burn, chill, shock, poison, hush. Every enemy attack has a visible wind-up.
+
+**Weapons (12):** pipe wrench, nail driver, shock baton, frost saw, ember thrower, gravity hammer,
+acid sprayer, crystal blade, rail lens, rift disc, swarm hive, null cleaver. Each upgrades to Mk V.
+
+**Bosses:** Rimeback, Marrow Vance, the Choirmother, Warden, Grey, Glass Wyrm, the Quiet.
+
+## 8. Making things
+
+* Inventory: **ten slots**, stacking. Weapons live in a **separate case**; three are at hand.
+  A locker in the garage holds the overflow.
+* Materials: screws, scrap plate, copper wire, circuit, battery cell, glass lens, cloth, herbs,
+  ember / frost / rift crystal, resin, ichor, gel, venom, chitin, bone, alloy, void ink, null shard.
+* Consumables: medgel, stim soda, shield cell, smoke flask, bang jar, lure, antitoxin, hot stew.
+* **Portal gun scanner**, in order: Spectrometer (biome, weather), Census (who is there), Threat
+  Lattice (danger, factions), Assay (resources, vaults), Echo Reader (divergence, who you are
+  there). Separate lines: fast recall, stable recall, Null Stabilizer.
+* Suit: health, energy, shield. Garage: bench tiers, cot, locker, workshop guests.
+
+## 9. The Citadel
+
+One permanent map outside the numbered worlds. Merchants sell parts for **Rift Credits**. A robot
+registrar tracks travellers, an upgrade specialist reads blood, a cook knows everyone, and a
+bounty board pays for work. Evacuated friends can end up living here.
+
+## 10. Screen and controls
+
+* Pixel-perfect scaling. The camera picks its zoom from the short side of the window and eases to a
+  new framing when a foldable opens, so the player sees more world rather than bigger pixels.
+* **Android:** floating joystick wherever the left thumb lands; controller-style cluster on the
+  right; haptics; safe-area aware; portrait and landscape.
+* **Windows:** keyboard and mouse, and game controllers everywhere. Every menu works without a mouse.
+* Options: difficulty, text speed, screen shake, volumes, button size, left-handed layout.
+
+## 11. Technical plan
+
+TypeScript with a small custom Canvas 2D engine, DOM menus, no runtime network access.
+Android is a native shell around the system WebView with file-backed saves. Windows is Electron.
+
+```
+src/engine   loop, camera, input, audio, assets, rng, storage, fx
+src/world    seeds, generation, tiles, collision, points of interest
+src/content  items, weapons, enemies, people text, story, quests
+src/game     state, player, combat, ai, people, dialogue, portal, economy
+src/ui       hud, dialogue, menus, title
+tools        art pipeline and packing
+tests        determinism, persistence, economy, a bot that finishes the story
+```
+
+## 12. Definition of done
+
+1. A new player can go from the prologue to any ending without outside help.
+2. The same seed gives the same world on every device, with every change remembered.
+3. An automated player finishes the story, and the logic tests pass.
+4. Touch, keyboard, controller, folded and unfolded layouts are each checked on screen.
+5. The APK and the Windows build start with no network.

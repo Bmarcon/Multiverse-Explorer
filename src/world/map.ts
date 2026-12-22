@@ -1,0 +1,189 @@
+import type { Biome, PoiKind, WorldProfile } from './profile.ts';
+
+export const TILE = 32;
+export const CELL = 16;          // collision grid
+export const T_GROUND = 0, T_LIQUID = 1, T_PATH = 2;
+
+export type PropKind = 'deco' | 'tree' | 'rock' | 'node' | 'chest' | 'building' | 'landmark' | 'light' | 'clue' | 'log' | 'use' | 'stall' | 'fence';
+export interface Prop {
+  id: number; sprite: string; x: number; y: number;      // foot point
+  bw: number; bh: number;                                 // collision box, centred on x, bottom at y
+  kind: PropKind; flip?: boolean; scale?: number;
+  res?: string; n?: number;                               // resource nodes
+  hp?: number;
+  tag?: string;                                           // stable key for scripts and saves
+  label?: string;                                         // shown when in reach
+  light?: { r: number; c: string; dy?: number; flicker?: boolean };
+  floor?: boolean;                                        // drawn under everyone
+  gone?: boolean;
+  building?: number;
+  data?: Record<string, unknown>;
+}
+export interface Building { i: number; sprite: string; x: number; y: number; w: number; doorX: number; doorY: number; role: string; interior: string; owner?: string; prop: number }
+export interface Poi { i: number; kind: PoiKind; x: number; y: number; r: number; tag: string; found?: boolean }
+export interface SpawnGroup { i: number; enemy: string; n: number; x: number; y: number; r: number; tag?: string; elite?: boolean }
+
+export class GameMap {
+  w: number; h: number;                                    // tiles
+  terr: Uint8Array;                                       // corner terrain (w+1)*(h+1)
+  solid: Uint8Array;                                      // 0 free, 1 wall, 2 liquid
+  props: Prop[] = [];
+  buildings: Building[] = [];
+  pois: Poi[] = [];
+  groups: SpawnGroup[] = [];
+  passive: { sprite: string; x: number; y: number }[] = [];
+  spawn = { x: 0, y: 0 };
+  centre = { x: 0, y: 0 };
+  tiles: string;                                          // tileset key
+  bg?: string;                                            // painted background instead of tiles
+  kind: 'world' | 'garage' | 'citadel' | 'interior';
+  slick = false;                                          // liquid can be walked on (ice, fused glass)
+  dark = 0;                                               // indoor darkness 0..1, -1 follows the clock
+  profile?: WorldProfile;
+  byTag = new Map<string, Prop>();
+  constructor(kind: GameMap['kind'], w: number, h: number, tiles: string) {
+    this.kind = kind;
+    this.w = w;
+    this.h = h;
+    this.tiles = tiles;
+    this.terr = new Uint8Array((w + 1) * (h + 1));
+    this.solid = new Uint8Array(w * 2 * h * 2);
+    this.dark = kind === 'world' || kind === 'citadel' ? -1 : 0.35;
+  }
+  get pw(): number { return this.w * TILE; }
+  get ph(): number { return this.h * TILE; }
+  c(cx: number, cy: number): number {
+    if (cx < 0 || cy < 0 || cx > this.w || cy > this.h) return T_LIQUID;
+    return this.terr[cy * (this.w + 1) + cx]!;
+  }
+  setC(cx: number, cy: number, v: number): void {
+    if (cx < 0 || cy < 0 || cx > this.w || cy > this.h) return;
+    this.terr[cy * (this.w + 1) + cx] = v;
+  }
+  terrainAt(px: number, py: number): number {
+    return this.c(Math.round(px / TILE), Math.round(py / TILE));
+  }
+  add(p: Omit<Prop, 'id'>): Prop {
+    const q = p as Prop;
+    q.id = this.props.length;
+    this.props.push(q);
+    if (q.tag) this.byTag.set(q.tag, q);
+    return q;
+  }
+  private mark(p: Prop, v: number): void {
+    if (p.bw <= 0 || p.bh <= 0) return;
+    const W = this.w * 2, H = this.h * 2;
+    const x0 = Math.floor((p.x - p.bw / 2) / CELL), x1 = Math.ceil((p.x + p.bw / 2) / CELL);
+    const y0 = Math.floor((p.y - p.bh) / CELL), y1 = Math.ceil(p.y / CELL);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      // Half cells at the edge would make props feel fatter than they look.
+      const cx = x * CELL + 8, cy = y * CELL + 8;
+      if (cx < p.x - p.bw / 2 || cx > p.x + p.bw / 2 || cy < p.y - p.bh - 2 || cy > p.y + 2) continue;
+      const i = y * W + x;
+      if (v) this.solid[i] = 1;
+      else if (this.solid[i] === 1) this.solid[i] = this.liquidCell(x, y) ? 2 : 0;
+    }
+  }
+  private liquidCell(x: number, y: number): boolean {
+    if (this.slick) return false;
+    return this.c(Math.round((x * CELL + 8) / TILE), Math.round((y * CELL + 8) / TILE)) === T_LIQUID;
+  }
+  rebuildSolid(): void {
+    const W = this.w * 2, H = this.h * 2;
+    this.solid.fill(0);
+    if (!this.bg) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (this.liquidCell(x, y)) this.solid[y * W + x] = 2;
+    for (let x = 0; x < W; x++) this.solid[x] = this.solid[W + x] = this.solid[(H - 1) * W + x] = 1;
+    for (let y = 0; y < H; y++) this.solid[y * W] = this.solid[y * W + 1] = this.solid[y * W + W - 1] = this.solid[y * W + W - 2] = 1;
+    for (const p of this.props) if (!p.gone) this.mark(p, 1);
+  }
+  block(p: Prop): void { this.mark(p, 1); }
+  removeProp(p: Prop): void {
+    p.gone = true;
+    this.mark(p, 0);
+    // A neighbour may have shared those cells.
+    for (const q of this.props) if (!q.gone && q !== p && Math.abs(q.x - p.x) < 200 && Math.abs(q.y - p.y) < 160) this.mark(q, 1);
+  }
+  solidAt(px: number, py: number): number {
+    const x = Math.floor(px / CELL), y = Math.floor(py / CELL);
+    if (x < 0 || y < 0 || x >= this.w * 2 || y >= this.h * 2) return 1;
+    return this.solid[y * this.w * 2 + x]!;
+  }
+  /** Foot box test. Fliers ignore liquid. */
+  blocked(px: number, py: number, hw = 6, fly = false): boolean {
+    for (const [dx, dy] of [[-hw, -5], [hw, -5], [-hw, 1], [hw, 1]] as const) {
+      const s = this.solidAt(px + dx, py + dy);
+      if (s === 1 || (s === 2 && !fly)) return true;
+    }
+    return false;
+  }
+  nearestFree(px: number, py: number, hw = 7): { x: number; y: number } {
+    if (!this.blocked(px, py, hw)) return { x: px, y: py };
+    for (let r = 12; r < 900; r += 12) for (let a = 0; a < 16; a++) {
+      const x = px + Math.cos((a / 16) * Math.PI * 2) * r, y = py + Math.sin((a / 16) * Math.PI * 2) * r;
+      if (!this.blocked(x, y, hw)) return { x, y };
+    }
+    return { x: px, y: py };
+  }
+  /** Straight-line check used for shots and sight. */
+  clear(ax: number, ay: number, bx: number, by: number): boolean {
+    const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 12);
+    for (let i = 1; i < n; i++) if (this.solidAt(ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n) === 1) return false;
+    return true;
+  }
+}
+
+/** Breadth-first distance field on the collision grid, shared by everything chasing one target. */
+export class FlowField {
+  private d: Uint16Array;
+  private q: Int32Array;
+  private map: GameMap;
+  tx = -1; ty = -1;
+  constructor(map: GameMap) {
+    this.map = map;
+    this.d = new Uint16Array(map.w * 2 * map.h * 2);
+    this.q = new Int32Array(map.w * 2 * map.h * 2);
+  }
+  compute(px: number, py: number, maxDist = 60): void {
+    const W = this.map.w * 2, H = this.map.h * 2, d = this.d, q = this.q, s = this.map.solid;
+    const x0 = Math.floor(px / CELL), y0 = Math.floor(py / CELL);
+    if (x0 < 0 || y0 < 0 || x0 >= W || y0 >= H) return;
+    this.tx = x0; this.ty = y0;
+    d.fill(65535);
+    let a = 0, b = 0;
+    q[b++] = y0 * W + x0;
+    d[y0 * W + x0] = 0;
+    while (a < b) {
+      const i = q[a++]!, v = d[i]!;
+      if (v >= maxDist) continue;
+      const x = i % W;
+      for (const j of [i - 1, i + 1, i - W, i + W]) {
+        if (j < 0 || j >= d.length || d[j] !== 65535 || s[j]) continue;
+        if ((j === i - 1 && x === 0) || (j === i + 1 && x === W - 1)) continue;
+        d[j] = v + 1;
+        q[b++] = j;
+      }
+    }
+  }
+  /** Direction toward the target, or null when unreachable. */
+  dir(px: number, py: number): { x: number; y: number } | null {
+    const W = this.map.w * 2, H = this.map.h * 2, x = Math.floor(px / CELL), y = Math.floor(py / CELL);
+    if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return null;
+    let best = this.d[y * W + x]!, bx = 0, by = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const v = this.d[(y + dy) * W + x + dx]!;
+      if (v === 65535) continue;
+      if (dx && dy && (this.map.solid[y * W + x + dx] || this.map.solid[(y + dy) * W + x])) continue;
+      if (v < best) { best = v; bx = dx; by = dy; }
+    }
+    if (!bx && !by) return null;
+    const tx = (x + bx) * CELL + 8 - px, ty = (y + by) * CELL + 8 - py, m = Math.hypot(tx, ty) || 1;
+    return { x: tx / m, y: ty / m };
+  }
+  reach(px: number, py: number): number {
+    const W = this.map.w * 2;
+    return this.d[Math.floor(py / CELL) * W + Math.floor(px / CELL)] ?? 65535;
+  }
+}
+export type { Biome };

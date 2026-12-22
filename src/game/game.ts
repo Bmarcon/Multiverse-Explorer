@@ -1,0 +1,145 @@
+// The running game: one object that every system shares.
+import { audio } from '../engine/audio.ts';
+import { damp, dist, TAU } from '../engine/math.ts';
+import { store, vibrate } from '../engine/storage.ts';
+import { ITEMS } from '../content/items.ts';
+import type { Status } from '../content/weapons.ts';
+import { FlowField, GameMap, TILE, type Building, type Prop } from '../world/map.ts';
+import { profile, type WorldProfile } from '../world/profile.ts';
+import type { Person } from '../world/people.ts';
+import { Actor } from './actor.ts';
+import * as S from './state.ts';
+
+export interface Speaker { name: string; portrait: string; pitch: number; actor?: Actor }
+export interface Choice { t: string; tag?: string; off?: string; v?: string }
+export interface Ui {
+  say(who: Speaker | null, text: string, o?: { emote?: number }): Promise<void>;
+  choose(choices: Choice[], prompt?: string): Promise<number>;
+  toast(text: string, icon?: number): void;
+  banner(title: string, sub?: string): void;
+  picture(id: string, lines: string[]): Promise<void>;
+  open(panel: string, arg?: unknown): Promise<unknown>;
+  fade(on: boolean, color?: string): Promise<void>;
+  endTalk(): void;
+  hud(): void;
+  modal(): boolean;
+}
+export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; team: 'player' | 'foe'; sprite: number; r: number; pierce: number; hit: Set<number>; status?: [Status, number]; home?: boolean; back?: Actor; t: number; boom?: number; tint?: string; from?: Actor; root?: boolean; orbit?: number; z: number }
+export interface Zone { x: number; y: number; r: number; life: number; max: number; kind: 'fire' | 'acid' | 'frost' | 'hush'; team: 'player' | 'foe'; dmg: number; tick: number }
+export interface Tele { shape: 'circle' | 'line' | 'cone'; x: number; y: number; r: number; ang: number; w: number; t: number; dur: number; foe: boolean }
+export interface Wave { x: number; y: number; r: number; speed: number; max: number; dmg: number; hit: boolean; status?: [Status, number]; color: string }
+export interface Fx { sprite?: string; anim?: number; x: number; y: number; vx: number; vy: number; g: number; t: number; dur: number; size: number; color: string; rot?: number; scale?: number; grow?: number; tint?: string; flip?: boolean; ground?: boolean }
+export interface Pickup { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; z: number; vz: number }
+export interface FloatText { text: string; x: number; y: number; t: number; color: string; big?: boolean }
+export type SceneKind = 'garage' | 'citadel' | 'world' | 'interior';
+
+export class Game {
+  save!: S.Save;
+  set: S.Settings = { ...S.DEFAULTS };
+  ui!: Ui;
+  kind: SceneKind = 'garage';
+  seed = -1;
+  map!: GameMap;
+  prof: WorldProfile | null = null;
+  d: S.WorldDelta | null = null;
+  people: Person[] = [];
+  actors: Actor[] = [];
+  player!: Actor;
+  flow!: FlowField;
+  flowT = 0;
+  shots: Shot[] = []; zones: Zone[] = []; teles: Tele[] = []; waves: Wave[] = []; fx: Fx[] = []; pickups: Pickup[] = []; texts: FloatText[] = [];
+  cam = { x: 0, y: 0, shake: 0, lead: { x: 0, y: 0 }, focus: null as { x: number; y: number } | null };
+  time = 0; hitstop = 0; combatT = 0; busy = 0; recallT = -1; portal: { x: number; y: number; t: number; closing: boolean } | null = null;
+  buffs = { stim: 0, cell: 0, stew: 0, dash: 0 };
+  cds = { special: 0, item: 0 };
+  target: { prop?: Prop; actor?: Actor; building?: Building; label: string } | null = null;
+  inside: { seed: number; building: Building; back: { x: number; y: number } } | null = null;
+  boss: Actor | null = null;
+  outside: { map: GameMap; actors: Actor[]; people: Person[] } | null = null;
+  spawned = new Set<number>();
+  autosaveT = 0; dead = false; talking: Actor | null = null;
+  view = { w: 480, h: 270 };
+  /** Systems register here so that files stay independent. */
+  hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], pickup: [] as ((id: string, n: number) => void)[] };
+
+  get hour(): number { return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
+  get night(): boolean { const h = this.hour; return h < 6 || h >= 20; }
+  get danger(): number { return this.prof?.danger ?? 1; }
+  profile(seed: number): WorldProfile { return profile(seed, this.save?.zero ?? -1); }
+
+  // ---- small helpers everyone uses
+  toast(t: string, icon?: number): void { this.ui.toast(t, icon); }
+  float(x: number, y: number, text: string, color = '#fff', big = false): void { this.texts.push({ text, x: x + (Math.random() - 0.5) * 8, y, t: 0, color, big }); if (this.texts.length > 40) this.texts.shift(); }
+  shake(n: number): void { this.cam.shake = Math.min(12, Math.max(this.cam.shake, n * this.set.shake)); if (n > 3) vibrate(Math.min(40, n * 5)); }
+  sfx(name: Parameters<typeof audio.sfx>[0], x?: number, y?: number, pitch = 1): void {
+    let v = 1;
+    if (x !== undefined && this.player) v = Math.max(0, 1 - dist(x, y!, this.player.x, this.player.y) / 420);
+    audio.sfx(name, v, pitch);
+  }
+  sparks(x: number, y: number, n: number, color: string, sp = 90, g = 160, size = 2): void {
+    for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random()); this.addFx({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, g, dur: 0.25 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), color }); }
+  }
+  addFx(o: Partial<Fx> & { x: number; y: number; dur: number }): void { if (this.fx.length < 420) this.fx.push({ vx: 0, vy: 0, g: 0, t: 0, size: 2, color: '#fff', ...o }); }
+  drop(id: string, n: number, x: number, y: number): void {
+    const a = Math.random() * TAU, v = 30 + Math.random() * 40;
+    this.pickups.push({ id, n, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, z: 6, vz: 90 });
+  }
+  /** Bag first. What does not fit stays on the ground, so loot is never silently lost. */
+  gain(id: string, n: number, quiet = false): number {
+    if (id === 'credits') { this.save.credits += n; if (!quiet) this.toast(`${n} Rift Credits`, 36); this.sfx('coin'); return 0; }
+    const left = S.give(this.save, id, n), got = n - left;
+    if (got > 0) { if (!quiet) this.toast(`${ITEMS[id]!.name} x${got}`, ITEMS[id]!.icon); this.hooks.pickup.forEach((h) => h(id, got)); }
+    if (left > 0 && !quiet) this.toast('Your bag is full', 1);
+    return left;
+  }
+  /** For quest rewards: overflow lands at your feet. */
+  award(id: string, n: number): void { const left = this.gain(id, n); if (left > 0) this.drop(id, left, this.player.x, this.player.y); }
+  fame(n: number): void {
+    const a = S.renown(this.save);
+    this.save.fame = Math.max(0, this.save.fame + n);
+    const b = S.renown(this.save);
+    if (b > a) { this.ui.banner(`Renown ${b}`, S.RENOWN_NAME[b - 1]); this.sfx('level'); this.player.hp = Math.min(S.maxHp(this.save), this.player.hp + 20); this.player.maxHp = S.maxHp(this.save); }
+  }
+  hostiles(): Actor[] { return this.actors.filter((a) => a.team === 'foe' && !a.dead && !a.gone); }
+  person(id: string): Actor | undefined { return this.actors.find((a) => a.person?.id === id && !a.gone); }
+  /** Moves the whole flow field at most four times a second. */
+  refreshFlow(dt: number): void { this.flowT -= dt; if (this.flowT <= 0 && this.flow) { this.flowT = 0.25; this.flow.compute(this.player.x, this.player.y, 58); } }
+  inCombat(): boolean { return this.combatT > 0; }
+
+  updateCam(dt: number): void {
+    const p = this.cam.focus ?? this.player, L = this.cam.lead, k = this.cam.focus ? 0 : this.player.moving ? 26 : 8;
+    L.x = damp(L.x, this.player.fx * k, 2.5, dt);
+    L.y = damp(L.y, this.player.fy * k * 0.7, 2.5, dt);
+    const tx = p.x + (this.cam.focus ? 0 : L.x), ty = p.y - 16 + (this.cam.focus ? 0 : L.y);
+    this.cam.x = damp(this.cam.x, tx, 7, dt);
+    this.cam.y = damp(this.cam.y, ty, 7, dt);
+    this.clampCam();
+    this.cam.shake = Math.max(0, this.cam.shake - dt * 22);
+  }
+  clampCam(): void {
+    const { w, h } = this.view, m = this.map;
+    this.cam.x = m.pw <= w ? m.pw / 2 : Math.max(w / 2, Math.min(m.pw - w / 2, this.cam.x));
+    this.cam.y = m.ph <= h ? m.ph / 2 : Math.max(h / 2, Math.min(m.ph - h / 2, this.cam.y));
+  }
+  snapCam(): void { this.cam.x = this.player.x; this.cam.y = this.player.y - 16; this.clampCam(); }
+
+  // ---- persistence
+  persist(quiet = true): void {
+    if (!this.save) return;
+    this.save.hp = Math.max(1, Math.round(this.player?.hp ?? this.save.hp));
+    const ok = store.write('save' + this.save.slot, S.encode(this.save));
+    if (ok === false) this.toast('Could not save. Storage may be full.', 47);
+    else if (!quiet) this.toast('Saved', 53);
+    this.autosaveT = 0;
+  }
+  saveSettings(): void { store.write('settings', JSON.stringify(this.set)); }
+  loadSettings(): void { try { this.set = { ...S.DEFAULTS, ...(JSON.parse(store.read('settings') ?? '{}') as Partial<S.Settings>) }; } catch { this.set = { ...S.DEFAULTS }; } }
+  loadSlot(i: number): S.Save | null { return S.decode(store.read('save' + i)); }
+
+  explore(): void {
+    if (!this.d || this.kind !== 'world') return;
+    const k = (this.map.w * TILE) / S.SEEN_W;
+    S.markSeen(this.d, Math.floor(this.player.x / k), Math.floor(this.player.y / k));
+  }
+}
+export const G = new Game();

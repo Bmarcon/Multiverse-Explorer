@@ -1,0 +1,58 @@
+import type { Status } from './weapons.ts';
+export type Ai = 'melee' | 'charger' | 'ranged' | 'flyer' | 'turret' | 'lobber' | 'boss';
+export interface EnemyDef {
+  id: string; name: string; sprite: string; human?: boolean; hp: number; dmg: number; speed: number; ai: Ai;
+  range: number; wind: number; cd: number; r: number;
+  status?: [Status, number]; shot?: { sprite: number; speed: number }; drops: [string, number, number, number][]; credits: number; fame: number;
+  hush?: boolean; hover?: number; boss?: boolean; size?: number;
+}
+const E: EnemyDef[] = [
+  { id: 'frostcrab', name: 'Frost Crawler', sprite: 'frostcrab', hp: 34, dmg: 9, speed: 44, ai: 'melee', range: 36, wind: 0.55, cd: 1.3, r: 13, status: ['chill', 0.3], drops: [['chitin', 0.8, 1, 2], ['frost', 0.35, 1, 1]], credits: 3, fame: 1 },
+  { id: 'wolf', name: 'Snow Wolf', sprite: 'wolf', hp: 28, dmg: 10, speed: 92, ai: 'charger', range: 96, wind: 0.42, cd: 1.7, r: 11, drops: [['bone', 0.7, 1, 2], ['cloth', 0.4, 1, 1]], credits: 3, fame: 1 },
+  { id: 'wisp', name: 'Ice Wisp', sprite: 'wisp', hp: 20, dmg: 8, speed: 56, ai: 'ranged', range: 170, wind: 0.6, cd: 2, r: 9, status: ['chill', 0.6], shot: { sprite: 8, speed: 150 }, drops: [['frost', 0.6, 1, 1], ['rift', 0.08, 1, 1]], credits: 4, fame: 1, hover: 8 },
+  { id: 'slagbeetle', name: 'Slag Beetle', sprite: 'slagbeetle', hp: 44, dmg: 11, speed: 40, ai: 'charger', range: 110, wind: 0.65, cd: 2.2, r: 13, status: ['burn', 0.4], drops: [['chitin', 0.7, 1, 2], ['ember', 0.4, 1, 1]], credits: 4, fame: 1 },
+  { id: 'cinderhound', name: 'Cinder Hound', sprite: 'cinderhound', hp: 32, dmg: 11, speed: 96, ai: 'charger', range: 100, wind: 0.4, cd: 1.7, r: 11, status: ['burn', 0.3], drops: [['bone', 0.7, 1, 2], ['ember', 0.3, 1, 1]], credits: 4, fame: 1 },
+  { id: 'ashbat', name: 'Ash Bat', sprite: 'ashbat', hp: 18, dmg: 7, speed: 98, ai: 'flyer', range: 34, wind: 0.32, cd: 1.3, r: 9, drops: [['bone', 0.4, 1, 1], ['cloth', 0.4, 1, 1]], credits: 2, fame: 1, hover: 14 },
+  { id: 'lurker', name: 'Vine Lurker', sprite: 'lurker', hp: 46, dmg: 13, speed: 16, ai: 'lobber', range: 160, wind: 0.75, cd: 2.4, r: 14, status: ['poison', 0.5], shot: { sprite: 10, speed: 130 }, drops: [['venom', 0.5, 1, 1], ['resin', 0.7, 1, 2]], credits: 4, fame: 1 },
+  { id: 'golem', name: 'Moss Golem', sprite: 'golem', hp: 92, dmg: 18, speed: 30, ai: 'melee', range: 44, wind: 0.85, cd: 2, r: 17, drops: [['resin', 0.8, 1, 3], ['alloy', 0.2, 1, 1]], credits: 8, fame: 3 },
+  { id: 'boar', name: 'Thornback', sprite: 'boar', hp: 40, dmg: 12, speed: 70, ai: 'charger', range: 130, wind: 0.6, cd: 2.3, r: 13, drops: [['bone', 0.8, 1, 2], ['resin', 0.4, 1, 1]], credits: 4, fame: 1 },
+  { id: 'puffer', name: 'Spore Puffer', sprite: 'puffer', hp: 30, dmg: 9, speed: 36, ai: 'lobber', range: 130, wind: 0.6, cd: 2.2, r: 12, status: ['poison', 0.6], shot: { sprite: 10, speed: 110 }, drops: [['herb', 0.6, 1, 2], ['gel', 0.5, 1, 1]], credits: 3, fame: 1 },
+  { id: 'slime', name: 'Bone Slime', sprite: 'slime', hp: 42, dmg: 9, speed: 34, ai: 'melee', range: 32, wind: 0.5, cd: 1.4, r: 14, status: ['poison', 0.25], drops: [['gel', 0.9, 1, 3], ['ichor', 0.4, 1, 1]], credits: 3, fame: 1 },
+  { id: 'scorpion', name: 'Glass Scorpion', sprite: 'scorpion', hp: 40, dmg: 13, speed: 58, ai: 'melee', range: 42, wind: 0.5, cd: 1.6, r: 13, status: ['poison', 0.5], drops: [['venom', 0.6, 1, 1], ['lens', 0.4, 1, 1], ['chitin', 0.5, 1, 1]], credits: 4, fame: 1 },
+  { id: 'skimmer', name: 'Sand Skimmer', sprite: 'skimmer', hp: 28, dmg: 11, speed: 104, ai: 'charger', range: 150, wind: 0.5, cd: 2, r: 12, drops: [['cloth', 0.5, 1, 2], ['lens', 0.25, 1, 1]], credits: 3, fame: 1, hover: 8 },
+  { id: 'tidecrab', name: 'Tide Crab', sprite: 'tidecrab', hp: 54, dmg: 13, speed: 42, ai: 'melee', range: 40, wind: 0.6, cd: 1.6, r: 14, drops: [['chitin', 0.9, 1, 3]], credits: 4, fame: 1 },
+  { id: 'eel', name: 'Air Eel', sprite: 'eel', hp: 30, dmg: 10, speed: 70, ai: 'ranged', range: 150, wind: 0.55, cd: 1.9, r: 10, status: ['shock', 0.6], shot: { sprite: 7, speed: 190 }, drops: [['battery', 0.4, 1, 1], ['gel', 0.5, 1, 1]], credits: 4, fame: 1, hover: 10 },
+  { id: 'sentinel', name: 'Shard Sentinel', sprite: 'sentinel', hp: 48, dmg: 13, speed: 34, ai: 'ranged', range: 190, wind: 0.7, cd: 2, r: 13, shot: { sprite: 11, speed: 170 }, drops: [['rift', 0.35, 1, 1], ['lens', 0.4, 1, 1]], credits: 6, fame: 2, hover: 8 },
+  { id: 'stag', name: 'Prism Stag', sprite: 'stag', hp: 50, dmg: 14, speed: 84, ai: 'charger', range: 140, wind: 0.6, cd: 2.2, r: 13, drops: [['rift', 0.3, 1, 1], ['bone', 0.6, 1, 2]], credits: 5, fame: 2 },
+  { id: 'drone', name: 'Rogue Drone', sprite: 'drone', hp: 34, dmg: 10, speed: 66, ai: 'ranged', range: 170, wind: 0.5, cd: 1.6, r: 11, shot: { sprite: 7, speed: 210 }, drops: [['circuit', 0.35, 1, 1], ['screws', 0.8, 2, 5], ['battery', 0.35, 1, 1]], credits: 5, fame: 1, hover: 10 },
+  { id: 'turret', name: 'Sentry Gun', sprite: 'turret', hp: 60, dmg: 9, speed: 0, ai: 'turret', range: 210, wind: 0.45, cd: 1.1, r: 13, shot: { sprite: 9, speed: 240 }, drops: [['scrap', 0.9, 1, 3], ['circuit', 0.4, 1, 1]], credits: 6, fame: 2 },
+  { id: 'icegolem', name: 'Ice Golem', sprite: 'icegolem', hp: 96, dmg: 18, speed: 30, ai: 'melee', range: 44, wind: 0.85, cd: 2, r: 17, status: ['chill', 0.6], drops: [['frost', 0.9, 1, 3], ['alloy', 0.2, 1, 1]], credits: 8, fame: 3 },
+  { id: 'jelly', name: 'Drift Jelly', sprite: 'jelly', hp: 32, dmg: 9, speed: 40, ai: 'flyer', range: 34, wind: 0.5, cd: 1.6, r: 12, status: ['shock', 0.5], drops: [['gel', 0.8, 1, 2], ['battery', 0.25, 1, 1]], credits: 3, fame: 1, hover: 14 },
+  { id: 'worm', name: 'Sand Worm', sprite: 'worm', hp: 70, dmg: 16, speed: 46, ai: 'lobber', range: 150, wind: 0.7, cd: 2.1, r: 15, shot: { sprite: 10, speed: 150 }, drops: [['venom', 0.5, 1, 2], ['lens', 0.4, 1, 1], ['bone', 0.6, 1, 3]], credits: 7, fame: 2 },
+  // people
+  { id: 'gunner', name: 'Cartel Gunman', sprite: 'gunner', human: true, hp: 42, dmg: 10, speed: 58, ai: 'ranged', range: 180, wind: 0.45, cd: 1.5, r: 9, shot: { sprite: 9, speed: 250 }, drops: [['scrap', 0.5, 1, 2], ['screws', 0.6, 2, 4], ['whisky', 0.06, 1, 1]], credits: 9, fame: 2 },
+  { id: 'bruiser', name: 'Cartel Bruiser', sprite: 'bruiser', human: true, hp: 88, dmg: 17, speed: 50, ai: 'charger', range: 90, wind: 0.65, cd: 1.9, r: 12, drops: [['alloy', 0.2, 1, 1], ['cloth', 0.5, 1, 2]], credits: 14, fame: 3 },
+  { id: 'raider', name: 'Raider', sprite: 'raider', human: true, hp: 46, dmg: 11, speed: 66, ai: 'melee', range: 38, wind: 0.42, cd: 1.3, r: 9, drops: [['scrap', 0.7, 1, 2], ['screws', 0.6, 2, 5], ['medgel', 0.1, 1, 1]], credits: 8, fame: 2 },
+  { id: 'masked', name: 'Hushed Pilgrim', sprite: 'masked', human: true, hp: 50, dmg: 12, speed: 54, ai: 'ranged', range: 150, wind: 0.6, cd: 1.9, r: 9, status: ['hush', 0.7], shot: { sprite: 11, speed: 140 }, drops: [['ink', 0.4, 1, 1], ['cloth', 0.6, 1, 2]], credits: 8, fame: 2, hush: true },
+  { id: 'hunter', name: 'Bounty Hunter', sprite: 'merc', human: true, hp: 90, dmg: 14, speed: 66, ai: 'ranged', range: 190, wind: 0.4, cd: 1.3, r: 10, shot: { sprite: 9, speed: 270 }, drops: [['alloy', 0.4, 1, 2], ['circuit', 0.5, 1, 2], ['medgel', 0.5, 1, 1]], credits: 30, fame: 5 },
+  // the Quiet
+  { id: 'shadeling', name: 'Small Shade', sprite: 'shadeling', hp: 24, dmg: 8, speed: 74, ai: 'melee', range: 30, wind: 0.45, cd: 1.3, r: 9, status: ['hush', 0.4], drops: [['ink', 0.35, 1, 1]], credits: 3, fame: 1, hush: true },
+  { id: 'shade', name: 'Hush Shade', sprite: 'shade', hp: 46, dmg: 13, speed: 58, ai: 'flyer', range: 40, wind: 0.6, cd: 1.6, r: 12, status: ['hush', 0.6], drops: [['ink', 0.6, 1, 2], ['null', 0.04, 1, 1]], credits: 6, fame: 2, hush: true, hover: 6 },
+  { id: 'hushhound', name: 'Hush Hound', sprite: 'hushhound', hp: 52, dmg: 15, speed: 104, ai: 'charger', range: 110, wind: 0.45, cd: 1.7, r: 12, status: ['hush', 0.4], drops: [['ink', 0.5, 1, 2], ['bone', 0.6, 1, 2], ['null', 0.05, 1, 1]], credits: 7, fame: 2, hush: true },
+  // bosses
+  { id: 'rimeback', name: 'Rimeback', sprite: 'rimeback', hp: 340, dmg: 16, speed: 34, ai: 'boss', range: 70, wind: 0.8, cd: 1.7, r: 32, status: ['chill', 0.6], shot: { sprite: 8, speed: 150 }, drops: [['ember', 1, 4, 4], ['frost', 1, 2, 4], ['chitin', 1, 4, 6]], credits: 60, fame: 25, boss: true },
+  { id: 'vance', name: 'Marrow Vance', sprite: 'suit', human: true, hp: 520, dmg: 17, speed: 64, ai: 'boss', range: 190, wind: 0.5, cd: 1.2, r: 11, shot: { sprite: 9, speed: 260 }, drops: [['alloy', 1, 4, 5], ['whisky', 1, 2, 2], ['circuit', 1, 3, 4]], credits: 180, fame: 40, boss: true },
+  { id: 'choirmother', name: 'The Choirmother', sprite: 'choirmother', hp: 560, dmg: 17, speed: 18, ai: 'boss', range: 170, wind: 0.8, cd: 1.6, r: 32, status: ['poison', 0.6], shot: { sprite: 10, speed: 130 }, drops: [['gel', 1, 5, 8], ['rift', 1, 2, 3], ['herb', 1, 5, 8]], credits: 120, fame: 35, boss: true },
+  { id: 'warden', name: 'Warden', sprite: 'warden', hp: 620, dmg: 19, speed: 36, ai: 'boss', range: 170, wind: 0.75, cd: 1.5, r: 30, status: ['shock', 0.4], shot: { sprite: 7, speed: 220 }, drops: [['circuit', 1, 5, 6], ['battery', 1, 4, 5], ['alloy', 1, 3, 4]], credits: 140, fame: 35, boss: true },
+  { id: 'grey', name: 'The Man in Grey', sprite: 'grey', human: true, hp: 640, dmg: 18, speed: 82, ai: 'boss', range: 150, wind: 0.42, cd: 1, r: 10, status: ['hush', 0.3], shot: { sprite: 8, speed: 280 }, drops: [], credits: 0, fame: 50, boss: true },
+  { id: 'wyrm', name: 'Glass Wyrm', sprite: 'wyrm', hp: 860, dmg: 22, speed: 56, ai: 'boss', range: 160, wind: 0.75, cd: 1.4, r: 32, status: ['burn', 0.4], shot: { sprite: 10, speed: 200 }, drops: [['lens', 1, 6, 8], ['venom', 1, 4, 5], ['rift', 1, 3, 4]], credits: 200, fame: 50, boss: true },
+  { id: 'quiet', name: 'The Quiet', sprite: 'quiet', hp: 1300, dmg: 23, speed: 70, ai: 'boss', range: 150, wind: 0.7, cd: 1.2, r: 34, status: ['hush', 0.7], shot: { sprite: 11, speed: 170 }, drops: [], credits: 0, fame: 100, boss: true, hush: true },
+  { id: 'colossus', name: 'Old Colossus', sprite: 'colossus', hp: 380, dmg: 20, speed: 30, ai: 'boss', range: 80, wind: 0.9, cd: 1.8, r: 32, drops: [['alloy', 1, 3, 5], ['resin', 1, 4, 6], ['rift', 0.6, 1, 2]], credits: 80, fame: 25, boss: true, shot: { sprite: 10, speed: 140 } },
+  { id: 'slagking', name: 'Slag King', sprite: 'slagking', hp: 360, dmg: 19, speed: 46, ai: 'boss', range: 110, wind: 0.75, cd: 1.7, r: 32, status: ['burn', 0.5], drops: [['ember', 1, 4, 6], ['alloy', 1, 2, 4], ['chitin', 1, 4, 5]], credits: 80, fame: 25, boss: true, shot: { sprite: 9, speed: 170 } },
+  { id: 'anchorcrab', name: 'Anchor Crab', sprite: 'anchorcrab', hp: 380, dmg: 18, speed: 38, ai: 'boss', range: 80, wind: 0.8, cd: 1.7, r: 32, drops: [['chitin', 1, 6, 8], ['battery', 1, 2, 4], ['alloy', 1, 2, 3]], credits: 80, fame: 25, boss: true, shot: { sprite: 10, speed: 150 } },
+];
+export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(E.map((e) => [e.id, e]));
+export const APEX: Record<string, string> = { frost: 'rimeback', ash: 'slagking', verdant: 'colossus', fungal: 'choirmother', glass: 'slagking', drowned: 'anchorcrab', meadow: 'colossus', crystal: 'colossus', city: 'warden' };
+export const PASSIVE: Record<string, string[]> = { frost: ['bird', 'deer', 'rabbit'], ash: ['lizard'], verdant: ['deer', 'rabbit', 'mothlet'], fungal: ['snail', 'mothlet'], glass: ['lizard'], drowned: ['gull', 'snail'], meadow: ['deer', 'rabbit', 'gull'], crystal: ['mothlet'], city: ['gull', 'rabbit'] };
+export const hpScale = (danger: number) => 0.62 + danger * 0.17;
+export const dmgScale = (danger: number) => 0.66 + danger * 0.115;

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+release/
+.env
+*.key
+art/raw/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/www/
+android/local.properties
+desktop/node_modules/
+desktop/app/www/
