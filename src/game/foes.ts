@@ -283,3 +283,5 @@ export function alert(a: Actor): void {
   for (const q of G.actors) if (q !== a && q.team === 'foe' && !q.aggro && !q.dead && (q.group === a.group || dist(q.x, q.y, a.x, a.y) < 120)) { q.aggro = true; q.lostT = 0; q.cd = 0.8 + Math.random(); }
   if (a.def?.boss && a.bossName) G.ui.banner(a.bossName, a.def.id === 'quiet' ? 'It knows her shape' : undefined);
 }
+/** Remembers a group that has been beaten. Runs before anything that asks whether a camp is empty. */
+export function recordClear(a: Actor): void { if (a.group !== undefined && G.kind === 'world' && groupCleared(a.group)) G.d!.cleared[a.group] = a.tag === 'apex' || a.tag === 'relay' || a.tag === 'camp' ? -1 : S.day(G.save) + 2; }

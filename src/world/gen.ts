@@ -220,12 +220,14 @@ export function generate(p: WorldProfile): GameMap {
   // Points of interest get their furniture and their trouble.
   const wildAt = (x: number, y: number) => BIOME_INFO[at(x, y)].wild;
   let gi = 0;
+  // Two old numbers were drawn as if the Quiet had been there. The map stays as it was. Ordinary animals live in it.
+  const hush = !!(p.hush || p.drawn), tame = (e: string) => (p.drawn ? BIOME_INFO[p.biome].wild[e.length % BIOME_INFO[p.biome].wild.length]! : e);
   const group = (enemy: string, n: number, x: number, y: number, rad: number, o: { tag?: string; elite?: boolean } = {}) => m.groups.push({ i: gi++, enemy, n, x, y, r: rad, ...o });
   const lm = (sprite: string, x: number, y: number, bw: number, bh: number, o: Partial<Prop> = {}) => { pl.put(x, y); pl.put(x - 40, y - 20); pl.put(x + 40, y - 20); return m.add({ sprite, x, y, bw, bh, kind: 'landmark', ...o }); };
   const chest = (x: number, y: number, tag: string, tier: number, o: Partial<Prop> = {}) => { pl.put(x, y); return m.add({ sprite: tier > 1 ? 'pr_common_2' : 'pr_common_0', x, y, bw: 34, bh: 16, kind: 'chest', tag, label: 'Open', n: tier, ...o }); };
   for (const q of m.pois) {
     const rr = r.fork('fill' + q.i), { x, y } = q, t = q.tag;
-    const foe = p.hush && rr.chance(0.5) ? rr.pick(['shade', 'shadeling', 'hushhound']) : rr.pick(wildAt(q.x, q.y)), b = at(q.x, q.y);
+    const foe = hush && rr.chance(0.5) ? tame(rr.pick(['shade', 'shadeling', 'hushhound'])) : rr.pick(wildAt(q.x, q.y)), b = at(q.x, q.y);
     switch (q.kind as PoiKind) {
       case 'crash': lm('lm_crash', x, y, 118, 44, { tag: t, label: 'Search the wreck', kind: 'use', light: { r: 80, c: '#66ffe3', dy: -40, flicker: true } }); chest(x + 84, y + 30, t + 'c', 1); group(foe, 2, x, y + 60, 70); break;
       case 'grotto':
@@ -236,7 +238,7 @@ export function generate(p: WorldProfile): GameMap {
         lm('lm_tent', x - 60, y - 26, 96, 34, { tag: t }); lm('lm_tent', x + 72, y - 14, 96, 34, { flip: true });
         m.add({ sprite: 'pr_common_4', x, y: y + 22, bw: 24, bh: 12, kind: 'light', light: { r: 120, c: '#ff9a4a', dy: -10, flicker: true } });
         chest(x + 6, y - 60, t + 'c', 2); group(p.state === 'cartel' ? 'gunner' : 'raider', 3 + (p.danger > 5 ? 1 : 0), x, y + 40, 80, { tag: 'camp' }); if (p.danger > 4) group(p.state === 'cartel' ? 'bruiser' : 'raider', 1, x, y, 40, { tag: 'camp', elite: true }); break;
-      case 'den': lm('lm_den', x, y - 20, 140, 56, { tag: t }); group(p.authored === 'archive' ? 'wyrm' : APEX[b]!, 1, x, y + 60, 10, { tag: 'apex' }); chest(x - 86, y + 16, t + 'c', 2); break;
+      case 'den': lm('lm_den', x, y - 20, 140, 56, { tag: t }); group(p.authored === 'archive' ? 'wyrm' : p.authored === 'mosschoir' ? 'colossus' : APEX[b]!, 1, x, y + 60, 10, { tag: 'apex' }); chest(x - 86, y + 16, t + 'c', 2); break;
       case 'shrine': lm('lm_shrine', x, y, 60, 26, { tag: t, kind: 'use', label: 'Touch the shrine', light: { r: 90, c: '#66ffe3', dy: -44 } }); break;
       case 'vault':
         lm('lm_vault', x, y - 20, 126, 44, { tag: t, kind: 'use', label: 'Vault door' });
@@ -318,13 +320,13 @@ export function generate(p: WorldProfile): GameMap {
     const x = er.range(8, SIZE - 8) * TILE, y = er.range(8, SIZE - 8) * TILE;
     if (!open(x, y, 20) || Math.hypot(x - m.centre.x, y - m.centre.y) < 640 || Math.hypot(x - m.spawn.x, y - m.spawn.y) < 420) continue;
     if (m.groups.some((g) => Math.hypot(g.x - x, g.y - y) < 330)) continue;
-    const kind = p.hush && er.chance(0.5) ? er.pick(['shade', 'shadeling', 'hushhound']) : er.pick(wildAt(x, y));
+    const kind = hush && er.chance(0.5) ? tame(er.pick(['shade', 'shadeling', 'hushhound'])) : er.pick(wildAt(x, y));
     group(kind, er.int(2, p.danger > 5 ? 4 : 3), x, y, 90, { elite: p.danger > 3 && er.chance(0.12) });
     i++;
   }
   for (let i = 0; i < 12 * area; i++) {
     const x = er.range(8, SIZE - 8) * TILE, y = er.range(8, SIZE - 8) * TILE;
-    if (open(x, y, 10) && !p.hush) m.passive.push({ sprite: er.pick(PASSIVE[at(x, y)]!), x, y });
+    if (open(x, y, 10) && !hush) m.passive.push({ sprite: er.pick(PASSIVE[at(x, y)]!), x, y });
   }
   m.rebuildSolid();
   // Nothing important may start inside something else.

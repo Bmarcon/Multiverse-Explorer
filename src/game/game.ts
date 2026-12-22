@@ -29,7 +29,7 @@ export interface Zone { x: number; y: number; r: number; life: number; max: numb
 export interface Tele { shape: 'circle' | 'line' | 'cone'; x: number; y: number; r: number; ang: number; w: number; t: number; dur: number; foe: boolean }
 export interface Wave { x: number; y: number; r: number; speed: number; max: number; dmg: number; hit: boolean; status?: [Status, number]; color: string }
 export interface Fx { sprite?: string; anim?: number; x: number; y: number; vx: number; vy: number; g: number; t: number; dur: number; size: number; color: string; rot?: number; scale?: number; grow?: number; tint?: string; flip?: boolean; ground?: boolean }
-export interface Pickup { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; z: number; vz: number }
+export interface Pickup { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; z: number; vz: number; left?: boolean }
 export interface FloatText { text: string; x: number; y: number; t: number; color: string; big?: boolean }
 export type SceneKind = 'garage' | 'citadel' | 'world' | 'interior' | 'under';
 
@@ -58,13 +58,13 @@ export class Game {
   target: { prop?: Prop; actor?: Actor; building?: Building; label: string; run?: () => void } | null = null;
   inside: { seed: number; building: Building; back: { x: number; y: number } } | null = null;
   boss: Actor | null = null;
-  outside: { map: GameMap; actors: Actor[]; people: Person[] } | null = null;
+  outside: { map: GameMap; actors: Actor[]; people: Person[]; pickups?: Pickup[] } | null = null;
   spawned = new Set<number>(); spawnedOut: Set<number> | null = null;
   waits: { t: number; ok: () => void }[] = [];
-  autosaveT = 0; dead = false; ringOpen = false; liveScene = false; talking: Actor | null = null;
+  autosaveT = 0; dead = false; ringOpen = false; resumed = false; liveScene = false; talking: Actor | null = null;
   view = { w: 480, h: 270 };
   /** Systems register here so that files stay independent. */
-  hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[] };
+  hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[], end: [] as (() => void)[] };
 
   /** Set by the renderer: is there a sprite with this name? */
   known: (sprite: string) => boolean = () => true;
@@ -108,8 +108,21 @@ export class Game {
     if (left > 0 && !quiet) this.toast('Bag full', 1);
     return left;
   }
-  /** For quest rewards: overflow lands at your feet. */
-  award(id: string, n: number): void { const left = this.gain(id, n); if (left > 0) this.drop(id, left, this.player.x, this.player.y); }
+  /** For what you were promised or paid for. Bag, then shelves, then kept for you until there is room. Never the floor. */
+  award(id: string, n: number): void {
+    const over = id === 'credits' ? (this.gain(id, n), 0) : S.give(this.save, id, n), got = n - over; if (id === 'credits') return;
+    if (got > 0) { this.toast(`${ITEMS[id]!.name} × ${got}`, ITEMS[id]!.icon); this.hooks.pickup.forEach((h) => h(id, got)); }
+    if (!over) return;
+    const owed = S.owed(this.save, id), left = S.deliver(this.save, id, over) - owed;
+    if (left < over) this.toast(`Bag full · ${ITEMS[id]!.name} × ${over - Math.max(0, left)} sent to your shelves`, 1);
+    if (left > 0) this.toast(`No room · ${ITEMS[id]!.name} × ${left} kept for you at the garage`, 1);
+  }
+  /** Puts a bag slot on the ground. It stays there until you walk away from it, or pick it up on purpose. */
+  discard(i: number): void {
+    const x = this.save.bag[i]; if (!x) return;
+    this.save.bag[i] = null; S.fixQuick(this.save);
+    this.drop(x.id, x.n, this.player.x, this.player.y + 26); this.pickups[this.pickups.length - 1]!.left = true;
+  }
   fame(n: number): void {
     const a = S.renown(this.save);
     if (n > 0 && this.wears('medal')) n = Math.ceil(n * 1.25);
@@ -143,17 +156,42 @@ export class Game {
   snapCam(): void { this.cam.x = this.player.x; this.cam.y = this.player.y - 16; this.clampCam(); }
 
   // ---- persistence
-  persist(quiet = true): void {
-    if (!this.save) return;
+  /** True once a write has failed, until one succeeds. */
+  unsaved = false;
+  /** Puts the save on disk. False when it could not, in which case the older file is still there. */
+  persist(quiet = true, warn = true): boolean {
+    if (!this.save) return false;
     this.save.hp = Math.max(1, Math.round(this.player?.hp ?? this.save.hp));
     const ok = store.write('save' + this.save.slot, S.encode(this.save));
-    if (ok === false) this.toast('Save failed. Check free storage and try again.', 47);
-    else if (!quiet) this.toast('Game saved', 53);
-    this.autosaveT = 0;
+    this.autosaveT = 0; this.unsaved = !ok;
+    if (ok) store.write('at' + this.save.slot, String(Date.now()));
+    if (!ok && warn) this.toast('Not saved. Check free storage and try again.', 47);
+    else if (ok && !quiet) this.toast(store.lasting() ? 'Game saved' : 'Kept until this page is closed', 53);
+    return ok;
   }
   saveSettings(): void { store.write('settings', JSON.stringify(this.set)); }
-  loadSettings(): void { try { this.set = { ...S.DEFAULTS, ...(JSON.parse(store.read('settings') ?? '{}') as Partial<S.Settings>) }; } catch { this.set = { ...S.DEFAULTS }; } }
-  loadSlot(i: number): S.Save | null { return S.decode(store.read('save' + i)); }
+  loadSettings(): void {
+    this.set = { ...S.DEFAULTS };
+    try { const q = JSON.parse(store.read('settings') ?? '{}') as Record<string, unknown>, set = this.set as unknown as Record<string, unknown>; for (const k of Object.keys(set)) if (typeof q[k] === typeof set[k] && (k !== 'difficulty' || ['story', 'normal', 'hard'].includes(q[k] as string))) set[k] = q[k]; } catch { /* unreadable: the usual settings */ }
+  }
+  loadSlot(i: number): S.Save | null { return S.decode(store.read('save' + i), i); }
+  /** What is in a slot, and the last good copy of it when the file itself is no use. */
+  slot(i: number): { state: 'empty' | 'ok' | 'corrupt' | 'newer' | 'unreadable'; save?: S.Save; backup?: S.Save } {
+    const q = store.look('save' + i), r = q.state === 'ok' ? S.readSave(q.text, i) : q;
+    if (r.state === 'ok' && 'save' in r) return { state: 'ok', save: r.save };
+    return { state: r.state as 'empty', backup: r.state === 'corrupt' || r.state === 'unreadable' ? S.decode(store.read('good' + i), i) ?? undefined : undefined };
+  }
+  /** Keeps a second copy of a file that is known to open. */
+  backUp(i: number): void { const t = store.read('save' + i); if (t && S.readSave(t, i).state === 'ok') store.write('good' + i, t); }
+  /** Puts the good copy back. What was there is kept beside it, byte for byte. */
+  restore(i: number): boolean {
+    const q = store.look('save' + i), good = store.read('good' + i), state = this.slot(i).state;
+    if (!good || !S.decode(good, i) || (state !== 'corrupt' && state !== 'unreadable')) return false;
+    if (q.state === 'ok' && !store.write('bad' + i, q.text)) return false;
+    return store.write('save' + i, good);
+  }
+  /** Forgets the profiles worked out for one save. */
+  forget(): void { this.lit.clear(); }
 
   explore(): void {
     if (!this.d || this.kind !== 'world') return;

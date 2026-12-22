@@ -9,6 +9,7 @@ import { BIOME_INFO, LAWS, findSeed, type TipQuery } from '../world/profile.ts';
 import { TILE, type Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
 import { blast, later } from './combat.ts';
+import { crewOf } from './crew.ts';
 import { activeCompanion } from './folk.ts';
 import { deepKey, makeFoe } from './foes.ts';
 import { G } from './game.ts';
@@ -189,7 +190,7 @@ export async function fireside(): Promise<void> {
   const a = activeCompanion(), s = G.save;
   await blackout(() => { healUp(); if (!G.law('night') && !G.law('noon') && !G.night) s.clock += (((20 - G.hour + 24) % 24) || 0.5) * 60; });
   if (!a?.person || !a.mem) { await say(TRAVELLERS[(G.seed + today()) % TRAVELLERS.length]!); return; }
-  const c = s.crew.find((q) => q.id === a.person!.id), told = JSON.parse((s.story['fire:' + (c ? `${c.seed}:${c.id}` : a.person.id)] as string) ?? '[]') as number[];
+  const c = crewOf(a), told = JSON.parse((s.story['fire:' + (c ? `${c.seed}:${c.id}` : a.person.id)] as string) ?? '[]') as number[];
   const L = FIRESIDE.map((t, i) => ({ t, i })).filter(({ t, i }) => !told.includes(i) && (!t.trait || a.person!.traits.includes(t.trait as never)));
   const q = L.find(({ t }) => t.trait) ?? L[0], who = { name: a.person.name, portrait: a.person.portrait, pitch: a.person.pitch, actor: a };
   if (!q) { await G.ui.say(who, 'I think you know all my stories. Sit anyway?'); S.addRel(a.mem, 3); return; }
@@ -202,6 +203,7 @@ export async function fireside(): Promise<void> {
 
 // ---- the ring ------------------------------------------------------------------------------------------------
 let bout: { x: number; y: number; tag: string; wave: number; of: number; stake: number; hard: boolean; foes: Actor[]; t: number } | null = null;
+G.hooks.end.push(() => { bout = null; });
 function startBout(p: Prop, of: number, stake: number, hard: boolean): void { bout = { x: p.x, y: p.y + 70, tag: p.tag!, wave: 0, of, stake, hard, foes: [], t: 1.2 }; G.sfx('quest'); G.ui.banner('First bell', `Win ${of} rounds. Stay inside the chalk.`); }
 function tickBout(dt: number): void {
   const b = bout; if (!b) return;
@@ -350,8 +352,8 @@ export function initSights(): void {
   G.hooks.enter.push(() => {
     const d = G.d!, p = G.prof!; bout = null;
     S.note(G.save, 'biomes', p.biome); if (p.second) S.note(G.save, 'biomes', p.second); if (p.law) S.note(G.save, 'laws', p.law); for (const [s] of p.species) if (p.people) S.note(G.save, 'peoples', s);
-    if (G.wears('pin')) for (const q of G.map.pois.filter((x) => !d.found.includes(x.tag)).slice(0, 3)) d.found.push(q.tag);
-    if (d.visits === 1 && (p.law || p.second) && !p.authored) later(2.2, () => { if (G.kind === 'world' && !G.busy) G.ui.toast(p.law ? LAWS[p.law].arrive : 'The ground changes halfway through a step. Static runs up one leg.', 60); });
+    if (G.wears('pin') && !G.resumed) for (const q of G.map.pois.filter((x) => !d.found.includes(x.tag)).slice(0, 3)) d.found.push(q.tag);
+    if (d.visits === 1 && !G.resumed && (p.law || p.second) && !p.authored) later(2.2, () => { if (G.kind === 'world' && !G.busy) G.ui.toast(p.law ? LAWS[p.law].arrive : 'The ground changes halfway through a step. Static runs up one leg.', 60); });
   });
   extraTargets.push((see) => {
     if (G.kind !== 'world' || !G.save.up.rod || G.inCombat() || G.player.moving) return;

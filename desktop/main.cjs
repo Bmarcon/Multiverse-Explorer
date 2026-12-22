@@ -15,8 +15,9 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 const mine = (e) => e.senderFrame?.url.startsWith('game://app/');
 const answer = (name, f) => ipcMain.on(name, (e, ...a) => { try { e.returnValue = mine(e) ? f(...a) : null; } catch { e.returnValue = null; } });
 answer('read', (k) => (fs.existsSync(file(k)) ? fs.readFileSync(file(k), 'utf8') : null));
+answer('has', (k) => fs.existsSync(file(k)));
 answer('write', (k, v) => { fs.mkdirSync(saves, { recursive: true }); const f = file(k), t = f + '.tmp'; const h = fs.openSync(t, 'w'); try { fs.writeSync(h, String(v)); fs.fsyncSync(h); } finally { fs.closeSync(h); } fs.renameSync(t, f); return true; });
-answer('remove', (k) => { fs.rmSync(file(k), { force: true }); return true; });
+answer('remove', (k) => { fs.rmSync(file(k), { force: true }); return !fs.existsSync(file(k)); });
 ipcMain.on('quit', (e) => { if (mine(e)) app.quit(); });
 ipcMain.on('fullscreen', (e, on) => { if (mine(e) && win) win.setFullScreen(typeof on === 'boolean' ? on : !win.isFullScreen()); });
 

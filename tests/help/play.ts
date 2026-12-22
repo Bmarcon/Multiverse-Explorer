@@ -1,0 +1,53 @@
+// The real game modules with nobody at the screen: menus are answered from a list, and waits finish at once.
+import { G } from '../../src/game/game.ts';
+import * as S from '../../src/game/state.ts';
+import * as P from '../../src/game/places.ts';
+import * as Q from '../../src/game/quests.ts';
+import { onKill } from '../../src/game/quests.ts';
+import { recordClear } from '../../src/game/foes.ts';
+import { talkTo, STORY } from '../../src/game/talk.ts';
+import { initStory } from '../../src/game/story.ts';
+import { initRelight } from '../../src/game/relight.ts';
+import { initFavours } from '../../src/game/favours.ts';
+import type { Actor } from '../../src/game/actor.ts';
+
+export { G, S, P, Q, STORY, talkTo };
+export const heard: string[] = [], toasts: string[] = [];
+export let menu: string[] = [];
+/** What to pick from each menu, in order. A menu with nothing left to pick takes the last option. */
+export const clicks: string[] = [];
+G.sfx = () => {};
+G.ui = {
+  toast: (t) => { toasts.push(t); }, banner: () => {}, endTalk: () => {}, hud: () => {}, modal: () => false, picture: async () => {}, fade: async () => {}, open: async () => null,
+  say: async (_a, t) => { heard.push(t); },
+  choose: async (o) => { menu = o.map((x) => x.t); const want = clicks.shift(); if (want === undefined) return o.length - 1; const i = o.findIndex((x) => x.t.includes(want) && !x.off); if (i < 0) throw new Error(`no choice "${want}" in ${JSON.stringify(o.map((x) => x.t + (x.off ? ' [off]' : '')))}`); return i; },
+};
+export const storyTick = initStory();
+initRelight(); initFavours();
+G.hooks.kill.push(recordClear, onKill);
+export const disk = new Map<string, string>();
+export let full = false;
+export const fillDisk = (on: boolean) => { full = on; };
+(globalThis as { localStorage?: unknown }).localStorage = undefined;
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { if (full) throw new Error('QuotaExceededError'); disk.set(k, String(v)); }, removeItem: (k: string) => { disk.delete(k); } } });
+
+export function start(seed: number, slot = 0, born = 123456789): S.Save {
+  G.save = S.newSave(slot, 'Test', 'hero', born); Object.assign(G.save.story, { gun: 1, dead: 1 }); G.save.act = 2;
+  G.busy = 0; G.dead = false; G.waits = []; clicks.length = heard.length = toasts.length = 0; menu = [];
+  if (seed === P.GARAGE) P.enterGarage(); else if (seed === P.CITADEL) P.enterCitadel(); else P.enterWorld(seed);
+  return G.save;
+}
+export const stand = (q: { x: number; y: number }) => { G.player.x = q.x; G.player.y = q.y; };
+export const talk = async (a: Actor, ...picks: string[]) => { clicks.splice(0, 9, ...picks); await finish(talkTo(a)); };
+/** Runs a scene to its end, letting every wait finish. */
+export async function finish<T>(f: Promise<T>): Promise<T> {
+  let done = false; const g = f.finally(() => { done = true; }); g.catch(() => {});
+  for (let i = 0; i < 400 && !done; i++) { await new Promise((r) => setImmediate(r)); for (const w of G.waits.splice(0)) w.ok(); }
+  if (!done) throw new Error('the scene never finished');
+  return g;
+}
+export const tick = (dt = 0.016) => { for (const f of G.hooks.tick) f(dt); };
+export const fullBag = (s: S.Save) => { s.bag = s.bag.map(() => ({ id: 'scrap', n: 30 })); };
+export const fullShelves = (s: S.Save) => { s.locker = Array.from({ length: S.lockerSize(s) }, () => ({ id: 'scrap', n: 120 })); };
+/** What Continue does: the save goes through text and back, and the session starts clean. */
+export async function reload(): Promise<S.Save> { const { endSession, mend } = await import('../../src/game/session.ts'); const t = S.encode(G.save), w = G.save.where; endSession(); G.save = S.decode(t)!; mend(G.save); if (w.kind === 'world') P.enterWorld(w.seed, undefined, true); else if (w.kind === 'citadel') P.enterCitadel(); else P.enterGarage(); return G.save; }

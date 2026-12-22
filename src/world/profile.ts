@@ -39,6 +39,7 @@ export interface WorldProfile {
   size: number;                     // tiles along each side
   authored?: string;
   hush?: boolean;                   // the Quiet has been here
+  drawn?: 'hush';                   // laid out before anybody lived here: the map keeps its shape and its numbering
 }
 
 export const BIOME_INFO: Record<Biome, { label: string; weather: [Weather, number][]; res: string[]; wild: string[]; song: string }> = {
@@ -118,7 +119,7 @@ const AUTHORED: Record<number, Partial<WorldProfile>> = {
   42: { name: 'Answer', state: 'thriving', biome: 'meadow', echo: 'loved', danger: 1, divergence: 19, pois: ['monolith', 'caravan', 'well', 'shrine'] },
   404: { name: 'World Not Found', state: 'lonely', biome: 'city', people: 0, danger: 4, landform: 'archipelago', divergence: 16, pois: ['mast', 'vault', 'crash', 'crash'] },
   777: { name: 'Lucky Strike', state: 'outpost', biome: 'glass', richness: 2, danger: 6, pois: ['vault', 'vault', 'caravan', 'camp'] },
-  1337: { name: 'Elsewhere', state: 'outpost', biome: 'city', danger: 7, species: [['automaton', 1]], pois: ['vault', 'relay', 'mast', 'camp'] },
+  1337: { name: 'Elsewhere', state: 'outpost', people: 3, hush: false, drawn: 'hush', biome: 'city', danger: 7, species: [['automaton', 1]], pois: ['vault', 'relay', 'mast', 'camp'] },
   7: { name: 'Lantern Row', state: 'thriving', biome: 'autumn', echo: 'loved', danger: 2, size: 108, divergence: 12, species: [['vulpin', 1]], pois: ['circus', 'market', 'treehouse', 'balloon', 'fireside', 'ruins'] },
   88: { name: 'Two Eighty-Eights', state: 'thriving', biome: 'neon', second: 'reef', echo: 'loved', danger: 4, size: 128, pois: ['arena', 'market', 'circus', 'clock', 'ruins', 'dish', 'train'] },
   100: { name: 'The Hundredth', state: 'thriving', biome: 'sky', law: 'lowgrav', danger: 3, size: 128, landform: 'archipelago', pois: ['balloon', 'observatory', 'arch', 'treehouse', 'ruins', 'market'] },
@@ -129,7 +130,7 @@ const AUTHORED: Record<number, Partial<WorldProfile>> = {
   1000: { name: 'Thousandfold', state: 'feud', biome: 'verdant', second: 'crystal', law: 'giants', danger: 7, size: 148, pois: ['skull', 'den', 'ruins', 'hand', 'observatory', 'arch', 'grotto', 'vault'] },
   2001: { name: 'Something Wonderful', state: 'lonely', biome: 'crystal', people: 0, danger: 6, law: 'lowgrav', size: 108, pois: ['monolith', 'dish', 'observatory', 'crash', 'arch', 'ruins'], hush: false },
   9999: { name: 'Nearly', state: 'outpost', biome: 'sky', second: 'ash', danger: 10, law: 'storm', size: 148, richness: 1.9, pois: ['ruins', 'ruins', 'vault', 'den', 'arena', 'arch', 'monolith', 'observatory'] },
-  12345: { name: 'Everybody\'s First Guess', state: 'thriving', biome: 'meadow', danger: 2, pois: ['caravan', 'caravan', 'well', 'camp'] },
+  12345: { name: 'Everybody\'s First Guess', state: 'thriving', people: 9, hush: false, drawn: 'hush', biome: 'meadow', danger: 2, pois: ['caravan', 'caravan', 'well', 'camp'] },
 };
 
 export const cache = new Map<string, WorldProfile>();

@@ -65,7 +65,8 @@ function goal(): Goal {
   const g = goalAfter();
   if (g) return g;
   if (s.relight) {
-    const n = quietSeed(), k = G.save.lit.length, bag = S.count(G.save, 'anchor');
+    const n = quietSeed(); if (!n) return { text: 'No line is ringing. Pick a number.' };
+    const k = G.save.lit.length, bag = S.count(G.save, 'anchor');
     if (G.seed === n && G.kind === 'world') return { text: relightState() ? 'Stay close and defend the light' : bag ? 'Use an Anchor Kit in the town centre' : 'Get an Anchor Kit from home', seed: n, at: () => G.map.centre };
     if (!bag && !S.countAll(G.save, 'anchor')) return S.owed(G.save, 'anchor') ? { text: 'Make room for your free Anchor Kit at the garage.' } : { text: 'Build an Anchor Kit at the bench', at: () => (G.kind === 'garage' ? prop('bench') : undefined) };
     return { text: `Seed ${n} is ringing · ${k} answered`, seed: n };

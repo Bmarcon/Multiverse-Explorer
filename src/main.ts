@@ -2,10 +2,10 @@ import atlas from '../web/assets/atlas.json';
 import { audio } from './engine/audio.ts';
 import { image, loadAtlas, page, rect, spriteUrl } from './engine/gfx.ts';
 import { input } from './engine/input.ts';
-import { setHaptics, store } from './engine/storage.ts';
+import { platform, quitApp, setHaptics, store } from './engine/storage.ts';
 import { ITEMS } from './content/items.ts';
-import { hurt, setPlayerDeath, useItem, updatePlayer, updateShots, playerState, clearTimers } from './game/combat.ts';
-import { updateFoes, updateGroups, groupCleared } from './game/foes.ts';
+import { hurt, setPlayerDeath, useItem, updatePlayer, updateShots, playerState } from './game/combat.ts';
+import { updateFoes, updateGroups, recordClear } from './game/foes.ts';
 import { updateFolk } from './game/folk.ts';
 import { G } from './game/game.ts';
 import { dial, openGun, discover, findTarget, interact, updatePickups } from './game/interact.ts';
@@ -16,17 +16,19 @@ import { Rng } from './engine/rng.ts';
 import { initRelight } from './game/relight.ts';
 import { makeFoe } from './game/foes.ts';
 import { talkTo } from './game/talk.ts';
-import { crewOf, favourOf, favourReady, initFavours } from './game/favours.ts';
+import { crewOf } from './game/crew.ts';
+import { favourOf, favourReady, initFavours } from './game/favours.ts';
 import { initPets } from './game/pets.ts';
 import { die, enterGarage, updateRecall, story, GARAGE } from './game/places.ts';
 import * as places from './game/places.ts';
 import * as quests from './game/quests.ts';
 import { canOffer, local, onKill, refreshFetch, questOf } from './game/quests.ts';
 import { bgUrl, initRender, render, resize, setIconOf, setMarker, viewNow } from './game/render.ts';
+import { endSession, mend } from './game/session.ts';
 import * as S from './game/state.ts';
 import { initStory, objective, newGame } from './game/story.ts';
 import { backOut, button, buildHud, h, panel, push, setObjective, sprite, ui, updateHud, updateModals, modal, resetHud, portrait } from './ui/core.ts';
-import { optionsPane, setCrewChange, setToTitle } from './ui/panels.ts';
+import { optionsPane, setCrewChange, setLeave } from './ui/panels.ts';
 import { buildTouch, layoutTouch, updateTouch } from './ui/touch.ts';
 
 const base = ((globalThis as { MVX_BASE?: string }).MVX_BASE ??= 'assets/');
@@ -97,7 +99,7 @@ function world(dt: number): void {
 /** The player can be walked about by a scene too. */
 function scripted(dt: number): void { const p = G.player, s = p.script!, d = Math.hypot(s.x - p.x, s.y - p.y); if (d < 5) { p.script = undefined; p.moving = false; s.done(); return; } p.face(s.x, s.y); p.x += ((s.x - p.x) / d) * s.speed * dt; p.y += ((s.y - p.y) / d) * s.speed * dt; p.moving = true; p.moveT += (dt * s.speed) / 100; }
 let story2: (dt: number) => void = () => {};
-function afterMenu(): void { refreshFetch(); G.persist(); }
+function afterMenu(): void { if (!running) return; refreshFetch(); G.persist(); }
 function loop(t: number): void {
   const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
   step(dt);
@@ -110,21 +112,36 @@ const ENDINGS: Record<string, string> = { answered: 'The Answered', walk: 'The L
 function title(): void {
   running = false;
   document.body.classList.add('title');
-  G.busy = 0; G.waits = []; clearTimers();
+  endSession();
   audio.play('title');
   const inner = h('div', { class: 'inner' }), el = h('div', { class: 'title' }, h('div', { class: 'art', style: `background-image:url(${bgUrl('title')})` }), h('div', { class: 'shade' }), inner);
   const head = () => [h('h1', {}, 'Multiverse ', h('em', {}, 'Explorer')), h('p', { class: 'sub' }, 'Every number opens a world.')];
-  const list = () => [0, 1, 2].map((i) => G.loadSlot(i));
+  type Row = ReturnType<typeof G.slot>;
+  const list = () => [0, 1, 2].map((i) => G.slot(i));
+  const BAD: Record<string, [string, string]> = { corrupt: ['Damaged save', 'This file can’t be opened'], newer: ['Save from a newer version', 'Update the game to open it'], unreadable: ['Save can’t be read', 'The file is there, but the device won’t open it'] };
   let back: (() => void) | undefined;
   const m = { el, get back() { return back; } };
   const show = (kids: (Node | null)[], b?: () => void) => { back = b; inner.replaceChildren(...head(), ...kids.filter((k): k is Node => !!k)); requestAnimationFrame(() => { if (input.source !== 'touch') inner.querySelector<HTMLElement>('[data-f]:not(:disabled)')?.focus(); }); };
-  const slotRow = (s: S.Save | null, i: number, on: () => void) => h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? portrait(s.look, 'sm') : sprite('icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : `Empty save ${i + 1}`), h('p', {}, s ? `Day ${S.day(s) + 1} · ${s.story.ending ? `${ENDINGS[String(s.story.ending)] ?? 'Complete'} · ` : ''}Renown ${S.renown(s)} · ${Object.keys(s.worlds).filter((k) => Number(k) >= 0).length} worlds · ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start a story')));
+  const slotRow = (q: Row, i: number, on: () => void) => { const s = q.save, bad = BAD[q.state]; return h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? portrait(s.look, 'sm') : sprite(bad ? 'icons_47' : 'icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : bad ? bad[0] : `Empty save ${i + 1}`), h('p', {}, bad ? bad[1] : s ? `Day ${S.day(s) + 1} · ${s.story.ending ? `${ENDINGS[String(s.story.ending)] ?? 'Complete'} · ` : ''}Renown ${S.renown(s)} · ${Object.keys(s.worlds).filter((k) => Number(k) >= 0).length} worlds · ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start a story'))); };
   const main = () => {
-    const L = list(), recent = L.map((s, i) => ({ s, i })).filter((q) => q.s).sort((a, b) => Number(store.read('at' + b.i) ?? 0) - Number(store.read('at' + a.i) ?? 0))[0];
-    show([recent ? button(`Continue as ${recent.s!.name}`, () => play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((s) => !s); if (free >= 0) create(free); else choose('Choose a save to replace', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent ? button('Load game', () => choose('Load game', (i) => { const s = G.loadSlot(i); if (s) play(s); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b)))]);
+    const L = list(), recent = L.map((q, i) => ({ s: q.save, i })).filter((q) => q.s).sort((a, b) => Number(store.read('at' + b.i) ?? 0) - Number(store.read('at' + a.i) ?? 0))[0];
+    const hurt = !recent && L.some((q) => BAD[q.state]);
+    show([recent ? button(`Continue as ${recent.s!.name}`, () => play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((q) => q.state === 'empty'); if (free >= 0) create(free); else choose('Choose a save to replace', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent || hurt ? button('Load game', () => choose('Load game', (i) => { const q = G.slot(i); if (q.save) play(q.save); else if (BAD[q.state]) broken(i); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b))), store.lasting() ? null : h('p', { class: 'fine' }, 'This window can’t keep files. Your progress will last until you close it.')]);
   };
-  const choose = (label: string, on: (i: number) => void, del = false) => show([h('h3', {}, label), ...list().map((s, i) => slotRow(s, i, () => on(i))), del ? button('Delete a save', () => choose('Choose a save to delete', (i) => { if (G.loadSlot(i)) confirm(i, true); })) : null, button('Back', main)], main);
-  const confirm = (i: number, del = false) => { const s = G.loadSlot(i); show([h('p', {}, `This will permanently erase ${s?.name ?? 'this save'} and all progress in this slot.`), button(del ? 'Delete save' : 'Replace save', () => { if (del) { store.remove('save' + i); main(); } else create(i); }), button('Keep save', main, { cls: 'lit' })], main); };
+  const choose = (label: string, on: (i: number) => void, del = false) => show([h('h3', {}, label), ...list().map((q, i) => slotRow(q, i, () => on(i))), del ? button('Delete a save', () => choose('Choose a save to delete', (i) => { if (G.slot(i).state !== 'empty') confirm(i, true); })) : null, button('Back', main)], main);
+  const confirm = (i: number, del = false) => { const s = G.slot(i).save; show([h('p', {}, `This will permanently erase ${s?.name ?? 'this save'} and all progress in this slot.`), button(del ? 'Delete save' : 'Replace save', () => { if (del) erase(i); else create(i); }), button('Keep save', main, { cls: 'lit' })], main); };
+  const erase = (i: number) => {
+    // The copies go first: if the file itself will not go, it is better that it can still be opened.
+    const ok = [store.remove('good' + i), store.remove('bad' + i), store.remove('at' + i), store.remove('save' + i)].every(Boolean);
+    if (ok) main(); else show([h('p', {}, 'The save couldn’t be deleted. Nothing in it has changed.'), button('Try again', () => erase(i)), button('Back', main, { cls: 'lit' })], main);
+  };
+  /** A file that is there and will not open. Never treated as an empty slot. */
+  const broken = (i: number) => {
+    const q = G.slot(i), b = q.backup, retry = button('Try again', () => (G.slot(i).save ? void play(G.slot(i).save!) : broken(i)));
+    if (q.state === 'newer') return show([h('h3', {}, BAD.newer![0]), h('p', {}, 'A later version of the game made this save. It’s been left exactly as it was. Update the game to carry on.'), button('Back', main, { cls: 'lit' })], main);
+    show([h('h3', {}, BAD[q.state]?.[0] ?? 'Save'), h('p', {}, b ? `There’s an earlier copy of ${b.name}, from day ${S.day(b) + 1}. The damaged file will be kept beside it.` : 'There’s no earlier copy to go back to. The file has been left as it was.'),
+      b ? button('Open the earlier copy', () => { if (G.restore(i)) void play(G.loadSlot(i)!); else show([h('p', {}, 'The copy couldn’t be put back. Check free storage and try again.'), button('Back', () => broken(i), { cls: 'lit' })], main); }, { cls: 'lit' }) : null, retry, button('Back', main, { cls: b ? '' : 'lit' })], main);
+  };
   const create = (slot: number) => {
     let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' });
     const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button({ story: 'Story', normal: 'Normal', hard: 'Hard' }[d], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); };
@@ -140,15 +157,28 @@ async function play(s: S.Save, fresh = false): Promise<void> {
   await ui.fade(true);
   titleOff?.(); titleOff = null;
   document.body.classList.remove('title');
-  G.save = s; S.retune(s); G.dead = false; G.busy = 0; G.talking = null; G.waits = []; G.player = undefined as never; G.outside = null; G.inside = null;
-  store.write('at' + s.slot, String(Date.now()));
+  endSession();
+  G.save = s; S.retune(s); G.player = undefined as never;
+  // It opened, so it is worth a second copy. A new game takes the old one's place.
+  if (fresh) store.remove('good' + s.slot); else { G.backUp(s.slot); mend(s); }
   resetHud();
   running = true;
-  if (fresh) { enterGarage(214, 236); await newGame(); G.persist(); return; }
-  if (s.where.kind === 'world' && !(s.act === 5 && s.where.seed === s.zero)) places.enterWorld(s.where.seed); else if (s.where.kind === 'citadel') places.enterCitadel(); else enterGarage();
+  if (fresh) { enterGarage(214, 236); await newGame(); if (G.persist()) G.backUp(s.slot); return; }
+  if (s.where.kind === 'world' && !(s.act === 5 && s.where.seed === s.zero)) places.enterWorld(s.where.seed, undefined, true); else if (s.where.kind === 'citadel') places.enterCitadel(); else enterGarage();
   await ui.fade(false);
   G.ui.banner(G.kind === 'garage' ? 'The Garage' : G.kind === 'citadel' ? 'The Citadel' : G.prof!.name, `Day ${S.day(s) + 1}`);
   await story.entered();
+}
+
+let left = false, asking = false;
+/** The save did not go through, and you are leaving. Stays until you choose. */
+async function unsaved(go: () => void): Promise<void> {
+  if (asking) return; asking = true;
+  const how = await panel<'saved' | 'leave'>('Not saved', (b, close) => {
+    const note = h('p', {}, 'Your latest progress couldn’t be saved. Your earlier save is still safe. Free some storage, then try again.');
+    b.append(h('div', { class: 'scroll' }, note), h('div', { class: 'acts end' }, button('Try again', () => { if (G.persist(true, false)) close('saved'); else note.textContent = 'Still not saved. Free some storage, then try again.'; }, { cls: 'lit' }), button('Keep playing', () => close()), button('Leave without saving', () => close('leave'))));
+  });
+  asking = false; if (how) go();
 }
 
 async function boot(): Promise<void> {
@@ -158,15 +188,18 @@ async function boot(): Promise<void> {
   await Promise.all([loadAtlas(atlas as never, base, (a, b) => (bar.style.width = `${(a / b) * 80}%`)), ...['8px Silkscreen', '16px "Pixelify Sans"'].map((f) => document.fonts.load(f, 'Ag 0123').catch(() => [])), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);
-  setMarker((a) => { const p = a.person!, q = local(a) ? questOf(p) : undefined; if (a.tag === 'crew') { const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
-  G.hooks.kill.push(onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`${a.def.name} studied · +8% damage`, 60); } if (a.group !== undefined && G.kind === 'world' && groupCleared(a.group)) G.d!.cleared[a.group] = a.tag === 'apex' || a.tag === 'relay' || a.tag === 'camp' ? -1 : S.day(G.save) + 2; if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
+  setMarker((a) => { const p = a.person!, q = a.from && questOf(a.from); if (a.tag === 'crew') { const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (local(a) && canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
+  G.hooks.kill.push(recordClear, onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`${a.def.name} studied · +8% damage`, 60); } if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
   initSights(); initEvents(); initRelight(); initPets(); initFavours();
   G.known = (n) => !!rect(n);
   setPlayerDeath(() => void die());
   setObjective(objective as never);
   setCrewChange(places.refreshCrew);
-  setToTitle(() => { void ui.fade(true).then(title); });
+  setLeave((exit) => {
+    const go = () => { left = true; running = false; if (exit) quitApp(); else void ui.fade(true).then(() => { left = false; title(); }); };
+    if (G.persist(true, false)) { G.backUp(G.save.slot); go(); } else void unsaved(go);
+  });
   story2 = initStory();
   initRender(document.getElementById('game') as HTMLCanvasElement, page);
   buildHud(); buildTouch();
@@ -185,6 +218,8 @@ async function boot(): Promise<void> {
     return true;
   };
   window.addEventListener('pagehide', () => { if (running && !G.busy) G.persist(); });
+  // Closing the window is held back only when the last save did not go through.
+  window.addEventListener('beforeunload', (e) => { if (!running || left) return; if (!G.busy) G.persist(); if (!G.unsaved) return; e.preventDefault(); if (platform() === 'desktop') void unsaved(() => { left = true; running = false; quitApp(); }); });
   document.getElementById('boot')!.classList.add('gone');
   Object.assign(globalThis, { MVX: { G, S, hurt, input, places, quests, ui, talkTo, step, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile } });
   title();

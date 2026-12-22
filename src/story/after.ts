@@ -3,7 +3,7 @@ import { TAU, dist } from '../engine/math.ts';
 import { G } from '../game/game.ts';
 import { alert, makeFoe } from '../game/foes.ts';
 import { kill, later } from '../game/combat.ts';
-import { clearBubbles, makeCompanion } from '../game/folk.ts';
+import { clearBubbles, guarded, makeCompanion } from '../game/folk.ts';
 import { propHooks } from '../game/interact.ts';
 import { GARAGE, enterGarage, leaveRoom, refreshCrew, wait } from '../game/places.ts';
 import { STORY, join, type Topic } from '../game/talk.ts';
@@ -61,7 +61,7 @@ export async function benchScene(): Promise<void> {
     } else await say('Leave it on the bench. Please don’t make me ask again.');
     g.gone = true;
     s.greyFight = 1; G.d!.flags.retry = 1;
-    const b = makeFoe('grey', 226, 158, { tag: 'greyboss', name: 'The Man in Grey', danger: 4 });
+    const b = makeFoe('grey', 226, 158, { tag: 'greyboss', name: 'The Man in Grey', danger: 4 }); b.stop = 0.4;
     b.face(G.player.x, G.player.y); alert(b); b.cd = 1;
     G.ui.banner('The Man in Grey', 'He knows every move you mean to make');
     music('boss');
@@ -239,6 +239,8 @@ export function peopleArchive(m: GameMap): Person[] {
     cast('tamsin', 'Tamsin', 'nomad', 'trader', ['joker', 'greedy'], 5, near(m, m.centre.x - 90, m.centre.y + 70), 1, { likes: ['whisky', 'watch'], trades: true, ties: [{ to: 'index', kind: 'friend' }], tip: { kind: 'poi', poi: 'poi3', text: 'poi:vault', need: 12, price: 26 }, quest: { kind: 'hunt', enemy: 'scorpion', n: 4 } }),
   ];
 }
+// Her tapes hold the last digit, so she stays out of every fight until she has played them.
+guarded.f = (p) => p.story === 'juno' && !st().route;
 /** An old save can have lost her before she showed anybody the reels. Her desk still knows. */
 export const junoLost = () => !!st().quietDone && !st().route && !lives(ARCHIVE, 'juno');
 export function roomArchive(b: Building, m: GameMap): void {
@@ -419,7 +421,7 @@ async function duel(): Promise<void> {
   s.zeroStage = 'grey';
   await G.ui.fade(true); G.busy--; leaveRoom(); G.busy++;
   const f = makeFoe('grey', b.doorX, b.doorY + 50, { tag: 'greylast', name: 'The Man in Grey', danger: 6 }), q = near(G.map, b.doorX, b.doorY + 150);
-  G.player.x = q.x; G.player.y = q.y; G.player.face(f.x, f.y); alert(f); f.cd = 1.4; G.snapCam();
+  G.player.x = q.x; G.player.y = q.y; G.player.face(f.x, f.y); f.stop = 0.22; alert(f); f.cd = 1.4; G.snapCam();
   await G.ui.fade(false); music('boss');
 }
 async function duelEnd(b: Actor): Promise<void> {
@@ -460,6 +462,7 @@ async function toQuiet(): Promise<void> {
   await quietRises(false);
 }
 let calls = 0, heard: string[] = [], spare = 0;
+G.hooks.end.push(() => { wave = waveT = calls = spare = 0; warmth = 100; told = lastWasStep = false; heard = []; ally = null; });
 async function quietRises(again: boolean): Promise<void> {
   const s = st();
   calls = 0; heard = []; spare = 0;
@@ -469,7 +472,7 @@ async function quietRises(again: boolean): Promise<void> {
     if (!again) await G.ui.picture('c_shape', ['Her ears. Her red collar. The little lean to the left where she broke a toe as a pup.', 'It wags its tail twice. Then it makes the sound of your knuckles on wood.']);
     G.player.x = P.x; G.player.y = P.y; G.player.hp = G.player.maxHp; G.save.energy = S.maxEnergy(G.save); G.snapCam();
     if (s.greyAlly) { const q = near(G.map, P.x - 40, P.y); ally = makeCompanion({ seed: G.save.zero, id: 'grey', name: 'Grey', sprite: 'greyopen', portrait: 'greyopen', danger: 9, species: 'human', traits: ['bitter', 'loyal'], job: 'smith', mood: 60, pitch: 0.72 }, q.x, q.y); ally.tag = 'greyally'; G.actors.push(ally); if (!again) await GREY(ally)('All those years I’d hear her in the kitchen. She never once got the order right.', 45); }
-    const f = makeFoe('quiet', Q.x, Q.y, { tag: 'final', name: 'The Quiet', danger: 6 });
+    const f = makeFoe('quiet', Q.x, Q.y, { tag: 'final', name: 'The Quiet', danger: 6 }); f.stop = 0.07;
     f.face(G.player.x, G.player.y); alert(f); f.cd = 1.6;
     music('boss');
   });
@@ -612,8 +615,6 @@ async function epilogue(end: string): Promise<void> {
 G.hooks.kill.push((a) => {
   const s = st();
   if (a.def?.id === 'wyrm' && G.seed === ARCHIVE) { s.wyrm = 1; log(junoLost() ? 'Found the reading lens inside the Glass Wyrm. It belongs to the projector in Juno’s archive.' : 'Found the reading lens inside the Glass Wyrm. Take it to Juno.'); G.toast('Reading lens recovered', 5); }
-  // These three do not die from a blow. What happens to them is decided in words.
-  if (a.tag === 'final' || a.tag === 'greyboss' || a.tag === 'greylast') { a.dead = false; a.gone = false; a.hp = 1; a.act = 'idle'; }
 });
 void kill; void later; void dist;
 export function tickAfter(dt: number): void {

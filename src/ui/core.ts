@@ -78,11 +78,12 @@ export const modal = () => stack.length > 0;
 export function backOut(): boolean { const m = stack[stack.length - 1]; if (!m?.back) return false; audio.sfx('uiBack'); m.back(); return true; }
 
 /** A window with a title bar and a way out. Resolves when closed. */
-export function panel<T = void>(title: string, build: (body: HTMLElement, close: (v?: T) => void) => { tabs?: { label: string; icon: number }[]; onTab?: (i: number) => void; start?: number } | void, o: { cls?: string; noBack?: boolean } = {}): Promise<T | undefined> {
+export function panel<T = void>(title: string, build: (body: HTMLElement, close: (v?: T) => void) => { tabs?: { label: string; icon: number }[]; onTab?: (i: number) => void; start?: number; onClose?: () => void } | void, o: { cls?: string; noBack?: boolean } = {}): Promise<T | undefined> {
   return new Promise((ok) => {
     let off = () => {};
-    const close = (v?: T) => { off(); ok(v); }, body = h('div', { class: 'body' }), head = h('header', {}, h('h2', {}, title)), el = h('section', { class: 'panel ' + (o.cls ?? ''), role: 'dialog', 'aria-label': title }, head, body), wrap = h('div', { class: 'veil' }, el);
-    const spec = build(body, close);
+    let spec: ReturnType<typeof build>;
+    const close = (v?: T) => { off(); (spec as { onClose?: () => void } | undefined)?.onClose?.(); ok(v); }, body = h('div', { class: 'body' }), head = h('header', {}, h('h2', {}, title)), el = h('section', { class: 'panel ' + (o.cls ?? ''), role: 'dialog', 'aria-label': title }, head, body), wrap = h('div', { class: 'veil' }, el);
+    spec = build(body, close);
     let tab: Modal['tab'];
     if (spec?.tabs) {
       const bar = h('nav', { class: 'tabs' }); let cur = spec.start ?? 0;
@@ -217,7 +218,7 @@ export function updateHud(dt: number): void {
   once('coins', String(s.credits), () => E.coins!.replaceChildren(icon(36, 0.6), String(s.credits)));
   once('hands', s.hands.join() + s.hand + (G.cds.special > 0 ? Math.ceil(G.cds.special * 4) : 0), () => E.hands!.replaceChildren(...s.hands.map((id, i) => h('div', { class: 'slot' + (i === s.hand ? ' on' : '') }, id ? sprite(`weapons_${WEAPONS[id]!.icon}`, 0.42) : null, i === s.hand && G.cds.special > 0 && id ? h('i', { style: `height:${(G.cds.special / WEAPONS[id]!.special.cd) * 100}%` }) : null))));
   once('quick', s.quick + ':' + (s.quick ? S.count(s, s.quick) : 0), () => E.quick!.replaceChildren(...(s.quick ? [icon(ITEMS[s.quick]!.icon, 0.8), h('b', {}, String(S.count(s, s.quick)))] : [])));
-  once('place', `${G.kind}${G.seed}${S.day(s)}:${Math.floor(G.hour)}${Math.floor((G.hour % 1) * 6)}${s.heat >= 2}`, () => { const hr = Math.floor(G.hour), mn = Math.floor((G.hour % 1) * 6) * 10; E.place!.replaceChildren(h('b', {}, G.kind === 'garage' ? 'Garage' : G.kind === 'citadel' ? 'The Citadel' : G.prof?.name ?? ''), h('span', {}, G.seed >= 0 ? `Seed ${G.seed}` : `Day ${S.day(s) + 1}`), h('span', {}, `${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`), ...(s.heat >= 2 ? [icon(60, 0.5)] : [])); });
+  once('place', `${G.kind}${G.seed}${S.day(s)}:${Math.floor(G.hour)}${Math.floor((G.hour % 1) * 6)}${s.heat >= 2}${G.unsaved}`, () => { const hr = Math.floor(G.hour), mn = Math.floor((G.hour % 1) * 6) * 10; E.place!.replaceChildren(h('b', {}, G.kind === 'garage' ? 'Garage' : G.kind === 'citadel' ? 'The Citadel' : G.prof?.name ?? ''), h('span', {}, G.seed >= 0 ? `Seed ${G.seed}` : `Day ${S.day(s) + 1}`), h('span', {}, `${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`), ...(s.heat >= 2 ? [icon(60, 0.5)] : []), ...(G.unsaved ? [h('span', { class: 'warn' }, 'Not saved')] : [])); });
   once('buffs', (['stim', 'cell', 'stew'] as const).map((k) => Math.ceil(G.buffs[k])).join() + Object.keys(p.st).join(), () => E.buffs!.replaceChildren(...([['stim', 21], ['cell', 22], ['stew', 27]] as const).filter(([k]) => G.buffs[k] > 0).map(([k, i]) => h('div', {}, icon(i, 0.6), String(Math.ceil(G.buffs[k])))), ...Object.keys(p.st).map((k) => h('div', { class: 'bad' }, icon({ burn: 57, chill: 58, shock: 56, poison: 59, hush: 49 }[k]!, 0.6)))));
   const o = objectiveOf();
   once('goal', o?.text ?? '', () => { E.goal!.textContent = o?.text ?? ''; E.goal!.parentElement!.classList.toggle('none', !o); });

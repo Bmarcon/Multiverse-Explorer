@@ -40,6 +40,7 @@ export function findTarget(): void {
     if (a.person) see(a.x, a.y, 50, () => (G.target = { actor: a, label: a.person!.name }), G.inCombat() ? 60 : a.ally ? 18 : -8);
   }
   for (const q of G.map.props) if (q.label && !q.gone) see(q.x, q.y, 44 + q.bw / 2, () => (G.target = { prop: q, label: q.label! }));
+  for (const k of G.pickups) if (k.left && k.t > 0.3) see(k.x, k.y, 44, () => (G.target = { label: `Pick up ${ITEMS[k.id]!.name}`, run: () => { k.n = G.gain(k.id, k.n); if (!k.n) G.sfx('pickup'); } }), 22);
   for (const f of extraTargets) f(see);
   // Nobody goes in for a sit-down while they are holding the door.
   if (G.kind === 'world' && !G.d?.flags.siege && !(G.seed === 3 && G.save.story.siege)) for (const b of G.map.buildings) see(b.doorX, b.doorY, 30, () => (G.target = { building: b, label: G.hour >= 22 || G.hour < 6 ? 'Knock and enter' : 'Enter' }));
@@ -207,7 +208,8 @@ export function updatePickups(dt: number): void {
     if (k.z > 0 || Math.abs(k.vx) > 4) { const nx = k.x + k.vx * dt, ny = k.y + k.vy * dt; if (!G.map.solidAt(nx, ny)) { k.x = nx; k.y = ny; } k.vx *= 1 - dt * 3; k.vy *= 1 - dt * 3; }
     const d = dist(k.x, k.y, p.x, p.y);
     const pull = G.wears('magnet') ? 170 : 64;
-    if (k.t > 0.45 && d < pull && (k.id === 'credits' || room(k.id))) { const v = 190 + Math.max(0, 64 - d) * 4; k.x += ((p.x - k.x) / (d + 0.1)) * v * dt; k.y += ((p.y - k.y) / (d + 0.1)) * v * dt; if (d < 13) { const left = G.gain(k.id, k.n); if (left > 0) { k.n = left; k.t = -1; } else { k.n = 0; if (k.id !== 'credits') G.sfx('pickup'); } } }
+    if (k.left && d > pull + 12) k.left = false;
+    if (!k.left && k.t > 0.45 && d < pull && (k.id === 'credits' || room(k.id))) { const v = 190 + Math.max(0, 64 - d) * 4; k.x += ((p.x - k.x) / (d + 0.1)) * v * dt; k.y += ((p.y - k.y) / (d + 0.1)) * v * dt; if (d < 13) { const left = G.gain(k.id, k.n); if (left > 0) { k.n = left; k.t = -1; } else { k.n = 0; if (k.id !== 'credits') G.sfx('pickup'); } } }
   }
   G.pickups = G.pickups.filter((k) => k.n > 0 && k.t < 240);
 }

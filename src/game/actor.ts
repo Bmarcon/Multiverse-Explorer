@@ -31,12 +31,13 @@ export class Actor {
   guardX?: number; guardY?: number;
   // people
   person?: Person; mem?: PersonMem;
+  from?: { seed: number; id: string };  // where they are from, and who they are there, wherever they are now
   mode: 'idle' | 'wander' | 'chat' | 'flee' | 'fight' | 'follow' | 'inside' | 'script' = 'idle';
   modeT = 0; goal?: { x: number; y: number }; partner?: Actor; noticed = 0; line = 0; downT = 0;
   bubble?: { text: string; t: number; dur: number; emote?: number };
   ally = false; pet = false; passive = false; hidden = false; still = false;
   onDeath?: () => void;
-  strike?: () => void; dashX = 0; dashY = 0; dashing = false; yielded = false; foeT = 0; queue: (() => void)[] = []; script?: { x: number; y: number; speed: number; done: () => void };
+  strike?: () => void; dashX = 0; dashY = 0; dashing = false; yielded = false; stop?: number; held = false; foeT = 0; queue: (() => void)[] = []; script?: { x: number; y: number; speed: number; done: () => void };
   constructor(team: Team, sprite: string, x: number, y: number) {
     this.team = team;
     this.sprite = sprite;

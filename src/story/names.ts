@@ -257,9 +257,9 @@ async function settle(how: 'oom' | 'thessaly' | 'third'): Promise<void> {
     G.sfx('boom'); G.shake(8); await plate();
     await oom('Hush! For pity’s sake, she’ll hear us!', 50);
     if (gone) await tell('A child takes a breath and holds the highest note you’ve ever heard.'); else await th('Sporrel, darling. Top note. Now.', 46);
-    await tell('The ground draws a breath big enough to lift a house.');
-    s.mother = 1;
-    log('The box is broken. The singers have their voices back. The Choirmother heard.');
+    // Before 1.1 she could be met and killed in her den first. She does not get up twice.
+    if (s.mother === 0) { await tell('You all wait for the ground to answer. A little dust comes down. That’s all.'); log('The box is broken. The singers have their voices back. Nothing under the moss is left to hear them.'); }
+    else { await tell('The ground draws a breath big enough to lift a house.'); s.mother = 1; log('The box is broken. The singers have their voices back. The Choirmother heard.'); }
   } else {
     S.take(G.save, 'rift', 1); S.take(G.save, 'copper', 3);
     for (const q of [o, t]) { q.sided = 'both'; S.addRel(q, 30); q.grudge = false; }
@@ -429,9 +429,11 @@ G.hooks.kill.push((a) => {
     if (!s.digit2) G.toast('Search the ledger on Vance’s desk', 43);
     const r = G.person('ruk'); if (r) { r.say('Who do I ask for a day off?', 3, 50); r.still = false; }
   }
-  if (G.seed === CHOIR && a.def?.id === 'choirmother') { s.mother = 0; log('The Choirmother’s dead. They’re arguing about who gets to start the next song.'); for (const p of ['oom', 'thessaly', 'ivy', 'bolete']) rel(CHOIR, p, 10); }
+  // The one the box was holding down, and nothing else that happens to share her shape.
+  if (G.seed === CHOIR && a.tag === 'mother') { s.mother = 0; log('The Choirmother’s dead. They’re arguing about who gets to start the next song.'); for (const p of ['oom', 'thessaly', 'ivy', 'bolete']) rel(CHOIR, p, 10); }
 });
 let mother = 0;
+G.hooks.end.push(() => { mother = 0; });
 export function tickNames(dt: number): void {
   const s = st();
   if (G.seed === CHOIR && G.kind === 'world' && s.mother && !G.busy) {

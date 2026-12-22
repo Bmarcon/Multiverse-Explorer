@@ -31,7 +31,7 @@ const T = {
     const { page, errors, close } = await ready();
     const r = await page.evaluate(() => { const { G, S, quests: Q } = MVX, s = G.save, out = []; s.act = 6; s.story.gun = 1; MVX.places.enterWorld(3); const p = G.people.find((q) => q.id === 'edda');
       const q = Q.offer(p).q; Q.accept(q); S.give(s, 'herb', 4); Q.refreshFetch(); out.push(q.state); S.take(s, 'herb', 4); Q.refreshFetch(); out.push(q.state);
-      const osk = G.people.find((x) => x.id === 'osk'), d = Q.offer(osk).q; Q.accept(d); out.push(S.count(s, 'parcel')); G.d.people.linnea = { ...(G.d.people.linnea ?? { rel: 0, fear: 0 }), dead: true }; Q.closeFor('linnea'); out.push(d.state, S.count(s, 'parcel'));
+      const osk = G.people.find((x) => x.id === 'osk'), d = Q.offer(osk).q; Q.accept(d); out.push(S.count(s, 'parcel')); G.d.people.linnea = { ...(G.d.people.linnea ?? { rel: 0, fear: 0 }), dead: true }; Q.closeFor({ seed: 3, id: 'linnea' }); out.push(d.state, S.count(s, 'parcel'));
       MVX.places.enterWorld(47); const daro = G.people.find((x) => x.id === 'daro'), poi = G.map.pois.find((x) => x.tag === daro.quest.poi); out.push(poi.kind); for (const g of G.map.groups) if (g.tag === 'camp') G.d.cleared[g.i] = -1; const c = Q.offer(daro).q; Q.accept(c); out.push(c.state); return out; });
     ok(r.join() === 'ready,active,1,failed,0,camp,ready', 'tasks: ' + r.join()); return [errors, close, ''];
   },

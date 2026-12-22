@@ -16,7 +16,8 @@ export const fill = (t: string) => t.replaceAll('{n}', G.save.name);
 export function makeFolk(p: Person, x = p.x, y = p.y): Actor {
   const a = new Actor('folk', p.sprite, x, y);
   a.person = p;
-  a.mem = S.mem(G.d!, p.id);
+  a.from = S.origin(G.save, G.seed, p.id);
+  a.mem = S.mem(a.from.seed === G.seed ? G.d! : S.delta(G.save, a.from.seed), a.from.id);
   a.hue = p.hue ?? 0;
   a.maxHp = a.hp = 40 + p.danger * 9;
   a.still = !!p.still;
@@ -29,6 +30,7 @@ export function makeFolk(p: Person, x = p.x, y = p.y): Actor {
 export function makeCompanion(c: S.Companion, x: number, y: number): Actor {
   const a = new Actor('player', c.sprite, x, y);
   a.person = { id: c.id, name: c.name, species: c.species as Person['species'], sprite: c.sprite, portrait: c.portrait, job: c.job, traits: c.traits as Person['traits'], danger: c.danger, home: 0, x, y, ties: [], likes: [], pitch: c.pitch, tip: { kind: 'lore', text: '', need: 0, price: 0 }, trades: false, canJoin: true, story: c.story };
+  a.from = { seed: c.seed, id: c.id };
   a.mem = S.mem(S.delta(G.save, c.seed), c.id);
   a.ally = true; a.mode = 'follow'; a.hue = c.hue ?? 0;
   a.maxHp = a.hp = 70 + c.danger * 14 + S.renown(G.save) * 8;
@@ -54,8 +56,10 @@ export function tierOf(a: Actor) { return S.tier(a.mem!); }
 
 // ---- harm ----------------------------------------------------------------------------------
 export function witnesses(x: number, y: number, not?: Actor): Actor[] { return G.actors.filter((a) => a !== not && a.person && a.team === 'folk' && !a.dead && !a.hidden && a.mode !== 'inside' && dist(a.x, a.y, x, y) < 270 && G.map.clear(a.x, a.y, x, y)); }
+/** Somebody the story still cannot do without. They will not be drawn into a fight, whoever starts it. */
+export const guarded = { f: (_p: Person): boolean => false };
 export function provoke(a: Actor): void {
-  if (a.team === 'foe' || !a.person) return;
+  if (a.team === 'foe' || !a.person || guarded.f(a.person)) return;
   a.team = 'foe';
   a.def = folkDef(a.person);
   a.level = 5;
@@ -71,7 +75,7 @@ function folkDeath(a: Actor): void {
   G.fame(Math.round(p.danger * 0.8));
   S.log(G.save, `I killed ${p.name} in ${G.prof?.name ?? 'the Citadel'}.`);
   G.toast(`${p.name} is dead for good`, 52);
-  closeFor(p.id);
+  closeFor(a.from ?? { seed: G.seed, id: p.id });
   for (const t of p.ties) { const o = G.people.find((q) => q.id === t.to); if (!o) continue; const k = S.mem(G.d!, o.id); if (t.kind === 'rival') continue; k.rel = Math.min(k.rel - 45, -55); k.grudge = true; k.locked = true; }
   for (const w of witnesses(a.x, a.y, a)) { S.addRel(w.mem!, -30); w.mem!.fear = Math.min(100, w.mem!.fear + 40); w.mem!.saw = (w.mem!.saw ?? 0) + 1; flee(w, 4); }
 }
@@ -89,11 +93,19 @@ export function assault(a: Actor): void {
   }
   if (p.danger >= 2) provoke(a); else flee(a, 6);
 }
+/** Nothing they had already started will still land. */
+function calm(a: Actor): void { a.act = 'idle'; a.strike = undefined; a.queue = []; a.dashing = false; a.aggro = false; a.enraged = false; a.vx = a.vy = 0; a.st = {}; }
+/** You let them go. That settles it: they are a neighbour again, and only a new fight would make it otherwise. */
+export function spare(a: Actor): void {
+  if (!a.yielded) return;
+  a.yielded = false; a.team = 'folk'; a.def = undefined; a.onDeath = undefined; a.mode = 'idle'; a.modeT = 4; calm(a);
+  a.hp = Math.max(a.hp, a.maxHp * 0.5); a.mem!.grudge = false; S.addRel(a.mem!, 6);
+}
 /** Beaten people yield once. Finishing them is a choice, and it is remembered as one. */
 export function checkYield(a: Actor): void {
   if (a.team !== 'foe' || !a.person || a.yielded || a.dead || a.hp > a.maxHp * 0.25) return;
   a.yielded = true;
-  a.team = 'folk'; a.def = undefined; a.mode = 'idle'; a.modeT = 6; a.act = 'idle';
+  a.team = 'folk'; a.def = undefined; a.mode = 'idle'; a.modeT = 6; calm(a);
   a.mem!.fear = 100; a.mem!.grudge = true;
   a.say('Enough! Hands up!', 3, 50);
   a.hp = Math.max(a.hp, a.maxHp * 0.1);
@@ -241,7 +253,7 @@ function follower(a: Actor, dt: number): void {
     else {
       a.moving = false;
       if (a.cd <= 0) {
-        const dmg = a.pet ? (6 + S.renown(G.save) * 1.5) * (G.wears('whistle') ? 3 : 1) : (7 + a.level * 2 + S.renown(G.save)) * (G.wears('knot') ? 1.4 : 1) * (a.tag !== 'critter' && G.save.crew.some((c) => c.gift && c.name === a.person!.name) ? 1.35 : 1);
+        const dmg = a.pet ? (6 + S.renown(G.save) * 1.5) * (G.wears('whistle') ? 3 : 1) : (7 + a.level * 2 + S.renown(G.save)) * (G.wears('knot') ? 1.4 : 1) * (a.tag !== 'critter' && !!a.from && !!S.crewAt(G.save, a.from)?.gift ? 1.35 : 1);
         a.cd = a.pet ? 1 : gun ? 0.95 : 0.8;
         a.start('light', 0.25);
         if (gun) { shoot({ x: a.x + a.fx * 14, y: a.y + a.fy * 8, ang: Math.atan2(f.y - a.y, f.x - a.x), speed: 340, life: 0.9, dmg, team: 'player', sprite: 14, from: a, tint: '#ffe9b8' }); G.sfx('shoot', a.x, a.y, 1.2); }

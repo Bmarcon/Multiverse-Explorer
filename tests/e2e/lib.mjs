@@ -27,10 +27,10 @@ export async function begin(page, name = 'Ryan') {
 }
 /** Every option clicked so far, so a script can prove it took the branch it meant to and not the fallback. */
 export const picked = [];
-/** Clicks through whatever is being said until nobody is talking. Picks option text from `choices` when offered. */
+/** Clicks through whatever is being said until nobody is talking. Picks option text from `choices` when offered, and fails if there was a menu and none of them ever came up. */
 export async function talk(page, choices = [], ms = 60000) {
   await page.waitForTimeout(160);
-  const t0 = Date.now();
+  const t0 = Date.now(), from = picked.length;
   while (Date.now() - t0 < ms) {
     const r = await page.evaluate((want) => {
       const C = [...document.querySelectorAll('#ui .opt:not(:disabled)')].filter((b) => b.offsetParent);
@@ -38,7 +38,7 @@ export async function talk(page, choices = [], ms = 60000) {
       const p = document.querySelector('#ui .picture') ?? document.querySelector('#ui .say'); if (p) { p.click(); return '-'; }
       return MVX.G.busy ? 'wait' : 'done';
     }, choices);
-    if (r === 'done') return;
+    if (r === 'done') { const got = picked.slice(from); if (choices.length && got.length && !got.some((g) => choices.some((c) => g.includes(c)))) throw new Error(`none of ${JSON.stringify(choices)} was offered; took ${JSON.stringify(got)}`); return; }
     if (r !== 'wait' && r !== '-') picked.push(r);
     await page.waitForTimeout(r === 'wait' ? 80 : 40);
   }
