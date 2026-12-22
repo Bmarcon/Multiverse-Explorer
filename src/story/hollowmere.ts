@@ -2,18 +2,20 @@
 import { Rng } from '../engine/rng.ts';
 import { G } from '../game/game.ts';
 import { refreshCrew, story, wait } from '../game/places.ts';
+import { since } from '../game/deeds.ts';
 import { propHooks } from '../game/interact.ts';
 import { STORY, join } from '../game/talk.ts';
 import * as S from '../game/state.ts';
 import { findSeed } from '../world/profile.ts';
+import type { Actor } from '../game/actor.ts';
 import type { GameMap } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
-import { M, as, by, cash, cast, digit, doneQuest, door, evidence, extra, hero, hint, key, lives, log, look, near, num, pay, pick, place, prop, rel, room, scene, st, tell, walkTo, whereIs, type Spot } from './lib.ts';
+import { M, as, by, cash, cast, digit, doneQuest, door, evidence, extra, hero, hint, key, lives, log, look, near, num, pay, pick, place, prop, rel, room, scene, st, tell, walkTo, whereIs, type Say, type Spot } from './lib.ts';
 
 export const HOLLOW = 3;
 export function peopleHollow(m: GameMap): Person[] {
   const c = m.centre, s = st(), prey = m.groups.filter((g) => !g.tag).map((g) => g.enemy)[0] ?? 'frostcrab';
-  const first = G.save.act < 1, hush = !!s.call && !s.quietDone;
+  const first = G.save.act < 1, hush = !!s.call && !s.quietDone, up = !hush && since(G.save, HOLLOW, 'boiler') >= 2;
   return [
     cast('ilse', 'Dr. Ilse Maren', 'ilse', 'healer', ['warm', 'loyal'], 2, door(m, 0), 0, { story: 'ilse', still: true, indoors: !s.quietDone || G.save.act < 6, title: 'Doctor', likes: ['tea', 'book', 'medgel'], ties: [{ to: 'pip', kind: 'family' }, { to: 'bram', kind: 'rival' }] }),
     cast('pip', 'Pip', 'pip', 'child', ['curious', 'timid'], 1, first ? near(m, m.spawn.x + 84, m.spawn.y - 62) : near(m, c.x + 60, c.y + 50), hush ? 0 : 2, { story: 'pip', still: first || hush, indoors: hush, likes: ['toy', 'bread', 'record'], pitch: 1.55, ties: [{ to: 'osk', kind: 'family' }, { to: 'ilse', kind: 'family' }], greet: ['Got any foreign snow?', 'Bet I can get there backwards.', 'Watch! No, from the beginning.'] }),
@@ -23,6 +25,8 @@ export function peopleHollow(m: GameMap): Person[] {
     cast('osk', 'Granny Osk', 'granny', 'elder', ['joker', 'warm'], 1, door(m, 2, -44, 40), 2, { likes: ['tea', 'whisky', 'scarf'], pitch: 1.1, ties: [{ to: 'pip', kind: 'family' }, { to: 'edda', kind: 'friend' }], quest: { kind: 'deliver', to: 'linnea' }, trades: true, tip: { kind: 'grey', text: 'grey:0', need: 14, price: 20 } }),
     cast('linnea', 'Sister Linnea', 'priest', 'priest', ['devout', 'warm'], 2, door(m, 1, 40, 44), 1, { likes: ['book', 'bread'], pitch: 1.08, ties: [{ to: 'osk', kind: 'friend' }, { to: 'runa', kind: 'rival' }], dispute: { id: 'bell', side: 'a', other: 'runa' }, trades: true, tip: { kind: 'grey', text: 'grey:3', need: 16, price: 26 } }),
     cast('warrick', 'Warrick', 'guard', 'guard', ['paranoid', 'loyal'], 4, near(m, c.x - 110, c.y + 60), 1, { likes: ['stew', 'record'], pitch: 0.9, ties: [{ to: 'runa', kind: 'friend' }], tip: { kind: 'seed', seed: findSeed(new Rng(311), { biome: 'crystal', minRich: 1.2, maxDanger: 4 }), text: 'A trader paid us in pencil rubbings. Ever seen a crystal leave a mark you can read in the dark? He sent the number too.', need: 18, price: 35 } }),
+    // Two days in the warm and there is no keeping him in bed.
+    ...(up ? [cast('tam', 'Tam', 'pip', 'child', ['joker', 'curious'], 1, door(m, 0, 40, 30), 0, { story: 'tam', hue: 205, likes: ['toy', 'bread', 'scarf'], pitch: 1.42, ties: [{ to: 'pip', kind: 'friend' }, { to: 'ilse', kind: 'family' }], greet: ['One coat! Look! One!', 'Knock on something. Go on.'] })] : []),
   ];
 }
 export function dressHollow(m: GameMap): void {
@@ -31,12 +35,15 @@ export function dressHollow(m: GameMap): void {
   const q = near(m, b.x + 126, b.y + 6);
   place(m, 'lm_boiler', q.x, q.y, { bw: 40, bh: 18, tag: 'boiler', label: 'Clinic boiler', light: s.boiler ? { r: 130, c: '#ff9a4a', dy: -30, flicker: true } : undefined });
 }
-let smoke = 0;
+let smoke = 0, brew = 0;
+G.hooks.end.push(() => { smoke = brew = 0; });
 export function tickHollow(dt: number): void {
-  if (G.seed !== HOLLOW || G.kind !== 'world') return;
+  if (G.seed !== HOLLOW || G.kind !== 'world') { brew = 0; return; }
   const s = st(), b = G.map.byTag.get('boiler');
   if (s.boiler && b && (smoke -= dt) < 0) { smoke = 0.35; G.addFx({ sprite: 'fx_13', x: b.x + 4, y: b.y - 60, vx: 8, vy: -20, dur: 1.8, scale: 0.2, grow: 0.5 }); }
-  if (s.boiler && !s.argued && !G.busy && !G.inCombat()) { s.argued = 1; void argument(); }
+  // It starts when you have a moment. If you are already talking to somebody, or gone, it keeps.
+  if (!s.boiler || s.argued || G.busy || G.inCombat()) brew = 0;
+  else if ((brew += dt) > 0.8) { brew = 0; s.argued = 1; void argument(); }
 }
 
 export async function enterHollow(): Promise<void> {
@@ -58,7 +65,7 @@ STORY.pip = {
   safe: true,
   before: async (a) => {
     const s = st(), m = a.mem!, say = by(a);
-    if (s.pip) return;
+    if (s.pip) return snow(a, say);
     // The village may have got on with things before anybody introduced you.
     const late = s.quietDone ? 'You’re the one who heard me counting. I’m Pip. I’d shake hands but I’m showing Granny how far I got.' : s.call ? 'I’m Pip! I called you. Doctor Ilse is in here. I’m still counting.' : s.boiler ? 'I saw you come through the air. I thought I’d tell everyone. Then I saw the smoke coming out of the clinic. I can keep a secret too.' : '';
     s.pip = 1; m.met = true; m.asked = true;
@@ -81,6 +88,44 @@ STORY.pip = {
     return 'end';
   },
   greet: (a) => (st().call && !st().quietDone ? 'Seventy-two thousand and eleven. Talk to Ilse. Twelve. Didn’t lose my place.' : st().pipSorry ? 'I’ll keep both eyes open this time.' : a.mem!.fear > 50 ? 'My eyes were shut. Remember?' : G.save.act >= 4 ? 'Want to know how far I can count? Have you got all day?' : undefined),
+};
+
+/** Once there is somebody to play with, he settles up with you. It depends what the two of you did the first time. */
+async function snow(a: Actor, say: Say): Promise<'end' | 'menu' | void> {
+  const s = st(), m = a.mem!;
+  if (s.pipSnow || s.call && !s.quietDone || since(G.save, HOLLOW, 'boiler') < 5) return;
+  if (s.pipHow === 'fear' && !s.pipSorry) {
+    await as('Pip', 'pip_scared', 1.55, a)('I’m a snowman. You can’t ask a snowman things.', 50);
+    const i = await pick([{ t: 'Stand quite still and wait', tag: 'heart' }, { t: 'Leave him be', tag: 'bye' }]);
+    if (i) return 'end';
+    s.pipSnow = 1; m.fear = Math.min(m.fear, 30); S.addRel(m, 14); G.sfx('hit');
+    await tell('You stand there. Something cold and badly made hits you behind the ear.');
+    await say('That’s one. I’ve decided I get nine.', 44);
+    return 'end';
+  }
+  s.pipSnow = 1;
+  if (s.pipHow === 'bread') { await say('I saved you the heel. It’s got a bit of pocket on it.', 44); G.gain('bread', 1); S.addRel(m, 4); }
+  else if (s.pipHow === 'paid') { await say('It’s ten to watch. You can use the same ten.'); await tell('He counts ten credits into your hand, then holds his own hand out. One of them has been licked.'); S.addRel(m, 4); }
+  else if (s.pipHow === 'truth') { await say('We did her as well. I didn’t know which way up her ears went.'); await hero('One up. One down.', 'smile'); await say('I KNEW it. Tam! One up, one down!', 44); S.addRel(m, 10); }
+  else if (s.pipHow === 'none') { await say('It’s a door in the air. You go through it and you’re somewhere else. It’s mostly just the other side of the hoop.'); await hero('That’s how the big ones work, too.', 'smile'); S.addRel(m, 6); }
+  else return;
+  return 'menu';
+}
+STORY.tam = {
+  safe: true,
+  before: async (a) => {
+    const s = st(), say = by(a);
+    if (s.tam) return;
+    s.tam = 1; a.mem!.met = true;
+    await say('Are you the one who brought the hot stones? There’s a fellow in our wall who says thank you.');
+    await say('He says it in knocks. I’ve been doing the talking for both of us.');
+    await hero('What do I say back?');
+    await say('Two. Not too loud. He’s shy.');
+    await tell('You knock twice on the clinic step. A long way down, a pipe knocks twice.');
+    await say('See? He likes you.', 44); S.addRel(a.mem!, 12);
+    return 'menu';
+  },
+  greet: () => (st().quietDone ? 'Everybody’s got a fellow in the wall now. Mine was first.' : 'I’m down to one coat. None if I run.'),
 };
 
 // ---- Ilse ------------------------------------------------------------------------------------------
@@ -147,7 +192,6 @@ async function boiler(who: string): Promise<void> {
 /** The first disagreement. It decides who stands beside you when Hollowmere goes dark. */
 async function argument(): Promise<void> {
   const s = st(), how = String(s.bramEmber ?? 'no'), b = G.person('bram');
-  await wait(0.8);
   if (!b || b.dead || b.mem!.dead) return;
   await scene(async () => {
     const D = room('clinic')!, il = extra('ilse', D.x + 12, D.y + 4);

@@ -188,7 +188,7 @@ function tickSiege(dt: number): void {
 }
 async function lostDoor(): Promise<void> {
   const s = st();
-  s.siege = 0;
+  s.siege = 0; s.doorLost = num('doorLost') + 1;
   await scene(async () => {
     await G.ui.fade(true);
     G.actors = G.actors.filter((a) => a.tag !== 'siege' && a.tag !== 'guest');
@@ -530,7 +530,7 @@ async function finale(f: Actor): Promise<void> {
     end = ['answered', 'walk', 'stay'][o]!;
     if (end === 'answered') await endAnswered(alive); else if (end === 'walk') await endWalk(); else await endStay(alive);
   });
-  s.ending = end; s.zeroStage = 'over'; P.act = 6;
+  s.ending = end; s.zeroStage = 'over'; P.act = 6; s.endCrew = P.crew.flatMap((c) => c.story ?? []).join(',');
   const d = W(P.zero); delete d.flags.norecall; delete d.flags.retry;
   if (end !== 'stay') log(end === 'walk' ? 'Grey stayed inside. I brought his list of addresses home.' : 'Six people answered. The door held. Nobody had to stay.');
   await epilogue(end);
@@ -602,6 +602,7 @@ async function epilogue(end: string): Promise<void> {
     const n = Object.keys(P.worlds).filter((k) => Number(k) >= 0).length, k = S.friends(P);
     await G.ui.picture('title', ['MULTIVERSE EXPLORER', ENDS[end]!, `${n} world${n === 1 ? '' : 's'} visited · ${P.helped} helped · ${k} friend${k === 1 ? '' : 's'}`, 'For Biscuit, who always went first.']);
     s.dotHere = 1; message('after1'); message('after2'); s.relight = 1;
+    s.homeRain = S.day(P);
     enterGarage(280, 230); music('garage');
     deliverKit();
     G.persist();

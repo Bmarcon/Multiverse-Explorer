@@ -5,6 +5,7 @@ import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
 import type { Tier } from '../content/voices.ts';
 import type { QuestKind } from '../world/people.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
+import { DEED_MAX, isDeed, type Deed } from './deeds.ts';
 
 export interface Slot { id: string; n: number }
 export interface WeaponInst { id: string; mk: number }
@@ -24,7 +25,12 @@ export interface WorldDelta {
   flags: Record<string, number | string | boolean>;
   seen: string;                            // explored cells, one hex digit per four
   found: string[];
+  deeds?: Deed[];                          // what you did here, and when. Missing only in saves from before anybody was counting
+  noted?: string[];                        // changes already in the journal
+  told?: string;                           // the last change somebody sent word of
+  name?: string; note?: string; fav?: 1;   // yours: what you call it, what you wrote about it, whether you starred it
 }
+export const SHOW_MAX = 9, NOTED_MAX = 40, NAME_MAX = 24, NOTE_MAX = 240;
 export interface Quest {
   id: string; seed: number; who: string; whoName: string; kind: QuestKind | 'bounty'; title: string; text: string; goal: string;
   item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
@@ -48,6 +54,12 @@ export interface Save {
   keys: Slot[]; relics: string[]; worn: string[];
   codex: { kills: Record<string, number>; bosses: Record<string, number>; fish: Record<string, number>; laws: string[]; biomes: string[]; peoples: string[]; sights: string[]; paid: string[] };
   deep: number; lit: number[];
+  /** What stands in the display cabinet, as kind.id. */
+  show?: string[];
+  /** What your companions have already said, and the day they said it. */
+  said?: Record<string, number>;
+  /** The job you are following in place of the story. */
+  track?: string;
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
 }
@@ -57,7 +69,7 @@ export const wears = (s: Save, id: string) => s.worn.includes(id) || (!!s.active
 /** Adds to a codex list once. True when it is new. */
 export function note(s: Save, list: 'laws' | 'biomes' | 'peoples' | 'sights', id: string): boolean { if (s.codex[list].includes(id)) return false; s.codex[list].push(id); return true; }
 export const BAG = 10, CASE = 32;
-export const DAY = 1440;
+export const DAY = 1440, SAID_MAX = 300;
 
 const slots = (n: number): (Slot | null)[] => Array.from({ length: n }, () => null);
 
@@ -190,7 +202,7 @@ export const RENOWN_NAME = ['Unknown', 'A Whisper', 'Recognised', 'Familiar', 'T
 // ---- worlds and people --------------------------------------------------------
 export const day = (s: Save) => Math.floor(s.clock / DAY);
 export function delta(s: Save, seed: number): WorldDelta {
-  return (s.worlds[seed] ??= { seed, visits: 0, firstDay: day(s), lastDay: day(s), gone: {}, opened: {}, cleared: {}, people: {}, disputes: {}, clues: {}, flags: {}, seen: '', found: [] });
+  return (s.worlds[seed] ??= { seed, visits: 0, firstDay: day(s), lastDay: day(s), gone: {}, opened: {}, cleared: {}, people: {}, disputes: {}, clues: {}, flags: {}, seen: '', found: [], deeds: [] });
 }
 export const mem = (d: WorldDelta, id: string): PersonMem => (d.people[id] ??= { rel: 0, fear: 0 });
 export function tier(m: PersonMem): Tier {
@@ -279,6 +291,10 @@ function mendWorld(x: Raw, seed: number): WorldDelta {
   for (const k of ['disputes', 'clues', 'flags'] as const) if (!isObj(x[k])) w[k] = {} as never;
   w.people = Object.fromEntries(Object.entries(isObj(x.people) ? x.people : {}).filter(([, m]) => isObj(m)).map(([id, m]) => { const p = m as unknown as PersonMem; p.rel = num(p.rel, 0, -100, 100); p.fear = num(p.fear, 0, 0); if (p.card !== undefined && !parses(p.card)) delete p.card; if (p.moved !== undefined && !parses(p.moved)) delete p.moved; if (p.co !== undefined && !isObj(p.co)) delete p.co; return [id, p]; }));
   w.seen = typeof x.seen === 'string' && /^[0-9a-f]*$/.test(x.seen) ? x.seen : ''; w.found = texts(x.found);
+  if (x.deeds !== undefined) w.deeds = (Array.isArray(x.deeds) ? x.deeds : []).filter(isDeed).slice(-DEED_MAX);
+  const some = (k: 'name' | 'note' | 'told', max: number) => { const t = typeof x[k] === 'string' ? (x[k] as string).trim().slice(0, max) : ''; if (t) w[k] = t; else delete w[k]; };
+  some('name', NAME_MAX); some('note', NOTE_MAX); some('told', 60); if (x.fav) w.fav = 1; else delete w.fav;
+  if (x.noted !== undefined) w.noted = texts(x.noted).slice(-NOTED_MAX);
   return w;
 }
 /** The parts without which there is no game to go back to. Anything else can be mended. */
@@ -313,6 +329,9 @@ function mendSave(s: Save, slot?: number): Save {
   if (!s.crew.some((c) => `${c.seed}:${c.id}` === s.active)) s.active = null;
   s.dog = !!s.dog; s.evidence = texts(s.evidence); s.journal = (Array.isArray(s.journal) ? s.journal : []).filter((j) => isObj(j) && typeof j.text === 'string'); if (s.bounty && !Array.isArray(s.bounty.list)) delete s.bounty;
   s.relics = texts(s.relics); s.worn = texts(s.worn).filter((id) => s.relics.includes(id)); s.lit = (Array.isArray(s.lit) ? s.lit : []).filter((n) => Number.isInteger(n));
+  if (s.show !== undefined) s.show = [...new Set(texts(s.show))].slice(0, SHOW_MAX);
+  if (s.track !== undefined && (typeof s.track !== 'string' || !s.track || s.track.length > 80)) delete s.track;
+  if (s.said !== undefined) { s.said = Object.fromEntries((isObj(s.said) ? Object.entries(s.said) : []).filter(([k, d]) => k.length <= 40 && typeof d === 'number' && Number.isFinite(d) && d !== 0).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a)).slice(0, SAID_MAX)); if (!Object.keys(s.said).length) delete s.said; }
   const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid'] as const) s.codex[k] = texts(c[k]);
   // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
   if (s.story.ixi && !s.story.vial && s.evidence.includes(EV.bite) && !count(s, 'vial')) s.story.vial = 1;

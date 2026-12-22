@@ -35,7 +35,10 @@ export class Actor {
   mode: 'idle' | 'wander' | 'chat' | 'flee' | 'fight' | 'follow' | 'inside' | 'script' = 'idle';
   modeT = 0; goal?: { x: number; y: number }; partner?: Actor; noticed = 0; line = 0; downT = 0;
   bubble?: { text: string; t: number; dur: number; emote?: number };
+  hop = 0;                              // seconds left of jumping up and down
   ally = false; pet = false; passive = false; hidden = false; still = false;
+  // what companions do to them
+  pin = 0; expose = 0; steady = false; lure?: { at: Actor; t: number };
   onDeath?: () => void;
   strike?: () => void; dashX = 0; dashY = 0; dashing = false; yielded = false; stop?: number; held = false; foeT = 0; queue: (() => void)[] = []; script?: { x: number; y: number; speed: number; done: () => void };
   constructor(team: Team, sprite: string, x: number, y: number) {

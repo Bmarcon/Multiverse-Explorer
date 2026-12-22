@@ -29,6 +29,7 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (a === G.player) return hurtPlayer(dmg, h);
   if (a.downT > 0 || a.held) return;
   if (h.from === G.player) dmg *= edge(a);
+  if (a.expose > 0 && (h.from === G.player || h.from?.ally)) dmg *= a.def?.boss ? 1.2 : 1.35;
   if (G.law('brittle')) dmg *= 1.4;
   if (G.law('lowgrav')) { h = { ...h, kx: (h.kx ?? 0) * 1.9, ky: (h.ky ?? 0) * 1.9 }; }
   const crit = Math.random() < (h.from === G.player && G.wears('eye') ? 0.17 : 0.08), n = Math.max(1, Math.round(dmg * (0.92 + Math.random() * 0.16) * (crit ? 1.6 : 1) * (a.st.hush && !a.def?.hush ? 1.15 : 1)));
@@ -59,7 +60,7 @@ function edge(a: Actor): number {
   return k;
 }
 /** Some fights end in words. However hard the last blow was, they stop here, once, and nothing is counted as a death. */
-function hold(a: Actor): void { a.held = true; a.hp = Math.max(1, a.maxHp * a.stop! * 0.95); a.act = 'idle'; a.strike = undefined; a.queue = []; a.dashing = false; a.st = {}; a.kx = a.ky = 0; }
+function hold(a: Actor): void { a.held = true; a.pin = a.expose = 0; a.lure = undefined; a.hp = Math.max(1, a.maxHp * a.stop! * 0.95); a.act = 'idle'; a.strike = undefined; a.queue = []; a.dashing = false; a.st = {}; a.kx = a.ky = 0; }
 export function kill(a: Actor, from?: Actor): void {
   if (a.dead || a.held) return;
   if (a.stop !== undefined) return hold(a);
@@ -117,11 +118,13 @@ function hurtPlayer(dmg: number, h: Hit): void {
 let onPlayerDeath: () => void = () => {};
 export const setPlayerDeath = (f: () => void) => { onPlayerDeath = f; };
 
+/** Who a foe may go for, besides you. Nothing in any universe goes for Crumb. */
+export const fair = (q: Actor): boolean => (q.ally || q.pet && q.tag === 'critter') && !q.downT;
 /** Everything the player's side may hit. Folk are only hit by melee aimed right at them. */
 export function foesNear(x: number, y: number, r: number): Actor[] { return G.actors.filter((a) => a.team === 'foe' && !a.dead && !a.gone && dist(a.x, a.y - 8, x, y) < r + a.r); }
 export function blast(x: number, y: number, r: number, dmg: number, o: { status?: [Status, number]; team?: 'player' | 'foe'; push?: number; from?: Actor; force?: boolean } = {}): void {
   const foe = o.team === 'foe';
-  for (const a of foe ? [G.player, ...G.actors.filter((q) => (q.ally || q.pet) && !q.downT)] : foesNear(x, y, r)) {
+  for (const a of foe ? [G.player, ...G.actors.filter(fair)] : foesNear(x, y, r)) {
     const d = dist(a.x, a.y - 8, x, y);
     if (d > r + a.r) continue;
     const an = Math.atan2(a.y - y, a.x - x), k = o.push ?? 120;
@@ -508,7 +511,7 @@ export function updateShots(dt: number): void {
         if (s.pierce-- <= 0) { s.life = 0; break; }
       }
     } else {
-      for (const a of [p, ...G.actors.filter((q) => (q.ally || q.pet) && !q.downT)]) {
+      for (const a of [p, ...G.actors.filter(fair)]) {
         if (s.hit.has(a.id) || dist(a.x, a.y - 6, s.x, s.y) > a.r + s.r) continue;
         if (a === p && p.act === 'dodge' && p.actT < 0.24) continue;
         s.hit.add(a.id);

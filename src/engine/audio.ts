@@ -4,7 +4,7 @@ import { Rng, hashStr } from './rng.ts';
 export type Sfx =
   | 'step' | 'swing' | 'swingHeavy' | 'hit' | 'hitHeavy' | 'hurt' | 'kill' | 'shoot' | 'zap' | 'burn' | 'freeze' | 'acid' | 'boom' | 'rail'
   | 'shieldUp' | 'block' | 'perfect' | 'shieldBreak' | 'dodge' | 'pickup' | 'coin' | 'craft' | 'upgrade' | 'heal' | 'ui' | 'uiBack' | 'uiBad'
-  | 'open' | 'portal' | 'portalOpen' | 'dial' | 'talk' | 'quest' | 'level' | 'bark' | 'whine' | 'alert' | 'quiet' | 'door' | 'throw' | 'break';
+  | 'open' | 'portal' | 'portalOpen' | 'dial' | 'talk' | 'quest' | 'level' | 'bark' | 'whine' | 'alert' | 'quiet' | 'door' | 'throw' | 'break' | 'kettle' | 'thunder' | 'growl' | 'pulse' | 'rustle';
 
 export interface Song {
   root: number;            // midi note
@@ -67,6 +67,9 @@ export class Audio {
   private combat = 0;
   private wind: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   private last = new Map<string, number>();
+  private want: { rain?: number; radio?: boolean; gale?: number } = {};
+  private drops: GainNode | null = null;
+  private nextWord = 0;
 
   /** Must be called from a user gesture on mobile. */
   unlock(ctx?: BaseAudioContext): void {
@@ -162,12 +165,36 @@ export class Audio {
       lfo.start();
       this.wind = { src, g };
     }
-    this.wind.g.gain.setTargetAtTime(level * 0.16, c.currentTime, 1.2);
+    this.wind.g.gain.setTargetAtTime((level + (this.want.gale ?? 0)) * 0.16, c.currentTime, 1.2);
+  }
+  // ---- the room you are in ------------------------------------------------------------------------
+  /** Rain on a roof, wind round the corner of it, and a wireless with somebody talking on it. Anything left out stops. */
+  air(want: { rain?: number; radio?: boolean; gale?: number }): void { const was = this.want.gale ?? 0; this.want = want; if (this.ctx) { this.rain(want.rain ?? 0); if (was || want.gale) this.setWind(this.now?.wind ?? 0); } }
+  private rain(level: number): void {
+    const c = this.ctx!;
+    if (!this.drops) {
+      if (!level) return;
+      const src = c.createBufferSource(), hi = c.createBiquadFilter(), lo = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = this.noise; src.loop = true; src.playbackRate.value = 0.8;
+      hi.type = 'highpass'; hi.frequency.value = 500; lo.type = 'lowpass'; lo.frequency.value = 3200;
+      g.gain.value = 0; src.connect(hi).connect(lo).connect(g).connect(this.sfxBus); src.start();
+      this.drops = g;
+    }
+    this.drops.gain.setTargetAtTime(level * 0.09, c.currentTime, 0.8);
+  }
+  /** Nobody can make out the words. It is the shape of somebody talking: a few syllables, a breath, a drop at the end. */
+  private babble(t: number): void {
+    const r = (n: number) => { const x = Math.sin((t + n) * 1271.3) * 43758.5; return x - Math.floor(x); }, n = 3 + Math.floor(r(1) * 7), who = r(2) < 0.5 ? 112 : 176;
+    let at = t;
+    for (let i = 0; i < n; i++) { const len = 0.09 + r(i + 5) * 0.12, f = who * (1.12 - (i / n) * 0.28 + r(i + 9) * 0.16); this.burst(at, len, 700 + r(i + 13) * 1400, 0.02, 'bandpass'); this.tone(f, at, len, 'sawtooth', 0.012, { a: 0.02, lp: 900 + r(i + 17) * 900, to: f * 0.94 }); at += len + 0.02 + r(i + 21) * 0.05; }
+    this.nextWord = at + 0.3 + r(3) * (r(4) < 0.25 ? 3.4 : 0.9);
   }
   /** Schedules a little ahead of time. Call every frame. */
   update(until?: number): void {
     const c = this.ctx, s = this.now;
     if (!c || !s) return;
+    if (this.want.rain && !this.drops) this.rain(this.want.rain);
+    if (this.want.radio && c.currentTime > this.nextWord) this.babble(c.currentTime + 0.03);
     if (!this.wind && s.wind) this.setWind(s.wind);
     const horizon = until ?? c.currentTime + 0.16;
     if (this.nextStep < c.currentTime - 0.3) this.nextStep = c.currentTime + 0.02;
@@ -264,6 +291,7 @@ export class Audio {
     const N = (len: number, f: number, vv: number, type: BiquadFilterType = 'bandpass', to?: number, at = 0) => this.burst(t + at, len, f * p, vv * v, type, this.sfxBus, to);
     switch (name) {
       case 'step': N(0.05, 700, 0.05, 'lowpass'); break;
+      case 'rustle': N(0.12, 3400, 0.05, 'bandpass', 2200); N(0.09, 4200, 0.03, 'bandpass', 3000, 0.07); break;
       case 'swing': N(0.13, 1400, 0.22, 'bandpass', 500); break;
       case 'swingHeavy': N(0.24, 900, 0.34, 'bandpass', 240); break;
       case 'hit': T(210, 0.09, 'square', 0.12, 80); N(0.07, 1900, 0.28); break;
@@ -303,6 +331,10 @@ export class Audio {
       case 'quiet': T(70, 1.8, 'sine', 0.34, 38); T(74, 1.8, 'sine', 0.3, 41); break;
       case 'door': N(0.1, 320, 0.4, 'lowpass'); T(140, 0.12, 'triangle', 0.2, 90); break;
       case 'throw': N(0.2, 800, 0.16, 'bandpass', 1900); break;
+      case 'kettle': T(700, 1.5, 'sine', 0.05, 1500, 0.3); T(1404, 1.5, 'sine', 0.03, 1520, 1.3); N(1.6, 2600, 0.05, 'bandpass', 4200, 0.2); break;
+      case 'thunder': N(1.8, 260, 0.34, 'lowpass', 60); N(1.1, 180, 0.24, 'lowpass', 50, 0.5); T(58, 1.6, 'sine', 0.16, 30, 0.1); break;
+      case 'growl': T(92, 0.55, 'sawtooth', 0.12, 70); T(97, 0.55, 'sawtooth', 0.1, 74, 0.03); N(0.5, 260, 0.14, 'lowpass'); break;
+      case 'pulse': T(311, 0.8, 'sine', 0.2, 309); T(466, 0.9, 'triangle', 0.12, 462, 0.04); T(622, 1, 'sine', 0.1, 618, 0.08); break;
       case 'break': N(0.2, 2100, 0.36, 'bandpass', 500); T(240, 0.1, 'square', 0.1, 90); break;
     }
   }

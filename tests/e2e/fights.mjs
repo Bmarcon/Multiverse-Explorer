@@ -1,5 +1,5 @@
 // Fights every big enemy fairly: an ordinary player with ordinary reactions and the gear they would have by then.
-// It is a measuring tool. A fight should be winnable, should hurt, and should not drag.   node tests/e2e/fights.mjs [boss ...]
+// It is a measuring tool. WITH=runa brings a companion after their favour; ASK=0 stops them doing anything special, for comparing. A fight should be winnable, should hurt, and should not drag.   node tests/e2e/fights.mjs [boss ...]
 import { open, begin, talk } from './lib.mjs';
 const N = Number(process.env.N ?? 5);
 // boss: [danger level, weapon, mark, upgrades, medgels]
@@ -8,11 +8,12 @@ const T = {
   grey: [4, 'saw', 3, ['suit1', 'cap1'], 4], warden: [6, 'tesla', 3, ['suit1', 'suit2', 'cap1'], 4], wyrm: [6, 'blade', 3, ['suit1', 'suit2', 'cap1'], 5], clockwork: [7, 'scythe', 3, ['suit1', 'suit2', 'cap1'], 5], mirror: [7, 'parasol', 3, ['suit1', 'suit2', 'cap1'], 5], quiet: [6, 'cleaver', 4, ['suit1', 'suit2', 'suit3', 'cap1', 'cap2'], 6],
 };
 const pick = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(T);
-const fight = (page, id, t, seed) => page.evaluate(([id, [danger, weapon, mark, ups, gels], seed, HX, DX]) => {
+const HOME = { runa: 3, sable: 47, thessaly: 112, juno: 2600 }, WITH = process.env.WITH ?? '', ASK = process.env.ASK !== '0';
+const fight = (page, id, t, seed) => page.evaluate(([id, [danger, weapon, mark, ups, gels], seed, HX, DX, who, home, asks]) => {
   const { G, S, input: I } = MVX, s = G.save, K = I.keysDown, dt = 1 / 60;
   let rs = seed * 7919 + 13; const rnd = () => ((rs = (rs * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-  s.up = Object.fromEntries(ups.map((u) => [u, true])); s.weapons = []; s.hands = [null, null, null]; S.addWeapon(s, weapon, mark); s.hand = 0; s.fame = 0; s.worn = []; s.active = null; s.dog = false; s.bag = s.bag.map(() => null); S.give(s, 'medgel', gels); s.quick = 'medgel';
-  MVX.places.enterWorld(1017); const c = G.map.centre; for (const a of G.actors) if (a !== G.player) a.gone = true; for (const p of [...G.map.props]) if (Math.hypot(p.x - c.x, p.y - c.y) < 420) G.map.removeProp(p);
+  s.up = Object.fromEntries(ups.map((u) => [u, true])); s.weapons = []; s.hands = [null, null, null]; S.addWeapon(s, weapon, mark); s.hand = 0; s.fame = 0; s.worn = []; s.active = null; s.crew = []; if (who) { const p = MVX.places.buildWorld(home).people.find((q) => q.id === who); s.crew.push({ seed: home, id: who, name: p.name, sprite: p.sprite, portrait: p.portrait, danger: p.danger, species: p.species, traits: p.traits, job: p.job, mood: 60, story: p.story, pitch: p.pitch, gift: 'gavel' }); s.active = `${home}:${who}`; } s.dog = false; s.bag = s.bag.map(() => null); S.give(s, 'medgel', gels); s.quick = 'medgel';
+  MVX.places.enterWorld(1017); const c = G.map.centre; for (const a of G.actors) if (a !== G.player && !a.ally) a.gone = true; for (const p of [...G.map.props]) if (Math.hypot(p.x - c.x, p.y - c.y) < 420) G.map.removeProp(p);
   G.map.groups.length = 0; const P = G.player; P.x = c.x; P.y = c.y + 110; const MAX = S.maxHp(s), BIG = 1e6; P.maxHp = P.hp = BIG; let V = MAX, left = gels; s.energy = S.maxEnergy(s);
   const B = MVX.foe(id, c.x, c.y - 60, { danger }); B.aggro = true; B.cd = 1; B.maxHp *= HX; B.hp = B.maxHp; G.actors.push(B); G.boss = B; G.busy = 0;
   const W = S.weaponOf(s), RANGED = ['nailer', 'ember', 'tesla', 'rang', 'scatter', 'disc'].includes(weapon), reach = { wrench: 44, saw: 46, baton: 42, fists: 36, whip: 84, spear: 74, katana: 54, hammer: 50, blade: 50, scythe: 62, parasol: 52, cleaver: 56 }[weapon] ?? 40;
@@ -32,13 +33,14 @@ const fight = (page, id, t, seed) => page.evaluate(([id, [danger, weapon, mark, 
     if (Math.abs(mx) > 0.35) K.add(mx > 0 ? 'KeyD' : 'KeyA'); if (Math.abs(my) > 0.35) K.add(my > 0 ? 'KeyS' : 'KeyW');
     if (RANGED && !away && d < 190 && s.energy > 14) { P.face(B.x, B.y); K.add('KeyJ'); }
     else if (!away && !RANGED && d < reach + B.r + 4) { if (think <= 0) { think = 0.16 + rnd() * 0.12; K.add(rnd() < 0.12 ? 'KeyL' : 'KeyJ'); } }
+    if (!asks) G.cds.aid = 99; else if (who && MVX.aid.view()?.left === 0 && rnd() < 0.05) MVX.aid.ask();
     MVX.step(dt);
     // Health is counted here, so that losing does not send the game off to its own scene about it.
     if (B.dead) break; if (P.hp < BIG - 1) hits++; V = Math.min(MAX, V - (BIG - P.hp) * DX); P.maxHp = P.hp = BIG; if (V > 0 && V < MAX * 0.38 && left && rnd() < 0.03) { V = Math.min(MAX, V + 45); left--; } low = Math.min(low, Math.max(0, V) / MAX); if (G.busy) break;
   }
   K.clear(); const won = B.dead || B.hp <= 0; const r = { won, time: Math.round(time), hits, low: Math.round(low * 100), gels: gels - left, left: Math.round((B.hp / B.maxHp) * 100) };
   B.gone = true; G.boss = null; P.maxHp = P.hp = MAX; return r;
-}, [id, t, seed, Number(process.env.HX ?? 1), Number(process.env.DX ?? 1)]);
+}, [id, t, seed, Number(process.env.HX ?? 1), Number(process.env.DX ?? 1), WITH, HOME[WITH], ASK]);
 const run = async (list) => {
   const { page, errors, close } = await open(); await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); let out = [];
   await page.evaluate(() => { MVX.G.save.act = 2; for (const k of ['hintMove', 'hintUse']) MVX.G.save.story[k] = 1; });

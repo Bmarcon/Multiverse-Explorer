@@ -2,20 +2,22 @@
 import { clamp } from './math.ts';
 
 export type Btn =
-  | 'light' | 'heavy' | 'special' | 'dodge' | 'shield' | 'item' | 'interact' | 'swap' | 'recall'
+  | 'light' | 'heavy' | 'special' | 'dodge' | 'shield' | 'item' | 'interact' | 'swap' | 'recall' | 'aid' | 'photo'
   | 'menu' | 'map' | 'pause' | 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabL' | 'tabR';
 
 const KEYS: Record<string, Btn[]> = {
   KeyJ: ['light'], KeyK: ['heavy'], KeyL: ['special'], KeyQ: ['special'], Space: ['dodge', 'ok'], ShiftLeft: ['shield'], ShiftRight: ['shield'],
-  KeyE: ['interact', 'ok'], Enter: ['interact', 'ok'], KeyF: ['item'], KeyX: ['swap'], KeyR: ['recall'],
-  Tab: ['menu'], KeyI: ['menu'], KeyM: ['map'], Escape: ['pause', 'back'], Backspace: ['back'],
+  KeyE: ['interact', 'ok'], Enter: ['interact', 'ok'], KeyF: ['item'], KeyX: ['swap'], KeyR: ['recall'], KeyC: ['aid'],
+  Tab: ['menu'], KeyI: ['menu'], KeyM: ['map'], KeyP: ['photo'], Escape: ['pause', 'back'], Backspace: ['back'],
   ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'],
   KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], BracketLeft: ['tabL'], BracketRight: ['tabR'], PageUp: ['tabL'], PageDown: ['tabR'],
 };
 // Standard mapping: A B X Y LB RB LT RT Back Start L3 R3 up down left right
 const PAD: Btn[][] = [
   ['interact', 'ok'], ['dodge', 'back'], ['light'], ['heavy'], ['swap', 'tabL'], ['special', 'tabR'], ['shield'], ['item'],
-  ['map'], ['pause'], ['recall'], ['menu'], ['up'], ['down'], ['left'], ['right'],
+  ['map'], ['pause'], ['recall'], ['menu'],
+  // Any way you press it. In play the pad has nothing else to do, and a thumb that has left the stick is in a hurry.
+  ['up', 'aid'], ['down', 'aid'], ['left', 'aid'], ['right', 'aid'],
 ];
 
 export interface TouchLayoutButton { id: Btn; x: number; y: number; r: number }
@@ -40,7 +42,7 @@ export class Input {
 
   attach(el: HTMLElement): void {
     window.addEventListener('keydown', (e) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      if (/^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement)?.tagName ?? '')) return;
       const b = KEYS[e.code];
       if (b) {
         e.preventDefault();

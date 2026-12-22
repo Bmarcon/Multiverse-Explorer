@@ -9,6 +9,7 @@ import { favourTopic } from './favours.ts';
 import type { Actor } from './actor.ts';
 import { kill } from './combat.ts';
 import { crewFull, crewOf, enlist } from './crew.ts';
+import { did } from './deeds.ts';
 import { assault, fill, hushed, provoke, spare, speaker } from './folk.ts';
 import { G, type Choice } from './game.ts';
 import { accept, canOffer, complete, doneLine, local, offer, questOf, receives, refreshFetch, setReady } from './quests.ts';
@@ -33,7 +34,7 @@ export async function talkTo(a: Actor): Promise<void> {
   try {
     if (hushed(a)) { const h = pick(HUSHED); if (h.startsWith('(')) await G.ui.say(null, h.slice(1, -1)); else await say(h); await G.ui.say(null, 'They’re still trying. You can feel their breath on your cheek.'); return; }
     const st = p.story ? STORY[p.story] : undefined;
-    const r = await st?.before?.(a);
+    const r = (a.ally || a.tag === 'crew') && await word.f(a, say) ? 'menu' : await st?.before?.(a);
     if (r === 'end') return;
     if (r !== 'menu') await hello(a, say, st);
     m.met = true;
@@ -41,7 +42,7 @@ export async function talkTo(a: Actor): Promise<void> {
     if (m.talkDay !== S.day(s)) { m.talkDay = S.day(s); S.addRel(m, p.traits.includes('warm') ? 4 : 2); }
     for (;;) {
       refreshFetch();                                                       // what you carry may have changed since
-      const list = [...(st?.topics?.(a) ?? []), ...(st?.plain ? [] : topics(a, say))];
+      const list = [...word.topics(a, say), ...(st?.topics?.(a) ?? []), ...(st?.plain ? [] : topics(a, say))];
       list.push({ t: 'Goodbye', tag: 'bye', run: async () => 'end' });
       const i = await G.ui.choose(list);
       const c = list[i] ?? list[list.length - 1]!;
@@ -55,12 +56,17 @@ export async function talkTo(a: Actor): Promise<void> {
   }
 }
 type Say = (t: string, emote?: number) => Promise<void>;
+/** Somebody with something on their mind says that first. Then there may be something you overheard. */
+export const word = { f: async (_a: Actor, _say: Say): Promise<boolean> => false, topics: (_a: Actor, _say: Say): Topic[] => [] };
+/** What a place as a whole makes of you, which can colour a hello and a price. */
+export const regard = { hello: (_a: Actor): [string, number?] | undefined => undefined, price: (): number => 1 };
 async function hello(a: Actor, say: Say, st?: StoryTalk): Promise<void> {
   const p = a.person!, m = a.mem!, t = S.tier(m), own = st?.greet?.(a);
   if (own) { await say(own); return; }
   if (a.yielded) { await say('I put my hands up. What more do you want?', 50); return; }
   if (m.saw && !m.silenced && !m.asked) { m.asked = true; await say(p.danger > 5 ? 'I saw the air open. Give me a reason to keep that to myself.' : 'One minute I could see the road. Next I was looking right into a different sky.', 47); return; }
   if (!m.met && G.prof && Math.random() < 0.55) { await say(pick(ECHO_LINES[G.prof.echo]!)); if (G.prof.echo === 'loved') S.addRel(m, 10); if (G.prof.echo === 'wanted') S.addRel(m, -8); return; }
+  const town = regard.hello(a); if (town) { await say(...town); return; }
   await say(!m.met ? pick(GREET_TRAIT[p.traits[0]]) : pick(GREET[t]), t === 'bound' ? 44 : t === 'hostile' ? 46 : undefined);
 }
 
@@ -95,7 +101,7 @@ function topics(a: Actor, say: Say): Topic[] {
   else if (m.tip) out.push({ t: 'Can I hear that again?', tag: 'ask', run: async () => { await tell(a, say, true); } });
   // --- the hole in the air
   if (m.saw && !m.silenced) out.push(...silence(a, say));
-  if (p.trades && !hostile) out.push({ t: 'Let’s trade', tag: 'coin', run: async () => { await G.ui.open('shop', { stock: stockOf(p), factor: S.priceFactor(m), who: p.name, buys: true, portrait: p.portrait, seed: G.seed, id: p.id }); } });
+  if (p.trades && !hostile) out.push({ t: 'Let’s trade', tag: 'coin', run: async () => { await G.ui.open('shop', { stock: stockOf(p), factor: S.priceFactor(m) * regard.price(), who: p.name, buys: true, portrait: p.portrait, seed: G.seed, id: p.id }); } });
   if (!hostile || a.yielded) out.push({ t: 'I’ve brought a gift', tag: 'gift', off: S.tier(m) === 'hostile' && !a.yielded ? 'Not now' : undefined, run: () => gift(a, say) });
   if (with_) out.unshift(...favourTopic(a, say));
   if (J && !hostile) out.push({ t: with_ ? 'How’s the road treating you?' : 'Tell me about life here', tag: 'talk', run: async () => { await say(lifeLine(a, J.small)); if (m.rel < 20 && Math.random() < 0.4) S.addRel(m, 1); } });
@@ -175,7 +181,7 @@ async function scare(a: Actor, say: Say): Promise<boolean> {
   const p = a.person!, m = a.mem!, s = G.save;
   G.sfx('hitHeavy'); G.shake(3);
   if (S.canFrighten(s, p.danger)) {
-    m.fear = Math.min(100, m.fear + 65); S.addRel(m, -18);
+    m.fear = Math.min(100, m.fear + 65); S.addRel(m, -18); did(s, G.seed, 'fright', p.id);
     for (const t of p.ties) if (t.kind !== 'rival' && G.d) S.addRel(S.mem(G.d, t.to), -6);
     await say(pick(SCARED), 50);
     return true;
@@ -226,8 +232,8 @@ async function gift(a: Actor, say: Say): Promise<void> {
 async function amends(a: Actor, say: Say): Promise<void> {
   const p = a.person!, m = a.mem!, s = G.save, cost = 25 + p.danger * 12;
   const c = await G.ui.choose([{ t: `Offer ${cost} credits`, tag: 'coin', off: s.credits < cost ? 'Short of credits' : undefined }, { t: 'Admit you were wrong', tag: 'heart' }, { t: 'Leave it there', tag: 'bye' }]);
-  if (c === 0) { s.credits -= cost; m.grudge = false; S.addRel(m, 18); G.sfx('coin'); await say('I’ll put it towards the damage.'); }
-  if (c === 1) { if (m.giftDay === S.day(s)) { await say('Try me tomorrow. Let’s give today a rest.'); return; } m.giftDay = S.day(s); const ok = m.locked ? 5 : 11; S.addRel(m, ok); if (m.rel > -15) m.grudge = false; await say(p.traits.includes('bitter') ? 'Hm. At least you stayed to hear my answer.' : 'I appreciate you coming back to say it.', 45); }
+  if (c === 0) { s.credits -= cost; m.grudge = false; did(s, G.seed, 'amend', p.id); S.addRel(m, 18); G.sfx('coin'); await say('I’ll put it towards the damage.'); }
+  if (c === 1) { if (m.giftDay === S.day(s)) { await say('Try me tomorrow. Let’s give today a rest.'); return; } m.giftDay = S.day(s); const ok = m.locked ? 5 : 11; did(s, G.seed, 'amend', p.id); S.addRel(m, ok); if (m.rel > -15) m.grudge = false; await say(p.traits.includes('bitter') ? 'Hm. At least you stayed to hear my answer.' : 'I appreciate you coming back to say it.', 45); }
 }
 
 // ---- disagreements -----------------------------------------------------------------------------------
@@ -251,6 +257,7 @@ function dispute(a: Actor, say: Say): Topic[] {
     if (c > 2 || c < 0) return;
     const v = (['a', 'b', 'third'] as const)[c]!, mine = v === 'third' ? 'both' : v === p.dispute!.side ? 'with' : 'against';
     d.disputes[D.id] = v;
+    did(G.save, G.seed, 'dispute', `${D.id}:${v}`);
     m.sided = mine; om.sided = mine === 'both' ? 'both' : mine === 'with' ? 'against' : 'with';
     for (const [k, w] of [[m, m.sided], [om, om.sided]] as const) { S.addRel(k, w === 'both' ? 26 : w === 'with' ? 22 : -20); if (w === 'against') k.grudge = true; }
     G.fame(v === 'third' ? 6 : 3); G.save.helped++;

@@ -1,5 +1,6 @@
 // Where one save stops and the next begins.
 import { clearTimers, playerState, resetCombat } from './combat.ts';
+import { backfill, milestones } from './deeds.ts';
 import { G } from './game.ts';
 import { mendQuests } from './quests.ts';
 import { roster } from './places.ts';
@@ -12,7 +13,7 @@ export function endSession(): void {
   if (G.player) resetCombat(); else { G.recallT = -1; G.buffs = { stim: 0, cell: 0, stew: 0, dash: 0, cover: 0 }; }
   Object.assign(playerState, { shieldT: 9, dodgeHeld: false, step: 0, burstT: 0 });
   Object.assign(G, { waits: [], busy: 0, dead: false, talking: null, liveScene: false, ringOpen: false, hitstop: 0, slow: 0, combatT: 0, gloom: 0, autosaveT: 0, recallTo: -1, portal: null, meter: null, boss: null, target: null, deep: null, inside: null, outside: null, spawnedOut: null, shots: [], zones: [], teles: [], waves: [], fx: [], pickups: [], texts: [], actors: [], people: [], unsaved: false });
-  G.cds.special = G.cds.item = 0; G.spawned.clear(); G.cam.focus = null; G.cam.shake = 0;
+  G.cds.special = G.cds.item = G.cds.aid = 0; G.spawned.clear(); G.cam.focus = null; G.cam.shake = 0;
   G.forget();
 }
 type Face = { id: string; name: string; sprite: string; species: string; traits: readonly string[]; job: string; pitch: number; story?: string };
@@ -33,6 +34,9 @@ export function mend(s: S.Save): void {
   for (const id of Object.keys(there)) home(id);
   for (const w of Object.values(s.worlds)) for (const m of Object.values(w.people)) if (m.moved) m.away = false;
   mendQuests(s);
+  // Saves from before places kept a record of you: work out what they would have written down.
+  for (const w of Object.values(s.worlds)) backfill(s, w);
+  milestones(s);
 }
 /** A companion could once be asked to join again on every world they visited, and each time another of them moved in. */
 function oneEach(s: S.Save): void {

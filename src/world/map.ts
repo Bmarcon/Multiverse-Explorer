@@ -18,6 +18,8 @@ export interface Prop {
   wild?: boolean;                                         // grows here: takes the world's colour cast
   floor?: boolean;                                        // drawn under everyone
   gone?: boolean;
+  over?: { s: string; dx: number; dy: number; k?: number; flip?: boolean }[];   // pinned to the front of it
+  hue?: number; alpha?: number;
   building?: number;
   data?: Record<string, unknown>;
 }

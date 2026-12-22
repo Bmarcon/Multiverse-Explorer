@@ -5,6 +5,7 @@ import { input, type Btn } from '../engine/input.ts';
 import { angDiff } from '../engine/math.ts';
 import { ITEMS } from '../content/items.ts';
 import { WEAPONS } from '../content/weapons.ts';
+import { view as aidView } from '../game/aid.ts';
 import { G, type Choice, type Speaker, type Ui } from '../game/game.ts';
 import { bgUrl } from '../game/render.ts';
 import * as S from '../game/state.ts';
@@ -34,13 +35,15 @@ const root = () => document.getElementById('ui')!;
 const TAG_ICON: Record<string, number> = { quest: 53, ask: 48, gift: 34, coin: 36, fear: 52, fight: 46, join: 54, side: 60, bye: 49, talk: 51, heart: 44, portal: 62, dog: 63 };
 
 // ---- stack of open windows and focus ---------------------------------------------------------------------
-interface Modal { el: HTMLElement; back?: () => void; ok?: () => void; tab?: (d: number) => void }
+interface Modal { el: HTMLElement; back?: () => void; ok?: () => void; tab?: (d: number) => void; tick?: (dt: number) => void }
+let speller: (f: HTMLInputElement) => void = () => {};
+export const setSpeller = (f: typeof speller) => { speller = f; };
 const stack: Modal[] = [];
 export function push(m: Modal): () => void {
   stack.push(m); root().append(m.el); input.releaseAll(); input.gameplay = false;
   requestAnimationFrame(() => { if (input.source !== 'touch') focusFirst(m.el); });
   let open = true;
-  return () => { if (!open) return; open = false; const i = stack.indexOf(m); if (i >= 0) stack.splice(i, 1); m.el.remove(); input.consume('light', 'heavy', 'interact', 'ok', 'back', 'pause', 'dodge', 'menu', 'map'); };
+  return () => { if (!open) return; open = false; const i = stack.indexOf(m); if (i >= 0) stack.splice(i, 1); m.el.remove(); input.consume('light', 'heavy', 'interact', 'ok', 'back', 'pause', 'dodge', 'menu', 'map', 'aid'); };
 }
 const foci = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-f]')].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null);
 export function focusFirst(el: HTMLElement): void { const l = foci(el), t = l.find((e) => e.dataset.first) ?? l[0]; t?.focus({ preventScroll: false }); }
@@ -53,9 +56,13 @@ function moveFocus(el: HTMLElement, dx: number, dy: number): void {
     if (e === cur) continue;
     const b = e.getBoundingClientRect(), x = b.left + b.width / 2 - cx, y = b.top + b.height / 2 - cy, along = x * dx + y * dy, off = dx ? Math.max(0, Math.abs(y) - (a.height + b.height) / 2 + 4) : Math.max(0, Math.abs(x) - (a.width + b.width) / 2 + 4);
     if (along < 4) continue;
-    const sc = along + off * 3 + (dx ? Math.abs(y) : Math.abs(x)) * 0.3;
+    // Something that starts before this one ends is above it or below it, not beside it.
+    const gap = dx > 0 ? b.left - a.right : dx < 0 ? a.left - b.right : dy > 0 ? b.top - a.bottom : a.top - b.bottom, sc = along + off * 3 + (dx ? Math.abs(y) : Math.abs(x)) * 0.3 + (gap < -6 ? 400 : 0);
     if (sc < bs) { bs = sc; best = e; }
   }
+  // Past the last button there may still be something to read.
+  const page = dy ? cur.closest<HTMLElement>('.scroll,.list,.right,.mid,.body') : null, room = page ? (dy > 0 ? page.scrollHeight - page.clientHeight - page.scrollTop : page.scrollTop) : 0;
+  if (page && room > 2 && (!best || !page.contains(best))) { page.scrollBy({ top: dy * Math.min(room, 90) }); return; }
   if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); audio.sfx('ui', 0.4); }
 }
 let rep = 0, repBtn: Btn | null = null;
@@ -63,13 +70,16 @@ export function updateModals(dt: number): void {
   const m = stack[stack.length - 1];
   input.gameplay = !m && !G.busy;
   if (!m) return;
-  const typing = document.activeElement?.tagName === 'INPUT';
+  if (m.tick) m.tick(dt);
+  const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '');
+  if (m.tick) { if (input.pressed('ok')) m.ok?.(); else if (input.pressed('back') || input.pressed('pause')) { audio.sfx('uiBack'); m.back?.(); } return; }
   for (const [b, dx, dy] of [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]] as const) {
     if (typing && input.source === 'keyboard') break;
     if (input.pressed(b)) { moveFocus(m.el, dx, dy); repBtn = b; rep = 0.36; }
     else if (input.held(b) && repBtn === b) { rep -= dt; if (rep <= 0) { rep = 0.1; moveFocus(m.el, dx, dy); } }
   }
-  if (input.pressed('ok') && !typing) { if (m.ok) m.ok(); else { const f = document.activeElement as HTMLElement; if (m.el.contains(f) && f.dataset.f) f.click(); else focusFirst(m.el); } }
+  if (typing && input.source === 'pad' && input.pressed('ok') && m.el.contains(document.activeElement)) speller(document.activeElement as HTMLInputElement);
+  else if (input.pressed('ok') && !typing) { if (m.ok) m.ok(); else { const f = document.activeElement as HTMLElement; if (m.el.contains(f) && f.dataset.f) f.click(); else focusFirst(m.el); } }
   else if (input.pressed('back') || input.pressed('pause') || (input.pressed('menu') && !m.ok)) { if (m.back) { audio.sfx('uiBack'); m.back(); } }
   if (m.tab) { if (input.pressed('tabL')) m.tab(-1); if (input.pressed('tabR')) m.tab(1); }
 }
@@ -203,7 +213,7 @@ export function buildHud(): void {
     h('div', { class: 'vitals' }, h('div', { class: 'bar hp' }, q('hpGhost'), q('hpFill'), q('hpText')), h('div', { class: 'bar en' }, q('enFill')), h('div', { class: 'row' }, q('hands'), q('quick'), q('coins'))),
     h('div', { class: 'goal' }, q('arrow', h('i')), q('goal')),
     q('boss', h('b'), h('div', { class: 'bar' }, h('i'))),
-    q('place'), q('buffs'), q('sys', h('button', { class: 'sq', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
+    q('aid'), q('place'), q('buffs'), q('sys', h('button', { class: 'sq', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
 }
 const once = (k: string, v: string, f: () => void) => { if (hudKey[k] !== v) { hudKey[k] = v; f(); } };
 let ghost = 1;
@@ -225,6 +235,9 @@ export function updateHud(dt: number): void {
   const far = o?.x !== undefined ? Math.hypot(o.x - p.x, o.y! - p.y) : 0;
   once('arrow', far > 60 ? 'y' : 'n', () => (E.arrow!.style.display = far > 60 ? '' : 'none'));
   if (far > 60) { const a = Math.atan2(o!.y! - p.y, o!.x! - p.x); arrow += angDiff(arrow, a) * Math.min(1, dt * 10); (E.arrow!.firstChild as HTMLElement).style.transform = `rotate(${arrow}rad)`; }
+  const v = hide ? null : aidView();
+  once('aid', v ? v.id : '', () => { E.aid!.classList.toggle('on', !!v); if (v) { const f = portrait(v.portrait); if (v.hue) f.querySelector('img')!.style.filter = `hue-rotate(${v.hue * 0.5}deg)`; E.aid!.replaceChildren(h('i'), f, h('b'), h('span', {}, v.name)); hudKey.aidk = ''; } });
+  if (v) { once('aidk', input.source, () => { const b = E.aid!.querySelector('b')!; b.className = input.source === 'pad' ? 'pad' : ''; b.textContent = input.source === 'pad' ? '' : 'C'; }); once('aidr', String(Math.ceil(v.left * 40)), () => { E.aid!.style.setProperty('--k', `${Math.round((1 - v.left) * 100)}%`); E.aid!.classList.toggle('wait', v.left > 0); }); }
   const b = G.boss, m = G.meter;
   once('bossn', m ? m.label + (m.bad ? '!' : '') : b?.bossName ?? '', () => { E.boss!.classList.toggle('on', !!(b || m)); E.boss!.classList.toggle('lit', !!m && !m.bad); E.boss!.querySelector('b')!.textContent = m?.label ?? b?.bossName ?? ''; });
   if (m || b) (E.boss!.querySelector('i') as HTMLElement).style.transform = `scaleX(${m ? Math.min(1, m.v) : Math.max(0, b!.hp / b!.maxHp)})`;
@@ -235,3 +248,5 @@ export const resetHud = () => { hudKey = {}; ghost = 1; };
 let opener: (p: string, arg?: unknown) => Promise<unknown> = async () => null;
 export const setOpener = (f: typeof opener) => { opener = f; };
 export const ui: Ui = { say, choose, toast, banner, picture, fade, endTalk, open: (p, a) => opener(p, a), hud: resetHud, modal };
+/** Rebuilds a pane but keeps the player's place in it. */
+export function redraw(box: HTMLElement, f: () => void): void { const i = [...box.querySelectorAll('[data-f]')].indexOf(document.activeElement as Element), y = [...box.querySelectorAll<HTMLElement>('.list,.scroll')].map((e) => e.scrollTop); f(); [...box.querySelectorAll<HTMLElement>('.list,.scroll')].forEach((e, k) => (e.scrollTop = y[k] ?? 0)); if (i >= 0 && input.source !== 'touch') (([...box.querySelectorAll<HTMLElement>('[data-f]')][i] ?? box.querySelector('[data-f]')) as HTMLElement | null)?.focus(); }

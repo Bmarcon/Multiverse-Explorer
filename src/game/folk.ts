@@ -1,10 +1,13 @@
 // Everyone who is not simply an enemy: neighbours, companions, the dog, and animals minding their own business.
 import { damp, dist, TAU } from '../engine/math.ts';
 import { CHATTER, CHATTER_PLAYER, CHATTER_RIVAL, FIGHT_LINES, FLEE_LINES, HUSHED, NOTICE } from '../content/voices.ts';
+import type { Happening } from '../content/company.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
+import { gust } from './ambient.ts';
 import { hurt, statuses, shoot } from './combat.ts';
 import { folkDef } from './foes.ts';
+import { did } from './deeds.ts';
 import { G } from './game.ts';
 import { closeFor } from './quests.ts';
 import * as S from './state.ts';
@@ -51,6 +54,14 @@ const BREATHS = HUSHED.filter((t) => !t.startsWith('('));
 export function clearBubbles(): void { for (const a of [...G.actors, ...(G.outside?.actors ?? [])]) if (a.person) a.bubble = undefined; chats.clear(); }
 const bed = () => (G.hour >= 22 || G.hour < 6) && G.kind === 'world';
 
+/** Something the person walking with you may want to remark on. True if they will. */
+export const witness = { f: (_on: Happening, _x?: string): boolean => false };
+/** While two people at home are having a conversation worth hearing, nobody else starts one. */
+export const hearing = { on: false };
+/** People with a story have better things to say at home than what anybody says over a fence. */
+const idler = (a: Actor) => !(G.kind === 'garage' && a.person?.story);
+/** How a whole place has come to feel about you can overrule what one person was going to do. Says true when it has. */
+export const manners = { f: (_a: Actor, _d: number, _dt: number): boolean => false, notice: (_a: Actor): string | undefined => undefined };
 /** What a person feels about you, after the world has had its say. */
 export function tierOf(a: Actor) { return S.tier(a.mem!); }
 
@@ -71,6 +82,7 @@ export function provoke(a: Actor): void {
 function folkDeath(a: Actor): void {
   const m = a.mem!, p = a.person!;
   m.dead = true;
+  did(G.save, G.seed, 'kill', p.id);
   G.save.heat += 2;
   G.fame(Math.round(p.danger * 0.8));
   S.log(G.save, `I killed ${p.name} in ${G.prof?.name ?? 'the Citadel'}.`);
@@ -83,6 +95,7 @@ export function flee(a: Actor, t: number): void { if (a.still || a.team !== 'fol
 /** You swung first. Everyone who can see it will have an opinion. */
 export function assault(a: Actor): void {
   const m = a.mem!, p = a.person!;
+  did(G.save, G.seed, 'attack', p.id);
   S.addRel(m, -30); m.grudge = true; m.fear = Math.min(100, m.fear + 12);
   if (m.rel < -20) m.locked = true;
   for (const w of witnesses(a.x, a.y, a)) {
@@ -94,12 +107,13 @@ export function assault(a: Actor): void {
   if (p.danger >= 2) provoke(a); else flee(a, 6);
 }
 /** Nothing they had already started will still land. */
-function calm(a: Actor): void { a.act = 'idle'; a.strike = undefined; a.queue = []; a.dashing = false; a.aggro = false; a.enraged = false; a.vx = a.vy = 0; a.st = {}; }
+function calm(a: Actor): void { a.act = 'idle'; a.strike = undefined; a.queue = []; a.dashing = false; a.aggro = false; a.enraged = false; a.vx = a.vy = 0; a.st = {}; a.pin = a.expose = 0; a.lure = undefined; }
 /** You let them go. That settles it: they are a neighbour again, and only a new fight would make it otherwise. */
 export function spare(a: Actor): void {
   if (!a.yielded) return;
   a.yielded = false; a.team = 'folk'; a.def = undefined; a.onDeath = undefined; a.mode = 'idle'; a.modeT = 4; calm(a);
   a.hp = Math.max(a.hp, a.maxHp * 0.5); a.mem!.grudge = false; S.addRel(a.mem!, 6);
+  did(G.save, G.seed, 'spare', a.person!.id);
 }
 /** Beaten people yield once. Finishing them is a choice, and it is remembered as one. */
 export function checkYield(a: Actor): void {
@@ -113,7 +127,7 @@ export function checkYield(a: Actor): void {
 }
 
 // ---- walking about -----------------------------------------------------------------------------
-function walk(a: Actor, x: number, y: number, sp: number, dt: number, slack = 5): boolean {
+export function walk(a: Actor, x: number, y: number, sp: number, dt: number, slack = 5): boolean {
   const d = dist(a.x, a.y, x, y);
   if (d < slack) { a.moving = false; return true; }
   const dx = (x - a.x) / d, dy = (y - a.y) / d, ox = a.x, oy = a.y;
@@ -126,13 +140,14 @@ function walk(a: Actor, x: number, y: number, sp: number, dt: number, slack = 5)
 const HOME = () => G.kind === 'world';
 
 export function updateFolk(dt: number): void {
-  const p = G.player, night = bed(), talking = G.talking;
+  const p = G.player, night = bed(), talking = G.talking, wild = HOME() && gust.v > 0.12;
   for (const a of G.actors) {
     if (a.gone || a === p) continue;
     if (a.team === 'foe') { if (a.person) checkYield(a); continue; }
     a.t += dt;
     a.flash = Math.max(0, a.flash - dt);
     a.hurtT = Math.max(0, a.hurtT - dt * 0.4);
+    a.hop = Math.max(0, a.hop - dt);
     if (a.bubble) { a.bubble.t += dt; if (a.bubble.t > a.bubble.dur) a.bubble = undefined; }
     if (a.dead) { a.modeT += dt; if (a.modeT > 0.6) a.gone = true; continue; }
     if (a.script) { const s = a.script; if (walk(a, s.x, s.y, s.speed, dt, 6) || a.line > 2.5) { a.moving = false; a.script = undefined; a.line = 0; s.done(); } continue; }
@@ -142,17 +157,17 @@ export function updateFolk(dt: number): void {
     if (!a.person) continue;
     const m = a.mem!, d = dist(a.x, a.y, p.x, p.y);
     if (a === talking) { a.moving = false; a.face(p.x, p.y); continue; }
-    if (d > 760) { if (a.mode === 'chat') endChat(a); a.moving = false; if (!night || a.still) continue; }
+    if (d > 760) { if (a.mode === 'chat') endChat(a); a.moving = false; if (a.mode !== 'inside' && (!night && !wild || a.still)) continue; }
     a.modeT -= dt; a.noticed -= dt;
-    // Bedtime. Walk to the door if you can be seen doing it.
+    // Bedtime, or weather you would not leave a dog out in. Walk to the door if you can be seen doing it.
     if (HOME() && !a.still && a.person.job !== 'guard' && G.map.buildings.length) {
       const b = G.map.buildings[a.person.home];
-      if (night && b && a.mode !== 'inside') {
+      if ((night || wild) && b && a.mode !== 'inside') {
         a.partner = undefined;
-        if (d > 420 || walk(a, b.doorX, b.doorY, 44, dt, 14) || a.line > 4) { a.mode = 'inside'; a.hidden = true; a.moving = false; }
+        if (d > 420 || walk(a, b.doorX, b.doorY, wild ? 84 : 44, dt, 14) || a.line > 4) { a.mode = 'inside'; a.hidden = true; a.moving = false; }
         continue;
       }
-      if (!night && a.mode === 'inside' && b) { a.mode = 'idle'; a.hidden = false; a.x = b.doorX; a.y = b.doorY + 8; a.modeT = Math.random() * 4; }
+      if (!night && !wild && a.mode === 'inside' && b) { a.mode = 'idle'; a.hidden = false; a.x = b.doorX; a.y = b.doorY + 8; a.modeT = Math.random() * 4; }
     }
     if (a.mode === 'inside') continue;
     if (a.mode === 'flee') { const dx = a.x - p.x, dy = a.y - p.y, k = Math.hypot(dx, dy) || 1; walk(a, a.x + (dx / k) * 80, a.y + (dy / k) * 80, 96, dt); if (a.modeT <= 0) { a.mode = 'idle'; a.modeT = 2; } continue; }
@@ -164,19 +179,20 @@ export function updateFolk(dt: number): void {
         if (!a.still) { a.mode = 'flee'; a.modeT = 1.4; continue; }
       }
     }
+    if (!G.busy && manners.f(a, d, dt)) continue;
     // Look up when somebody comes over.
     if (d < 92 && !G.busy) {
       const t = S.tier(m);
-      if (a.noticed <= 0 && !G.inCombat()) {
+      if (a.noticed <= 0 && !G.inCombat() && !hearing.on) {
         a.noticed = 14 + Math.random() * 14;
-        const line = hushed(a) ? pick(BREATHS) : a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : pick(NOTICE[t]);
+        const line = hushed(a) ? pick(BREATHS) : manners.notice(a) ?? (a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : pick(NOTICE[t]));
         a.say(fill(line), 2.2, t === 'bound' || t === 'trusted' ? 44 : t === 'hostile' ? 46 : m.met ? undefined : 48);
         const o = a.partner; if (o && a.mode === 'chat') { o.noticed = 6; }
       }
       if (d < 64 && a.mode !== 'chat') { a.moving = false; a.fx = damp(a.fx, (p.x - a.x) / (d + 1), 8, dt); a.fy = damp(a.fy, (p.y - a.y) / (d + 1), 8, dt); continue; }
     }
     if (a.mode === 'chat') { chat(a, dt); continue; }
-    if (a.still) { a.moving = false; if (a.modeT <= 0) { a.modeT = 2 + Math.random() * 4; const q = nearestTalker(a, 120); if (q) startChat(a, q); else if (Math.random() < 0.5) { a.fx = Math.random() * 2 - 1; a.fy = Math.random(); } } continue; }
+    if (a.still) { a.moving = false; if (a.modeT <= 0) { a.modeT = 2 + Math.random() * 4; const q = idler(a) && !hearing.on ? nearestTalker(a, 120) : undefined; if (q) startChat(a, q); else if (Math.random() < 0.5) { a.fx = Math.random() * 2 - 1; a.fy = Math.random(); } } continue; }
     if (a.mode === 'wander' && a.goal) { if (walk(a, a.goal.x, a.goal.y, 34, dt) || a.modeT <= 0 || a.line > 1) { a.mode = 'idle'; a.line = 0; a.modeT = 1.5 + Math.random() * 4; } continue; }
     a.moving = false;
     if (a.modeT <= 0) {
@@ -189,7 +205,7 @@ export function updateFolk(dt: number): void {
 
 // ---- small talk between other people ---------------------------------------------------------------
 function nearestTalker(a: Actor, r: number): Actor | undefined {
-  const l = G.actors.filter((q) => q !== a && q.person && q.team === 'folk' && !q.dead && !q.partner && (q.mode === 'idle' || q.mode === 'wander') && dist(q.x, q.y, a.x, a.y) < r && q.y > 0);
+  const l = G.actors.filter((q) => q !== a && q.person && q.team === 'folk' && !q.dead && !q.partner && idler(q) && (q.mode === 'idle' || q.mode === 'wander') && dist(q.x, q.y, a.x, a.y) < r && q.y > 0);
   l.sort((x, y) => (a.person!.ties.some((t) => t.to === y.person!.id) ? 1 : 0) - (a.person!.ties.some((t) => t.to === x.person!.id) ? 1 : 0) || dist(x.x, x.y, a.x, a.y) - dist(y.x, y.y, a.x, a.y));
   return l[0];
 }
@@ -236,11 +252,14 @@ function helpFight(a: Actor, f: Actor, dt: number): void {
 }
 
 // ---- companions and the dog -------------------------------------------------------------------------
+/** Crumb has somewhere to be. Says true when it has moved her. */
+export const nose = { f: (_a: Actor, _dt: number): boolean => false };
 function follower(a: Actor, dt: number): void {
   const p = G.player, d = dist(a.x, a.y, p.x, p.y);
   statuses(a, dt);
   if (a.downT > 0) { a.downT -= dt * (G.wears('knot') ? 2 : 1); a.moving = false; if (a.downT <= 0 || !G.inCombat() && a.downT < 9) { a.downT = 0; a.hp = a.maxHp * 0.5; a.say(a.pet ? '' : 'I’ve got my feet.', 1.6, a.pet ? 44 : 50); } return; }
   if (!G.inCombat()) a.hp = Math.min(a.maxHp, a.hp + dt * 6);
+  if (a.pet && nose.f(a, dt)) return;
   if (d > 420) { const q = G.map.nearestFree(p.x - p.fx * 30, p.y - p.fy * 30, 7); a.x = q.x; a.y = q.y; return; }
   a.cd -= dt;
   if (a.act !== 'idle') { a.actT += dt; if (a.actT > a.actDur) a.act = 'idle'; }
@@ -288,7 +307,9 @@ function animal(a: Actor, dt: number): void {
   const p = G.player, d = dist(a.x, a.y, p.x, p.y);
   if (d > 600) return;
   a.modeT -= dt;
-  if (d < 62 || a.mode === 'flee') { if (d < 62) { a.mode = 'flee'; a.modeT = 1.6; } const k = Math.hypot(a.x - p.x, a.y - p.y) || 1; walk(a, a.x + ((a.x - p.x) / k) * 60, a.y + ((a.y - p.y) / k) * 60, 104, dt); if (a.modeT <= 0) a.mode = 'idle'; return; }
+  // They do not wait to find out whose fight it is.
+  const row = G.inCombat() && d < 270;
+  if (d < 62 || row || a.mode === 'flee') { if (d < 62 || row) { a.mode = 'flee'; a.modeT = row ? 0.7 + (a.id % 5) * 0.2 : 1.6; } const k = Math.hypot(a.x - p.x, a.y - p.y) || 1; walk(a, a.x + ((a.x - p.x) / k) * 60, a.y + ((a.y - p.y) / k) * 60, 104, dt); if (a.modeT <= 0) a.mode = 'idle'; return; }
   if (a.mode === 'wander' && a.goal) { if (walk(a, a.goal.x, a.goal.y, 26, dt) || a.modeT <= 0) { a.mode = 'idle'; a.modeT = 1 + Math.random() * 5; } return; }
   a.moving = false;
   if (a.modeT <= 0) { const an = Math.random() * TAU, r = 24 + Math.random() * 60; a.goal = { x: a.homeX + Math.cos(an) * r, y: a.homeY + Math.sin(an) * r }; a.mode = 'wander'; a.modeT = 4; }

@@ -4,6 +4,7 @@ import { G } from './game.ts';
 import { CITADEL, GARAGE, story } from './places.ts';
 import { STORY } from './talk.ts';
 import { quietSeed, relightState } from './relight.ts';
+import { aim, guide } from './track.ts';
 import * as S from './state.ts';
 import type { Person } from '../world/people.ts';
 import { dressGarage, newGame, peopleGarage } from '../story/garage.ts';
@@ -11,6 +12,8 @@ import { HOLLOW, dressHollow, enterHollow, goalHollow, peopleHollow, tickHollow 
 import { enterCitadelScene, goalCitadel, peopleCitadel } from '../story/citadel.ts';
 import { CHOIR, CINDER, HALDEN, dressChoir, dressHalden, enterChoir, enterCinder, enterHalden, goalNames, peopleChoir, peopleCinder, roomChoir, roomCinder, roomHalden, tickNames } from '../story/names.ts';
 import { ARCHIVE, benchScene, enterQuietHollow, enterZero, goalAfter, peopleArchive, quietIlse, roomArchive, roomZero, tickAfter } from '../story/after.ts';
+import { furnish } from './echoes.ts';
+import { dressHome, homeTune, sounds } from './home.ts';
 import { exit, message, prop, st, type Spot } from '../story/lib.ts';
 export { newGame };
 
@@ -18,8 +21,9 @@ const ilse = STORY.ilse!.before!;
 STORY.ilse!.before = async (a) => (await quietIlse(a)) ?? ilse(a);
 
 story.people = (seed, m): Person[] => (seed === GARAGE ? peopleGarage() : seed === CITADEL ? peopleCitadel() : seed === HOLLOW ? peopleHollow(m) : seed === CINDER ? peopleCinder(m) : seed === CHOIR ? peopleChoir(m) : seed === ARCHIVE ? peopleArchive(m) : []);
-story.dress = (seed, m) => { if (seed === GARAGE) dressGarage(m); else if (seed === HOLLOW) dressHollow(m); else if (seed === CHOIR) dressChoir(m); else if (seed === HALDEN) dressHalden(m); };
-story.room = (b, m) => { if (G.seed === CINDER) roomCinder(b, m); else if (G.seed === CHOIR) roomChoir(b, m); else if (G.seed === HALDEN) roomHalden(b, m); else if (G.seed === ARCHIVE) roomArchive(b, m); else if (G.seed === G.save.zero) roomZero(b, m); };
+story.dress = (seed, m) => { if (seed === GARAGE) { dressGarage(m); dressHome(m); } else if (seed === HOLLOW) dressHollow(m); else if (seed === CHOIR) dressChoir(m); else if (seed === HALDEN) dressHalden(m); };
+story.settle = () => { homeTune(); sounds(); };
+story.room = (b, m) => { if (G.seed === CINDER) roomCinder(b, m); else if (G.seed === CHOIR) roomChoir(b, m); else if (G.seed === HALDEN) roomHalden(b, m); else if (G.seed === ARCHIVE) roomArchive(b, m); else if (G.seed === G.save.zero) roomZero(b, m); furnish(b.role); };
 story.entered = async () => {
   const s = st(), A = G.save.act;
   if (G.kind === 'garage') { if (A === 3 && s.blood && !s.benchTalk) await benchScene(); else if (A >= 2 && s.nine && !s.ending) message('blank'); return; }
@@ -52,6 +56,7 @@ story.mark = (p) => {
 
 /** Returns the per-frame story tick. */
 export function initStory(): (dt: number) => void {
+  guide.f = objective;
   return (dt) => { tickHollow(dt); tickNames(dt); tickAfter(dt); };
 }
 
@@ -73,9 +78,15 @@ function goal(): Goal {
   }
   return A >= 6 ? { text: 'The dial’s live. Pick a number.' } : null;
 }
-export function objective(): { text: string; x?: number; y?: number; seed?: number } | null {
+export interface Objective { text: string; x?: number; y?: number; seed?: number; icon?: number; person?: boolean; mine?: boolean }
+/** What you are following: something of your own if you picked one, and otherwise the story. */
+export function objective(): Objective | null {
   const e = favourSpot();
-  if (e) return { text: `Go together to ${e.spot}`, x: e.x, y: e.y };
+  if (e) return { text: `Go together to ${e.spot}`, x: e.x, y: e.y, icon: 44, mine: true };
+  const t = aim(); if (t) { const at = t.at?.(); return { text: t.text, seed: t.seed, x: at?.x, y: at?.y, icon: t.icon, person: t.person, mine: true }; }
+  return plot();
+}
+export function plot(): Objective | null {
   const g = goal();
   if (!g) return null;
   let at = g.at?.();

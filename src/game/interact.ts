@@ -5,7 +5,8 @@ import { ITEMS } from '../content/items.ts';
 import { LONELY_LOGS, MONOLITH, POI_NAME } from '../content/voices.ts';
 import type { Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
-import { witnesses, activeCompanion } from './folk.ts';
+import { witness, witnesses, activeCompanion } from './folk.ts';
+import { did } from './deeds.ts';
 import { deepKey } from './foes.ts';
 import { G } from './game.ts';
 import { canRecall, enterRoom, leaveRoom, startRecall, story, travel, GARAGE, CITADEL } from './places.ts';
@@ -112,6 +113,8 @@ async function search(p: Prop): Promise<void> {
     const seen = witnesses(p.x, p.y);
     const c = await G.ui.choose([{ t: `Steal from ${owner.name}`, tag: 'fear' }, { t: 'Close it up', tag: 'bye' }]);
     if (c !== 0) return;
+    if (seen.length) did(G.save, G.seed, 'theft', owner.id);
+    witness.f('theft', owner.id);
     if (seen.length) for (const w of seen) { S.addRel(w.mem!, -14); w.mem!.saw = (w.mem!.saw ?? 0) + 1; w.mem!.silenced = false; w.face(G.player.x, G.player.y); w.say(w.person!.id === owner.id ? 'That’s mine!' : 'I saw you take it.', 2.4, 46); }
     else if (Math.random() < 0.35) { S.addRel(S.mem(d, owner.id), -6); G.toast(`${owner.name} may notice`, 60); }
   } else if (G.prof?.state === 'lonely') { const r = new Rng(hash32(G.seed, tag.charCodeAt(7) * 13 + tag.length)); await say(LONELY_LOGS[(G.inside!.building.i * 3 + r.int(0, 1)) % LONELY_LOGS.length]!); d.flags.logs = ((d.flags.logs as number) ?? 0) + 1; if (d.flags.logs === 3) { G.fame(2); S.log(G.save, `I’ve walked through three little pieces of someone’s day in ${G.prof.name}. They all end halfway through.`); G.toast('Three traces found', 60); } }
@@ -152,10 +155,10 @@ async function landmark(p: Prop, kind: string, today: number): Promise<void> {
     case 'relay': if (!first) { await say('Current running. The casing ticks as it cools.'); return; } if (G.hostiles().some((a) => a.tag === 'relay')) { await say('Clear the relay guard first.'); return; } d.opened[tag] = 1; await say('A long shudder up the tower. Current runs back down the line.'); spill([{ id: 'circuit', n: 3 }, { id: 'battery', n: 3 }, { id: 'copper', n: 4 }], p.x, p.y); G.fame(4); return;
     case 'coldcamp': {
       await say(first ? ['A cup, a bedroll and a biscuit set out on a stone. Grey thread snagged on the roll.', 'A scrap of grey wool. A flat stone turned to face away from town. The heel marks are deep.', 'Two sets of prints. A man’s boots go right up to the ashes. A dog’s stop where the firelight would have reached.'][G.seed % 3]! : 'Cold to the touch.');
-      if (first) { d.opened[tag] = 1; s.story.traces = ((s.story.traces as number) ?? 0) + 1; S.log(s, `Grey’s old camp. ${G.prof!.name}, ${G.seed}.`); G.toast('Traces of Grey', 60); G.gain('stew', 1); if (activeCompanion()) activeCompanion()!.say('He slept facing the way out.', 2.6); }
+      if (first) { d.opened[tag] = 1; s.story.traces = ((s.story.traces as number) ?? 0) + 1; S.log(s, `Grey’s old camp. ${G.prof!.name}, ${G.seed}.`); G.toast('Traces of Grey', 60); G.gain('stew', 1); if (!witness.f('camp')) activeCompanion()?.say('He slept facing the way out.', 2.6); }
       return;
     }
-    case 'grave': await say(G.prof!.echo === 'buried' ? `${s.name.toUpperCase()}. “Could get anything running. Even that car.”` : ['Two stones side by side. The same thumb has rubbed both names away.', 'A row of markers. A new one lies on the ground, waiting for a name.'][G.seed % 2]!); if (first) { d.opened[tag] = 1; if (G.prof!.echo === 'buried') { await me('I know that lettering. Did I do this myself?'); G.fame(2); } } return;
+    case 'grave': await say(G.prof!.echo === 'buried' ? `${s.name.toUpperCase()}. “Could get anything running. Even that car.”` : ['Two stones side by side. The same thumb has rubbed both names away.', 'A row of markers. A new one lies on the ground, waiting for a name.'][G.seed % 2]!); did(s, G.seed, 'respect', tag); if (first) { d.opened[tag] = 1; if (G.prof!.echo === 'buried') { await me('I know that lettering. Did I do this myself?'); G.fame(2); } } return;
     case 'caravan': await G.ui.open('shop', { stock: caravanStock(), factor: 1.1, who: 'Caravan', buys: true, portrait: 'corvid2', seed: G.seed, id: 'caravan' }); return;
     case 'well': {
       const i = await G.ui.choose([{ t: 'Drop 5 credits', tag: 'coin', off: s.credits < 5 ? 'Short of credits' : undefined }, { t: 'Call down', tag: 'talk' }, { t: 'Step away', tag: 'bye' }]);

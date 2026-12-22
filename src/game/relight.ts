@@ -10,6 +10,7 @@ import type { Prop } from '../world/map.ts';
 import { blast, later, plantHook } from './combat.ts';
 import { makeFolk, walkTo } from './folk.ts';
 import { makeFoe } from './foes.ts';
+import { did } from './deeds.ts';
 import { G } from './game.ts';
 import { propHooks, spill } from './interact.ts';
 import { songOf } from './places.ts';
@@ -97,7 +98,7 @@ async function answered(p: Prop): Promise<void> {
   const d = G.d!, s = G.save;
   for (const a of G.hostiles()) if (dist(a.x, a.y, p.x, p.y) < 700) { G.addFx({ sprite: 'fx_15', x: a.x, y: a.y - 14, dur: 0.7, scale: 1, grow: 0.6 }); a.gone = true; }
   p.sprite = 'pr_extra_2'; p.light = { r: 260, c: '#ffd98a', dy: -26 };
-  d.flags.lit = 1; d.flags.anchorX = Math.round(p.x); d.flags.anchorY = Math.round(p.y); s.lit.push(G.seed); delete s.story.ringing;
+  d.flags.lit = 1; d.flags.anchorX = Math.round(p.x); d.flags.anchorY = Math.round(p.y); s.lit.push(G.seed); did(s, G.seed, 'lit'); delete s.story.ringing;
   G.prof = G.profile(G.seed); G.shake(8); G.sfx('level');
   G.waves.push({ x: p.x, y: p.y, r: 10, speed: 320, max: 600, dmg: 0, hit: true, color: '#fff0c0' });
   brighten();

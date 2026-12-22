@@ -101,6 +101,19 @@ grudge, locked topics, whose side you took.
 | Travel together | Trusted or better, and able. Companions fight, comment, disapprove, and can leave. |
 | Fight | Always possible. Death is permanent in that seed. Family hold grudges. |
 
+**A place remembers too.** What you do in a world is written down as a short list of deeds with dates.
+What the world looks like when you come back is worked out from that list and the days since, and is
+never stored: the same save on the same day always shows the same thing. A town can end up thinking the
+world of you, or boarding its windows. Both take time, and being feared can be mended. The five story worlds each
+have their own version, and Halden’s has nobody in it. News of what changed reaches the answering
+machine at home, or the pedlar, and never from somebody who couldn’t know.
+
+**Companions act.** One button asks whoever is with you for the one thing they do: Runa pins, Sable
+throws a crab for them to chase, Thessaly stops blows before they land, Juno shows where to hit. Each gets
+better once, after their own errand. They step in by themselves when you’re nearly down. With
+nobody else along, Crumb takes you to things that are buried, and growls at trouble. They have views on
+what you do in front of them, and at home they talk to each other whether you stay to listen or not.
+
 Tiers: Hostile, Cold, Wary, Friendly, Trusted, Bound. Harming someone can lock their secrets for good.
 
 People turn to face each other while chatting, trade lines with emotes, look up when you approach,
@@ -132,7 +145,11 @@ acid sprayer, crystal blade, rail lens, rift disc, swarm hive, null cleaver. Eac
 * **Portal gun scanner**, in order: Spectrometer (biome, weather), Census (who is there), Threat
   Lattice (danger, factions), Assay (resources, vaults), Echo Reader (divergence, who you are
   there). Separate lines: fast recall, stable recall, Null Stabilizer.
-* Suit: health, energy, shield. Garage: bench tiers, cot, locker, workshop guests.
+* Suit: health, energy, shield. Garage: bench tiers, cot, locker, workshop guests,
+  aquarium, display cabinet, jukebox.
+* **The garage fills up by itself.** Every story you’ve come through leaves the thing that story would leave.
+  So does any world that won’t forget you, and everybody who moves in. The board has a photograph of everybody
+  you’ve got to know. The window has weather of its own and shows the time of day. Nothing here is an item: it can’t be sold or lost.
 
 ## 9. The Citadel
 
@@ -147,6 +164,10 @@ bounty board pays for work. Evacuated friends can end up living here.
 * **Android:** floating joystick wherever the left thumb lands; controller-style cluster on the
   right; haptics; safe-area aware; portrait and landscape.
 * **Windows:** keyboard and mouse, and game controllers everywhere. Every menu works without a mouse.
+* **Keeping track.** Any world can have a name of yours, a star and a note. The dial, map and journal use your
+  name; people go on using the real one. The dial can be searched by number, either name, terrain, law or note.
+  Any open job can be followed, with an arrow at the edge of the screen and a distance. The story is what’s followed otherwise.
+* **Photo mode** hides everything, holds the moment, and lets the view be nudged.
 * Options: difficulty, text speed, screen shake, volumes, button size, left-handed layout.
 
 ## 11. Technical plan
@@ -185,10 +206,17 @@ tests        determinism, persistence, economy, a bot that finishes the story
 | Weapons | 27, each with a light, a heavy and a special of its own |
 | Relics | 36. Three can be worn |
 | Strange places | 16, from a tent with a circus in it to a carriage on no railway |
+| Ways a place shows what you did | 15, most in three stages, and a hand-made set for each of the five story worlds |
+| Keepsakes | One for each story, one for each of the 15 countries, six more kinds from worlds that won’t forget you, and one from each of 10 temperaments who moves in |
+| Things companions can do | 4, each better after their errand, and Crumb’s nose |
+| Things companions remark on | 113 between the four of them. Nobody mentions what they weren’t there for |
+| Conversations between companions | 34, in 10 pairs, Crumb included |
 
 **Under the ruins.** Old stairways lead down through generated floors with levers, braziers, a guardian on each, and a relic behind it. Floors keep going.
 
 **On the road.** Raids, meteor showers, wandering herds, rifts, eclipses, a peddler, and the ghost of a dog who knows where things are. Small finds are laid out afresh every few days.
+
+**Between visits.** Settle a quarrel the third way and there’s a table laid for the pair of them a few days later, then a third place at it. Take a side and there’s a fence. Weather comes over by the world’s own clock and sends everybody indoors. Snow, sand and ash keep your footprints for a while. Now and then there’s a shooting star.
 
 **Companions.** After a few trips together, a companion says what they have been carrying: ten stories, one for each temperament. You take them to the place it happened and help them choose. From then on their gift works for you while they walk beside you.
 
