@@ -202,6 +202,7 @@ export async function fireside(): Promise<void> {
 
 // ---- the ring ------------------------------------------------------------------------------------------------
 let bout: { x: number; y: number; tag: string; wave: number; of: number; stake: number; hard: boolean; foes: Actor[]; t: number } | null = null;
+G.hooks.end.push(() => { bout = null; });
 function startBout(p: Prop, of: number, stake: number, hard: boolean): void { bout = { x: p.x, y: p.y + 70, tag: p.tag!, wave: 0, of, stake, hard, foes: [], t: 1.2 }; G.sfx('quest'); G.ui.banner('First bell', `Win ${of} rounds. Stay inside the chalk.`); }
 function tickBout(dt: number): void {
   const b = bout; if (!b) return;
@@ -350,8 +351,8 @@ export function initSights(): void {
   G.hooks.enter.push(() => {
     const d = G.d!, p = G.prof!; bout = null;
     S.note(G.save, 'biomes', p.biome); if (p.second) S.note(G.save, 'biomes', p.second); if (p.law) S.note(G.save, 'laws', p.law); for (const [s] of p.species) if (p.people) S.note(G.save, 'peoples', s);
-    if (G.wears('pin')) for (const q of G.map.pois.filter((x) => !d.found.includes(x.tag)).slice(0, 3)) d.found.push(q.tag);
-    if (d.visits === 1 && (p.law || p.second) && !p.authored) later(2.2, () => { if (G.kind === 'world' && !G.busy) G.ui.toast(p.law ? LAWS[p.law].arrive : 'The ground changes halfway through a step. Static runs up one leg.', 60); });
+    if (G.wears('pin') && !G.resumed) for (const q of G.map.pois.filter((x) => !d.found.includes(x.tag)).slice(0, 3)) d.found.push(q.tag);
+    if (d.visits === 1 && !G.resumed && (p.law || p.second) && !p.authored) later(2.2, () => { if (G.kind === 'world' && !G.busy) G.ui.toast(p.law ? LAWS[p.law].arrive : 'The ground changes halfway through a step. Static runs up one leg.', 60); });
   });
   extraTargets.push((see) => {
     if (G.kind !== 'world' || !G.save.up.rod || G.inCombat() || G.player.moving) return;

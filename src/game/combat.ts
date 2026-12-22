@@ -366,7 +366,8 @@ export function useItem(id: string): boolean {
     case 'antitoxin': p.st = {}; heal(8); break;
     default: return false;
   }
-  if (!(G.wears('cork') && Math.random() < 0.28)) S.take(s, id, 1); else G.float(p.x, p.y - 58, 'Saved one!', '#ffd75e');
+  // The Cork saves medicine. A kit is planted, and is given back only if the light goes out.
+  if (id === 'anchor' || !(G.wears('cork') && Math.random() < 0.28)) S.take(s, id, 1); else G.float(p.x, p.y - 58, 'Saved one!', '#ffd75e');
   G.toast(`Used ${ITEMS[id]!.name}`, ITEMS[id]!.icon);
   return true;
 }

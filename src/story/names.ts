@@ -432,6 +432,7 @@ G.hooks.kill.push((a) => {
   if (G.seed === CHOIR && a.def?.id === 'choirmother') { s.mother = 0; log('The Choirmother’s dead. They’re arguing about who gets to start the next song.'); for (const p of ['oom', 'thessaly', 'ivy', 'bolete']) rel(CHOIR, p, 10); }
 });
 let mother = 0;
+G.hooks.end.push(() => { mother = 0; });
 export function tickNames(dt: number): void {
   const s = st();
   if (G.seed === CHOIR && G.kind === 'world' && s.mother && !G.busy) {

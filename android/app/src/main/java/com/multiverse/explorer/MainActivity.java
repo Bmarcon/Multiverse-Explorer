@@ -254,6 +254,12 @@ public final class MainActivity extends Activity {
             }
         }
 
+        /** Whether a file is there at all, so that one that cannot be read is not taken for an empty slot. */
+        @JavascriptInterface
+        public synchronized boolean has(String key) {
+            return file(key).exists();
+        }
+
         /** Writes beside the old file and then swaps, so that a dead battery cannot leave half a save. */
         @JavascriptInterface
         public synchronized boolean write(String key, String value) {
@@ -268,9 +274,9 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public synchronized void remove(String key) {
-            //noinspection ResultOfMethodCallIgnored
-            file(key).delete();
+        public synchronized boolean remove(String key) {
+            File f = file(key);
+            return !f.exists() || f.delete();
         }
 
         @JavascriptInterface

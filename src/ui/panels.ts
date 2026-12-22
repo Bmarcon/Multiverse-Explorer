@@ -108,12 +108,13 @@ export function optionsPane(box: HTMLElement, close?: () => void): void {
       flag('Left-handed buttons', s.left, () => (s.left = !s.left)), flag('Vibration', s.haptics, () => (s.haptics = !s.haptics)), flag('Hints', s.hints, () => (s.hints = !s.hints)),
       platform() !== 'android' ? h('div', { class: 'opt-row' }, h('span', {}, 'Full screen'), button('Toggle', toggleFullscreen, { cls: 'mini wide' })) : null,
       h('details', { class: 'keys' }, h('summary', { 'data-f': 1 }, 'Controls'), h('table', {}, ...[['', 'Keyboard and mouse', 'Controller'], ['Move', 'WASD or arrows', 'Left stick'], ['Light attack', 'J or left click', 'X'], ['Heavy (hold)', 'K or right click', 'Y'], ['Special', 'Q or L', 'RB'], ['Roll, hold to run', 'Space', 'B'], ['Forcefield (hold)', 'Shift', 'LT'], ['Quick item', 'F', 'RT'], ['Swap weapon', 'X', 'LB'], ['Talk, use', 'E', 'A'], ['Portal gun', 'R', 'Left stick click'], ['Menu / map', 'Tab / M', 'Right stick click / Back']].map((r, i) => h('tr', {}, ...r.map((t) => h(i ? 'td' : 'th', {}, t)))))),
-      close && G.save ? h('div', { class: 'acts end' }, button('Save now', () => G.persist(false)), button('Save and return to title', () => { G.persist(); close(); toTitle(); }), platform() !== 'web' ? button('Save and exit', () => { G.persist(); quitApp(); }) : null) : null));
+      close && G.save ? h('div', { class: 'acts end' }, button('Save now', () => G.persist(false)), button('Save and return to title', () => { close(); leave(false); }), platform() !== 'web' ? button('Save and exit', () => leave(true)) : null) : null));
   });
   show();
 }
-let toTitle: () => void = () => {};
-export const setToTitle = (f: () => void) => { toTitle = f; };
+let leave: (exit: boolean) => void = () => {};
+/** What leaving does: saves first, and asks if that did not work. */
+export const setLeave = (f: typeof leave) => { leave = f; };
 
 // ---- relics ------------------------------------------------------------------------------------------------------------
 function relicPane(box: HTMLElement): void {

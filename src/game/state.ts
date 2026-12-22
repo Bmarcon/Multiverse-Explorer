@@ -47,6 +47,8 @@ export interface Save {
   keys: Slot[]; relics: string[]; worn: string[];
   codex: { kills: Record<string, number>; bosses: Record<string, number>; fish: Record<string, number>; laws: string[]; biomes: string[]; peoples: string[]; sights: string[]; paid: string[] };
   deep: number; lit: number[];
+  /** Stacks this version has no name for. Kept, never shown. */
+  unknown?: Slot[];
 }
 const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [], biomes: [], peoples: [], sights: [], paid: [] });
 /** Worn by you, or lent by the friend who is walking beside you. */
@@ -237,17 +239,64 @@ export function isSeen(d: WorldDelta, x: number, y: number): boolean {
 // ---- persistence ----------------------------------------------------------------
 export const DEFAULTS: Settings = { music: 0.6, sfx: 0.8, shake: 1, textSpeed: 1, difficulty: 'normal', buttons: 1, left: false, haptics: true, hints: true };
 export function encode(s: Save): string { return JSON.stringify(s); }
-export function decode(t: string | null): Save | null {
-  if (!t) return null;
-  try {
-    const s = JSON.parse(t) as Save;
-    if (s.v !== 1 || !Array.isArray(s.bag) || !s.worlds) return null;
-    while (s.bag.length < BAG) s.bag.push(null);
-    s.keys ??= []; s.bag.forEach((x, i) => { if (x && ITEMS[x.id]?.kind === 'key') { s.keys.push(x); s.bag[i] = null; } });
-    const held = (x: Slot) => ITEMS[x.id]?.kind === 'key'; s.keys.push(...s.locker.filter(held)); s.locker = s.locker.filter((x) => !held(x));
-    // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
-    if (s.story.ixi && !s.story.vial && s.evidence.includes(EV.bite) && !count(s, 'vial')) s.story.vial = 1;
-    s.relics ??= []; s.worn ??= []; s.deep ??= 0; s.lit ??= []; s.codex = { ...CODEX(), ...(s.codex ?? {}) };
-    return s;
-  } catch { return null; }
+type Raw = Record<string, unknown>;
+const isObj = (x: unknown): x is Raw => !!x && typeof x === 'object' && !Array.isArray(x);
+const num = (x: unknown, def: number, lo = -Infinity, hi = Infinity) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : def);
+const texts = (x: unknown): string[] => (Array.isArray(x) ? x.filter((q): q is string => typeof q === 'string') : []);
+const parses = (t: unknown) => { try { return typeof t === 'string' && isObj(JSON.parse(t)); } catch { return false; } };
+/** Item stacks this version can hold. Good stacks of things it has never heard of go to `odd`, so that nothing is thrown away. */
+const stacks = (x: unknown, odd: Slot[]): (Slot | null)[] => (Array.isArray(x) ? x : []).map((q) => { if (!isObj(q) || typeof q.id !== 'string' || !(num(q.n, 0) >= 1)) return null; const y = { id: q.id, n: Math.floor(q.n as number) }; if (ITEMS[y.id]) return y; odd.push(y); return null; });
+const solid = (l: (Slot | null)[]) => l.filter((x): x is Slot => !!x);
+function mendWorld(x: Raw, seed: number): WorldDelta {
+  const w = x as unknown as WorldDelta, days = (r: unknown) => Object.fromEntries(Object.entries(isObj(r) ? r : {}).filter(([, v]) => typeof v === 'number')) as Record<string, number>;
+  w.seed = seed; w.visits = num(x.visits, 0, 0); w.firstDay = num(x.firstDay, 0); w.lastDay = num(x.lastDay, w.firstDay);
+  w.gone = days(x.gone); w.opened = days(x.opened); w.cleared = days(x.cleared);
+  for (const k of ['disputes', 'clues', 'flags'] as const) if (!isObj(x[k])) w[k] = {} as never;
+  w.people = Object.fromEntries(Object.entries(isObj(x.people) ? x.people : {}).filter(([, m]) => isObj(m)).map(([id, m]) => { const p = m as unknown as PersonMem; p.rel = num(p.rel, 0, -100, 100); p.fear = num(p.fear, 0, 0); if (p.card !== undefined && !parses(p.card)) delete p.card; if (p.moved !== undefined && !parses(p.moved)) delete p.moved; return [id, p]; }));
+  w.seen = typeof x.seen === 'string' && /^[0-9a-f]*$/.test(x.seen) ? x.seen : ''; w.found = texts(x.found);
+  return w;
+}
+/** The parts without which there is no game to go back to. Anything else can be mended. */
+const sound = (o: Raw): boolean => Array.isArray(o.bag) && isObj(o.worlds) && isObj(o.story) && typeof o.act === 'number' && typeof o.clock === 'number' && isObj(o.where) && ['garage', 'citadel', 'world'].includes(o.where.kind as string) && Number.isInteger(o.where.seed)
+  && Number.isInteger(o.zero) && /^[1-9]\d{4}$/.test(String(o.zero)) && Array.isArray(o.digits) && o.digits.length === 5 && o.digits.every((d) => d === null || (Number.isInteger(d) && d >= 0 && d <= 9));
+export type Reading = { state: 'ok'; save: Save } | { state: 'corrupt' } | { state: 'newer' };
+/** Reads a save file, and says why when it cannot. */
+export function readSave(t: string, slot?: number): Reading {
+  let o: unknown; try { o = JSON.parse(t); } catch { return { state: 'corrupt' }; }
+  if (!isObj(o)) return { state: 'corrupt' };
+  if (typeof o.v === 'number' && o.v > 1) return { state: 'newer' };
+  if (o.v !== 1 || !sound(o)) return { state: 'corrupt' };
+  try { return { state: 'ok', save: mendSave(o as unknown as Save, slot) }; } catch { return { state: 'corrupt' }; }
+}
+export function decode(t: string | null, slot?: number): Save | null { if (!t) return null; const q = readSave(t, slot); return q.state === 'ok' ? q.save : null; }
+function mendSave(s: Save, slot?: number): Save {
+  s.slot = slot ?? num(s.slot, 0, 0, 2); s.name = typeof s.name === 'string' && s.name.trim() ? s.name : 'Ryan'; s.look = s.look === 'herof' ? 'herof' : 'hero'; s.born = num(s.born, 0);
+  for (const [k, def] of [['playtime', 0], ['clock', 19 * 60], ['credits', 0], ['fame', 0], ['kills', 0], ['helped', 0], ['heat', 0], ['act', 0], ['deep', 0]] as const) s[k] = num(s[k], def, 0);
+  s.up = isObj(s.up) ? s.up : {}; s.marks = isObj(s.marks) ? s.marks : {}; s.dialled = (Array.isArray(s.dialled) ? s.dialled : []).filter((n) => Number.isInteger(n));
+  for (const k of Object.keys(s.story)) if (s.story[k] === null || typeof s.story[k] === 'object' || (k.startsWith('guest:') && !parses(s.story[k]))) delete s.story[k];
+  const odd: Slot[] = [], was = Array.isArray(s.unknown) ? s.unknown : [];
+  s.bag = stacks(s.bag, odd); while (s.bag.length < BAG) s.bag.push(null);
+  s.locker = solid(stacks(s.locker, odd)); s.keys = solid(stacks(s.keys, odd));
+  // Letters, keys and the collar once lay among the other things.
+  s.bag.forEach((x, i) => { if (x && ITEMS[x.id]!.kind === 'key') { s.keys.push(x); s.bag[i] = null; } });
+  const held = (x: Slot) => ITEMS[x.id]!.kind === 'key'; s.keys.push(...s.locker.filter(held)); s.locker = s.locker.filter((x) => !held(x));
+  s.weapons = (Array.isArray(s.weapons) ? s.weapons : []).filter((w, i, l) => isObj(w) && WEAPONS[w.id] && l.findIndex((q) => q?.id === w.id) === i); for (const w of s.weapons) w.mk = num(w.mk, 1, 1, MAX_MK);
+  s.hands = [0, 1, 2].map((i) => { const id = Array.isArray(s.hands) ? s.hands[i] : null; return id && s.weapons.some((w) => w.id === id) ? id : null; }); s.hand = num(s.hand, 0, 0, 2);
+  s.worlds = Object.fromEntries(Object.entries(s.worlds).filter(([k, w]) => Number.isInteger(Number(k)) && isObj(w)).map(([k, w]) => [k, mendWorld(w as unknown as Raw, Number(k))]));
+  s.quests = (Array.isArray(s.quests) ? s.quests : []).filter((q) => isObj(q) && typeof q.id === 'string' && Number.isInteger(q.seed) && isObj(q.reward)); for (const q of s.quests) { q.need = num(q.need, 1, 0); q.have = num(q.have, 0, 0); q.reward.credits = num(q.reward.credits, 0, 0); q.reward.rel = num(q.reward.rel, 0); q.reward.fame = num(q.reward.fame, 0); q.reward.items = solid(stacks(q.reward.items, [])); }
+  s.crew = (Array.isArray(s.crew) ? s.crew : []).filter((c) => isObj(c) && Number.isInteger(c.seed) && typeof c.id === 'string' && typeof c.name === 'string' && typeof c.sprite === 'string'); for (const c of s.crew) { c.traits = texts(c.traits); c.mood = num(c.mood, 50); c.danger = num(c.danger, 1); c.pitch = num(c.pitch, 1); }
+  if (!s.crew.some((c) => `${c.seed}:${c.id}` === s.active)) s.active = null;
+  s.dog = !!s.dog; s.evidence = texts(s.evidence); s.journal = (Array.isArray(s.journal) ? s.journal : []).filter((j) => isObj(j) && typeof j.text === 'string'); if (s.bounty && !Array.isArray(s.bounty.list)) delete s.bounty;
+  s.relics = texts(s.relics); s.worn = texts(s.worn).filter((id) => s.relics.includes(id)); s.lit = (Array.isArray(s.lit) ? s.lit : []).filter((n) => Number.isInteger(n));
+  const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid'] as const) s.codex[k] = texts(c[k]);
+  // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
+  if (s.story.ixi && !s.story.vial && s.evidence.includes(EV.bite) && !count(s, 'vial')) s.story.vial = 1;
+  // Something a newer version made, back in a version that knows it.
+  for (const x of was) if (isObj(x) && typeof x.id === 'string' && num(x.n, 0) >= 1) { if (ITEMS[x.id]) deliver(s, x.id, x.n); else odd.push({ id: x.id, n: x.n }); }
+  if (odd.length) s.unknown = odd; else delete s.unknown;
+  // A kit was standing in a square when the game was closed. It comes home, once, and the door it held shut opens.
+  for (const w of Object.values(s.worlds)) if (w.flags.siege) { delete w.flags.siege; delete w.flags.norecall; deliver(s, 'anchor', 1); }
+  if (!s.quick || !ITEMS[s.quick] || !count(s, s.quick)) s.quick = solid(s.bag).find((x) => ITEMS[x.id]!.kind === 'use')?.id ?? null;
+  s.hp = num(s.hp, maxHp(s), 1); s.energy = num(s.energy, maxEnergy(s), 0);
+  return s;
 }

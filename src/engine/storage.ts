@@ -1,49 +1,43 @@
 // One tiny key/value interface over three hosts: Android file bridge, Electron preload, browser.
-interface NativeStore {
-  read(key: string): string | null;
-  write(key: string, value: string): boolean | void;
-  remove(key: string): void;
-}
+interface Disk { read(k: string): string | null; has?(k: string): boolean; write(k: string, v: string): boolean | null | void; remove(k: string): boolean | null | void }
 interface HostWindow {
-  MVXNative?: { read(k: string): string; write(k: string, v: string): boolean; remove(k: string): void; vibrate(ms: number): void; quit(): void };
-  mvxDesktop?: NativeStore & { quit(): void; fullscreen(on?: boolean): void };
+  MVXNative?: Disk & { vibrate(ms: number): void; quit(): void };
+  mvxDesktop?: Disk & { quit(): void; fullscreen(on?: boolean): void };
 }
 const host = (): HostWindow => (typeof window === 'undefined' ? {} : (window as unknown as HostWindow));
+const disk = (): Disk | undefined => host().MVXNative ?? host().mvxDesktop;
+/** Only for a page that may not keep files at all, such as a private window. Never a stand-in for a write that failed. */
 const memory = new Map<string, string>();
+const web = (): Storage | null => { try { return localStorage ?? null; } catch { return null; } };
 
 export const platform = (): 'android' | 'desktop' | 'web' => (host().MVXNative ? 'android' : host().mvxDesktop ? 'desktop' : 'web');
+export type Look = { state: 'ok'; text: string } | { state: 'empty' } | { state: 'unreadable' };
 
-export const store: NativeStore = {
-  read(key) {
-    const h = host();
+export const store = {
+  /** False when nothing outlives this visit. */
+  lasting: (): boolean => !!disk() || !!web(),
+  /** Tells a file that is not there from one that is there and cannot be read. */
+  look(key: string): Look {
     try {
-      if (h.MVXNative) return h.MVXNative.read(key) || null;
-      if (h.mvxDesktop) return h.mvxDesktop.read(key);
-      const v = localStorage.getItem('mvx.' + key);
-      if (v !== null) return v;
-    } catch { /* storage blocked: fall through to memory */ }
-    return memory.get(key) ?? null;
+      const d = disk();
+      if (d) { const t = d.read(key); return t ? { state: 'ok', text: t } : d.has?.(key) ? { state: 'unreadable' } : { state: 'empty' }; }
+      const w = web(), t = w ? w.getItem('mvx.' + key) : memory.get(key) ?? null;
+      return t === null ? { state: 'empty' } : { state: 'ok', text: t };
+    } catch { return { state: 'unreadable' }; }
   },
-  write(key, value) {
-    memory.set(key, value);
-    const h = host();
+  read(key: string): string | null { const q = this.look(key); return q.state === 'ok' ? q.text : null; },
+  /** True only when the words are safely down. */
+  write(key: string, value: string): boolean {
     try {
-      if (h.MVXNative) return h.MVXNative.write(key, value);
-      if (h.mvxDesktop) return h.mvxDesktop.write(key, value);
-      localStorage.setItem('mvx.' + key, value);
+      const d = disk(); if (d) return d.write(key, value) === true;
+      const w = web(); if (w) w.setItem('mvx.' + key, value); else memory.set(key, value);
       return true;
-    } catch {
-      return false;
-    }
+    } catch { return false; }
   },
-  remove(key) {
-    memory.delete(key);
-    const h = host();
-    try {
-      if (h.MVXNative) h.MVXNative.remove(key);
-      else if (h.mvxDesktop) h.mvxDesktop.remove(key);
-      else localStorage.removeItem('mvx.' + key);
-    } catch { /* nothing to remove */ }
+  /** True only when it is gone. */
+  remove(key: string): boolean {
+    try { const d = disk(), w = web(); if (d) d.remove(key); else if (w) w.removeItem('mvx.' + key); else memory.delete(key); } catch { return false; }
+    return this.look(key).state === 'empty';
   },
 };
 

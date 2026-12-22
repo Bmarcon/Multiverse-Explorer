@@ -15,8 +15,14 @@ import { songOf } from './places.ts';
 import { giveRelic, pickRelic } from './relics.ts';
 import * as S from './state.ts';
 
-interface Siege { p: Prop; charge: number; hp: number; wave: number; t: number; bell: number }
+interface Siege { of: S.Save; d: S.WorldDelta; p: Prop; charge: number; hp: number; wave: number; t: number; bell: number }
 let siege: Siege | null = null;
+/** Ends the defence that is running. The kit goes back to the save that spent it, once, and only its own lock is lifted. */
+function endSiege(refund: boolean): number {
+  const q = siege; siege = null; if (!q) return 0;
+  G.meter = null; delete q.d.flags.siege; delete q.d.flags.norecall;
+  return refund ? S.deliver(q.of, 'anchor', 1) : 0;
+}
 const s0 = () => G.save;
 export const relightState = () => siege;
 /** Whether a kit would take in this world: silent, nobody's in particular, and still dark. */
@@ -48,7 +54,7 @@ function plant(): boolean {
   const c = G.map.centre;
   if (dist(G.player.x, G.player.y, c.x, c.y) > 260) { G.toast('Move closer to the town centre', 122); return false; }
   const q = G.map.nearestFree(G.player.x + G.player.fx * 30, G.player.y + G.player.fy * 26, 14), prop = G.map.add({ sprite: 'pr_extra_1', x: q.x, y: q.y, bw: 0, bh: 0, kind: 'deco', light: { r: 90, c: '#4fe8d0', dy: -20 } });
-  siege = { p: prop, charge: 0, hp: 100, wave: 0, t: 3, bell: 18 }; d.flags.siege = 1; d.flags.norecall = 1;
+  siege = { of: G.save, d, p: prop, charge: 0, hp: 100, wave: 0, t: 3, bell: 18 }; d.flags.siege = 1; d.flags.norecall = 1;
   G.sfx('portalOpen'); G.shake(4); G.ui.banner('Defend the anchor', 'Stay close to charge it faster'); G.cam.focus = null;
   audio.play('boss');
   return true;
@@ -56,11 +62,12 @@ function plant(): boolean {
 function tick(dt: number): void {
   const q = siege;
   if (!q) return;
+  if (q.of !== G.save) { siege = null; return; }                        // somebody else's square. Their file remembers the kit.
   if (G.kind !== 'world' || G.dead) {
     // You fell, or stepped indoors. The light goes out, but the kit is not lost with it.
-    siege = null; G.meter = null; if (G.d) { delete G.d.flags.siege; delete G.d.flags.norecall; }
+    const left = endSiege(true);
     (G.outside?.map ?? G.map).removeProp(q.p); for (const f of [...G.actors, ...(G.outside?.actors ?? [])]) if (f.tag === 'relight') f.gone = true;
-    G.toast(S.deliver(G.save, 'anchor', 1) ? 'Make room for your free Anchor Kit at the garage.' : 'Signal lost · check your bag or shelves for the kit', 45); return;
+    G.toast(left ? 'Make room for your free Anchor Kit at the garage.' : 'Signal lost · check your bag or shelves for the kit', 45); return;
   }
   if (G.busy) return;
   const P = G.player, near = dist(P.x, P.y, q.p.x, q.p.y) < 190, foes = G.hostiles().filter((a) => a.tag === 'relight');
@@ -79,12 +86,11 @@ function tick(dt: number): void {
   }
   q.bell -= dt;
   if (q.bell <= 0) { q.bell = 17; const h = holders(); if (h.length) { const who = h[Math.floor(Math.random() * h.length)]!; G.toast(`${who} answers your call`, 54); P.hp = Math.min(P.maxHp, P.hp + 14 + h.length * 3); G.save.energy = Math.min(S.maxEnergy(G.save), G.save.energy + 30); blast(q.p.x, q.p.y, 120, 20 + h.length * 8, { team: 'player', push: 160 } as never); G.waves.push({ x: q.p.x, y: q.p.y, r: 10, speed: 260, max: 170, dmg: 0, hit: true, color: '#ffd98a' }); G.sfx('quest'); } }
-  if (q.hp <= 0) { siege = null; G.meter = null; delete G.d!.flags.siege; delete G.d!.flags.norecall; q.p.sprite = 'pr_extra_1'; q.p.light = undefined; for (const f of foes) f.gone = true; G.sfx('quiet'); G.shake(6); S.deliver(G.save, 'anchor', 1); G.toast('Anchor down · recover the kit and try again', 45); G.map.removeProp(q.p); songOf(); return; }
-  if (q.charge >= 100) { siege = null; G.meter = null; void answered(q.p); }
+  if (q.hp <= 0) { endSiege(true); q.p.sprite = 'pr_extra_1'; q.p.light = undefined; for (const f of foes) f.gone = true; G.sfx('quiet'); G.shake(6); G.toast('Anchor down · recover the kit and try again', 45); G.map.removeProp(q.p); songOf(); return; }
+  if (q.charge >= 100) { endSiege(false); void answered(q.p); }
 }
 async function answered(p: Prop): Promise<void> {
   const d = G.d!, s = G.save;
-  delete d.flags.siege; delete d.flags.norecall;
   for (const a of G.hostiles()) if (dist(a.x, a.y, p.x, p.y) < 700) { G.addFx({ sprite: 'fx_15', x: a.x, y: a.y - 14, dur: 0.7, scale: 1, grow: 0.6 }); a.gone = true; }
   p.sprite = 'pr_extra_2'; p.light = { r: 260, c: '#ffd98a', dy: -26 };
   d.flags.lit = 1; d.flags.anchorX = Math.round(p.x); d.flags.anchorY = Math.round(p.y); s.lit.push(G.seed); delete s.story.ringing;
@@ -137,5 +143,7 @@ export function initRelight(): void {
   // A kit that is owed turns up as soon as there is a slot for it at home.
   let look = 0;
   G.hooks.tick.push((dt) => { if (G.kind !== 'garage' || G.busy || !S.owed(G.save, 'anchor') || (look -= dt) > 0) return; look = 1; const n = S.owed(G.save, 'anchor'), had = S.count(G.save, 'anchor'); if (S.deliver(G.save, 'anchor', 0) < n) { G.toast(`Anchor Kit delivered · ${S.count(G.save, 'anchor') > had ? 'bag' : 'shelves'}`, 122); G.persist(); } });
-  G.hooks.enter.push(() => { siege = null; G.meter = null; const d = G.d!; delete d.flags.siege; if (d.flags.norecall && !G.prof!.authored) delete d.flags.norecall; if (d.flags.lit) { brighten(); G.map.add({ sprite: 'pr_extra_2', x: Number(d.flags.anchorX), y: Number(d.flags.anchorY), bw: 0, bh: 0, kind: 'deco', light: { r: 220, c: '#ffd98a', dy: -26 } }); } });
+  // Going back to the title drops the defence without a refund here: the file still says it was running, and reading it pays.
+  G.hooks.end.push(() => { siege = null; });
+  G.hooks.enter.push(() => { endSiege(siege?.of === G.save); G.meter = null; const d = G.d!; if (d.flags.norecall && !G.prof!.authored) delete d.flags.norecall; if (d.flags.lit) { brighten(); G.map.add({ sprite: 'pr_extra_2', x: Number(d.flags.anchorX), y: Number(d.flags.anchorY), bw: 0, bh: 0, kind: 'deco', light: { r: 220, c: '#ffd98a', dy: -26 } }); } });
 }

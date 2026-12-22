@@ -460,6 +460,7 @@ async function toQuiet(): Promise<void> {
   await quietRises(false);
 }
 let calls = 0, heard: string[] = [], spare = 0;
+G.hooks.end.push(() => { wave = waveT = calls = spare = 0; warmth = 100; told = lastWasStep = false; heard = []; ally = null; });
 async function quietRises(again: boolean): Promise<void> {
   const s = st();
   calls = 0; heard = []; spare = 0;

@@ -61,10 +61,10 @@ export class Game {
   outside: { map: GameMap; actors: Actor[]; people: Person[] } | null = null;
   spawned = new Set<number>(); spawnedOut: Set<number> | null = null;
   waits: { t: number; ok: () => void }[] = [];
-  autosaveT = 0; dead = false; ringOpen = false; liveScene = false; talking: Actor | null = null;
+  autosaveT = 0; dead = false; ringOpen = false; resumed = false; liveScene = false; talking: Actor | null = null;
   view = { w: 480, h: 270 };
   /** Systems register here so that files stay independent. */
-  hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[] };
+  hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[], end: [] as (() => void)[] };
 
   /** Set by the renderer: is there a sprite with this name? */
   known: (sprite: string) => boolean = () => true;
@@ -143,17 +143,42 @@ export class Game {
   snapCam(): void { this.cam.x = this.player.x; this.cam.y = this.player.y - 16; this.clampCam(); }
 
   // ---- persistence
-  persist(quiet = true): void {
-    if (!this.save) return;
+  /** True once a write has failed, until one succeeds. */
+  unsaved = false;
+  /** Puts the save on disk. False when it could not, in which case the older file is still there. */
+  persist(quiet = true, warn = true): boolean {
+    if (!this.save) return false;
     this.save.hp = Math.max(1, Math.round(this.player?.hp ?? this.save.hp));
     const ok = store.write('save' + this.save.slot, S.encode(this.save));
-    if (ok === false) this.toast('Save failed. Check free storage and try again.', 47);
-    else if (!quiet) this.toast('Game saved', 53);
-    this.autosaveT = 0;
+    this.autosaveT = 0; this.unsaved = !ok;
+    if (ok) store.write('at' + this.save.slot, String(Date.now()));
+    if (!ok && warn) this.toast('Not saved. Check free storage and try again.', 47);
+    else if (ok && !quiet) this.toast(store.lasting() ? 'Game saved' : 'Kept until this page is closed', 53);
+    return ok;
   }
   saveSettings(): void { store.write('settings', JSON.stringify(this.set)); }
-  loadSettings(): void { try { this.set = { ...S.DEFAULTS, ...(JSON.parse(store.read('settings') ?? '{}') as Partial<S.Settings>) }; } catch { this.set = { ...S.DEFAULTS }; } }
-  loadSlot(i: number): S.Save | null { return S.decode(store.read('save' + i)); }
+  loadSettings(): void {
+    this.set = { ...S.DEFAULTS };
+    try { const q = JSON.parse(store.read('settings') ?? '{}') as Record<string, unknown>, set = this.set as unknown as Record<string, unknown>; for (const k of Object.keys(set)) if (typeof q[k] === typeof set[k] && (k !== 'difficulty' || ['story', 'normal', 'hard'].includes(q[k] as string))) set[k] = q[k]; } catch { /* unreadable: the usual settings */ }
+  }
+  loadSlot(i: number): S.Save | null { return S.decode(store.read('save' + i), i); }
+  /** What is in a slot, and the last good copy of it when the file itself is no use. */
+  slot(i: number): { state: 'empty' | 'ok' | 'corrupt' | 'newer' | 'unreadable'; save?: S.Save; backup?: S.Save } {
+    const q = store.look('save' + i), r = q.state === 'ok' ? S.readSave(q.text, i) : q;
+    if (r.state === 'ok' && 'save' in r) return { state: 'ok', save: r.save };
+    return { state: r.state as 'empty', backup: r.state === 'corrupt' || r.state === 'unreadable' ? S.decode(store.read('good' + i), i) ?? undefined : undefined };
+  }
+  /** Keeps a second copy of a file that is known to open. */
+  backUp(i: number): void { const t = store.read('save' + i); if (t && S.readSave(t, i).state === 'ok') store.write('good' + i, t); }
+  /** Puts the good copy back. What was there is kept beside it, byte for byte. */
+  restore(i: number): boolean {
+    const q = store.look('save' + i), good = store.read('good' + i), state = this.slot(i).state;
+    if (!good || !S.decode(good, i) || (state !== 'corrupt' && state !== 'unreadable')) return false;
+    if (q.state === 'ok' && !store.write('bad' + i, q.text)) return false;
+    return store.write('save' + i, good);
+  }
+  /** Forgets the profiles worked out for one save. */
+  forget(): void { this.lit.clear(); }
 
   explore(): void {
     if (!this.d || this.kind !== 'world') return;

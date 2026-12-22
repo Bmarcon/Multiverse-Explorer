@@ -163,7 +163,9 @@ function tickEvents(dt: number): void {
 export const startEvent = (id: string): void => EVENT[id]!.go();
 
 export function initEvents(): void {
-  G.hooks.enter.push(() => { next = 40 + Math.random() * 40; storm = 6; raid = null; rift = null; self = null; peddler = null; lead = null; G.gloom = 0; placeFinds(); });
+  const calm = () => { next = 40 + Math.random() * 40; storm = 6; raid = null; rift = null; self = null; peddler = null; lead = null; };
+  G.hooks.end.push(calm);
+  G.hooks.enter.push(() => { calm(); G.gloom = 0; placeFinds(); });
   G.hooks.tick.push(tickEvents);
   G.hooks.kill.push((a) => { if (a.tag === 'duel') { G.toast('“All right! I’m buying!”', 44); G.fame(6); G.drop('rift', 2, a.x, a.y); G.drop('stew', 2, a.x, a.y); G.drop('credits', 40 + G.danger * 10, a.x, a.y); } });
   propHooks.push(async (p) => { const m = /^way\d+:\d+:(\w+)$/.exec(p.tag ?? ''); if (!m || G.kind !== 'world') return false; await find(p, m[1] as Way); return true; });

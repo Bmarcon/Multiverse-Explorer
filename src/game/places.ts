@@ -223,12 +223,15 @@ export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
   const prof = G.profile(seed), map = generate(profile(seed, G.save.zero));
   return { map, people: prof.authored ? story.people(seed, map) : makePeople(prof, map) };
 }
-export function enterWorld(seed: number, at?: { x: number; y: number }): void {
+/** `back` when a save is picked up again where it was left: that is the same visit, not a new one. */
+export function enterWorld(seed: number, at?: { x: number; y: number }, back = false): void {
   if (G.save.where.kind === 'world' && G.save.where.seed !== seed) leaving();
   const { map, people } = buildWorld(seed), s = G.save, prof = G.profile(seed), d = S.delta(s, seed), today = S.day(s), first = d.visits === 0;
   setScene('world', seed, map, at?.x ?? map.spawn.x, at?.y ?? map.spawn.y);
   s.where = { kind: 'world', seed };
-  d.visits++; d.lastDay = today;
+  G.resumed = back && d.visits > 0;
+  if (!G.resumed) d.visits++;
+  d.lastDay = today;
   if (!s.dialled.includes(seed)) s.dialled.push(seed);
   G.people = people;
   // What you changed last time.
