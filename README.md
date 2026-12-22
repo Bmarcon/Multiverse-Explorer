@@ -13,8 +13,8 @@ Somebody stepped into your garage, killed your dog, and vanished. You build a po
 
 | Where | How |
 | --- | --- |
-| Android 8 or newer | Copy `MultiverseExplorer-1.0.2.apk` to the phone, open it, and allow installing from that source when Android asks. |
-| Windows 10 or 11 | Unzip `MultiverseExplorer-1.0.2-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
+| Android 8 or newer | Copy `MultiverseExplorer-1.1.0.apk` to the phone, open it, and allow installing from that source when Android asks. |
+| Windows 10 or 11 | Unzip `MultiverseExplorer-1.1.0-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
 
 Neither version uses the internet. The Android app does not even hold the permission for it.
 
@@ -53,8 +53,9 @@ Tests:
 
 ```
 npm run check        # types
-npm test             # world generation, saves, dungeons, written content
+npm test             # world generation, saves, items, people, quests, fights, dungeons, written content
 npm run e2e          # plays it in a browser: all three endings, every strange place, phones, a folding phone
+npm run e2e -- only=story            # just the jobs with this in their name
 node tests/e2e/touch.mjs             # presses everything with a finger on six screens, and looks for spills and loops
 node tests/e2e/real.mjs              # the garage fight, tasks and lights, using only real buttons
 node tests/e2e/fights.mjs            # fights every boss fairly and reports how it went
@@ -62,6 +63,8 @@ node tests/e2e/apk.mjs               # plays the files inside the finished Andro
 node tests/e2e/frame.mjs             # plays the web copy inside an ordinary frame and a strict one
 xvfb-run -a node tests/e2e/desktop.mjs   # runs the desktop shell, saves, quits, and comes back
 ```
+
+The browser tests use the Playwright version pinned in `package.json`. After `npm install`, run `npx playwright install chromium` once to download its browser.
 
 `android/sideload.jks` signs the Android build so that a new version can be installed over an old one. It is in this repository, so it proves nothing about who made a build. Use your own private key before publishing to a store.
 
