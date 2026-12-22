@@ -1,6 +1,6 @@
 {
   "name": "multiverse-explorer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Offline top-down pixel-art RPG for Android and Windows",
   "type": "module",
