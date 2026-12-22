@@ -6,14 +6,16 @@ import { GIFTS, ITEMS, RECIPES, type Cost } from '../content/items.ts';
 import { ENEMIES, APEX } from '../content/enemies.ts';
 import { POI_NAME } from '../content/voices.ts';
 import { UPGRADES, WEAPONS, WEAPON_LIST, MAX_MK, mkCost, mkMul } from '../content/weapons.ts';
-import { BIOME_INFO, LAWS, DIVERGENCES, MAX_SEED, type WorldProfile } from '../world/profile.ts';
+import { BIOMES, BIOME_INFO, LAWS, DIVERGENCES, MAX_SEED, type WorldProfile } from '../world/profile.ts';
 import { TILE, T_LIQUID, T_PATH } from '../world/map.ts';
+import { RELICS, WORN } from '../content/relics.ts';
+import { giveRelic, pickRelic, wear } from '../game/relics.ts';
 import { useItem } from '../game/combat.ts';
 import { G } from '../game/game.ts';
 import { bounties, complete, tracked } from '../game/quests.ts';
 import * as S from '../game/state.ts';
 import type { StockLine } from '../game/talk.ts';
-import { button, h, icon, objectiveOf, panel, portrait, setOpener, sprite } from './core.ts';
+import { button, h, icon, objectiveOf, panel, portrait, push, setOpener, sprite } from './core.ts';
 import { layoutTouch, refreshTouch } from './touch.ts';
 
 const costRow = (c: Cost) => h('div', { class: 'cost' }, ...Object.entries(c).map(([id, n]) => { const have = S.countAll(G.save, id); return h('span', { class: have >= n ? 'ok' : 'no', title: ITEMS[id]!.name }, icon(ITEMS[id]!.icon, 0.6), h('em', {}, `${have}/${n}`), h('small', {}, ITEMS[id]!.name)); }));
@@ -45,8 +47,16 @@ function peoplePane(box: HTMLElement): void {
   box.replaceChildren(l.length ? h('div', { class: 'list people' }, ...l.map(({ c, m, w }) => h('div', { class: 'person' + (m.dead ? ' dead' : ''), 'data-f': 1, tabindex: 0 }, portrait(c.p, 'sm'), h('div', {}, h('h4', {}, c.n, h('span', { class: 'tier ' + S.tier(m) }, m.dead ? 'Dead' : S.TIER_LABEL[S.tier(m)])), h('p', {}, `${c.j}. ${c.t.join(', ')}. Danger ${c.d}.`), h('p', { class: 'fine' }, w >= 0 ? `${G.profile(w).name}, seed ${w}` : w === -2 ? 'The Citadel' : 'Home', m.sided ? `. You ${m.sided === 'with' ? 'took their side' : m.sided === 'against' ? 'sided against them' : 'found a better answer'}.` : '', m.silenced ? ' Keeping quiet for you.' : '', m.grudge ? ' Holds a grudge.' : '')), h('div', { class: 'rel' }, h('i', { style: `left:${50 + m.rel / 2}%` }))))) : empty('Nobody yet. Go and meet someone.'));
 }
 // ---- map ----------------------------------------------------------------------------------------------------
-const MAPCOL: Record<string, [string, string, string]> = { frost: ['#e8f1f8', '#8fc3e0', '#b89a7c'], ash: ['#4c4148', '#d9622e', '#7d6a62'], verdant: ['#5d8b46', '#3d7f9e', '#b08d5e'], fungal: ['#5a4a72', '#8a4fb0', '#b99cc4'], glass: ['#d9b172', '#7fc7c0', '#f0dcb0'], drowned: ['#7d8f7a', '#33647f', '#b9ac88'], meadow: ['#a9a34e', '#4e8fb3', '#c9a56c'], crystal: ['#9a9fb8', '#5a5f9c', '#d6d8e6'], city: ['#6d7468', '#3f5563', '#a7a59a'], zero: ['#6f755f', '#454e58', '#948a78'] };
+const MAPCOL: Record<string, [string, string, string]> = { frost: ['#e8f1f8', '#8fc3e0', '#b89a7c'], ash: ['#4c4148', '#d9622e', '#7d6a62'], verdant: ['#5d8b46', '#3d7f9e', '#b08d5e'], fungal: ['#5a4a72', '#8a4fb0', '#b99cc4'], glass: ['#d9b172', '#7fc7c0', '#f0dcb0'], drowned: ['#7d8f7a', '#33647f', '#b9ac88'], meadow: ['#a9a34e', '#4e8fb3', '#c9a56c'], crystal: ['#9a9fb8', '#5a5f9c', '#d6d8e6'], city: ['#6d7468', '#3f5563', '#a7a59a'], zero: ['#6f755f', '#454e58', '#948a78'], neon: ['#3a3550', '#1f5f7a', '#7a6a9a'], reef: ['#d8b48a', '#2f8fa8', '#f0dcc0'], autumn: ['#b8703a', '#4a7f98', '#d9b07a'], sky: ['#c7d8a8', '#8fb8e8', '#efe6d0'], bloom: ['#d58fb0', '#5fa8b8', '#f0d0c0'], bone: ['#d8cbb0', '#8a3f3a', '#efe6d4'], deep: ['#5a5470', '#1d1a2c', '#7a7494'] };
+/** Below ground you only know the rooms you have stood in. */
+function underMap(box: HTMLElement): void {
+  const m = G.map, c = h('canvas', { class: 'map', width: m.w * 4, height: m.h * 4 }), x = c.getContext('2d')!, seen = G.deep!.seen;
+  for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) if (seen.has(Math.floor(i / 6) * 100 + Math.floor(j / 6)) && m.c(i, j) !== T_LIQUID) { x.fillStyle = MAPCOL.deep![m.c(i, j) === T_PATH ? 2 : 0]; x.fillRect(i * 4, j * 4, 4, 4); }
+  for (const p of m.props) if (!p.gone && p.label && seen.has(Math.floor(p.x / TILE / 6) * 100 + Math.floor(p.y / TILE / 6))) { x.fillStyle = p.tag === 'up' || p.tag === 'down' ? '#4fe8d0' : '#ffb45e'; x.fillRect((p.x / TILE) * 4 - 4, (p.y / TILE) * 4 - 4, 8, 8); }
+  box.replaceChildren(h('div', { class: 'mapwrap' }, h('div', { class: 'mapbox' }, c, h('div', { class: 'pin me', style: `left:${(G.player.x / m.pw) * 100}%;top:${(G.player.y / m.ph) * 100}%` }, h('i'), h('span', {}, '')))), h('p', { class: 'fine' }, `The Underway, floor ${G.deep!.depth}. Teal marks are stairs.`));
+}
 function mapPane(box: HTMLElement): void {
+  if (G.kind === 'under') { underMap(box); return; }
   if (G.kind === 'garage' || G.kind === 'citadel') { box.replaceChildren(empty(G.kind === 'garage' ? 'You know where everything is in here. More or less.' : 'The Citadel: parts to the west, arms and curios to the east, the laboratory north, the ring south.')); return; }
   const map = G.outside?.map ?? G.map, d = G.d!, P = G.inside ? G.inside.back : G.player, c = h('canvas', { class: 'map', width: map.w * 4, height: map.h * 4 }), x = c.getContext('2d')!, col = MAPCOL[map.tiles] ?? MAPCOL.meadow!, sc = S.SEEN_W / map.w;
   for (let j = 0; j < map.h; j++) for (let i = 0; i < map.w; i++) { if (!S.isSeen(d, Math.floor(i * sc), Math.floor(j * sc))) continue; const t = map.c(i, j); x.fillStyle = col[t === T_LIQUID ? 1 : t === T_PATH ? 2 : 0]; x.fillRect(i * 4, j * 4, 4, 4); }
@@ -102,8 +112,63 @@ export function optionsPane(box: HTMLElement, close?: () => void): void {
 let toTitle: () => void = () => {};
 export const setToTitle = (f: () => void) => { toTitle = f; };
 
-const MENU = [{ label: 'Bag', icon: 1 }, { label: 'Journal', icon: 31 }, { label: 'Map', icon: 43 }, { label: 'People', icon: 44 }, { label: 'Company', icon: 63 }, { label: 'Options', icon: 0 }];
-const menu = (start = 0) => panel('Notebook', (b, close) => ({ tabs: MENU, start, onTab: (i) => [bagPane, journalPane, mapPane, peoplePane, crewPane, (x: HTMLElement) => optionsPane(x, close)][i]!(b) }), { cls: 'wide' });
+// ---- relics ------------------------------------------------------------------------------------------------------------
+function relicPane(box: HTMLElement): void {
+  let sel = G.save.worn[0] ?? G.save.relics[0] ?? '';
+  const show = (): void => redraw(box, () => {
+    const s = G.save, r = RELICS.find((q) => q.id === sel);
+    box.replaceChildren(s.relics.length ? h('div', { class: 'cols' }, h('div', { class: 'left' }, h('h3', {}, 'Worn', h('small', {}, `${s.worn.length} of ${WORN}. More than three and they start to talk.`)), h('div', { class: 'hands3' }, ...Array.from({ length: WORN }, (_, i) => RELICS.find((q) => q.id === s.worn[i])).map((q) => h('button', { class: 'cell wide ' + (q && q.id === sel ? 'sel' : ''), 'data-f': 1, disabled: !q, on: () => { sel = q!.id; audio.sfx('ui'); show(); } }, q ? icon(64 + q.icon, 1) : null, h('small', {}, q?.name ?? 'Empty')))),
+      h('h3', {}, 'Found', h('small', {}, `${s.relics.length} of ${RELICS.length}`)), h('div', { class: 'grid relics' }, ...RELICS.map((q) => { const own = s.relics.includes(q.id); return h('button', { class: `cell ${q.id === sel ? 'sel' : ''} ${s.worn.includes(q.id) ? 'quick' : ''} ${own ? '' : 'unknown'}`, 'data-f': 1, disabled: !own, title: own ? q.name : 'Not found yet', on: () => { sel = q.id; audio.sfx('ui'); show(); } }, icon(64 + q.icon, 1)); }))),
+      h('div', { class: 'right' }, r ? h('div', { class: 'detail' }, h('div', { class: 'big' }, icon(64 + r.icon, 2)), h('h4', {}, r.name), h('p', {}, r.desc), h('p', { class: 'fine' }, r.lore), h('div', { class: 'acts' }, button(s.worn.includes(r.id) ? 'Take it off' : 'Wear it', () => { wear(r.id); audio.sfx('craft', 0.6); show(); }, { cls: 'lit' }))) : null)) : empty('Old, odd things turn up under ruins, in arenas, and in the hands of people who want rid of them. You can wear three.'));
+  });
+  show();
+}
+// ---- discoveries -----------------------------------------------------------------------------------------------------------
+const CREATURES = Object.values(ENEMIES).filter((e) => !e.human && !e.boss), BOSSES = Object.values(ENEMIES).filter((e) => !e.human && e.boss && !['grey', 'quiet'].includes(e.id));
+const PEOPLES: Record<string, [string, string]> = { human: ['Humans', 'farmerw'], oculi: ['Oculi', 'oculi1'], verdan: ['Verdan', 'goblin'], blip: ['Blips', 'imp'], saurian: ['Saurians', 'saurian1'], mothkin: ['Mothkin', 'moth2'], myconid: ['Myconids', 'myco2'], automaton: ['Automata', 'auto1'], tidefolk: ['Tidefolk', 'tide1'], corvid: ['Corvids', 'corvid1'], lithic: ['Lithics', 'lithic1'], reefkin: ['Reefkin', 'axol1'], vulpin: ['Vulpins', 'vulp1'], skyfolk: ['Skyfolk', 'avi1'], floran: ['Florans', 'flor1'], ossian: ['Ossians', 'oss1'] };
+const SIGHTS = ['ruins', 'arena', 'balloon', 'statue', 'skull', 'wreck', 'train', 'circus', 'observatory', 'clock', 'treehouse', 'dish', 'arch', 'fireside', 'market', 'hand'], FISH = ['fish', 'oddfish', 'eel', 'ghostfish', 'goldfish', 'boot'];
+function codexPane(box: HTMLElement): void {
+  const show = (): void => redraw(box, () => {
+    const s = G.save, c = s.codex;
+    const sets: { id: string; name: string; have: number; of: number; pay: number; body: HTMLElement }[] = [
+      { id: 'creatures', name: 'Creatures', have: CREATURES.filter((e) => c.kills[e.id]).length, of: CREATURES.length, pay: 250, body: h('div', { class: 'grid beasts' }, ...CREATURES.map((e) => { const n = c.kills[e.id] ?? 0; return h('div', { class: 'cell beast' + (n ? '' : ' unknown'), title: n ? e.name : 'Not met yet' }, sprite('cr_' + e.sprite, 0.62), h('small', {}, n ? e.name : '?'), n ? h('b', { class: n >= 25 ? 'gold' : '' }, n >= 25 ? `${n} *` : String(n)) : null); })) },
+      { id: 'bosses', name: 'The big ones', have: BOSSES.filter((e) => c.bosses[e.id]).length, of: BOSSES.length, pay: 400, body: h('div', { class: 'grid beasts' }, ...BOSSES.map((e) => h('div', { class: 'cell beast' + (c.bosses[e.id] ? '' : ' unknown') }, sprite('cr_' + e.sprite, 0.42), h('small', {}, c.bosses[e.id] ? e.name : '?')))) },
+      { id: 'biomes', name: 'Countries', have: c.biomes.length, of: BIOMES.length, pay: 200, body: h('p', { class: 'chips' }, ...BIOMES.map((b) => h('span', { class: c.biomes.includes(b) ? '' : 'no' }, c.biomes.includes(b) ? BIOME_INFO[b].label : '?'))) },
+      { id: 'laws', name: 'Local laws', have: c.laws.length, of: Object.keys(LAWS).length, pay: 200, body: h('p', { class: 'chips' }, ...Object.entries(LAWS).map(([k, l]) => h('span', { class: c.laws.includes(k) ? '' : 'no' }, c.laws.includes(k) ? l.label : '?'))) },
+      { id: 'peoples', name: 'Peoples', have: Object.keys(PEOPLES).filter((k) => c.peoples.includes(k)).length, of: Object.keys(PEOPLES).length, pay: 200, body: h('div', { class: 'grid faces' }, ...Object.entries(PEOPLES).map(([k, [n, p]]) => h('div', { class: 'faced' + (c.peoples.includes(k) ? '' : ' unknown') }, portrait(p, 'sm'), h('small', {}, c.peoples.includes(k) ? n : '?')))) },
+      { id: 'sights', name: 'Strange places', have: SIGHTS.filter((k) => c.sights.includes(k)).length, of: SIGHTS.length, pay: 300, body: h('p', { class: 'chips' }, ...SIGHTS.map((k) => h('span', { class: c.sights.includes(k) ? '' : 'no' }, c.sights.includes(k) ? POI_NAME[k]! : '?'))) },
+      { id: 'fish', name: 'Fish, broadly speaking', have: FISH.filter((k) => c.fish[k]).length, of: FISH.length, pay: 120, body: h('div', { class: 'grid five' }, ...FISH.map((k) => h('div', { class: 'cell' + (c.fish[k] ? '' : ' unknown'), title: c.fish[k] ? ITEMS[k]!.name : '?' }, icon(ITEMS[k]!.icon, 1), c.fish[k] ? h('b', {}, String(c.fish[k])) : null))) },
+    ];
+    const worlds = Object.keys(s.worlds).filter((k) => Number(k) >= 0).length, claim = (q: (typeof sets)[number]) => { const half = q.have * 2 >= q.of && !c.paid.includes(q.id + ':half'), all = q.have >= q.of && !c.paid.includes(q.id + ':all'); return half || all ? button(all && !half ? 'Finish the page: a relic' : `Half a page: ${q.pay} credits`, () => { if (half) { c.paid.push(q.id + ':half'); G.gain('credits', q.pay); G.fame(5); show(); } else { c.paid.push(q.id + ':all'); G.fame(15); const r = pickRelic(q.id.length, q.of); if (r) void giveRelic(r).then(() => { G.ui.endTalk(); show(); }); else { G.gain('credits', q.pay * 3); show(); } } }, { cls: 'lit' }) : null; };
+    box.replaceChildren(h('div', { class: 'scroll codex' }, h('p', { class: 'fine' }, `${worlds} world${worlds === 1 ? '' : 's'} walked. ${Object.values(c.kills).reduce((a, b) => a + b, 0)} creatures put down. ${s.helped} people helped.${s.deep ? ` Deepest floor: ${s.deep}.` : ''}${s.lit.length ? ` Worlds answered: ${s.lit.length}.` : ''} Put down 25 of a creature and you hit it 8% harder.`),
+      ...sets.map((q) => h('details', { class: 'set', open: q.have > 0 }, h('summary', { 'data-f': 1 }, h('b', {}, q.name), h('span', { class: 'meter' }, h('i', { style: `width:${(q.have / q.of) * 100}%` })), h('small', {}, `${q.have} of ${q.of}`)), claim(q), q.body))));
+  });
+  show();
+}
+// ---- the needle: fishing, bells and dials ------------------------------------------------------------------------------------
+interface NeedleArg { title: string; hint: string; rounds: number; zone: number; speed: number; icon: number }
+function needle(a: NeedleArg): Promise<number> {
+  return new Promise((ok) => {
+    let hits = 0, round = 0, t = Math.random(), at = 0, hold = 0, last = performance.now(), alive = true;
+    const bar = h('div', { class: 'nbar' }, h('i', { class: 'nzone' }), h('i', { class: 'nneedle' })), pipsEl = h('div', { class: 'npips' }), hit = button('Now', () => stop(), { cls: 'lit' }), el = h('div', { class: 'veil needle' }, h('section', { class: 'panel nbox', role: 'dialog', 'aria-label': a.title }, h('div', { class: 'nhead' }, icon(a.icon, 1.4), h('div', {}, h('h2', {}, a.title), h('p', { class: 'fine' }, a.hint))), bar, h('div', { class: 'nfoot' }, pipsEl, hit)));
+    const zone = bar.querySelector<HTMLElement>('.nzone')!, tip = bar.querySelector<HTMLElement>('.nneedle')!, marks: boolean[] = [];
+    const paint = () => pipsEl.replaceChildren(...Array.from({ length: a.rounds }, (_, i) => h('i', { class: marks[i] === undefined ? '' : marks[i] ? 'yes' : 'miss' })));
+    const deal = () => { at = 0.12 + Math.random() * (0.76 - a.zone); zone.style.left = at * 100 + '%'; zone.style.width = a.zone * 100 + '%'; };
+    const pos = () => { const k = t % 2; return k < 1 ? k : 2 - k; };
+    const off = push({ el, ok: () => stop(), back: () => finish() });
+    const finish = () => { if (!alive) return; alive = false; off(); ok(hits); };
+    const stop = () => { if (hold > 0 || !alive) return; const p = pos(), good = p >= at && p <= at + a.zone; marks.push(good); if (good) hits++; audio.sfx(good ? 'perfect' : 'uiBad'); bar.classList.toggle('good', good); bar.classList.toggle('bad', !good); paint(); round++; hold = 0.45; };
+    const tick = (now: number) => {
+      if (!alive) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (hold > 0) { hold -= dt; if (hold <= 0) { bar.classList.remove('good', 'bad'); if (round >= a.rounds) { finish(); return; } deal(); } } else t += dt * a.speed * (1 + round * 0.12);
+      tip.style.left = pos() * 100 + '%'; requestAnimationFrame(tick);
+    };
+    paint(); deal(); requestAnimationFrame(tick);
+  });
+}
+
+const MENU = [{ label: 'Bag', icon: 1 }, { label: 'Journal', icon: 31 }, { label: 'Map', icon: 43 }, { label: 'People', icon: 44 }, { label: 'Company', icon: 63 }, { label: 'Relics', icon: 88 }, { label: 'Discoveries', icon: 127 }, { label: 'Options', icon: 0 }];
+const menu = (start = 0) => panel('Notebook', (b, close) => ({ tabs: MENU, start, onTab: (i) => [bagPane, journalPane, mapPane, peoplePane, crewPane, relicPane, codexPane, (x: HTMLElement) => optionsPane(x, close)][i]!(b) }), { cls: 'wide' });
 
 // ---- bench -----------------------------------------------------------------------------------------------------------------
 function bench(): Promise<unknown> {
@@ -119,7 +184,7 @@ function bench(): Promise<unknown> {
       const own = G.save.weapons.find((x) => x.id === w.id), locked = S.benchTier(G.save) < w.bench;
       return { key: w.id, row: row(sprite(`weapons_${w.icon}`, 0.5), w.name, own ? `Mark ${own.mk}` : locked ? 'Better bench' : S.canPay(G.save, w.cost) ? 'Ready to build' : '', own ? 'own' : locked ? 'lock' : S.canPay(G.save, w.cost) ? 'can' : ''), detail: () => h('div', { class: 'detail' }, h('div', { class: 'big' }, sprite(`weapons_${w.icon}`, 1.4)), h('h4', {}, w.name, own ? pips(own.mk) : null), h('p', {}, w.desc), weaponStats(w.id, own?.mk ?? 1), own ? (own.mk < MAX_MK ? costRow(mkCost(w.id, own.mk)) : h('p', { class: 'fine' }, 'As good as it gets.')) : costRow(w.cost), h('div', { class: 'acts' }, own ? button(own.mk < MAX_MK ? `Upgrade to Mark ${own.mk + 1}` : 'Finished', () => { done(S.upgradeWeapon(G.save, w.id), `${w.name} improved`); redraw(box, weapons); }, { off: own.mk >= MAX_MK ? true : own.mk >= 2 + S.benchTier(G.save) ? 'Needs a better bench' : !S.canPay(G.save, mkCost(w.id, own.mk)) }) : button('Build', () => { done(S.craftWeapon(G.save, w.id), `Built: ${w.name}`); redraw(box, weapons); }, { off: locked ? 'Needs a better bench' : !S.canPay(G.save, w.cost) }))) };
     }), weapons);
-    const kit = (): void => two(RECIPES.map((r) => { const it = ITEMS[r.out]!, locked = S.benchTier(G.save) < r.bench, can = S.canPay(G.save, r.cost); return { key: r.out, row: row(icon(it.icon, 0.8), `${it.name} x${r.n}`, `Have ${S.countAll(G.save, r.out)}`, locked ? 'lock' : can ? 'can' : ''), detail: () => h('div', { class: 'detail' }, h('div', { class: 'big' }, icon(it.icon, 2)), h('h4', {}, it.name), h('p', {}, it.desc), costRow(r.cost), h('div', { class: 'acts' }, ...[1, 5].map((k) => button(k === 1 ? `Make ${r.n}` : `Make ${r.n * k}`, () => { let n = 0; for (let i = 0; i < k; i++) if (S.canPay(G.save, r.cost)) { S.pay(G.save, r.cost); const left = S.give(G.save, r.out, r.n); if (left) S.stash(G.save, r.out, left); n += r.n; } done(n ? null : 'Missing parts.', `${it.name} x${n}`); redraw(box, kit); }, { off: locked ? 'Needs a better bench' : !Object.entries(r.cost).every(([id, n]) => S.countAll(G.save, id) >= n * k) })))) }; }), kit);
+    const kit = (): void => two(RECIPES.filter((r) => !r.story || G.save.story[r.story]).map((r) => { const it = ITEMS[r.out]!, locked = S.benchTier(G.save) < r.bench, can = S.canPay(G.save, r.cost); return { key: r.out, row: row(icon(it.icon, 0.8), `${it.name} x${r.n}`, `Have ${S.countAll(G.save, r.out)}`, locked ? 'lock' : can ? 'can' : ''), detail: () => h('div', { class: 'detail' }, h('div', { class: 'big' }, icon(it.icon, 2)), h('h4', {}, it.name), h('p', {}, it.desc), costRow(r.cost), h('div', { class: 'acts' }, ...[1, 5].map((k) => button(k === 1 ? `Make ${r.n}` : `Make ${r.n * k}`, () => { let n = 0; for (let i = 0; i < k; i++) if (S.canPay(G.save, r.cost)) { S.pay(G.save, r.cost); const left = S.give(G.save, r.out, r.n); if (left) S.stash(G.save, r.out, left); n += r.n; } done(n ? null : 'Missing parts.', `${it.name} x${n}`); redraw(box, kit); }, { off: locked ? 'Needs a better bench' : !Object.entries(r.cost).every(([id, n]) => S.countAll(G.save, id) >= n * k) })))) }; }), kit);
     const ups = (g: 'gun' | 'suit' | 'garage') => { const f = (): void => two(UPGRADES.filter((u) => u.group === g && (!u.story || G.save.story[u.story])).map((u) => { const own = !!G.save.up[u.id], need = u.needs && !G.save.up[u.needs], locked = S.benchTier(G.save) < u.bench, can = !own && !need && !locked && S.canPay(G.save, u.cost) && G.save.credits >= u.credits; return { key: u.id, row: row(icon(u.icon, 0.8), u.name, own ? 'Installed' : need ? 'Later' : locked ? 'Better bench' : can ? 'Ready' : '', own ? 'own' : need || locked ? 'lock' : can ? 'can' : ''), detail: () => h('div', { class: 'detail' }, h('div', { class: 'big' }, icon(u.icon, 2)), h('h4', {}, u.name), h('p', {}, u.desc), own ? h('p', { class: 'fine' }, 'Installed.') : costRow(u.cost), !own && u.credits ? h('p', { class: 'credits ' + (G.save.credits >= u.credits ? 'ok' : 'no') }, icon(36, 0.6), `${u.credits} Rift Credits`) : null, own ? null : h('div', { class: 'acts' }, button('Install', () => { done(S.buyUpgrade(G.save, u.id), u.name); redraw(box, f); }, { off: need ? 'Something else first' : locked ? 'Needs a better bench' : !can }))) }; }), f); return f; };
     const T = [weapons, kit, ups('gun'), ups('suit'), ups('garage')];
     return { tabs: [{ label: 'Weapons', icon: 46 }, { label: 'Kit', icon: 20 }, { label: 'Portal gun', icon: 62 }, { label: 'Suit', icon: 55 }, { label: 'Garage', icon: 0 }], onTab: (i) => { sel = 0; T[i]!(); } };
@@ -167,6 +232,13 @@ function dialPanel(): Promise<number | 'citadel' | undefined> {
 
 // ---- shop ------------------------------------------------------------------------------------------------------------------------
 interface ShopArg { stock: StockLine[]; factor: number; who: string; buys?: boolean; portrait?: string; seed: number; id: string; line?: string }
+/** Souvenirs are worth little at home and a good deal a long way from it. */
+function sellPrice(id: string, factor: number, seed: number): number {
+  const it = ITEMS[id]!, base = (it.price * 0.5) / Math.max(0.85, factor);
+  if (!id.startsWith('sv_')) return Math.max(1, Math.floor(base));
+  const here = seed >= 0 ? G.profile(seed).biome : '', want = 1.5 + ((seed * 7 + id.charCodeAt(3) * 13 + S.day(G.save)) >>> 0) % 10 / 11;
+  return Math.max(1, Math.floor(id === 'sv_' + here ? base * 0.5 : base * 2 * want));
+}
 function shop(a: ShopArg): Promise<unknown> {
   return panel(a.who, (box) => {
     const s = G.save, key = `shop:${a.id}:${S.day(s)}`, d = S.delta(s, a.seed), sold = () => (d.flags[key] ? (JSON.parse(d.flags[key] as string) as Record<string, number>) : {});
@@ -177,7 +249,7 @@ function shop(a: ShopArg): Promise<unknown> {
         box.replaceChildren(purse, a.line ? h('p', { class: 'fine' }, a.line) : '', h('div', { class: 'list goods' }, ...a.stock.map((l) => { const w = l.weapon, it = w ? null : ITEMS[l.id]!, n = l.n - (gone[l.id] ?? 0), price = Math.max(1, Math.round(l.price * a.factor)), own = w && s.weapons.some((x) => x.id === l.id); return h('div', { class: 'good' }, w ? sprite(`weapons_${WEAPONS[l.id]!.icon}`, 0.5) : icon(it!.icon, 1), h('div', {}, h('h4', {}, w ? WEAPONS[l.id]!.name : it!.name, h('small', {}, w ? '' : `${n} left. You have ${S.countAll(s, l.id)}`)), h('p', {}, w ? WEAPONS[l.id]!.desc : it!.desc)), h('div', { class: 'acts' }, ...(w ? [1] : n >= 5 ? [1, 5] : [1]).map((k) => button([icon(36, 0.5), String(price * k), k > 1 ? h('em', {}, `x${k}`) : null], () => { if (s.credits < price * k) return; if (w) { S.addWeapon(s, l.id); } else S.give(s, l.id, k); s.credits -= price * k; gone[l.id] = (gone[l.id] ?? 0) + k; d.flags[key] = JSON.stringify(gone); audio.sfx('coin'); show(0); }, { off: own ? 'Owned' : n < k ? 'Sold out' : s.credits < price * k || (!w && !fits(l.id, k)) })))); })));
       } else {
         const mine = s.bag.map((x, i) => ({ x, i })).filter((q) => q.x && ITEMS[q.x.id]!.price > 0);
-        box.replaceChildren(purse, h('div', { class: 'list goods' }, ...mine.map(({ x }) => { const it = ITEMS[x!.id]!, p = Math.max(1, Math.floor((it.price * 0.5) / Math.max(0.85, a.factor))); return h('div', { class: 'good' }, icon(it.icon, 1), h('div', {}, h('h4', {}, it.name, h('small', {}, `x${x!.n}`)), h('p', {}, it.desc)), h('div', { class: 'acts' }, ...[1, x!.n].filter((k, i, l) => l.indexOf(k) === i).map((k) => button([icon(36, 0.5), String(p * k), h('em', {}, k === 1 ? 'one' : 'all')], () => { S.take(s, it.id, k); s.credits += p * k; audio.sfx('coin'); show(1); })))); }), mine.length ? null : empty('Nothing here they would pay for.')));
+        box.replaceChildren(purse, h('div', { class: 'list goods' }, ...mine.map(({ x }) => { const it = ITEMS[x!.id]!, p = sellPrice(x!.id, a.factor, a.seed), hot = x!.id.startsWith('sv_') && p > it.price; return h('div', { class: 'good' }, icon(it.icon, 1), h('div', {}, h('h4', {}, it.name, h('small', {}, `x${x!.n}`), hot ? h('small', { class: 'hot' }, 'Wanted here') : null), h('p', {}, it.desc)), h('div', { class: 'acts' }, ...[1, x!.n].filter((k, i, l) => l.indexOf(k) === i).map((k) => button([icon(36, 0.5), String(p * k), h('em', {}, k === 1 ? 'one' : 'all')], () => { S.take(s, it.id, k); s.credits += p * k; audio.sfx('coin'); show(1); })))); }), mine.length ? null : empty('Nothing here they would pay for.')));
       }
     });
     return { tabs: [{ label: 'Buy', icon: 36 }, ...(a.buys ? [{ label: 'Sell', icon: 1 }] : [])], onTab: show };
@@ -231,6 +303,7 @@ setOpener(async (p, a) => {
   switch (p) {
     case 'menu': return menu((a as number) ?? 0);
     case 'bench': return bench();
+    case 'timing': return needle(a as NeedleArg);
     case 'dial': return (await dialPanel()) ?? null;
     case 'shop': return shop(a as ShopArg);
     case 'gift': return (await gift(a as { who: string })) ?? null;

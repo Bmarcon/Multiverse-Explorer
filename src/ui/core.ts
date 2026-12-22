@@ -222,9 +222,9 @@ export function updateHud(dt: number): void {
   const far = o?.x !== undefined ? Math.hypot(o.x - p.x, o.y! - p.y) : 0;
   once('arrow', far > 60 ? 'y' : 'n', () => (E.arrow!.style.display = far > 60 ? '' : 'none'));
   if (far > 60) { const a = Math.atan2(o!.y! - p.y, o!.x! - p.x); arrow += angDiff(arrow, a) * Math.min(1, dt * 10); (E.arrow!.firstChild as HTMLElement).style.transform = `rotate(${arrow}rad)`; }
-  const b = G.boss;
-  once('bossn', b?.bossName ?? '', () => { E.boss!.classList.toggle('on', !!b); if (b) E.boss!.querySelector('b')!.textContent = b.bossName ?? ''; });
-  if (b) (E.boss!.querySelector('i') as HTMLElement).style.transform = `scaleX(${Math.max(0, b.hp / b.maxHp)})`;
+  const b = G.boss, m = G.meter;
+  once('bossn', m ? m.label + (m.bad ? '!' : '') : b?.bossName ?? '', () => { E.boss!.classList.toggle('on', !!(b || m)); E.boss!.classList.toggle('lit', !!m && !m.bad); E.boss!.querySelector('b')!.textContent = m?.label ?? b?.bossName ?? ''; });
+  if (m || b) (E.boss!.querySelector('i') as HTMLElement).style.transform = `scaleX(${m ? Math.min(1, m.v) : Math.max(0, b!.hp / b!.maxHp)})`;
 }
 let arrow = 0;
 export const resetHud = () => { hudKey = {}; ghost = 1; };

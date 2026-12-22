@@ -4,11 +4,14 @@ import { TAU } from '../engine/math.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 import { FlowField, GameMap, TILE, T_GROUND, T_LIQUID, T_PATH, type Building, type Prop } from '../world/map.ts';
 import { generate, carve } from '../world/gen.ts';
+import { dungeon } from '../world/dungeon.ts';
+import { profile } from '../world/profile.ts';
+import { addPet, dressEgg } from './pets.ts';
 import { makePeople, type Person } from '../world/people.ts';
 import { ITEMS } from '../content/items.ts';
 import { Actor } from './actor.ts';
 import { clearTimers, later, resetCombat } from './combat.ts';
-import { makeCompanion, makeDog, makeFolk } from './folk.ts';
+import { makeCompanion, makeDog, makeFolk, dog } from './folk.ts';
 import { makeFoe } from './foes.ts';
 import { G } from './game.ts';
 import { placeQuestProps, refreshFetch } from './quests.ts';
@@ -43,7 +46,7 @@ export const ROOMS: Record<string, Room> = {
   autumn: room([127, 174], 200, 98, [[18, 98, 62, 130], [18, 130, 36, 204], [72, 120, 116, 152], [184, 122, 236, 158], [264, 98, 298, 172], [116, 146, 127, 214], [174, 146, 186, 214], [18, 160, 80, 196], [248, 168, 300, 200], [0, 196, 116, 214], [186, 196, 300, 214]], [[62, 134, 'Cupboard'], [176, 130, 'Tea box']], [[150, 122], [140, 136], [208, 176], [248, 146]], [[35, 38, 60, '#ff7a4a'], [107, 38, 60, '#ff7a4a'], [192, 38, 60, '#ff7a4a'], [264, 38, 60, '#ff7a4a'], [210, 140, 110, '#ff9a4a']], 0.28),
   sky: room([128, 170], 206, 98, [[18, 98, 60, 126], [18, 100, 90, 162], [98, 90, 186, 124], [188, 70, 214, 122], [212, 100, 250, 160], [262, 130, 300, 214], [14, 176, 98, 214], [190, 176, 262, 214], [102, 142, 112, 214]], [[106, 130, 'Map case'], [200, 128, 'Bookshelf']], [[122, 142], [150, 136], [190, 150], [170, 162]], [[152, 48, 110, '#dff2ff'], [192, 28, 60, '#ffd98a'], [262, 80, 90, '#dff2ff']], 0.08),
   bloom: room([139, 178], 206, 96, [[84, 60, 146, 114], [146, 90, 170, 110], [186, 84, 250, 118], [30, 98, 122, 164], [18, 164, 80, 214], [262, 118, 300, 168], [245, 166, 276, 206], [110, 162, 137, 214], [180, 166, 190, 214]], [[116, 120, 'Shelf'], [84, 172, 'Crate']], [[150, 130], [168, 150], [212, 152], [134, 150]], [[72, 88, 60, '#ffcf75'], [230, 48, 70, '#ffcf75'], [250, 64, 70, '#ffcf75'], [205, 180, 60, '#ffb45e'], [98, 190, 60, '#ffb45e'], [262, 104, 50, '#ffcf75']], 0.28),
-  bone: room([130, 170], 204, 96, [[18, 90, 90, 130], [200, 90, 286, 140], [16, 170, 80, 214], [220, 170, 300, 214]], [[110, 104, 'Wardrobe'], [190, 104, 'Drawer']], [[150, 130], [180, 150], [120, 158], [206, 160]], [[80, 50, 90, '#ff9a5a'], [220, 50, 90, '#ff9a5a']], 0.3),
+  bone: room([130, 168], 204, 138, [[0, 0, 46, 224], [18, 138, 58, 170], [262, 90, 300, 214], [206, 130, 268, 172], [30, 176, 116, 214], [206, 186, 272, 214]], [[66, 150, 'Wardrobe'], [100, 146, 'Candle table']], [[150, 160], [182, 166], [122, 164], [190, 186]], [[100, 112, 90, '#ffb45e'], [212, 112, 90, '#ffb45e'], [74, 192, 70, '#ffb45e'], [224, 196, 70, '#ffb45e'], [118, 62, 60, '#6f9cff'], [198, 62, 60, '#6f9cff']], 0.3),
   garage0: room([130, 182], 206, 86, [[104, 60, 212, 122], [208, 30, 296, 132], [16, 120, 74, 214], [16, 84, 102, 112]], [[88, 126, 'Broken crates']], [[150, 160], [122, 152], [222, 160], [100, 184]], [[156, 190, 90, '#dfe9ff'], [150, 20, 80, '#aebfd8']], 0.55),
 };
 
@@ -116,6 +119,7 @@ function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: n
   const hp = G.player?.hp ?? G.save.hp;
   G.kind = kind; G.seed = seed; G.map = m;
   G.actors = []; G.shots = []; G.zones = []; G.teles = []; G.waves = []; G.fx = []; G.pickups = []; G.texts = []; G.spawned.clear();
+  G.inside = null; G.outside = null; G.deep = null; G.slow = 0;
   G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1;
   clearTimers(); resetCombat();
   G.d = S.delta(G.save, seed);
@@ -133,6 +137,7 @@ function addCrew(): void {
   const c = s.crew.find((q) => `${q.seed}:${q.id}` === s.active);
   if (c && G.kind !== 'garage') { const q = G.map.nearestFree(p.x - 30, p.y + 10, 7); G.actors.push(makeCompanion(c, q.x, q.y)); }
   if (s.dog && (s.story.walkies || G.kind === 'garage')) { const q = G.kind === 'garage' && !s.story.walkies ? { x: 436, y: 330 } : G.map.nearestFree(p.x + 28, p.y + 12, 7); const d = makeDog('crumb', q.x, q.y); if (G.kind === 'garage') d.still = true; G.actors.push(d); }
+  addPet(p.x + 14, p.y + 22);
 }
 export function refreshCrew(): void {
   if (G.kind === 'garage') { const { x, y } = G.player; enterGarage(x, y); return; }
@@ -143,7 +148,7 @@ const swap = () => {
   G.actors = G.actors.filter((a) => !a.ally && !(a.person && a.team === 'folk' && a.mem?.away));
   const s = G.save, c = s.crew.find((q) => `${q.seed}:${q.id}` === s.active);
   if (c && G.kind !== 'garage') { const q = G.map.nearestFree(G.player.x - 26, G.player.y + 8, 7); G.actors.push(makeCompanion(c, q.x, q.y)); }
-  const has = G.actors.some((a) => a.pet); if (s.dog && s.story.walkies && !has) { const q = G.map.nearestFree(G.player.x + 26, G.player.y + 8, 7); G.actors.push(makeDog('crumb', q.x, q.y)); } else if (!s.story.walkies) G.actors = G.actors.filter((a) => !a.pet);
+  const has = !!dog(); if (s.dog && s.story.walkies && !has) { const q = G.map.nearestFree(G.player.x + 26, G.player.y + 8, 7); G.actors.push(makeDog('crumb', q.x, q.y)); } else if (!s.story.walkies) G.actors = G.actors.filter((a) => !a.pet || a.tag === 'critter');
 };
 setSwap(swap);
 const present = (p: Person) => { const m = G.d!.people[p.id]; return !m?.dead && !m?.away && !m?.moved; };
@@ -155,6 +160,7 @@ export function movedHere(): Person[] {
 }
 
 export function enterGarage(x?: number, y?: number): void {
+  G.save.story.walk = 0;
   if (G.save.where.kind === 'world') leaving();
   const m = garageMap();
   setScene('garage', GARAGE, m, x ?? m.spawn.x, y ?? m.spawn.y);
@@ -168,6 +174,7 @@ export function enterGarage(x?: number, y?: number): void {
     G.actors.push(a);
   });
   for (const p of G.people) if (present(p)) G.actors.push(makeFolk(p));
+  dressEgg();
   addCrew();
   refreshFetch();
   audio.play('garage');
@@ -191,7 +198,7 @@ export function enterCitadel(): void {
 }
 
 export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
-  const prof = G.profile(seed), map = generate(prof);
+  const prof = G.profile(seed), map = generate(profile(seed, G.save.zero));
   return { map, people: prof.authored ? story.people(seed, map) : makePeople(prof, map) };
 }
 export function enterWorld(seed: number, at?: { x: number; y: number }): void {
@@ -225,10 +232,13 @@ export function enterWorld(seed: number, at?: { x: number; y: number }): void {
   addCrew();
   refreshFetch();
   G.explore();
-  audio.play(d.flags.quiet ? 'quiet' : prof.state === 'lonely' ? (prof.hush ? 'quiet' : 'lonely') : prof.biome);
+  G.hooks.enter.forEach((f) => f());
+  songOf();
   // People you did not pay off talk. People who listen to them come looking.
   if (s.heat >= 3 && !prof.authored && s.act >= 1) later(16 + Math.random() * 18, () => { if (G.kind === 'world' && G.seed === seed && !G.busy) hunters(); });
 }
+/** Every seed plays its biome's song in its own key. */
+export function songOf(): void { const p = G.prof!, d = G.d!; audio.play(d.flags.quiet ? 'quiet' : p.state === 'lonely' && !d.flags.lit ? (p.hush ? 'quiet' : 'lonely') : p.biome, p.seed); }
 function hunters(): void {
   G.save.heat = Math.max(0, G.save.heat - 3);
   const p = G.player, n = 1 + (G.danger > 3 ? 1 : 0);
@@ -268,7 +278,23 @@ export function leaveRoom(): void {
   G.inside = null; G.outside = null;
   G.player.fy = 1;
   addCrew();
+  songOf();
   G.sfx('door');
+}
+
+// ---- below ------------------------------------------------------------------------------------------------
+const UNDER: Building = { i: -9, sprite: '', x: 0, y: 0, w: 0, doorX: 0, doorY: 0, role: 'under', interior: '', prop: -1 };
+export function enterUnder(poi: string, pi: number, depth: number): void {
+  const seed = G.seed, prof = G.prof!, up = G.kind === 'world';
+  const out = up ? { map: G.map, actors: G.actors.filter((a) => a !== G.player && !a.ally && !a.pet), people: G.people } : G.outside, back = up ? { x: G.player.x, y: G.player.y + 6 } : G.inside!.back, spawned = up ? new Set(G.spawned) : G.spawnedOut;
+  const D = dungeon(prof, pi, depth), m = D.map;
+  setScene('under', seed, m, m.spawn.x, m.spawn.y);
+  G.deep = { poi, pi, depth, order: D.order, levers: D.levers, lit: [], boss: D.boss, seen: new Set() };
+  G.outside = out; G.spawnedOut = spawned; G.people = [];
+  G.inside = { seed, building: UNDER, back };
+  addCrew();
+  audio.play('deep', seed + depth);
+  G.hooks.under.forEach((f) => f());
 }
 
 // ---- crossing over ---------------------------------------------------------------------------------------
@@ -300,6 +326,7 @@ export function startRecall(): void {
   if (G.kind === 'garage' || G.busy || G.dead || G.recallT >= 0) return;
   if (G.d?.flags.norecall) { G.toast('The gun will not open here. Not yet.', 47); return; }
   if (G.kind === 'interior') { G.toast('Not enough room. Step outside.', 47); return; }
+  if (G.kind === 'under') { G.toast('Too much stone overhead. Find the stairs.', 47); return; }
   G.recallT = 0; G.sfx('portalOpen');
 }
 export function updateRecall(dt: number): void {
@@ -320,10 +347,11 @@ export async function die(): Promise<void> {
   if (G.d?.flags.retry) { p.hp = p.maxHp; s.hp = p.maxHp; G.dead = false; G.busy--; await G.ui.fade(false); await story.entered(); return; }
   // Half of the loose materials stay where you fell. Everything else comes home with you.
   const lost: S.Slot[] = [];
-  if (seed >= 0 && G.kind === 'world') {
+  const fell = G.kind === 'under' ? G.inside!.back : p;
+  if (seed >= 0 && (G.kind === 'world' || G.kind === 'under')) {
     s.bag.forEach((x) => { if (x && ITEMS[x.id]!.kind === 'mat' && x.n > 1) { const n = Math.floor(x.n / 2); lost.push({ id: x.id, n }); } });
     for (const l of lost) S.take(s, l.id, l.n);
-    if (lost.length) G.d!.flags.satchel = JSON.stringify({ x: Math.round(p.x), y: Math.round(p.y), items: lost });
+    if (lost.length) G.d!.flags.satchel = JSON.stringify({ x: Math.round(fell.x), y: Math.round(fell.y), items: lost });
   }
   const fee = Math.floor(s.credits * 0.1);
   s.credits -= fee;

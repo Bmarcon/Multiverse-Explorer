@@ -99,7 +99,8 @@ for k in ('lm_den', 'lm_fountain'):
 def centred(name, im):
     if im is None: missing.append(name); return
     b = im.getbbox(); put(name, im, ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2))
-for i in range(64): centred(f'icons_{i}', load(f'icons_{i}'))
+for i in range(64): centred(f'icons_{i}', load(f'icons_{i}')); centred(f'icons_{64 + i}', load(f'icons2_{i}'))
+for i in range(16): centred(f'weapons_{16 + i}', load(f'weapons2_{i}')); put(f'pr_extra_{i}', load(f'pr_extra_{i}'))
 for i in range(16): centred(f'weapons_{i}', load(f'weapons_{i}')); centred(f'fx_{i}', load(f'fx_{i}'))
 p0 = load('portal_an_0') or load('portal_0')
 if p0:

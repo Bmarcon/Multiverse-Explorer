@@ -523,7 +523,7 @@ async function epilogue(end: string): Promise<void> {
     if (end === 'stay') { await tell('On the four hundred and thirteenth day, somebody knocks.'); await tell(`It is not a polite knock. "${P.name}! Your lights have been on for a YEAR!" Behind Dot, there are quite a lot of people. One of them has brought a crowbar. One of them has brought soup.`); await tell('It turns out that a door can be held shut from both sides at once. It only needs enough hands. You are so stiff that they have to help you up.'); P.clock += 413 * S.DAY; }
     await G.ui.picture(P.dog ? 'c_home' : 'c_empty', P.dog ? ['It is a Tuesday. It is not raining.', 'You take the long way home.', 'There are nine hundred and ninety-nine million, nine hundred and ninety-nine thousand, nine hundred and ninety-nine numbers left. You have promised to ring them.'] : ['It is a Tuesday. It is not raining.', 'You wash the bed, and you put it back where it goes. Somewhere there is a dog who has been told to stay.', 'There are nine hundred and ninety-nine million, nine hundred and ninety-nine thousand, nine hundred and ninety-nine numbers left. You have promised to ring them.']);
     await G.ui.picture('title', ['MULTIVERSE EXPLORER', { answered: 'Ending: The Answered', walk: 'Ending: The Long Walk Home', stay: 'Ending: Four Hundred and Thirteen' }[end]!, `Worlds visited: ${Object.keys(P.worlds).filter((k) => Number(k) >= 0).length}. People helped: ${P.helped}. Friends: ${S.friends(P)}.`, 'For Biscuit. Good dog.']);
-    s.dotHere = 1; message('after1'); s.relight = 1;
+    s.dotHere = 1; message('after1'); message('after2'); s.relight = 1; S.give(P, 'anchor', 1);
     enterGarage(280, 230); music('garage');
     G.persist();
     await G.ui.fade(false);

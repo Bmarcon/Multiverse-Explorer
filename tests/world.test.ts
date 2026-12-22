@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { profile, findSeed, matches, MAX_SEED } from '../src/world/profile.ts';
+import { BIOMES, LAWS, profile, findSeed, matches, MAX_SEED } from '../src/world/profile.ts';
 import { generate } from '../src/world/gen.ts';
 import { FlowField, T_LIQUID, T_PATH } from '../src/world/map.ts';
 import { Rng } from '../src/engine/rng.ts';
@@ -40,7 +40,9 @@ test('no tile mixes water and path, which the art cannot join', () => {
 
 test('worlds are varied and tips tell the truth', () => {
   const ps = Array.from({ length: 400 }, (_, i) => profile(5000 + i * 37));
-  assert.equal(new Set(ps.map((p) => p.biome)).size, 9);
+  assert.equal(new Set(ps.map((p) => p.biome)).size, BIOMES.length);
+  assert.equal(new Set(ps.map((p) => p.law).filter(Boolean)).size, Object.keys(LAWS).length);
+  assert.ok(ps.filter((p) => p.second).length > 50, 'stitched worlds are too rare');
   assert.equal(new Set(ps.map((p) => p.state)).size, 7);
   assert.ok(ps.filter((p) => p.state === 'lonely').length > 20);
   for (const q of [{ poi: 'vault' as const }, { biome: 'crystal' as const, minRich: 1.3 }, { state: 'lonely' as const, hush: true }]) assert.ok(matches(profile(findSeed(new Rng(5), q)), q));

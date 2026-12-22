@@ -40,7 +40,7 @@ export function makeDog(sprite: string, x: number, y: number): Actor {
   return a;
 }
 export const activeCompanion = () => G.actors.find((a) => a.ally && !a.gone);
-export const dog = () => G.actors.find((a) => a.pet && !a.gone);
+export const dog = () => G.actors.find((a) => a.pet && !a.gone && a.tag !== 'critter');
 const bed = () => (G.hour >= 22 || G.hour < 6) && G.kind === 'world';
 
 /** What a person feels about you, after the world has had its say. */
@@ -220,7 +220,7 @@ function helpFight(a: Actor, f: Actor, dt: number): void {
 function follower(a: Actor, dt: number): void {
   const p = G.player, d = dist(a.x, a.y, p.x, p.y);
   statuses(a, dt);
-  if (a.downT > 0) { a.downT -= dt; a.moving = false; if (a.downT <= 0 || !G.inCombat() && a.downT < 9) { a.downT = 0; a.hp = a.maxHp * 0.5; a.say(a.pet ? '' : 'I am up. I am up.', 1.6, a.pet ? 44 : 50); } return; }
+  if (a.downT > 0) { a.downT -= dt * (G.wears('knot') ? 2 : 1); a.moving = false; if (a.downT <= 0 || !G.inCombat() && a.downT < 9) { a.downT = 0; a.hp = a.maxHp * 0.5; a.say(a.pet ? '' : 'I am up. I am up.', 1.6, a.pet ? 44 : 50); } return; }
   if (!G.inCombat()) a.hp = Math.min(a.maxHp, a.hp + dt * 6);
   if (d > 420) { const q = G.map.nearestFree(p.x - p.fx * 30, p.y - p.fy * 30, 7); a.x = q.x; a.y = q.y; return; }
   a.cd -= dt;
@@ -234,7 +234,7 @@ function follower(a: Actor, dt: number): void {
     else {
       a.moving = false;
       if (a.cd <= 0) {
-        const dmg = a.pet ? 6 + S.renown(G.save) * 1.5 : 7 + a.level * 2 + S.renown(G.save);
+        const dmg = a.pet ? (6 + S.renown(G.save) * 1.5) * (G.wears('whistle') ? 3 : 1) : (7 + a.level * 2 + S.renown(G.save)) * (G.wears('knot') ? 1.4 : 1);
         a.cd = a.pet ? 1 : gun ? 0.95 : 0.8;
         a.start('light', 0.25);
         if (gun) { shoot({ x: a.x + a.fx * 14, y: a.y + a.fy * 8, ang: Math.atan2(f.y - a.y, f.x - a.x), speed: 340, life: 0.9, dmg, team: 'player', sprite: 14, from: a, tint: '#ffe9b8' }); G.sfx('shoot', a.x, a.y, 1.2); }

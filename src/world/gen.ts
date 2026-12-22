@@ -144,6 +144,8 @@ export function generate(p: WorldProfile): GameMap {
   const spots: Pt[] = [];
   p.pois.forEach((kind, i) => {
     const rr = r.fork('poi' + i);
+    // A statue belongs in the middle of the people who paid for it.
+    if (kind === 'statue') { m.pois.push({ i, kind, x: c.x * TILE + 6, y: c.y * TILE - 86, r: 150, tag: `poi${i}` }); return; }
     let best: Pt | null = null, bs = -1;
     for (let t = 0; t < 70; t++) {
       const q = { x: rr.int(10, SIZE - 10), y: rr.int(12, SIZE - 9) };
@@ -198,7 +200,7 @@ export function generate(p: WorldProfile): GameMap {
   const vr = r.fork('dress');
   if (hs.length > 1 || p.state === 'hermit') {
     put('signature', m.centre.x - 74, m.centre.y - 34, { tag: 'signature' });
-    if (p.state !== 'lonely') m.add({ sprite: 'lm_bounty', x: m.centre.x + 86, y: m.centre.y - 40, bw: 46, bh: 12, kind: 'use', tag: 'board', label: 'Notice board', light: { r: 50, c: '#ffc36b', dy: -40 } });
+    if (p.state !== 'lonely') m.add({ sprite: 'lm_notice', x: m.centre.x + 86, y: m.centre.y - 40, bw: 46, bh: 12, kind: 'use', tag: 'board', label: 'Notice board', light: { r: 50, c: '#ffc36b', dy: -40 } });
     for (const h of m.buildings) {
       for (const s of [-1, 1]) {
         if (vr.chance(0.6)) put(vr.pick(['barrels', 'bench', 'bush', 'stump'] as const), h.x + s * vr.range(104, 116), h.y - vr.range(0, 14));
@@ -245,6 +247,23 @@ export function generate(p: WorldProfile): GameMap {
       case 'grave': lm('lm_grave', x, y, 56, 16, { tag: t, kind: 'use', label: 'Read the stone' }); break;
       case 'caravan': lm('lm_caravan', x, y, 130, 44, { tag: t, kind: 'use', label: 'Trade', light: { r: 90, c: '#ffc36b', dy: -50 } }); break;
       case 'well': put('signature', x, y, { tag: t, kind: 'use', label: 'Drop a coin' }); break;
+      // --- stranger sights
+      case 'ruins': lm('lm_ruins', x, y, 92, 40, { tag: t, kind: 'use', label: 'Old stairway', light: { r: 110, c: '#4fe8d0', dy: -20 } }); for (let i = 0; i < 3; i++) { const a = 0.6 + i * 0.95, X = x + Math.cos(a) * 128, Y = y + Math.sin(a) * 100; pl.put(X, Y); m.add({ sprite: `pr_deep_${[0, 1, 6][i]}`, x: X, y: Y, bw: 34, bh: 16, kind: 'rock' }); } group(rr.pick(['shadeling', foe]), 3, x, y + 90, 90); break;
+      case 'arena': lm('lm_arena', x, y - 40, 104, 46, { tag: t, kind: 'use', label: 'The ring', light: { r: 100, c: '#ffc36b', dy: -40 } }); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28, X = x + Math.cos(a) * 150, Y = y + 60 + Math.sin(a) * 110; if (Math.abs(X - x) > 70 || Y > y) { pl.put(X, Y); if (i % 2) put('lamp', X, Y); } } break;
+      case 'balloon': lm('lm_balloon', x, y, 44, 22, { tag: t, kind: 'use', label: 'Balloon', light: { r: 70, c: '#ffb45e', dy: -50 } }); break;
+      case 'statue': lm('lm_statue', x, y, 48, 24, { tag: t, kind: 'use', label: 'Statue' }); for (const s of [-1, 1]) put('flower', x + s * 40, y + 10); break;
+      case 'skull': lm('lm_skull', x, y, 108, 46, { tag: t, kind: 'use', label: 'Giant skull', light: { r: 80, c: '#ffcf75', dy: -50 } }); break;
+      case 'wreck': lm('lm_wreck', x, y, 100, 40, { tag: t, kind: 'use', label: 'Shipwreck' }); chest(x + 90, y + 26, t + 'c', 1); group(foe, 2, x, y + 70, 70); break;
+      case 'train': lm('lm_train', x, y, 112, 40, { tag: t, kind: 'use', label: 'Railway carriage', light: { r: 120, c: '#ffd28a', dy: -40 } }); break;
+      case 'circus': lm('lm_circus', x, y, 100, 44, { tag: t, kind: 'use', label: 'The tent', light: { r: 120, c: '#ffc36b', dy: -50 } }); m.add({ sprite: 'pr_extra_6', x: x - 96, y: y + 34, bw: 30, bh: 16, kind: 'use', tag: t + 'f', label: 'Fortune machine', light: { r: 60, c: '#c69bff', dy: -30 } }); m.add({ sprite: 'pr_extra_7', x: x + 96, y: y + 30, bw: 30, bh: 16, kind: 'use', tag: t + 's', label: 'Strength tester' }); pl.put(x - 96, y + 34); pl.put(x + 96, y + 30); break;
+      case 'observatory': lm('lm_observatory', x, y, 84, 40, { tag: t, kind: 'use', label: 'Telescope', light: { r: 80, c: '#9fd0ff', dy: -60 } }); break;
+      case 'clock': lm('lm_clock', x, y, 60, 32, { tag: t, kind: 'use', label: 'Clock tower', light: { r: 90, c: '#ffe0a0', dy: -80 } }); break;
+      case 'treehouse': lm('lm_treehouse', x, y, 74, 34, { tag: t, kind: 'use', label: 'Small round door', light: { r: 90, c: '#ffcf75', dy: -30 } }); break;
+      case 'dish': lm('lm_dish', x, y, 70, 34, { tag: t, kind: 'use', label: 'Fallen dish', light: { r: 50, c: '#ff5a4a', dy: -60, flicker: true } }); break;
+      case 'arch': lm('lm_arch', x, y, 0, 0, { tag: t, kind: 'use', label: 'Crystal arch', light: { r: 150, c: '#66ffe3', dy: -50 } }); for (const s of [-1, 1]) m.add({ sprite: '', x: x + s * 38, y, bw: 20, bh: 16, kind: 'landmark' }); break;
+      case 'fireside': lm('lm_fireside', x, y, 74, 30, { tag: t, kind: 'use', label: 'Sit by the fire', light: { r: 160, c: '#ff9a4a', dy: -24, flicker: true } }); break;
+      case 'market': lm('lm_market', x, y, 112, 40, { tag: t, kind: 'use', label: 'Travelling market', light: { r: 110, c: '#ffc36b', dy: -44 } }); break;
+      case 'hand': lm('lm_hand', x, y, 74, 34, { tag: t, kind: 'use', label: 'Stone hand', light: { r: 80, c: '#c8ff9a', dy: -60 } }); break;
       case 'garage': {
         const G = m.add({ sprite: 'bd_city_2', x, y: y - 10, bw: 176, bh: 74, kind: 'building', building: m.buildings.length, tag: t });
         for (let k = -90; k <= 90; k += 30) pl.put(x + k, y - 40);
@@ -274,7 +293,8 @@ export function generate(p: WorldProfile): GameMap {
     const edge = Math.min(x, y, m.pw - x, m.ph - y) / TILE, dc = Math.hypot(x - m.centre.x, y - m.centre.y) / TILE;
     if (!open(x, y, 18) || !pl.free(x, y, 46)) continue;
     const near = m.pois.some((q) => Math.hypot(q.x - x, q.y - y) < 150) || Math.hypot(m.spawn.x - x, m.spawn.y - y) < 100;
-    const f = fbm(root.seed + 77, x / 420, y / 420);
+    const f = fbm(root.seed + 77, x / 420, y / 420), hides = Math.abs(x - m.spawn.x) < 90 && y > m.spawn.y - 20 && y < m.spawn.y + 170;
+    if (hides) continue;
     if (edge < 5 || (f > dens && dc > 15 && !near && fr.chance(0.86))) {
       pl.put(x, y);
       m.add({ wild: true, sprite: treeSprite(x, y), x, y, bw: 26, bh: 14, kind: 'tree', flip: fr.chance(0.5), scale: 1 });

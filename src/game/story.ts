@@ -2,6 +2,7 @@
 import { G } from './game.ts';
 import { CITADEL, GARAGE, story } from './places.ts';
 import { STORY } from './talk.ts';
+import { quietSeed, relightState } from './relight.ts';
 import * as S from './state.ts';
 import type { Person } from '../world/people.ts';
 import { dressGarage, newGame, peopleGarage } from '../story/garage.ts';
@@ -62,6 +63,7 @@ function goal(): Goal {
   if (A === 2) return (!s.nine || !s.ixi ? goalCitadel() : goalNames() ?? goalCitadel());
   const g = goalAfter();
   if (g) return g;
+  if (s.relight) { const n = quietSeed(), k = G.save.lit.length; return G.seed === n && G.kind === 'world' ? { text: relightState() ? 'Stay by the anchor until somebody answers' : S.count(G.save, 'anchor') ? 'Plant the anchor kit in the middle of town' : 'Build an anchor kit at your bench', seed: n, at: () => G.map.centre } : { text: `A quiet world is ringing: ${n}. ${k ? `${k} answered so far.` : 'Take the anchor kit.'}`, seed: n }; }
   return A >= 6 ? { text: 'The dial still works. Go and see who is out there.' } : null;
 }
 export function objective(): { text: string; x?: number; y?: number; seed?: number } | null {

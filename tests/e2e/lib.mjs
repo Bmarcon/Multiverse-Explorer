@@ -63,7 +63,7 @@ export async function enter(page, role) {
   await page.waitForTimeout(250);
 }
 export const leave = (page) => page.evaluate(() => MVX.places.leaveRoom());
-export async function travel(page, seed, choices = []) { await page.evaluate((s) => void MVX.places.travel(s), seed); await page.waitForTimeout(1200); await talk(page, choices); }
+export async function travel(page, seed, choices = []) { await page.evaluate((s) => void MVX.places.travel(s), seed); await page.waitForTimeout(1200); await talk(page, choices, 20000); }
 /** Defeats everything with this tag, in as many real blows as the game wants. */
 export async function beat(page, test, choices = [], ms = 40000) {
   const t0 = Date.now();

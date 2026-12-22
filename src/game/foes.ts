@@ -44,8 +44,10 @@ export function spawnGroup(g: SpawnGroup): Actor[] {
   return out;
 }
 /** Groups wake when you get near and sleep when you leave, so a big world stays cheap. */
+export const deepKey = (k: string) => `u${G.deep?.poi}:${G.deep?.depth}:${k}`;
 export function updateGroups(): void {
-  if (G.kind !== 'world' || !G.d) return;
+  if ((G.kind !== 'world' && G.kind !== 'under') || !G.d) return;
+  if (G.kind === 'under') { for (const g of G.map.groups) if (!G.spawned.has(g.i) && dist(G.player.x, G.player.y, g.x, g.y) < 520 && !(g.tag === 'deepboss' && G.d.opened[deepKey('boss')])) { G.spawned.add(g.i); spawnGroup(g); } return; }
   const p = G.player, today = S.day(G.save);
   for (const g of G.map.groups) {
     const d = dist(p.x, p.y, g.x, g.y);
@@ -212,7 +214,7 @@ export function updateFoes(dt: number): void {
     if (e.boss && a.aggro) { G.boss = a; if (!a.enraged && a.hp < a.maxHp * 0.5) { a.enraged = true; G.shake(7); G.sfx(e.hush ? 'quiet' : 'alert', a.x, a.y, 0.5); G.addFx({ sprite: 'fx_3', x: a.x, y: a.y - 20, dur: 0.5, scale: 1.6, grow: 1 }); a.queue.length = 0; a.cd = 0.5; } }
     if (a.hidden) continue;
     const t = target(a), d = dist(a.x, a.y, t.x, t.y) - a.r * 0.6;
-    const slow = (a.st.chill ? 0.55 : 1) * (a.enraged ? 1.18 : 1);
+    const slow = (G.law('swift') ? 1.2 : 1) * (a.st.chill ? 0.55 : 1) * (a.enraged ? 1.18 : 1);
     if (a.st.shock || a.act === 'stun') {
       if (a.act === 'stun') { a.actT += dt; if (a.actT >= a.actDur) a.act = 'idle'; }
       stop(a, dt);
@@ -235,7 +237,7 @@ export function updateFoes(dt: number): void {
         a.guardX = undefined;
         if (a.modeT <= 0) { a.modeT = 1.5 + Math.random() * 3; const an = Math.random() * TAU, r = e.boss ? 0 : 20 + Math.random() * 50; a.tx = a.homeX + Math.cos(an) * r; a.ty = a.homeY + Math.sin(an) * r; }
         if (e.speed && dist(a.x, a.y, a.tx, a.ty) > 10 && dist(a.x, a.y, a.homeX, a.homeY) < 400) steer(a, a.tx, a.ty, e.speed * 0.4 * slow, dt, true); else if (dist(a.x, a.y, a.homeX, a.homeY) > 200) steer(a, a.homeX, a.homeY, e.speed * slow, dt, true); else stop(a, dt);
-        const sight = (e.boss ? 190 : e.human ? 185 : 150) + a.level * 5;
+        const sight = ((e.boss ? 190 : e.human ? 185 : 150) + a.level * 5) * (G.wears('moth') && !e.boss ? 0.65 : 1);
         if (a.lostT <= 0 && far < sight && !(G.kind === 'world' && G.prof?.law === 'gentle' && !e.human && !e.boss && !e.hush) && !G.busy && !G.dead && G.map.clear(a.x, a.y, p.x, p.y)) alert(a);
       }
     } else {

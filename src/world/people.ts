@@ -42,6 +42,12 @@ export function makePeople(p: WorldProfile, m: GameMap): Person[] {
     const likes = [...new Set([JOBS[job]!.likes[0]!, r.pick(JOBS[job]!.likes), r.pick(GIFTS)])];
     out.push({ id: 'p' + i, name: draw(names, species, NAMES[species]!), species, sprite, portrait: sprite, job, traits: t, danger, home: home.i, x: at.x, y: at.y, ties: [], likes, pitch: PITCH[species]! * r.range(0.9, 1.12), tip: { kind: 'lore', text: '', need: 0, price: 0 }, trades: ['trader', 'smith', 'healer', 'tinker', 'hunter', 'farmer', 'fisher'].includes(job) && r.chance(0.75), canJoin: danger >= 3 && job !== 'child' && r.chance(0.55), hue: species === 'human' ? r.pick([0, 0, 40, 160, 220]) : r.pick([0, 0, 25, -30]) });
   }
+  // Worlds that come in pairs: the same face twice, and never the same opinion.
+  if (p.law === 'doubles') for (const q of out.filter((o) => o.job !== 'child').slice(0, 3)) {
+    const at = m.nearestFree(q.x + r.range(-60, 60), q.y + r.range(20, 60), 8);
+    out.push({ ...q, id: 'p' + out.length, name: 'Other ' + q.name.replace(/^(Old|Lady|Sir|Mister|Captain|Brother) /, ''), traits: r.sample(TRAITS.filter((t) => !q.traits.includes(t)), 2) as [Trait, Trait], x: at.x, y: at.y, ties: [], likes: [r.pick(GIFTS), r.pick(GIFTS)], tip: { ...q.tip }, canJoin: false });
+    q.ties.push({ to: out[out.length - 1]!.id, kind: 'rival' }); out[out.length - 1]!.ties.push({ to: q.id, kind: 'rival' });
+  }
   // Ties: everyone knows somebody, and not everyone is glad of it.
   const tie = (a: Person, b: Person, kind: TieKind) => { if (a === b || a.ties.some((t) => t.to === b.id)) return; a.ties.push({ to: b.id, kind }); b.ties.push({ to: a.id, kind }); };
   for (let i = 1; i < out.length; i++) tie(out[i]!, out[r.int(0, i - 1)]!, r.weighted<TieKind>([['family', 3], ['friend', 5], ['rival', p.state === 'feud' ? 6 : 2], ['owes', 2], ['sweet', 1]]));

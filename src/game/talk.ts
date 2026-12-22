@@ -290,6 +290,6 @@ async function anchor(a: Actor, say: Say): Promise<void> {
 // ---- shops -----------------------------------------------------------------------------------------------
 export interface StockLine { id: string; n: number; price: number; weapon?: boolean }
 export function stockOf(p: Person): StockLine[] {
-  const r = new Rng(hash32(G.seed ^ (p.x | 0), S.day(G.save))), J = JOBS[p.job], ids = new Set<string>([...(J?.sells ?? []), ...r.sample(BIOME_INFO[G.prof!.biome].res, 2), ...(r.chance(0.4) ? [r.pick(['tea', 'record', 'toy', 'book', 'whisky', 'scarf', 'watch', 'bread'])] : [])]);
+  const r = new Rng(hash32(G.seed ^ (p.x | 0), S.day(G.save))), J = JOBS[p.job], ids = new Set<string>(['sv_' + G.prof!.biome, ...(J?.sells ?? []), ...r.sample(BIOME_INFO[G.prof!.biome].res, 2), ...(r.chance(0.4) ? [r.pick(['tea', 'record', 'toy', 'book', 'whisky', 'scarf', 'watch', 'bread'])] : [])]);
   return [...ids].map((id) => ({ id, n: r.int(1, ITEMS[id]!.price > 15 ? 3 : 7), price: ITEMS[id]!.price }));
 }

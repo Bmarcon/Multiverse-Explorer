@@ -184,6 +184,7 @@ export function profile(seed: number, zeroSeed = -1): WorldProfile {
     size,
     hush: state === 'lonely' && m.chance(0.7),
   };
+  if (people > 2 && x.chance({ ordinary: 0.16, unborn: 0.16, loved: 0.85, wanted: 0.4, buried: 0.6 }[base.echo])) pois.push('statue');
   let out = base;
   const a = AUTHORED[seed];
   if (a) out = { ...base, second: undefined, law: undefined, size: 96, tint: 0, ...a, seed, res: BIOME_INFO[a.biome ?? biome].res.slice(0, 2) };

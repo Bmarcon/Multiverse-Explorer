@@ -31,7 +31,7 @@ export interface Wave { x: number; y: number; r: number; speed: number; max: num
 export interface Fx { sprite?: string; anim?: number; x: number; y: number; vx: number; vy: number; g: number; t: number; dur: number; size: number; color: string; rot?: number; scale?: number; grow?: number; tint?: string; flip?: boolean; ground?: boolean }
 export interface Pickup { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; z: number; vz: number }
 export interface FloatText { text: string; x: number; y: number; t: number; color: string; big?: boolean }
-export type SceneKind = 'garage' | 'citadel' | 'world' | 'interior';
+export type SceneKind = 'garage' | 'citadel' | 'world' | 'interior' | 'under';
 
 export class Game {
   save!: S.Save;
@@ -50,9 +50,12 @@ export class Game {
   shots: Shot[] = []; zones: Zone[] = []; teles: Tele[] = []; waves: Wave[] = []; fx: Fx[] = []; pickups: Pickup[] = []; texts: FloatText[] = [];
   cam = { x: 0, y: 0, shake: 0, lead: { x: 0, y: 0 }, focus: null as { x: number; y: number } | null };
   time = 0; hitstop = 0; combatT = 0; busy = 0; recallT = -1; portal: { x: number; y: number; t: number; closing: boolean } | null = null;
-  buffs = { stim: 0, cell: 0, stew: 0, dash: 0 };
+  gloom = 0; meter: { label: string; v: number; bad?: boolean } | null = null;
+  slow = 0;                                                // seconds of slowed time left
+  deep: { poi: string; pi: number; depth: number; order: number[]; levers: number; lit: number[]; boss: string; seen: Set<number> } | null = null;
+  buffs = { stim: 0, cell: 0, stew: 0, dash: 0, cover: 0 };
   cds = { special: 0, item: 0 };
-  target: { prop?: Prop; actor?: Actor; building?: Building; label: string } | null = null;
+  target: { prop?: Prop; actor?: Actor; building?: Building; label: string; run?: () => void } | null = null;
   inside: { seed: number; building: Building; back: { x: number; y: number } } | null = null;
   boss: Actor | null = null;
   outside: { map: GameMap; actors: Actor[]; people: Person[] } | null = null;
@@ -61,12 +64,24 @@ export class Game {
   autosaveT = 0; dead = false; ringOpen = false; liveScene = false; talking: Actor | null = null;
   view = { w: 480, h: 270 };
   /** Systems register here so that files stay independent. */
-  hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], pickup: [] as ((id: string, n: number) => void)[] };
+  hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[] };
 
-  get hour(): number { return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
+  /** Set by the renderer: is there a sprite with this name? */
+  known: (sprite: string) => boolean = () => true;
+  law(id: string): boolean { return this.prof?.law === id; }
+  wears(id: string): boolean { return this.save.worn.includes(id); }
+  get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
   get night(): boolean { const h = this.hour; return h < 6 || h >= 20; }
-  get danger(): number { return this.prof?.danger ?? 1; }
-  profile(seed: number): WorldProfile { return profile(seed, this.save?.zero ?? -1); }
+  get danger(): number { return (this.prof?.danger ?? 1) + (this.kind === 'under' && this.deep ? (this.deep.depth - 1) * 1.5 : 0); }
+  private lit = new Map<number, WorldProfile>();
+  /** A silent world that somebody answered has people in it again. */
+  profile(seed: number): WorldProfile {
+    const p = profile(seed, this.save?.zero ?? -1);
+    if (!this.save?.lit.includes(seed)) return p;
+    let q = this.lit.get(seed);
+    if (!q) this.lit.set(seed, (q = { ...p, state: 'village', hush: false, people: 6 }));
+    return q;
+  }
 
   // ---- small helpers everyone uses
   toast(t: string, icon?: number): void { this.ui.toast(t, icon); }
@@ -87,7 +102,7 @@ export class Game {
   }
   /** Bag first. What does not fit stays on the ground, so loot is never silently lost. */
   gain(id: string, n: number, quiet = false): number {
-    if (id === 'credits') { this.save.credits += n; if (!quiet) this.toast(`${n} Rift Credits`, 36); this.sfx('coin'); return 0; }
+    if (id === 'credits') { if (this.wears('washer')) n = Math.round(n * 1.25); this.save.credits += n; if (!quiet) this.toast(`${n} Rift Credits`, 36); this.sfx('coin'); return 0; }
     const left = S.give(this.save, id, n), got = n - left;
     if (got > 0) { if (!quiet) this.toast(`${ITEMS[id]!.name} x${got}`, ITEMS[id]!.icon); this.hooks.pickup.forEach((h) => h(id, got)); }
     if (left > 0 && !quiet) this.toast('Your bag is full', 1);
@@ -97,6 +112,7 @@ export class Game {
   award(id: string, n: number): void { const left = this.gain(id, n); if (left > 0) this.drop(id, left, this.player.x, this.player.y); }
   fame(n: number): void {
     const a = S.renown(this.save);
+    if (n > 0 && this.wears('medal')) n = Math.ceil(n * 1.25);
     this.save.fame = Math.max(0, this.save.fame + n);
     const b = S.renown(this.save);
     if (b > a) { this.ui.banner(`Renown ${b}`, S.RENOWN_NAME[b - 1]); this.sfx('level'); this.player.hp = Math.min(S.maxHp(this.save), this.player.hp + 20); this.player.maxHp = S.maxHp(this.save); }

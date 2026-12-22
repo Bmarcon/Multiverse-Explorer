@@ -1,14 +1,20 @@
 import atlas from '../web/assets/atlas.json';
 import { audio } from './engine/audio.ts';
-import { image, loadAtlas, page, spriteUrl } from './engine/gfx.ts';
+import { image, loadAtlas, page, rect, spriteUrl } from './engine/gfx.ts';
 import { input } from './engine/input.ts';
 import { setHaptics, store } from './engine/storage.ts';
 import { ITEMS } from './content/items.ts';
-import { hurt, setPlayerDeath, updatePlayer, updateShots, playerState, clearTimers } from './game/combat.ts';
+import { hurt, setPlayerDeath, useItem, updatePlayer, updateShots, playerState, clearTimers } from './game/combat.ts';
 import { updateFoes, updateGroups, groupCleared } from './game/foes.ts';
 import { updateFolk } from './game/folk.ts';
 import { G } from './game/game.ts';
 import { dial, discover, findTarget, interact, updatePickups } from './game/interact.ts';
+import { initSights } from './game/sights.ts';
+import { initEvents, startEvent } from './game/events.ts';
+import { findSeed, matches, profile } from './world/profile.ts';
+import { Rng } from './engine/rng.ts';
+import { initRelight } from './game/relight.ts';
+import { initPets } from './game/pets.ts';
 import { die, enterGarage, startRecall, updateRecall, story, GARAGE } from './game/places.ts';
 import * as places from './game/places.ts';
 import { onKill, refreshFetch, questOf } from './game/quests.ts';
@@ -37,7 +43,7 @@ function step(dt: number): void {
   const paused = modal() && !G.talking && !G.busy;
   if (running && G.save && G.map) {
     if (!modal() && !G.busy && !G.dead) {
-      if (input.pressed('menu') || input.pressed('pause')) { void ui.open('menu', input.pressed('pause') ? 5 : 0).then(afterMenu); }
+      if (input.pressed('menu') || input.pressed('pause')) { void ui.open('menu', input.pressed('pause') ? 7 : 0).then(afterMenu); }
       else if (input.pressed('map')) void ui.open('menu', 2).then(afterMenu);
       else if (input.pressed('recall')) { if (G.recallT >= 0) G.recallT = -1; else startRecall(); }
     }
@@ -65,7 +71,8 @@ function world(dt: number): void {
   else { p.moving = false; if (p.script) scripted(dt); playerState.shield = false; }
   G.refreshFlow(dt);
   updateGroups();
-  if (!G.busy || G.liveScene) { updateFoes(dt); }
+  if (G.slow > 0) G.slow -= dt;
+  if (!G.busy || G.liveScene) { updateFoes(G.slow > 0 ? dt * 0.35 : dt); }
   updateFolk(dt);
   updateShots(dt);
   updatePickups(dt);
@@ -79,6 +86,7 @@ function world(dt: number): void {
   G.updateCam(dt);
   findTarget();
   story2(dt);
+  for (const f of G.hooks.tick) f(dt);
   G.autosaveT += dt;
   if (G.autosaveT > 45 && !G.inCombat() && !G.busy) G.persist();
 }
@@ -127,7 +135,7 @@ async function play(s: S.Save, fresh = false): Promise<void> {
   await ui.fade(true);
   titleOff?.(); titleOff = null;
   document.body.classList.remove('title');
-  G.save = s; G.dead = false; G.busy = 0; G.talking = null; G.waits = []; G.player = undefined as never; G.outside = null; G.inside = null;
+  G.save = s; S.retune(s); G.dead = false; G.busy = 0; G.talking = null; G.waits = []; G.player = undefined as never; G.outside = null; G.inside = null;
   store.write('at' + s.slot, String(Date.now()));
   resetHud();
   running = true;
@@ -146,8 +154,10 @@ async function boot(): Promise<void> {
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);
   setMarker((a) => { const p = a.person!, q = questOf(p); if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (p.quest && !q && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
-  G.hooks.kill.push(onKill, (a) => { if (a.group !== undefined && G.kind === 'world' && groupCleared(a.group)) G.d!.cleared[a.group] = a.tag === 'apex' || a.tag === 'relay' || a.tag === 'camp' ? -1 : S.day(G.save) + 2; if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
+  G.hooks.kill.push(onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`You know ${a.def.name}s well now: 8% more damage`, 60); } if (a.group !== undefined && G.kind === 'world' && groupCleared(a.group)) G.d!.cleared[a.group] = a.tag === 'apex' || a.tag === 'relay' || a.tag === 'camp' ? -1 : S.day(G.save) + 2; if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
+  initSights(); initEvents(); initRelight(); initPets();
+  G.known = (n) => !!rect(n);
   setPlayerDeath(() => void die());
   setObjective(objective as never);
   setCrewChange(places.refreshCrew);
@@ -164,7 +174,7 @@ async function boot(): Promise<void> {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (running && !G.busy) G.persist(); audio.suspend(); } else audio.unlock(); });
   window.addEventListener('pagehide', () => { if (running && !G.busy) G.persist(); });
   document.getElementById('boot')!.classList.add('gone');
-  Object.assign(globalThis, { MVX: { G, S, hurt, input, places, ui, step, dial, view: viewNow, spriteUrl, audio, GARAGE } });
+  Object.assign(globalThis, { MVX: { G, S, hurt, input, places, ui, step, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile } });
   title();
   requestAnimationFrame(loop);
 }

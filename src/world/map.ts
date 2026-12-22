@@ -38,7 +38,8 @@ export class GameMap {
   centre = { x: 0, y: 0 };
   tiles: string;                                          // tileset key
   bg?: string;                                            // painted background instead of tiles
-  kind: 'world' | 'garage' | 'citadel' | 'interior';
+  kind: 'world' | 'garage' | 'citadel' | 'interior' | 'under';
+  vents: { x: number; y: number; t: number }[] = [];     // floor that breathes fire on a beat
   slick = false;                                          // liquid can be walked on (ice, fused glass)
   slick2 = false;
   tiles2?: string;                                        // the other half of a stitched world
@@ -98,7 +99,7 @@ export class GameMap {
   // Shorelines and paths are smooth curves through the corner grid. The picture and the collision
   // grid both ask these two functions, so what looks like water is water.
   private soft: [Float32Array, Float32Array] | null = null;
-  get organic(): boolean { return this.kind === 'world'; }
+  get organic(): boolean { return this.kind === 'world' || this.kind === 'under'; }
   field(t: number): Float32Array {
     if (!this.soft) {
       const W = this.w + 1, H = this.h + 1;

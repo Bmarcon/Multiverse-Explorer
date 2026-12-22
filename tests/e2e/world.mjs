@@ -1,0 +1,98 @@
+// Walks through the parts of the game that strangers' worlds are made of: every strange place, every event,
+// a whole dungeon floor, the relighting endgame, the panels. Usage: node tests/e2e/world.mjs [part ...]
+import { open, begin, talk, use, beat, travel } from './lib.mjs';
+const PARTS = process.argv.slice(2).length ? process.argv.slice(2) : ['sights1', 'sights2', 'events', 'deep', 'relight', 'panels'];
+const ready = (page) => page.evaluate(() => { const G = MVX.G, s = G.save; G.set.textSpeed = 80; s.story.wire = s.story.coil = s.story.dead = s.story.gun = s.story.nine = s.story.ixi = s.story.citadel = 1; s.act = 2; s.credits = 5000; for (const [k, n] of [['rift', 5], ['circuit', 3], ['battery', 3], ['herb', 5], ['tea', 2], ['null', 1]]) MVX.S.give(s, k, n); s.up.rod = 1; });
+/** Presses the needle whenever one is on screen. */
+const needle = (page) => page.evaluate(() => { const b = document.querySelector('.needle .btn'); if (b) b.click(); return !!b; });
+async function settle(page, picks, ms = 20000) {
+  const t0 = Date.now();
+  for (;;) {
+    if (Date.now() - t0 > ms) throw new Error('stuck: ' + (await page.evaluate(() => document.getElementById('ui').innerText.slice(0, 200))));
+    if (await needle(page)) { await page.waitForTimeout(300); continue; }
+    const shop = await page.evaluate(() => { const c = document.querySelector('.panel .close'); if (c) c.click(); return !!c; });
+    if (shop) { await page.waitForTimeout(80); continue; }
+    try { await talk(page, picks, 900); return; } catch { /* something is still open */ }
+  }
+}
+async function visit(page, kind, picks, log) {
+  const seed = await page.evaluate((k) => MVX.find({ poi: k, maxDanger: 5 }, 7), kind);
+  await travel(page, seed);
+  await page.evaluate(() => { const G = MVX.G; G.player.hp = G.player.maxHp = 9999; });
+  for (const pick of picks) {
+    const at = await page.evaluate(() => MVX.G.seed); if (at !== seed || (await page.evaluate(() => MVX.G.kind)) !== 'world') await travel(page, seed);
+    const tag = await page.evaluate(({ k, s }) => { const G = MVX.G, p = G.map.pois.find((q) => q.kind === k); if (s) return p.tag + s; delete G.d.opened[p.tag]; delete G.d.opened[p.tag + 'f']; delete G.d.opened[p.tag + 'g']; return p.tag; }, { k: kind, s: pick[0]?.startsWith('+') ? pick[0].slice(1) : '' });
+    const go = pick.filter((q) => !q.startsWith('+'));
+    await page.waitForFunction(() => !MVX.G.busy && !MVX.ui.modal(), null, { timeout: 15000 });
+    await page.evaluate((w) => { const G = MVX.G, t = G.map.byTag.get(w); for (const f of G.actors) if (f.team === 'foe') f.gone = true; const q = G.map.nearestFree(t.x, t.y + 22, 8); G.player.x = q.x; G.player.y = q.y; G.player.face(t.x, t.y); G.snapCam(); G.combatT = 0; }, tag);
+    await page.waitForTimeout(150);
+    const label = await page.evaluate(() => MVX.G.target?.label ?? null);
+    if (!label) throw new Error(`${kind} in seed ${seed}: nothing to use`);
+    await page.keyboard.press('e'); await page.waitForTimeout(120);
+    await settle(page, go);
+    log.push(`${kind}: ${go[0] ?? 'look'}`);
+  }
+}
+const S1 = { arena: [['Three rounds']], balloon: [['Go straight up'], ['Fly to town']], statue: [['Leave a healing']], skull: [['Climb in'], ['Put your ear']], wreck: [['Force the']], circus: [['Three cups', 'The left', 'Take the'], ['Watch the'], ['+f', 'Put in'], ['+s', 'Swing']], observatory: [[': ']], clock: [['Midnight']] };
+const S2 = { train: [['Get off here'], ['Stay on until']], treehouse: [['Ask to rest'], ['Ask what'], ['Ask after']], dish: [[]], arch: [['Step through']], fireside: [['Sit down']], market: [['Browse'], ['Ask about the box']], hand: [['Give it something'], ['Give it some blood'], ['Give it a null']] };
+const RUN = {
+  async sights1(page, log) { for (const [k, v] of Object.entries(S1)) await visit(page, k, v, log); },
+  async sights2(page, log) { for (const [k, v] of Object.entries(S2)) await visit(page, k, v, log); },
+  async events(page, log) {
+    const seed = await page.evaluate(() => MVX.find({ state: 'thriving', maxDanger: 5, minDanger: 2 }, 3)); await travel(page, seed);
+    for (const id of ['meteors', 'raid', 'rift', 'herd', 'golden', 'echo', 'peddler', 'dog', 'gloom']) {
+      await page.evaluate((i) => { const G = MVX.G; G.player.hp = G.player.maxHp = 9999; MVX.startEvent(i); }, id); await page.waitForTimeout(id === 'meteors' ? 2600 : 700);
+      if (id === 'raid') { await beat(page, 'raid'); await page.waitForTimeout(400); }
+      if (id === 'rift') { await page.waitForTimeout(2500); await beat(page, 'rift'); await page.waitForTimeout(300); }
+      if (id === 'echo') { await page.evaluate(() => { const G = MVX.G, a = G.actors.find((q) => q.tag === 'echo'); G.player.x = a.x; G.player.y = a.y + 26; G.player.face(a.x, a.y); for (const f of G.actors) if (f.team === 'foe') f.gone = true; }); await page.waitForTimeout(120); await page.keyboard.press('e'); await page.waitForTimeout(200); await settle(page, ['Show me how']); await beat(page, 'duel'); }
+      if (id === 'peddler') { await page.evaluate(() => { const G = MVX.G, a = G.actors.find((q) => q.tag === 'peddler'); G.player.x = a.x; G.player.y = a.y + 26; G.player.face(a.x, a.y); }); await page.waitForTimeout(120); await page.keyboard.press('e'); await page.waitForTimeout(250); await settle(page, []); }
+      log.push(id);
+    }
+    const ways = await page.evaluate(() => MVX.G.map.props.filter((p) => /^way/.test(p.tag ?? '') && p.label && !p.gone).map((p) => p.tag));
+    for (const w of ways) { await use(page, w, ['Repair', 'Lift', 'Sit down']); log.push(w); }
+  },
+  async deep(page, log) {
+    const seed = await page.evaluate(() => MVX.find({ poi: 'ruins', maxDanger: 4 }, 5)); await travel(page, seed);
+    await use(page, await page.evaluate(() => MVX.G.map.pois.find((q) => q.kind === 'ruins').tag), ['Go down to']); await page.waitForTimeout(500);
+    for (let floor = 1; floor <= 2; floor++) {
+      const at = await page.evaluate(() => ({ kind: MVX.G.kind, depth: MVX.G.deep?.depth, levers: MVX.G.deep?.levers, order: MVX.G.deep?.order })); if (at.kind !== 'under' || at.depth !== floor) throw new Error('not on floor ' + floor + ' ' + JSON.stringify(at));
+      const tags = await page.evaluate(() => MVX.G.map.props.filter((p) => p.tag && p.label).map((p) => p.tag));
+      for (let i = 0; i < at.levers; i++) await use(page, 'lever' + i);
+      if (await page.evaluate(() => MVX.G.map.props.some((p) => /^gate/.test(p.tag ?? '') && !p.gone))) throw new Error('the gate did not open');
+      if (tags.includes('brazier0')) { for (const i of at.order) await use(page, 'brazier' + i); if (!(await page.evaluate(() => Object.keys(MVX.G.d.opened).some((k) => k.endsWith('sealed'))))) throw new Error('the braziers did not open the chest'); log.push('braziers'); }
+      for (const t of tags.filter((q) => /^(lore|rest)|hoard/.test(q))) { await use(page, t); log.push(t); }
+      await page.evaluate(() => { const G = MVX.G; G.player.hp = G.player.maxHp = 99999; const q = G.map.nearestFree(G.map.centre.x, G.map.centre.y + 90, 9); G.player.x = q.x; G.player.y = q.y; }); await page.waitForTimeout(700);
+      if (!(await page.evaluate(() => !!MVX.G.boss))) throw new Error('no guardian on floor ' + floor);
+      await beat(page, 'deepboss'); await page.waitForTimeout(1500);
+      const before = await page.evaluate(() => MVX.G.save.relics.length), rel = await page.evaluate(() => MVX.G.map.props.find((p) => /reliquary$/.test(p.tag ?? '')).tag);
+      await use(page, rel); if ((await page.evaluate(() => MVX.G.save.relics.length)) !== before + 1) throw new Error('no relic in the reliquary');
+      log.push('floor ' + floor); if (floor === 1) { await use(page, 'down'); await page.waitForTimeout(500); }
+    }
+    await page.evaluate(() => { const G = MVX.G, u = G.map.props.filter((p) => p.tag === 'up' && !p.gone).pop(); G.map.byTag.set('up', u); }); await use(page, 'up'); await page.waitForTimeout(500);
+    const end = await page.evaluate(() => [MVX.G.kind, MVX.G.save.deep]); if (end[0] !== 'world' || end[1] !== 2) throw new Error('did not come back up: ' + end);
+  },
+  async relight(page, log) {
+    await page.evaluate(() => { const s = MVX.G.save; s.act = 6; s.story.relight = 1; s.story.ending = 'answered'; MVX.S.give(s, 'anchor', 1); });
+    await page.waitForTimeout(300); const goal = await page.evaluate(() => document.getElementById('goal').textContent), seed = await page.evaluate(() => Number(MVX.G.save.story.ringing)); log.push(goal);
+    await travel(page, seed); await page.evaluate(() => { const G = MVX.G, q = G.map.nearestFree(G.map.centre.x, G.map.centre.y + 40, 9); G.player.x = q.x; G.player.y = q.y; G.player.hp = G.player.maxHp = 99999; });
+    if (!(await page.evaluate(() => { for (const f of MVX.G.actors) if (f.team === 'foe') f.gone = true; return MVX.item('anchor'); }))) throw new Error('could not plant the anchor');
+    for (let i = 0; i < 260; i++) { const r = await page.evaluate(() => { const G = MVX.G; G.player.hp = G.player.maxHp; for (const f of G.actors) if (f.tag === 'relight' && !f.dead) MVX.hurt(f, 9999, { from: G.player }); if (!G.busy) for (let k = 0; k < 24; k++) MVX.step(0.016); return G.save.lit.length; }); if (r) break; await page.waitForTimeout(60); }
+    await talk(page, [], 40000); const r = await page.evaluate(() => [MVX.G.save.lit.length, MVX.G.people.length, MVX.G.prof.state]); if (r[0] !== 1 || r[1] !== 6) throw new Error('nobody answered: ' + r);
+    await travel(page, seed); const back = await page.evaluate(() => MVX.G.actors.filter((a) => a.person).length); if (back < 6) throw new Error('they left again: ' + back); log.push('six people came back');
+  },
+  async panels(page, log) {
+    await page.evaluate(() => { const s = MVX.G.save; s.relics = ['tooth', 'boots', 'globe', 'coin']; s.worn = ['tooth']; s.codex.kills.boar = 30; s.codex.kills.shade = 2; s.codex.biomes = ['frost', 'reef']; s.codex.fish.fish = 3; s.codex.peoples = ['human', 'vulpin']; s.story.dead = 1; });
+    for (let i = 0; i < 8; i++) { await page.evaluate((k) => void MVX.ui.open('menu', k), i); await page.waitForTimeout(150); const t = await page.evaluate(() => document.querySelector('.tab.on')?.innerText); await page.evaluate(() => { const b = [...document.querySelectorAll('.panel .body .btn')].find((q) => /Wear it|Take it off/.test(q.textContent)); b?.click(); }); await page.evaluate(() => document.querySelector('.panel .close').click()); log.push(t); }
+    await page.evaluate(() => void MVX.ui.open('bench')); for (let i = 0; i < 5; i++) { await page.evaluate((k) => document.querySelectorAll('.tab')[k].click(), i); await page.waitForTimeout(80); } await page.evaluate(() => document.querySelector('.panel .close').click());
+    await page.evaluate(() => void MVX.ui.open('dial')); await page.waitForTimeout(100); for (const d of '1060') await page.keyboard.press(d); log.push(await page.evaluate(() => document.querySelector('.read').innerText.replace(/\n/g, ' ').slice(0, 90))); await page.evaluate(() => document.querySelector('.panel .close').click());
+  },
+};
+const one = async (part) => {
+  const t0 = Date.now(), log = [], { page, errors, close } = await open(); let bad = '';
+  try { await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); await ready(page); await RUN[part](page, log); } catch (e) { bad = String(e.stack ?? e).slice(0, 500); await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/fail-${part}.png` }).catch(() => {}); }
+  await close(); const ok = !bad && !errors.length;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${part} (${((Date.now() - t0) / 1000).toFixed(0)} s)\n  did: ${log.join(' | ')}${bad ? '\n  ' + bad : ''}${errors.length ? '\n  errors: ' + [...new Set(errors)].slice(0, 5).join('\n  ') : ''}`);
+  return ok;
+};
+const res = await Promise.all(PARTS.map(one));
+process.exit(res.every(Boolean) ? 0 : 1);

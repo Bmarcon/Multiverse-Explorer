@@ -6,17 +6,22 @@ import { LONELY_LOGS, MONOLITH, POI_NAME } from '../content/voices.ts';
 import type { Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
 import { witnesses, activeCompanion } from './folk.ts';
+import { deepKey } from './foes.ts';
 import { G } from './game.ts';
 import { enterRoom, leaveRoom, story, travel, GARAGE, CITADEL } from './places.ts';
 import { useClue } from './quests.ts';
 import * as S from './state.ts';
 import { compass, talkTo } from './talk.ts';
+import { pet } from './pets.ts';
 
 /** Story props answer first. Return true when handled. */
 export const propHooks: ((p: Prop) => Promise<boolean>)[] = [];
 const say = (t: string) => G.ui.say(null, t);
 const me = (t: string, emote?: number) => G.ui.say({ name: G.save.name, portrait: G.save.look, pitch: 1.05 }, t, { emote });
 
+type See = (x: number, y: number, reach: number, set: () => void, bias?: number) => void;
+/** Things that are not props but can still be used, such as the edge of a lake. */
+export const extraTargets: ((see: See) => void)[] = [];
 export function findTarget(): void {
   G.target = null;
   if (G.busy || G.dead) return;
@@ -30,24 +35,26 @@ export function findTarget(): void {
   };
   for (const a of G.actors) {
     if (a === p || a.gone || a.dead || a.hidden || a.team === 'foe' || a.passive || a.mode === 'flee') continue;
-    if (a.pet) { if (!G.inCombat()) see(a.x, a.y, 30, () => (G.target = { actor: a, label: a.sprite === 'biscuit' ? 'Pat Biscuit' : 'Pat Crumb' }), 16); continue; }
+    if (a.pet) { if (!G.inCombat()) see(a.x, a.y, 30, () => (G.target = { actor: a, label: a.tag === 'critter' ? `Pat ${pet()?.name}` : a.sprite === 'biscuit' ? 'Pat Biscuit' : 'Pat Crumb' }), 16); continue; }
     if (a.person) see(a.x, a.y, 50, () => (G.target = { actor: a, label: a.person!.name }), G.inCombat() ? 60 : -8);
   }
   for (const q of G.map.props) if (q.label && !q.gone) see(q.x, q.y, 44 + q.bw / 2, () => (G.target = { prop: q, label: q.label! }));
+  for (const f of extraTargets) f(see);
   if (G.kind === 'world') for (const b of G.map.buildings) see(b.doorX, b.doorY, 30, () => (G.target = { building: b, label: G.hour >= 22 || G.hour < 6 ? 'Knock and enter' : 'Enter' }));
 }
 export function interact(): boolean {
   const t = G.target;
   if (!t) return false;
   if (t.actor) { if (t.actor.pet) void pat(t.actor); else void talkTo(t.actor); return true; }
+  if (t.run) { t.run(); return true; }
   if (t.building) { enterRoom(t.building); return true; }
   void useProp(t.prop!);
   return true;
 }
 async function pat(a: Actor): Promise<void> {
-  a.emote(44, 1.6); G.sfx('bark'); a.face(G.player.x, G.player.y);
+  a.emote(44, 1.6); G.sfx(a.tag === 'critter' ? 'heal' : 'bark'); a.face(G.player.x, G.player.y);
   G.addFx({ sprite: 'icons_44', x: a.x, y: a.y - 26, vy: -14, dur: 1, scale: 0.6 });
-  if (!G.inCombat()) { G.player.hp = Math.min(G.player.maxHp, G.player.hp + 4); if (Math.random() < 0.2) G.toast('Good dog', 63); }
+  if (!G.inCombat()) { G.player.hp = Math.min(G.player.maxHp, G.player.hp + 4); if (Math.random() < 0.2 && a.tag !== 'critter') G.toast('Good dog', 63); }
 }
 
 const RARE: Record<string, string[]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'venom'], fungal: ['gel', 'ichor'], glass: ['lens', 'venom'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'], neon: ['circuit', 'battery'], reef: ['lens', 'gel'], autumn: ['ember', 'resin'], sky: ['rift', 'cloth'], bloom: ['resin', 'herb'], bone: ['bone', 'ichor'] };
@@ -64,7 +71,7 @@ export function loot(tag: string, tier: number): S.Slot[] {
   if (tier > 2) { add('rift', r.int(2, 3)); add('alloy', r.int(1, 3)); if (d >= 6) add('null', 1); }
   return out;
 }
-const spill = (l: S.Slot[], x: number, y: number) => l.forEach((q) => G.drop(q.id, q.n, x, y + 4));
+export const spill = (l: S.Slot[], x: number, y: number) => l.forEach((q) => G.drop(q.id, q.n, x, y + 4));
 
 export async function useProp(p: Prop): Promise<void> {
   if (G.busy || p.gone) return;
@@ -79,7 +86,7 @@ export async function useProp(p: Prop): Promise<void> {
     if (tag === 'board' || tag === 'bounty') { await G.ui.open('board', { bounty: tag === 'bounty' }); return; }
     if (tag === 'satchel') { try { const q = JSON.parse(d.flags.satchel as string) as { items: S.Slot[] }; const left: S.Slot[] = []; for (const i of q.items) { const n = G.gain(i.id, i.n); if (n) left.push({ id: i.id, n }); } if (left.length) d.flags.satchel = JSON.stringify({ x: p.x, y: p.y, items: left }); else { delete d.flags.satchel; G.map.removeProp(p); } } catch { delete d.flags.satchel; G.map.removeProp(p); } return; }
     if (tag.startsWith('search:')) return void (await search(p));
-    if (p.kind === 'chest') { d.opened[tag] = 1; p.sprite = p.sprite === 'pr_common_2' ? 'pr_common_3' : 'pr_common_1'; p.label = undefined; G.sfx('open'); spill(loot(tag, p.n ?? 1), p.x, p.y + 8); return; }
+    if (p.kind === 'chest') { d.opened[tag] = 1; p.sprite = p.sprite === 'pr_common_2' || p.sprite === 'pr_deep_14' ? 'pr_common_3' : 'pr_common_1'; p.label = undefined; G.sfx('open'); spill(loot(tag, p.n ?? 1), p.x, p.y + 8); return; }
     const poi = G.map.pois.find((q) => q.tag === tag);
     if (/^poi\d+p\d$/.test(tag)) return void (await pylon(p));
     if (poi) await landmark(p, poi.kind, today);
@@ -88,7 +95,7 @@ export async function useProp(p: Prop): Promise<void> {
 function harvest(p: Prop): void {
   const n = p.n ?? 1, id = p.res!;
   G.map.removeProp(p);
-  G.d!.gone[p.id] = S.day(G.save) + 3;
+  if (G.kind === 'under') G.d!.opened[deepKey(p.tag!)] = S.day(G.save) + 3; else G.d!.gone[p.id] = S.day(G.save) + 3;
   G.sfx(id === 'herb' ? 'pickup' : 'break', p.x, p.y);
   G.sparks(p.x, p.y - 10, 10, id === 'herb' ? '#8df59a' : p.light?.c ?? '#d8c8a8', 80);
   for (let i = 0; i < n; i++) G.drop(id, id === 'screws' && i === 0 ? n : 1, p.x, p.y);
@@ -180,7 +187,8 @@ export function updatePickups(dt: number): void {
     if (k.z < 0) { k.z = 0; k.vz = Math.abs(k.vz) > 40 ? -k.vz * 0.4 : 0; k.vx *= 0.5; k.vy *= 0.5; }
     if (k.z > 0 || Math.abs(k.vx) > 4) { const nx = k.x + k.vx * dt, ny = k.y + k.vy * dt; if (!G.map.solidAt(nx, ny)) { k.x = nx; k.y = ny; } k.vx *= 1 - dt * 3; k.vy *= 1 - dt * 3; }
     const d = dist(k.x, k.y, p.x, p.y);
-    if (k.t > 0.45 && d < 64 && (k.id === 'credits' || room(k.id))) { const v = 190 + (64 - d) * 4; k.x += ((p.x - k.x) / (d + 0.1)) * v * dt; k.y += ((p.y - k.y) / (d + 0.1)) * v * dt; if (d < 13) { const left = G.gain(k.id, k.n); if (left > 0) { k.n = left; k.t = -1; } else { k.n = 0; if (k.id !== 'credits') G.sfx('pickup'); } } }
+    const pull = G.wears('magnet') ? 170 : 64;
+    if (k.t > 0.45 && d < pull && (k.id === 'credits' || room(k.id))) { const v = 190 + Math.max(0, 64 - d) * 4; k.x += ((p.x - k.x) / (d + 0.1)) * v * dt; k.y += ((p.y - k.y) / (d + 0.1)) * v * dt; if (d < 13) { const left = G.gain(k.id, k.n); if (left > 0) { k.n = left; k.t = -1; } else { k.n = 0; if (k.id !== 'credits') G.sfx('pickup'); } } }
   }
   G.pickups = G.pickups.filter((k) => k.n > 0 && k.t < 240);
 }

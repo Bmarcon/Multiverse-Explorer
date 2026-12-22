@@ -1,0 +1,43 @@
+// Relics: old, odd things from under the ruins. Wear three at a time.
+export interface RelicDef { id: string; name: string; icon: number; desc: string; lore: string }
+const R: [string, string, string, string][] = [
+  ['tooth', 'Wolf Tooth', 'Close weapons hit 12% harder.', 'Biscuit found one just like it, once.'],
+  ['eye', 'Glass Eye', 'Critical hits land twice as often.', 'It follows people around the room. Only rude ones.'],
+  ['second', 'Second Heart', 'Once per world, a killing blow leaves you standing.', 'It beats a moment after yours.'],
+  ['halo', 'Tin Halo', 'The forcefield costs a third less.', 'Awarded for effort.'],
+  ['fork', 'Bent Fork', 'Every enemy you put down restores 3 health.', 'Bent by nobody. It was sulking.'],
+  ['static', 'Static Ring', 'Rolling shocks whatever is close.', 'Do not wear near kettles.'],
+  ['washer', 'Lucky Washer', 'A quarter more Rift Credits from everything.', 'It rolled off a table in 1987 and is still winning.'],
+  ['moth', 'Moth in Amber', 'Things notice you later.', 'It has been holding its breath for nine million years.'],
+  ['boots', 'Borrowed Boots', 'You walk 12% faster.', 'The owner will want them back. The owner is you, somewhere.'],
+  ['coin', 'Honest Coin', 'Better prices, and people warm to you faster.', 'Heads on both sides, and it always admits it.'],
+  ['gavel', 'Gavel', 'Heavy attacks hit 20% harder.', 'Order. ORDER.'],
+  ['locket', 'Frost Locket', 'A perfect block freezes everything near you.', 'There is a very small winter inside.'],
+  ['cinder', 'Cinder Heart', 'You cannot burn. Light hits sometimes set fires.', 'Warm to the touch. Warm to the idea of you.'],
+  ['gill', 'Gill Charm', 'You cannot be poisoned. Items heal a third more.', 'Smells of low tide.'],
+  ['magnet', 'Red Magnet', 'Loot comes to you from much further away.', 'Also attracts cutlery.'],
+  ['pin', 'Map Pin', 'Three landmarks are on your map as you arrive.', 'Somebody stuck it in the exact middle of nowhere.'],
+  ['whet', 'Nobody\'s Whetstone', 'Specials are ready a quarter sooner.', 'Worn down from the inside.'],
+  ['cube', 'Crumb of Nothing', '25% more damage to shades and anything the Quiet touched.', 'It weighs exactly as much as you expect it to.'],
+  ['cap', 'Night Cap', '18% more damage after dark.', 'Property of somebody who won every argument in bed.'],
+  ['crown', 'Paper Crown', '15% more damage to the big ones.', 'From a cracker. The joke was better in this universe.'],
+  ['whistle', 'Silver Whistle', 'Your dog bites three times as hard.', 'You cannot hear it. She can.'],
+  ['knot', 'Friendship Knot', 'Your companion hits 40% harder and gets up sooner.', 'Two people tied it. Neither remembers who started.'],
+  ['fuse', 'Spare Fuse', '+25 energy.', 'Rated for thirteen amps and one miracle.'],
+  ['stone', 'Warm Stone', 'You heal slowly when nothing is chasing you.', 'It has been on a windowsill for a very long time.'],
+  ['clover', 'Pressed Clover', 'Better loot from chests and creatures.', 'Four leaves here. Five in most places.'],
+  ['glass', 'Cracked Hourglass', 'A perfect block slows the world for a moment.', 'The sand is going up.'],
+  ['bell', 'Silent Bell', 'The Quiet cannot slow or drain you.', 'Take away the clapper and it can finally listen.'],
+  ['feather', 'Black Feather', 'You roll further, and rolling costs half as much.', 'Left on a windowsill as payment.'],
+  ['card', 'Red Card', 'Enemies you stagger take 30% more.', 'Off. Off! OFF!'],
+  ['globe', 'Snow Globe', '+30 health.', 'There is a tiny garage inside. The light is on.'],
+  ['brooch', 'Spider Brooch', 'Poison, burn, chill and shock take hold more often.', 'Eight legs, all of them pointing at trouble.'],
+  ['medal', 'Someone\'s Medal', 'Renown comes a quarter faster.', 'For bravery. The name has been scratched off by the winner.'],
+  ['mask', 'Half a Smile', 'You can frighten people one danger level above your renown.', 'The other half is on somebody else.'],
+  ['frog', 'Jade Frog', 'Fish bite at once, and rare ones bite more.', 'It is very pleased for you.'],
+  ['cork', 'Cork and Pin', 'Items sometimes are not used up.', 'Keeps the good stuff in.'],
+  ['compass', 'Little Compass', 'Shows which way to the nearest thing you have not found.', 'North is a matter of opinion.'],
+];
+export const RELICS: RelicDef[] = R.map(([id, name, desc, lore], icon) => ({ id, name, desc, lore, icon }));
+export const RELIC: Record<string, RelicDef> = Object.fromEntries(RELICS.map((r) => [r.id, r]));
+export const WORN = 3;

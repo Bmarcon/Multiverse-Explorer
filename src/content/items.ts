@@ -39,6 +39,30 @@ const D: [string, string, ItemKind, number, number, number, string][] = [
   ['bread', 'Fresh Bread', 'gift', 33, 10, 8, 'Warm enough to change a mind.'],
   ['scarf', 'Woollen Scarf', 'gift', 34, 5, 18, 'Somebody made this for somebody.'],
   ['watch', 'Pocket Watch', 'gift', 35, 5, 34, 'It is eleven minutes late.'],
+  // One keepsake per kind of country. Worth little at home and a great deal far away.
+  ['sv_frost', 'Ice Flower', 'gift', 100, 10, 26, 'Folk elsewhere refuse to believe it. Sells well far from home.'],
+  ['sv_ash', 'Black Glass', 'gift', 101, 10, 26, 'The mountain\'s own handwriting. Sells well far from home.'],
+  ['sv_verdant', 'Little Totem', 'gift', 102, 10, 24, 'It frowns when it rains. Sells well far from home.'],
+  ['sv_fungal', 'Spore Lantern', 'gift', 103, 10, 28, 'Never needs lighting. Sells well far from home.'],
+  ['sv_glass', 'Scorpion in Amber', 'gift', 104, 10, 28, 'Not dead. Patient. Sells well far from home.'],
+  ['sv_drowned', 'Ship\'s Bell', 'gift', 105, 10, 26, 'Rings by itself at high tide. Sells well far from home.'],
+  ['sv_meadow', 'Corn Doll', 'gift', 106, 10, 22, 'For luck, or for company. Sells well far from home.'],
+  ['sv_crystal', 'Tuning Fork', 'gift', 107, 10, 32, 'It only knows one note, but what a note. Sells well far from home.'],
+  ['sv_city', 'Subway Token', 'gift', 108, 10, 22, 'Good for one ride on a line that is not there. Sells well far from home.'],
+  ['sv_neon', 'Bent Neon', 'gift', 109, 10, 28, 'Still humming a jingle. Sells well far from home.'],
+  ['sv_reef', 'Great Pearl', 'gift', 110, 10, 34, 'Somebody apologised to the oyster. Sells well far from home.'],
+  ['sv_autumn', 'Fox Mask', 'gift', 111, 10, 30, 'It smiles when you are not looking. Sells well far from home.'],
+  ['sv_sky', 'Jarred Cloud', 'gift', 112, 10, 30, 'Slightly overcast. Sells well far from home.'],
+  ['sv_bloom', 'Royal Honey', 'gift', 113, 10, 32, 'Collected with permission. Sells well far from home.'],
+  ['sv_bone', 'Carved Tooth', 'gift', 114, 10, 26, 'The whole family is on it, if you look closely. Sells well far from home.'],
+  ['fish', 'Silver Fish', 'use', 116, 10, 9, 'Restores 20 health. Do not make eye contact.'],
+  ['oddfish', 'Lookfish', 'gift', 117, 10, 26, 'It has seen things. Mostly you.'],
+  ['goldfish', 'Golden Fish', 'gift', 118, 5, 90, 'It grants no wishes. It just knows it could.'],
+  ['boot', 'Somebody\'s Boot', 'gift', 119, 5, 2, 'Left foot. Always the left foot, in every world.'],
+  ['eel', 'Battery Eel', 'use', 120, 10, 18, 'Refills your energy, with enthusiasm.'],
+  ['ghostfish', 'Ghost Fish', 'gift', 121, 5, 60, 'Caught, technically, some time ago.'],
+  ['anchor', 'Anchor Kit', 'use', 122, 5, 120, 'Plant it in a world gone silent. Then keep it standing.'],
+  ['egg', 'Speckled Egg', 'key', 123, 1, 0, 'Warm, and occasionally rude. Keep it somewhere quiet at home.'],
   ['key', 'Brass Key', 'key', 37, 5, 0, 'Fits something locked.'],
   ['letter', 'Sealed Letter', 'key', 38, 5, 0, 'Not addressed to you.'],
   ['collar', 'Red Collar', 'key', 39, 1, 0, 'The tag says BISCUIT.'],
@@ -51,11 +75,12 @@ const D: [string, string, ItemKind, number, number, number, string][] = [
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
   D.map(([id, name, kind, icon, stack, price, desc]) => [id, { id, name, kind, icon, stack, price, desc }]),
 );
-export const GIFTS = D.filter((d) => d[2] === 'gift').map((d) => d[0]);
+export const GIFTS = D.filter((d) => d[2] === 'gift' && d[3] < 64).map((d) => d[0]);
+export const SOUVENIRS = D.filter((d) => d[0].startsWith('sv_')).map((d) => d[0]);
 export const UI_ICON = { coin: 36, heart: 44, broken: 45, angry: 46, alert: 47, ask: 48, dots: 49, sweat: 50, note: 51, skull: 52, star: 53, shake: 54, shield: 55, bolt: 56, burn: 57, chill: 58, poison: 59, eye: 60, crown: 61, portal: 62, paw: 63, map: 43 } as const;
 export type Cost = Record<string, number>;
 
-export interface Recipe { out: string; n: number; cost: Cost; bench: number }
+export interface Recipe { out: string; n: number; cost: Cost; bench: number; story?: string }
 export const RECIPES: Recipe[] = [
   { out: 'medgel', n: 2, cost: { herb: 2, cloth: 1 }, bench: 0 },
   { out: 'stim', n: 2, cost: { herb: 1, battery: 1 }, bench: 0 },
@@ -65,6 +90,8 @@ export const RECIPES: Recipe[] = [
   { out: 'cell', n: 2, cost: { battery: 1, copper: 2 }, bench: 1 },
   { out: 'lure', n: 2, cost: { bone: 2, resin: 1 }, bench: 0 },
   { out: 'stew', n: 2, cost: { herb: 2, bone: 1 }, bench: 0 },
+  { out: 'stew', n: 3, cost: { fish: 2, herb: 1 }, bench: 0 },
+  { out: 'anchor', n: 1, cost: { rift: 2, alloy: 1, battery: 2, copper: 3 }, bench: 1, story: 'relight' },
   { out: 'circuit', n: 1, cost: { copper: 2, screws: 4, gel: 1 }, bench: 1 },
   { out: 'alloy', n: 1, cost: { scrap: 4, ember: 1 }, bench: 1 },
   { out: 'rift', n: 1, cost: { ember: 1, frost: 1, lens: 1 }, bench: 2 },

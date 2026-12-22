@@ -241,6 +241,8 @@ function breathe(name: string, x: number, y: number, flip: boolean, alpha: numbe
   if (flip) cx.restore();
   cx.globalAlpha = 1;
 }
+/** Some weapons were drawn on the diagonal. This turns them level before they are swung. */
+const TILT: Record<string, number> = { spear: 0.78, katana: 0.74, scythe: 0.8, tesla: 0.8, parasol: 0.75, scatter: 0.5, paint: 0.85, xbow: 0.1, horn: 0.1, mooring: 0.7 };
 function weaponArt(a: Actor): { behind: boolean; draw: (x: number, y: number) => void } | null {
   if (G.kind === 'garage') return null;
   const w = S.weaponOf(G.save);
@@ -258,7 +260,7 @@ function weaponArt(a: Actor): { behind: boolean; draw: (x: number, y: number) =>
     else { an = a.fx < 0 ? Math.PI - 0.7 : 0.7; r = 9; }
   } else if (a.act === 'idle') { r = 10; }
   const flip = Math.cos(an) < 0;
-  return { behind: Math.sin(an) < -0.35, draw: (x, y) => { cx.save(); cx.translate(Math.round(x + Math.cos(an) * r), Math.round(y - 16 + Math.sin(an) * r * 0.8)); cx.rotate(an); if (flip) cx.scale(1, -1); draw(cx, art, 8, 0, { scale: 0.52 }); cx.restore(); } };
+  return { behind: Math.sin(an) < -0.35, draw: (x, y) => { cx.save(); cx.translate(Math.round(x + Math.cos(an) * r), Math.round(y - 16 + Math.sin(an) * r * 0.8)); cx.rotate(an); if (flip) cx.scale(1, -1); cx.rotate(TILT[w.id] ?? 0); draw(cx, art, 8, TILT[w.id] ? -5 : 0, { scale: 0.52 }); cx.restore(); } };
 }
 function creature(a: Actor, x: number, y: number, s: number, alpha: number, flash?: string, flashA?: number): void {
   const b = `cr_${a.sprite}`, flip = a.fx < 0, boss = !!a.def?.boss;
@@ -283,7 +285,8 @@ function shots(): void {
   for (const s of G.shots) {
     const x = Math.round(s.x - ox), y = Math.round(s.y - s.z - oy), an = Math.atan2(s.vy, s.vx);
     shadow(x, y + s.z, 4, 2, 0.2);
-    if (s.sprite < 0) draw(cx, `icons_${-s.sprite}`, x, y - Math.sin(Math.min(1, s.t * 2) * Math.PI) * 18, { rot: s.t * 9, scale: 0.7 });
+    if (s.sprite === 16) { const r = s.r > 12 ? 11 : 6 + Math.sin(G.time * 9 + s.vx) * 1; cx.globalAlpha = 0.35; cx.fillStyle = '#a9e9ff'; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); cx.globalAlpha = 0.95; cx.strokeStyle = '#e8fbff'; cx.lineWidth = 1; cx.stroke(); cx.fillStyle = '#ffffff'; cx.fillRect(Math.round(x - r * 0.45), Math.round(y - r * 0.5), 2, 2); cx.globalAlpha = 1; }
+    else if (s.sprite < 0) draw(cx, `icons_${-s.sprite}`, x, s.back ? y : y - Math.sin(Math.min(1, s.t * 2) * Math.PI) * 18, { rot: s.t * 9, scale: 0.7 });
     else if (s.sprite === 14) { cx.save(); cx.translate(x, y); cx.rotate(an); cx.fillStyle = PAL.ink; cx.fillRect(-6, -2, 13, 4); cx.fillStyle = s.tint ?? '#ffe9b8'; cx.fillRect(-5, -1, 11, 2); cx.restore(); }
     else if (s.sprite === 15) draw(cx, 'weapons_15', x, y + Math.round(Math.sin(s.t * 30) * 2), { scale: 0.32, flip: s.vx < 0 });
     else draw(cx, `fx_${s.sprite}`, x, y, { rot: s.sprite === 3 || s.sprite === 7 ? s.t * 12 : SHOT_ANG.has(s.sprite) ? an : 0, scale: s.sprite === 0 ? 0.8 : s.sprite === 3 ? 0.42 : s.r > 8 ? 0.62 : 0.42, flash: s.team === 'foe' && s.tint ? s.tint : undefined, flashA: 0.4 });
@@ -368,7 +371,7 @@ export function darkness(): { a: number; c: string } {
   if (G.kind === 'citadel') return { a: 0.34, c: '14,14,48' };
   const h = G.hour, night = h < 5 || h > 21 ? 1 : h < 7.5 ? (7.5 - h) / 2.5 : h > 18 ? (h - 18) / 3 : 0;
   const dusk = Math.max(0, 1 - Math.abs(h - 18.6) / 1.6), base = G.prof?.hush || G.d?.flags.quiet ? 0.24 : G.prof?.weather === 'fog' || G.prof?.weather === 'rain' ? 0.1 : 0;
-  return { a: Math.min(0.66, base + night * 0.56), c: dusk > 0.2 && night < 0.7 ? '58,22,46' : '14,16,52' };
+  return { a: Math.min(0.66, base + night * 0.56 + (G.gloom > 0 ? Math.min(1, G.gloom / 3, 1) * 0.5 : 0)), c: dusk > 0.2 && night < 0.7 ? '58,22,46' : '14,16,52' };
 }
 function lighting(): void {
   const { a, c } = darkness();
@@ -424,7 +427,7 @@ function labels(): void {
   }
   const t = G.target;
   if (t && !G.busy) {
-    const x = t.actor?.x ?? t.prop?.x ?? t.building!.doorX, y = t.actor ? t.actor.y - (t.actor.pet ? 34 : 56) : t.prop ? t.prop.y - Math.min(64, (rect(t.prop.sprite)?.[4] ?? 34) + 6) : t.building!.doorY - 46;
+    const x = t.actor?.x ?? t.prop?.x ?? t.building?.doorX ?? G.player.x, y = t.actor ? t.actor.y - (t.actor.pet ? 34 : 56) : t.prop ? t.prop.y - Math.min(64, (rect(t.prop.sprite)?.[4] ?? 34) + 6) : t.building ? t.building.doorY - 46 : G.player.y - 58;
     if (!(t.actor?.bubble)) {
       const k = input.source === 'pad' ? 'A' : input.source === 'touch' ? '' : 'E', l = textImg(t.label, '#fff3d8', 'body'), kw = k ? 13 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)), Y = Math.round(Math.max(4, y - oy - 14));
       if (k) { cx.fillStyle = PAL.ink; cx.fillRect(X - 1, Y, 12, 13); cx.fillStyle = PAL.amber; cx.fillRect(X, Y + 1, 10, 10); text(cx, k, X + 6, Y + 10, '#2a1c28', { align: 'c', outline: '' }); }
