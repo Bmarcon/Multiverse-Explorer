@@ -9,7 +9,7 @@ import type { Actor } from './actor.ts';
 import { decoy } from './aid.ts';
 import { playerState, setMouseWorld } from './combat.ts';
 import { edges } from './edges.ts';
-import { panes } from './ambient.ts';
+import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
 import { homeFlash, homeThing, homeWalls } from './homeart.ts';
 import { G } from './game.ts';
@@ -191,6 +191,18 @@ function ground(m: GameMap): void {
 }
 export const bgUrl = (n: string) => `${(globalThis as { MVX_BASE?: string }).MVX_BASE ?? 'assets/'}bg/${n}.png`;
 
+// ---- who has been here ------------------------------------------------------------------------------------------
+const DENT = { snow: ['#6489bd', '#ffffff', 0.74], sand: ['#7d5231', '#ffeec2', 0.52], ash: ['#120a10', '#8a7a80', 0.4] } as const;
+function tracks(): void {
+  for (const q of prints) {
+    const x = Math.round(q.x - ox), y = Math.round(q.y - oy), left = 1 - q.t / PRINT_LIFE; if (left <= 0 || x < -4 || y < -4 || x > cv.width + 4 || y > cv.height + 4) continue;
+    const [dark, lip, k] = DENT[q.on], up = Math.abs(Math.sin(q.a)) > 0.7, a = k * Math.min(1, left * 2.2);
+    cx.globalAlpha = a; cx.fillStyle = dark;
+    if (q.paw) { cx.fillRect(x - 1, y, 2, 2); cx.fillRect(x + (up ? -2 : Math.cos(q.a) > 0 ? 2 : -3), y - 1, 1, 1); cx.fillRect(x + (up ? 1 : Math.cos(q.a) > 0 ? 2 : -3), y + (up ? -1 : 1), 1, 1); }
+    else { cx.fillRect(x - (up ? 1 : 2), y - (up ? 2 : 1), up ? 3 : 5, up ? 4 : 2); cx.globalAlpha = a * 0.7; cx.fillStyle = lip; cx.fillRect(x - (up ? 1 : 2), y + (up ? 2 : 1), up ? 3 : 5, 1); }
+  }
+  cx.globalAlpha = 1;
+}
 // ---- things --------------------------------------------------------------------------------------------
 function shadow(x: number, y: number, rx: number, ry: number, a = 0.26): void { cx.globalAlpha = a; cx.fillStyle = '#140c1e'; cx.beginPath(); cx.ellipse(Math.round(x), Math.round(y), rx, ry, 0, 0, TAU); cx.fill(); cx.globalAlpha = 1; }
 const castOf = () => { const t = G.map.profile?.tint ?? 0; return Math.abs(t) > 16 ? t : undefined; };
@@ -199,7 +211,8 @@ function drawProp(p: Prop): void {
   const x = p.x - ox, y = p.y - oy, near = p.kind === 'tree' && Math.abs(G.player.x - p.x) < 34 && G.player.y < p.y - 4 && G.player.y > p.y - 104;
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
-  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { flip: p.flip, scale: p.scale, alpha: near ? 0.5 : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
+  const l = lean.get(p);
+  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { rot: l?.k, flip: p.flip, scale: p.scale, alpha: near ? 0.5 : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
   if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip });
   if (p.tag && G.kind === 'garage') homeThing(cx, p, x, y);
 }
@@ -339,13 +352,17 @@ function shield(): void {
 }
 
 // ---- weather --------------------------------------------------------------------------------------------------
+/** How much more of it there can be when it means it. */
+const HARD = 2.2;
 interface Bit { x: number; y: number; v: number; s: number; p: number }
 let bits: Bit[] = [], bitKind = '';
 function weather(dt: number): void {
-  const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : G.prof!.weather) : G.kind === 'citadel' ? 'motes' : 'clear', W = cv.width, H = cv.height;
-  if (w !== bitKind) { bitKind = w; bits = []; const n = { clear: 0, snow: 90, ashfall: 70, rain: 110, spores: 46, dust: 50, fog: 14, motes: 34, petals: 44, leaves: 40, bubbles: 46, neonrain: 90, embers: 40 }[w]; for (let i = 0; i < n; i++) bits.push({ x: Math.random() * W, y: Math.random() * H, v: 0.6 + Math.random() * 0.8, s: 1 + Math.floor(Math.random() * 2), p: Math.random() * 9 }); }
-  const cxm = G.cam.x, cym = G.cam.y;
-  for (const b of bits) {
+  const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : gust.v > 0 ? gust.sky : G.prof!.weather) : G.kind === 'citadel' ? 'motes' : 'clear', W = cv.width, H = cv.height;
+  const hard = G.kind === 'world' ? gust.v : 0;
+  if (w !== bitKind) { bitKind = w; bits = []; const n = { clear: 0, snow: 90, ashfall: 70, rain: 110, spores: 46, dust: 50, fog: 14, motes: 34, petals: 44, leaves: 40, bubbles: 46, neonrain: 90, embers: 40 }[w]; for (let i = 0; i < n * (1 + HARD); i++) bits.push({ x: Math.random() * W, y: Math.random() * H, v: 0.6 + Math.random() * 0.8, s: 1 + Math.floor(Math.random() * 2), p: Math.random() * 9 }); }
+  const cxm = G.cam.x, cym = G.cam.y, many = Math.round(bits.length * (1 + hard * HARD) / (1 + HARD));
+  for (let i = 0; i < many; i++) {
+    const b = bits[i]!;
     const t = G.time + b.p;
     let vx = 0, vy = 0, c = '#fff', a = 0.8;
     if (w === 'snow') { vx = 14 + Math.sin(t) * 16; vy = 34 * b.v; } else if (w === 'ashfall') { vx = -12 + Math.sin(t * 0.8) * 14; vy = 22 * b.v; c = b.s > 1 ? '#5a5058' : '#ff9a5a'; a = 0.7; }
@@ -357,13 +374,34 @@ function weather(dt: number): void {
     else if (w === 'bubbles') { vx = Math.sin(t * 1.6) * 14; vy = -24 * b.v; c = '#d8fff8'; a = 0.45 + Math.sin(t) * 0.2; }
     else if (w === 'neonrain') { vx = -30; vy = 300 * b.v; c = b.p > 6 ? '#ff7ad9' : b.p > 3 ? '#7df3ff' : '#b9c6ff'; a = 0.42; }
     else if (w === 'embers') { vx = Math.sin(t) * 16; vy = -16 * b.v; c = b.s > 1 ? '#ff7a4a' : '#ffd08a'; a = 0.45 + Math.sin(t * 3) * 0.3; }
+    if (hard && w !== 'fog' && w !== 'motes') { vx += (w === 'dust' ? 260 : w === 'rain' || w === 'neonrain' ? -120 : -190) * hard * b.v; vy *= 1 + hard * (w === 'snow' || w === 'ashfall' ? 1.6 : 0.5); a = Math.min(0.95, a + hard * 0.2); if (w === 'snow' && b.p > 3) c = b.p > 6 ? '#b9cfee' : '#dbe8fb'; }
     b.x += vx * dt; b.y += vy * dt;
     const X = (((b.x - cxm * 1) % W) + W) % W, Y = (((b.y - cym * 1) % H) + H) % H;
     if (w === 'fog') { cx.globalAlpha = 0.055; cx.fillStyle = '#dfe6ee'; cx.beginPath(); cx.ellipse((((b.x - cxm * 1.1) % (W + 240)) + W + 240) % (W + 240) - 120, Y, 110 * b.v, 30 * b.v, 0, 0, TAU); cx.fill(); continue; }
     cx.globalAlpha = clamp(a, 0, 1); cx.fillStyle = c;
-    if (w === 'rain' || w === 'neonrain') cx.fillRect(Math.round(X), Math.round(Y), 1, 7); else if (w === 'petals' || w === 'leaves') cx.fillRect(Math.round(X), Math.round(Y), Math.sin(t * 5) > 0 ? 3 : 2, 2); else if (w === 'bubbles') { cx.fillRect(Math.round(X) + 1, Math.round(Y), b.s + 1, 1); cx.fillRect(Math.round(X), Math.round(Y) + 1, 1, b.s + 1); cx.fillRect(Math.round(X) + b.s + 2, Math.round(Y) + 1, 1, b.s + 1); cx.fillRect(Math.round(X) + 1, Math.round(Y) + b.s + 2, b.s + 1, 1); } else if (w === 'dust') cx.fillRect(Math.round(X), Math.round(Y), 5, 1); else cx.fillRect(Math.round(X), Math.round(Y), b.s, b.s);
+    if (hard > 0.15 && w !== 'motes' && w !== 'leaves') {
+      // Drawn along the way it is going, a step at a time, so that it still belongs to the same pixels.
+      const L = w === 'rain' || w === 'neonrain' ? 4 : w === 'dust' ? 4 : 3, q = (w === 'snow' || w === 'ashfall' ? 2 : 3) / Math.max(1, Math.hypot(vx, vy)), sx = Math.round(X), sy = Math.round(Y);
+      for (let j = 0; j < L; j++) cx.fillRect(Math.round(sx - vx * q * j), Math.round(sy - vy * q * j), w === 'dust' ? 3 : w === 'rain' || w === 'neonrain' ? 1 : Math.max(1, b.s + 1 - (j > 1 ? 1 : 0)), w === 'rain' || w === 'neonrain' ? 3 : w === 'dust' ? 1 : Math.max(1, b.s + (b.v > 1 ? 1 : 0) - (j > 1 ? 1 : 0)));
+    } else if (w === 'rain' || w === 'neonrain') cx.fillRect(Math.round(X), Math.round(Y), 1, 7); else if (w === 'petals' || w === 'leaves') cx.fillRect(Math.round(X), Math.round(Y), Math.sin(t * 5) > 0 ? 3 : 2, 2); else if (w === 'bubbles') { cx.fillRect(Math.round(X) + 1, Math.round(Y), b.s + 1, 1); cx.fillRect(Math.round(X), Math.round(Y) + 1, 1, b.s + 1); cx.fillRect(Math.round(X) + b.s + 2, Math.round(Y) + 1, 1, b.s + 1); cx.fillRect(Math.round(X) + 1, Math.round(Y) + b.s + 2, b.s + 1, 1); } else if (w === 'dust') cx.fillRect(Math.round(X), Math.round(Y), 5, 1); else cx.fillRect(Math.round(X), Math.round(Y), b.s, b.s);
   }
+  if (hard > 0.15 && w !== 'fog' && w !== 'motes') squall(w, hard, W, H);
   cx.globalAlpha = 1;
+}
+/** Gusts you can see the edges of, and rain landing. */
+function squall(w: string, k: number, W: number, H: number): void {
+  const wet = w === 'rain' || w === 'neonrain', way = w === 'dust' ? 1 : -1;
+  cx.fillStyle = w === 'dust' ? '#e8c58a' : w === 'ashfall' ? '#4a4048' : wet ? '#9cc3dc' : '#eef4ff';
+  for (let i = 0; i < 5; i++) {
+    const span = W + 520, x = (((way * G.time * (210 + i * 46) + i * 337 - G.cam.x) % span) + span) % span - 260, y = (((i * 97 + Math.sin(G.time * 0.4 + i) * 20 - G.cam.y) % (H + 80)) + H + 80) % (H + 80) - 40;
+    cx.globalAlpha = k * (wet ? 0.05 : 0.15); for (let j = 0; j < 7; j++) cx.fillRect(Math.round(x - 110 + Math.sin(i * 3 + j * 2.3) * 60), Math.round(y + j * 6), Math.round(210 - Math.abs(j - 3) * 46), 2);
+  }
+  if (!wet) return;
+  cx.fillStyle = '#d8efff';
+  for (let i = 0; i < 26; i++) {
+    const t = G.time * 3.1 + i * 0.37, n = Math.floor(t), f = t - n, r = Math.sin((n * 131 + i * 17) * 12.9898) * 43758.5453, u = r - Math.floor(r), v = (u * 977) % 1, x = Math.round(((u * W * 3 - G.cam.x) % W + W) % W), y = Math.round(((v * H * 3 - G.cam.y) % H + H) % H);
+    if (f > 0.55) continue; cx.globalAlpha = k * 0.6 * (1 - f / 0.55); const s = 1 + Math.floor(f * 5); cx.fillRect(x - s, y, 1, 1); cx.fillRect(x + s, y, 1, 1); if (f < 0.25) cx.fillRect(x, y - 1 - s, 1, 1);
+  }
 }
 
 // ---- light -----------------------------------------------------------------------------------------------------
@@ -382,7 +420,7 @@ export function darkness(): { a: number; c: string } {
   if (G.kind === 'citadel') return { a: 0.34, c: '14,14,48' };
   const h = G.hour, night = h < 5 || h > 21 ? 1 : h < 7.5 ? (7.5 - h) / 2.5 : h > 18 ? (h - 18) / 3 : 0;
   const dusk = Math.max(0, 1 - Math.abs(h - 18.6) / 1.6), base = G.prof?.hush || G.d?.flags.quiet ? 0.24 : G.prof?.weather === 'fog' || G.prof?.weather === 'rain' ? 0.1 : 0;
-  return { a: Math.min(0.66, base + night * 0.56 + (G.gloom > 0 ? Math.min(1, G.gloom / 3, 1) * 0.5 : 0)), c: dusk > 0.2 && night < 0.7 ? '58,22,46' : '14,16,52' };
+  return { a: Math.min(0.66, base + gust.v * 0.22 + night * 0.56 + (G.gloom > 0 ? Math.min(1, G.gloom / 3, 1) * 0.5 : 0)), c: dusk > 0.2 && night < 0.7 ? '58,22,46' : '14,16,52' };
 }
 function lighting(): void {
   const { a, c } = darkness();
@@ -464,12 +502,12 @@ function offscreen(): void {
   const W = cv.width, H = cv.height, touch = input.source === 'touch', p = G.player;
   for (const e of edges) {
     const x = e.x - ox, y = e.y - oy - 14, away = dist(e.x, e.y, p.x, p.y), k = Math.min(1, e.t * 2) * (e.bad ? 0.85 + Math.sin(G.time * 9) * 0.15 : 1); if (k <= 0) continue;
-    if (x > 24 && y > 30 && x < W - 24 && y < H - 20) { if (e.bad || away > 70) draw(cx, `icons_${e.icon}`, x, y - 30 + Math.round(Math.sin(G.time * 4) * 2), { scale: 0.6, alpha: k }); continue; }
+    if (x > 24 && y > 30 && x < W - 24 && y < H - 20) { if (!e.quiet && (e.bad || away > 70)) draw(cx, `icons_${e.icon}`, x, y - 30 + Math.round(Math.sin(G.time * 4) * 2), { scale: 0.6, alpha: k }); continue; }
     const an = Math.atan2(y - H / 2, x - W / 2), rx = W / 2 - (touch ? 58 : 30), ry = H / 2 - (touch && H > W ? H * 0.2 : 36), X = Math.round(W / 2 + Math.cos(an) * rx * (touch ? 0.86 : 1)), Y = Math.round(Math.max(H / 2 + Math.sin(an) * ry, touch && H > W ? 96 : 62));
     cx.globalAlpha = k; cx.save(); cx.translate(X, Y); cx.rotate(an);
     cx.fillStyle = PAL.ink; cx.beginPath(); cx.moveTo(23, 0); cx.lineTo(11, 9); cx.lineTo(11, -9); cx.fill(); cx.fillStyle = e.bad ? '#ff6b5e' : PAL.amber; cx.beginPath(); cx.moveTo(20, 0); cx.lineTo(12, 6); cx.lineTo(12, -6); cx.fill(); cx.restore();
     cx.fillStyle = PAL.ink; cx.beginPath(); cx.arc(X, Y, 11, 0, TAU); cx.fill(); cx.strokeStyle = e.bad ? '#ff6b5e' : PAL.amber; cx.lineWidth = 1; cx.beginPath(); cx.arc(X, Y, 10, 0, TAU); cx.stroke(); cx.globalAlpha = 1;
-    draw(cx, `icons_${e.icon}`, X, Y + 8, { scale: 0.5, alpha: k });
+    const r = rect(`icons_${e.icon}`); if (r) { const s = 16 / Math.max(r[3], r[4]); draw(cx, `icons_${e.icon}`, X - (r[3] / 2 - r[5]) * s, Y - (r[4] / 2 - r[6]) * s, { scale: s, alpha: k }); cx.globalAlpha = 1; }
     if (e.far) text(cx, String(Math.max(1, Math.round(away / 32))), X, Y + (Math.sin(an) > 0.6 ? -14 : 21), '#fff3d8', { align: 'c' });
   }
 }
@@ -507,6 +545,13 @@ function trophies(): void {
     cx.save(); cx.translate(x, y); cx.rotate(sw); cx.fillStyle = 'rgba(244,227,193,.7)'; cx.fillRect(0, -6, 1, 10); cx.drawImage(c, -Math.round(c.width / 2), 3); cx.restore();
   });
 }
+/** You see the tail of it, mostly. */
+function wish(W: number, H: number): void {
+  const k = star.t / 0.9, x = star.x * W + star.dir * (k - 0.5) * 170, y = star.y * H + k * 46, a = Math.sin(Math.min(1, k * 1.15) * Math.PI);
+  cx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 18; i++) { cx.globalAlpha = Math.max(0, a * (1 - i / 18) * 0.9); cx.fillStyle = i < 2 ? '#ffffff' : i < 7 ? '#d6f4ff' : '#7fb8e8'; const s = i < 2 ? 2 : 1; cx.fillRect(Math.round(x - star.dir * i * 2.6), Math.round(y - i * 0.72), i < 2 ? 2 : 3, s); }
+  cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+}
 let marker: (a: Actor) => number = () => 0;
 export const setMarker = (f: typeof marker) => { marker = f; };
 
@@ -524,6 +569,7 @@ export function render(dt: number): void {
   cx.imageSmoothingEnabled = false;
   ground(G.map);
   if (G.kind === 'garage') garageExtras();
+  if (G.kind === 'world') tracks();
   groundMarks();
   effects(true);
   const W = cv.width, H = cv.height, list: { y: number; f: () => void }[] = [];
@@ -538,10 +584,13 @@ export function render(dt: number): void {
   shots();
   shield();
   effects(false);
-  weather(dt);
-  lighting();
+  // Ordinary weather is lit like everything else. A squall comes between you and it.
+  const blowing = G.kind === 'world' && gust.v > 0.15; if (!blowing) weather(dt);
+  lighting(); if (blowing) weather(dt);
   if (G.kind === 'garage') homeFlash(cx, W, H);
+  if (star.t >= 0 && G.kind === 'world') wish(W, H);
   if (G.kind === 'world' && (G.prof?.hush || G.d?.flags.quiet)) { cx.globalCompositeOperation = 'saturation'; cx.globalAlpha = G.d?.flags.quiet ? 0.75 : 0.5; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }
+  if (G.lens) return;
   labels();
   offscreen();
   if (G.player.hp < G.player.maxHp * 0.28 && !G.dead) { cx.globalAlpha = 0.18 + Math.sin(G.time * 5) * 0.08; cx.strokeStyle = '#ff3a3a'; cx.lineWidth = 14; cx.strokeRect(0, 0, W, H); cx.globalAlpha = 1; }

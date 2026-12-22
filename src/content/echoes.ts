@@ -77,6 +77,11 @@ export const NOTES: Record<string, string> = {
   'camp:1': 'My fire in {p} was still warm.', 'camp:2': 'Somebody has sat at my fire in {p}. They made room.', 'camp:3': 'My fire was lit in {p} when I got there. I didn’t see who. I washed the other cup.',
   'tended:2': 'Somebody else visits that grave in {p}.', 'tended:3': 'They keep the old flowers, in {p}.',
 };
+/** When the sky turns, whoever is nearest says so on the way in. */
+export const SQUALL: Record<string, string[]> = {
+  rain: ['My washing!', 'In! In!', 'It said it would hold off.'], snow: ['Can’t see my own hands. In!', 'That’s us till teatime.', 'Shut the door after you!'], dust: ['Eyes shut, mouth shut. In!', 'There goes the step I swept.', 'Sand! Get the pie in!'], ashfall: ['Not on the clean sheets!', 'Hats! Hats!', 'In, before it gets in the tea.'],
+  any: ['Hold on to your hat!', 'In! In!', 'That was my hat.'],
+};
 /** Rung through by somebody who lives there and likes you. */
 export const CALLS: Record<string, string> = {
   hero: 'They’ve painted a sign. I’m not saying any more than that. I held the ladder.', meal: 'You know {a} and {b}? Same table. Both of them sitting down. I thought you’d want to see it with your own eyes.', feud: '{l} won’t come out while {w}’s in the street. I’m not blaming you. I’m telling you.',

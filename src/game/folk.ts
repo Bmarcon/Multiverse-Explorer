@@ -4,6 +4,7 @@ import { CHATTER, CHATTER_PLAYER, CHATTER_RIVAL, FIGHT_LINES, FLEE_LINES, HUSHED
 import type { Happening } from '../content/company.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
+import { gust } from './ambient.ts';
 import { hurt, statuses, shoot } from './combat.ts';
 import { folkDef } from './foes.ts';
 import { did } from './deeds.ts';
@@ -139,7 +140,7 @@ export function walk(a: Actor, x: number, y: number, sp: number, dt: number, sla
 const HOME = () => G.kind === 'world';
 
 export function updateFolk(dt: number): void {
-  const p = G.player, night = bed(), talking = G.talking;
+  const p = G.player, night = bed(), talking = G.talking, wild = HOME() && gust.v > 0.12;
   for (const a of G.actors) {
     if (a.gone || a === p) continue;
     if (a.team === 'foe') { if (a.person) checkYield(a); continue; }
@@ -156,17 +157,17 @@ export function updateFolk(dt: number): void {
     if (!a.person) continue;
     const m = a.mem!, d = dist(a.x, a.y, p.x, p.y);
     if (a === talking) { a.moving = false; a.face(p.x, p.y); continue; }
-    if (d > 760) { if (a.mode === 'chat') endChat(a); a.moving = false; if (!night || a.still) continue; }
+    if (d > 760) { if (a.mode === 'chat') endChat(a); a.moving = false; if (a.mode !== 'inside' && (!night && !wild || a.still)) continue; }
     a.modeT -= dt; a.noticed -= dt;
-    // Bedtime. Walk to the door if you can be seen doing it.
+    // Bedtime, or weather you would not leave a dog out in. Walk to the door if you can be seen doing it.
     if (HOME() && !a.still && a.person.job !== 'guard' && G.map.buildings.length) {
       const b = G.map.buildings[a.person.home];
-      if (night && b && a.mode !== 'inside') {
+      if ((night || wild) && b && a.mode !== 'inside') {
         a.partner = undefined;
-        if (d > 420 || walk(a, b.doorX, b.doorY, 44, dt, 14) || a.line > 4) { a.mode = 'inside'; a.hidden = true; a.moving = false; }
+        if (d > 420 || walk(a, b.doorX, b.doorY, wild ? 84 : 44, dt, 14) || a.line > 4) { a.mode = 'inside'; a.hidden = true; a.moving = false; }
         continue;
       }
-      if (!night && a.mode === 'inside' && b) { a.mode = 'idle'; a.hidden = false; a.x = b.doorX; a.y = b.doorY + 8; a.modeT = Math.random() * 4; }
+      if (!night && !wild && a.mode === 'inside' && b) { a.mode = 'idle'; a.hidden = false; a.x = b.doorX; a.y = b.doorY + 8; a.modeT = Math.random() * 4; }
     }
     if (a.mode === 'inside') continue;
     if (a.mode === 'flee') { const dx = a.x - p.x, dy = a.y - p.y, k = Math.hypot(dx, dy) || 1; walk(a, a.x + (dx / k) * 80, a.y + (dy / k) * 80, 96, dt); if (a.modeT <= 0) { a.mode = 'idle'; a.modeT = 2; } continue; }
@@ -306,7 +307,9 @@ function animal(a: Actor, dt: number): void {
   const p = G.player, d = dist(a.x, a.y, p.x, p.y);
   if (d > 600) return;
   a.modeT -= dt;
-  if (d < 62 || a.mode === 'flee') { if (d < 62) { a.mode = 'flee'; a.modeT = 1.6; } const k = Math.hypot(a.x - p.x, a.y - p.y) || 1; walk(a, a.x + ((a.x - p.x) / k) * 60, a.y + ((a.y - p.y) / k) * 60, 104, dt); if (a.modeT <= 0) a.mode = 'idle'; return; }
+  // They do not wait to find out whose fight it is.
+  const row = G.inCombat() && d < 270;
+  if (d < 62 || row || a.mode === 'flee') { if (d < 62 || row) { a.mode = 'flee'; a.modeT = row ? 0.7 + (a.id % 5) * 0.2 : 1.6; } const k = Math.hypot(a.x - p.x, a.y - p.y) || 1; walk(a, a.x + ((a.x - p.x) / k) * 60, a.y + ((a.y - p.y) / k) * 60, 104, dt); if (a.modeT <= 0) a.mode = 'idle'; return; }
   if (a.mode === 'wander' && a.goal) { if (walk(a, a.goal.x, a.goal.y, 26, dt) || a.modeT <= 0) { a.mode = 'idle'; a.modeT = 1 + Math.random() * 5; } return; }
   a.moving = false;
   if (a.modeT <= 0) { const an = Math.random() * TAU, r = 24 + Math.random() * 60; a.goal = { x: a.homeX + Math.cos(an) * r, y: a.homeY + Math.sin(an) * r }; a.mode = 'wander'; a.modeT = 4; }

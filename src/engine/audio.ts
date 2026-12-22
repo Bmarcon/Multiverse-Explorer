@@ -4,7 +4,7 @@ import { Rng, hashStr } from './rng.ts';
 export type Sfx =
   | 'step' | 'swing' | 'swingHeavy' | 'hit' | 'hitHeavy' | 'hurt' | 'kill' | 'shoot' | 'zap' | 'burn' | 'freeze' | 'acid' | 'boom' | 'rail'
   | 'shieldUp' | 'block' | 'perfect' | 'shieldBreak' | 'dodge' | 'pickup' | 'coin' | 'craft' | 'upgrade' | 'heal' | 'ui' | 'uiBack' | 'uiBad'
-  | 'open' | 'portal' | 'portalOpen' | 'dial' | 'talk' | 'quest' | 'level' | 'bark' | 'whine' | 'alert' | 'quiet' | 'door' | 'throw' | 'break' | 'kettle' | 'thunder' | 'growl' | 'pulse';
+  | 'open' | 'portal' | 'portalOpen' | 'dial' | 'talk' | 'quest' | 'level' | 'bark' | 'whine' | 'alert' | 'quiet' | 'door' | 'throw' | 'break' | 'kettle' | 'thunder' | 'growl' | 'pulse' | 'rustle';
 
 export interface Song {
   root: number;            // midi note
@@ -67,7 +67,7 @@ export class Audio {
   private combat = 0;
   private wind: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   private last = new Map<string, number>();
-  private want: { rain?: number; radio?: boolean } = {};
+  private want: { rain?: number; radio?: boolean; gale?: number } = {};
   private drops: GainNode | null = null;
   private nextWord = 0;
 
@@ -165,11 +165,11 @@ export class Audio {
       lfo.start();
       this.wind = { src, g };
     }
-    this.wind.g.gain.setTargetAtTime(level * 0.16, c.currentTime, 1.2);
+    this.wind.g.gain.setTargetAtTime((level + (this.want.gale ?? 0)) * 0.16, c.currentTime, 1.2);
   }
   // ---- the room you are in ------------------------------------------------------------------------
-  /** Rain on a roof, and a wireless with somebody talking on it. Anything left out stops. */
-  air(want: { rain?: number; radio?: boolean }): void { this.want = want; if (this.ctx) this.rain(want.rain ?? 0); }
+  /** Rain on a roof, wind round the corner of it, and a wireless with somebody talking on it. Anything left out stops. */
+  air(want: { rain?: number; radio?: boolean; gale?: number }): void { const was = this.want.gale ?? 0; this.want = want; if (this.ctx) { this.rain(want.rain ?? 0); if (was || want.gale) this.setWind(this.now?.wind ?? 0); } }
   private rain(level: number): void {
     const c = this.ctx!;
     if (!this.drops) {
@@ -291,6 +291,7 @@ export class Audio {
     const N = (len: number, f: number, vv: number, type: BiquadFilterType = 'bandpass', to?: number, at = 0) => this.burst(t + at, len, f * p, vv * v, type, this.sfxBus, to);
     switch (name) {
       case 'step': N(0.05, 700, 0.05, 'lowpass'); break;
+      case 'rustle': N(0.12, 3400, 0.05, 'bandpass', 2200); N(0.09, 4200, 0.03, 'bandpass', 3000, 0.07); break;
       case 'swing': N(0.13, 1400, 0.22, 'bandpass', 500); break;
       case 'swingHeavy': N(0.24, 900, 0.34, 'bandpass', 240); break;
       case 'hit': T(210, 0.09, 'square', 0.12, 80); N(0.07, 1900, 0.28); break;

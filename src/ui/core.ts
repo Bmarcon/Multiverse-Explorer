@@ -35,7 +35,9 @@ const root = () => document.getElementById('ui')!;
 const TAG_ICON: Record<string, number> = { quest: 53, ask: 48, gift: 34, coin: 36, fear: 52, fight: 46, join: 54, side: 60, bye: 49, talk: 51, heart: 44, portal: 62, dog: 63 };
 
 // ---- stack of open windows and focus ---------------------------------------------------------------------
-interface Modal { el: HTMLElement; back?: () => void; ok?: () => void; tab?: (d: number) => void }
+interface Modal { el: HTMLElement; back?: () => void; ok?: () => void; tab?: (d: number) => void; tick?: (dt: number) => void }
+let speller: (f: HTMLInputElement) => void = () => {};
+export const setSpeller = (f: typeof speller) => { speller = f; };
 const stack: Modal[] = [];
 export function push(m: Modal): () => void {
   stack.push(m); root().append(m.el); input.releaseAll(); input.gameplay = false;
@@ -54,9 +56,13 @@ function moveFocus(el: HTMLElement, dx: number, dy: number): void {
     if (e === cur) continue;
     const b = e.getBoundingClientRect(), x = b.left + b.width / 2 - cx, y = b.top + b.height / 2 - cy, along = x * dx + y * dy, off = dx ? Math.max(0, Math.abs(y) - (a.height + b.height) / 2 + 4) : Math.max(0, Math.abs(x) - (a.width + b.width) / 2 + 4);
     if (along < 4) continue;
-    const sc = along + off * 3 + (dx ? Math.abs(y) : Math.abs(x)) * 0.3;
+    // Something that starts before this one ends is above it or below it, not beside it.
+    const gap = dx > 0 ? b.left - a.right : dx < 0 ? a.left - b.right : dy > 0 ? b.top - a.bottom : a.top - b.bottom, sc = along + off * 3 + (dx ? Math.abs(y) : Math.abs(x)) * 0.3 + (gap < -6 ? 400 : 0);
     if (sc < bs) { bs = sc; best = e; }
   }
+  // Past the last button there may still be something to read.
+  const page = dy ? cur.closest<HTMLElement>('.scroll,.list,.right,.mid,.body') : null, room = page ? (dy > 0 ? page.scrollHeight - page.clientHeight - page.scrollTop : page.scrollTop) : 0;
+  if (page && room > 2 && (!best || !page.contains(best))) { page.scrollBy({ top: dy * Math.min(room, 90) }); return; }
   if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); audio.sfx('ui', 0.4); }
 }
 let rep = 0, repBtn: Btn | null = null;
@@ -64,13 +70,16 @@ export function updateModals(dt: number): void {
   const m = stack[stack.length - 1];
   input.gameplay = !m && !G.busy;
   if (!m) return;
-  const typing = document.activeElement?.tagName === 'INPUT';
+  if (m.tick) m.tick(dt);
+  const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '');
+  if (m.tick) { if (input.pressed('ok')) m.ok?.(); else if (input.pressed('back') || input.pressed('pause')) { audio.sfx('uiBack'); m.back?.(); } return; }
   for (const [b, dx, dy] of [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]] as const) {
     if (typing && input.source === 'keyboard') break;
     if (input.pressed(b)) { moveFocus(m.el, dx, dy); repBtn = b; rep = 0.36; }
     else if (input.held(b) && repBtn === b) { rep -= dt; if (rep <= 0) { rep = 0.1; moveFocus(m.el, dx, dy); } }
   }
-  if (input.pressed('ok') && !typing) { if (m.ok) m.ok(); else { const f = document.activeElement as HTMLElement; if (m.el.contains(f) && f.dataset.f) f.click(); else focusFirst(m.el); } }
+  if (typing && input.source === 'pad' && input.pressed('ok') && m.el.contains(document.activeElement)) speller(document.activeElement as HTMLInputElement);
+  else if (input.pressed('ok') && !typing) { if (m.ok) m.ok(); else { const f = document.activeElement as HTMLElement; if (m.el.contains(f) && f.dataset.f) f.click(); else focusFirst(m.el); } }
   else if (input.pressed('back') || input.pressed('pause') || (input.pressed('menu') && !m.ok)) { if (m.back) { audio.sfx('uiBack'); m.back(); } }
   if (m.tab) { if (input.pressed('tabL')) m.tab(-1); if (input.pressed('tabR')) m.tab(1); }
 }

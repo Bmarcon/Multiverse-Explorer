@@ -2,13 +2,13 @@
 import { clamp } from './math.ts';
 
 export type Btn =
-  | 'light' | 'heavy' | 'special' | 'dodge' | 'shield' | 'item' | 'interact' | 'swap' | 'recall' | 'aid'
+  | 'light' | 'heavy' | 'special' | 'dodge' | 'shield' | 'item' | 'interact' | 'swap' | 'recall' | 'aid' | 'photo'
   | 'menu' | 'map' | 'pause' | 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabL' | 'tabR';
 
 const KEYS: Record<string, Btn[]> = {
   KeyJ: ['light'], KeyK: ['heavy'], KeyL: ['special'], KeyQ: ['special'], Space: ['dodge', 'ok'], ShiftLeft: ['shield'], ShiftRight: ['shield'],
   KeyE: ['interact', 'ok'], Enter: ['interact', 'ok'], KeyF: ['item'], KeyX: ['swap'], KeyR: ['recall'], KeyC: ['aid'],
-  Tab: ['menu'], KeyI: ['menu'], KeyM: ['map'], Escape: ['pause', 'back'], Backspace: ['back'],
+  Tab: ['menu'], KeyI: ['menu'], KeyM: ['map'], KeyP: ['photo'], Escape: ['pause', 'back'], Backspace: ['back'],
   ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'],
   KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], BracketLeft: ['tabL'], BracketRight: ['tabR'], PageUp: ['tabL'], PageDown: ['tabR'],
 };
@@ -42,7 +42,7 @@ export class Input {
 
   attach(el: HTMLElement): void {
     window.addEventListener('keydown', (e) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      if (/^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement)?.tagName ?? '')) return;
       const b = KEYS[e.code];
       if (b) {
         e.preventDefault();

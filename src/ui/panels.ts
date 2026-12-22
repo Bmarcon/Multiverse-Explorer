@@ -20,7 +20,12 @@ import { lastDoor, zeroNote } from '../game/interact.ts';
 import { evidenceText } from '../content/evidence.ts';
 import { button, h, icon, objectiveOf, panel, portrait, push, redraw, setOpener, sprite } from './core.ts';
 import { cabinet, jukebox, keepsakes, photos, tank } from './home.ts';
-import { keeps } from '../game/home.ts';
+import { called, keeps } from '../game/home.ts';
+import { atlas, entry, search, type Entry } from '../game/atlas.ts';
+import { follow, following, tasks } from '../game/track.ts';
+import { plot } from '../game/story.ts';
+import { photo } from './photo.ts';
+import { heading, tools } from './worlds.ts';
 import { layoutTouch, refreshTouch } from './touch.ts';
 import { crewKey, sendHome, settle, tied } from '../game/crew.ts';
 
@@ -48,7 +53,7 @@ function peoplePane(box: HTMLElement): void {
   const s = G.save, l: { c: Card; m: S.PersonMem; w: number }[] = [];
   for (const w of Object.values(s.worlds)) for (const m of Object.values(w.people)) if (m.card) l.push({ c: JSON.parse(m.card) as Card, m, w: w.seed });
   l.sort((a, b) => (b.w === G.seed ? 1 : 0) - (a.w === G.seed ? 1 : 0) || b.m.rel - a.m.rel);
-  box.replaceChildren(l.length ? h('div', { class: 'list people' }, ...l.map(({ c, m, w }) => h('div', { class: 'person' + (m.dead ? ' dead' : ''), 'data-f': 1, tabindex: 0 }, portrait(c.p, 'sm'), h('div', {}, h('h4', {}, c.n, h('span', { class: 'tier ' + S.tier(m) }, m.dead ? 'Dead' : S.TIER_LABEL[S.tier(m)])), h('p', {}, `${c.j} · ${c.t.join(', ')} · Danger ${c.d}`), h('p', { class: 'fine' }, [w >= 0 ? `${G.profile(w).name} · ${w}` : w === -2 ? 'The Citadel' : 'Home', m.sided === 'with' ? 'Backed them' : m.sided === 'against' ? 'Opposed them' : m.sided ? 'Found a third way' : '', m.anchor && !m.dead ? 'Holding a line' : '', m.silenced ? 'Keeping your secret' : '', m.grudge ? 'Holds a grudge' : ''].filter(Boolean).join(' · '))), h('div', { class: 'rel' }, h('i', { style: `left:${50 + m.rel / 2}%` }))))) : empty('Speak to someone to start this page.'));
+  box.replaceChildren(l.length ? h('div', { class: 'list people' }, ...l.map(({ c, m, w }) => h('div', { class: 'person' + (m.dead ? ' dead' : ''), 'data-f': 1, tabindex: 0 }, portrait(c.p, 'sm'), h('div', {}, h('h4', {}, c.n, h('span', { class: 'tier ' + S.tier(m) }, m.dead ? 'Dead' : S.TIER_LABEL[S.tier(m)])), h('p', {}, `${c.j} · ${c.t.join(', ')} · Danger ${c.d}`), h('p', { class: 'fine' }, [w >= 0 ? `${called(w)} · ${w}` : w === -2 ? 'The Citadel' : 'Home', m.sided === 'with' ? 'Backed them' : m.sided === 'against' ? 'Opposed them' : m.sided ? 'Found a third way' : '', m.anchor && !m.dead ? 'Holding a line' : '', m.silenced ? 'Keeping your secret' : '', m.grudge ? 'Holds a grudge' : ''].filter(Boolean).join(' · '))), h('div', { class: 'rel' }, h('i', { style: `left:${50 + m.rel / 2}%` }))))) : empty('Speak to someone to start this page.'));
 }
 // ---- map ----------------------------------------------------------------------------------------------------
 const MAPCOL: Record<string, [string, string, string]> = { frost: ['#e8f1f8', '#8fc3e0', '#b89a7c'], ash: ['#4c4148', '#d9622e', '#7d6a62'], verdant: ['#5d8b46', '#3d7f9e', '#b08d5e'], fungal: ['#5a4a72', '#8a4fb0', '#b99cc4'], glass: ['#d9b172', '#7fc7c0', '#f0dcb0'], drowned: ['#7d8f7a', '#33647f', '#b9ac88'], meadow: ['#a9a34e', '#4e8fb3', '#c9a56c'], crystal: ['#9a9fb8', '#5a5f9c', '#d6d8e6'], city: ['#6d7468', '#3f5563', '#a7a59a'], zero: ['#6f755f', '#454e58', '#948a78'], neon: ['#3a3550', '#1f5f7a', '#7a6a9a'], reef: ['#d8b48a', '#2f8fa8', '#f0dcc0'], autumn: ['#b8703a', '#4a7f98', '#d9b07a'], sky: ['#c7d8a8', '#8fb8e8', '#efe6d0'], bloom: ['#d58fb0', '#5fa8b8', '#f0d0c0'], bone: ['#d8cbb0', '#8a3f3a', '#efe6d4'], deep: ['#5a5470', '#1d1a2c', '#7a7494'] };
@@ -59,9 +64,11 @@ function underMap(box: HTMLElement): void {
   for (const p of m.props) if (!p.gone && p.label && seen.has(Math.floor(p.x / TILE / 6) * 100 + Math.floor(p.y / TILE / 6))) { x.fillStyle = p.tag === 'up' || p.tag === 'down' ? '#4fe8d0' : '#ffb45e'; x.fillRect((p.x / TILE) * 4 - 4, (p.y / TILE) * 4 - 4, 8, 8); }
   box.replaceChildren(h('div', { class: 'mapwrap' }, h('div', { class: 'mapbox' }, c, h('div', { class: 'pin me', style: `left:${(G.player.x / m.pw) * 100}%;top:${(G.player.y / m.ph) * 100}%` }, h('i'), h('span', {}, '')))), h('p', { class: 'fine' }, `Underway · floor ${G.deep!.depth}. Teal marks the stairs.`));
 }
-function mapPane(box: HTMLElement): void {
-  if (G.kind === 'under') { underMap(box); return; }
-  if (G.kind === 'garage' || G.kind === 'citadel') { box.replaceChildren(empty(G.kind === 'garage' ? 'Garage · the ring is by the bench.' : 'Citadel · parts west, arms and curios east, lab north, ring south.')); return; }
+/** Shuts the notebook and gets it out of the picture. */
+const camera = (close: () => void) => button([icon(125, 0.6), 'Photo mode'], () => { close(); void photo(); });
+function mapPane(box: HTMLElement, close: () => void): void {
+  if (G.kind === 'under') { underMap(box); box.append(h('div', { class: 'acts' }, camera(close))); return; }
+  if (G.kind === 'garage' || G.kind === 'citadel') { box.replaceChildren(empty(G.kind === 'garage' ? 'Garage · the ring is by the bench.' : 'Citadel · parts west, arms and curios east, lab north, ring south.'), h('div', { class: 'acts' }, camera(close))); return; }
   const map = G.outside?.map ?? G.map, d = G.d!, P = G.inside ? G.inside.back : G.player, c = h('canvas', { class: 'map', width: map.w * 4, height: map.h * 4 }), x = c.getContext('2d')!, col = MAPCOL[map.tiles] ?? MAPCOL.meadow!, sc = S.SEEN_W / map.w;
   for (let j = 0; j < map.h; j++) for (let i = 0; i < map.w; i++) { if (!S.isSeen(d, Math.floor(i * sc), Math.floor(j * sc))) continue; const t = map.c(i, j); x.fillStyle = col[t === T_LIQUID ? 1 : t === T_PATH ? 2 : 0]; x.fillRect(i * 4, j * 4, 4, 4); }
   const at = (px: number, py: number) => [(px / TILE) * 4, (py / TILE) * 4] as const;
@@ -72,16 +79,21 @@ function mapPane(box: HTMLElement): void {
   for (const q of map.pois) if (d.found.includes(q.tag)) pin(q.x, q.y, POI_NAME[q.kind]!, d.opened[q.tag] ? 'done' : '');
   const o = objectiveOf(); if (o?.x !== undefined && !G.inside) pin(o.x, o.y!, '', 'obj');
   pin(P.x, P.y, '', 'me');
-  box.replaceChildren(h('div', { class: 'mapwrap' }, h('div', { class: 'mapbox' }, c, ...pins)), h('p', { class: 'fine' }, `${G.prof!.name} · ${BIOME_INFO[G.prof!.biome].label} · Landmarks ${d.found.length}/${map.pois.length}`));
+  const side = h('div', { class: 'mapside' }), tell = (): void => redraw(side, () => side.replaceChildren(heading(entry(G.save, G.seed)), h('p', { class: 'fine' }, `${BIOME_INFO[G.prof!.biome].label} · Landmarks ${d.found.length}/${map.pois.length}`), tools(G.seed, tell), h('div', { class: 'acts end' }, camera(close))));
+  tell(); box.replaceChildren(h('div', { class: 'mapcols' }, h('div', { class: 'mapwrap' }, h('div', { class: 'mapbox' }, c, ...pins)), side));
 }
 // ---- journal ---------------------------------------------------------------------------------------------------
 function journalPane(box: HTMLElement): void {
-  const s = G.save, o = objectiveOf(), q = tracked();
-  box.replaceChildren(h('div', { class: 'scroll journal' }, h('h3', {}, 'The man in grey'), h('p', { class: 'obj' }, o?.text ?? 'The door’s shut. See who’s calling.'),
+  const show = (): void => redraw(box, () => {
+  const s = G.save, o = plot(), q = tasks(s), on = following(s), pick = (id: string | null) => { follow(id); audio.sfx('quest', 0.5); show(); };
+  const way = (id: string | null, now: boolean) => button(now ? 'Following' : 'Follow', () => pick(id), { cls: 'mini wide' + (now ? ' lit' : '') }), jots = Object.values(s.worlds).filter((w) => w.note && w.seed >= 0).sort((a, b) => b.lastDay - a.lastDay).slice(0, 40);
+  box.replaceChildren(h('div', { class: 'scroll journal' }, h('h3', {}, 'The man in grey'), h('div', { class: 'obj' }, h('p', {}, o?.text ?? 'The door’s shut. See who’s calling.'), way(null, !on)),
     h('div', { class: 'digits' }, ...s.digits.map((d) => h('b', { class: d === null ? 'no' : '' }, d === null ? '?' : String(d)))), h('p', { class: 'fine' }, s.digits.every((d) => d !== null) ? 'His home address' : s.digits.some((d) => d !== null) ? 'His home address · fill in all five places' : 'Five digits to find. Each clue has its own place.'),
-    ...(q.length ? [h('h3', {}, 'Open tasks'), ...q.map((x) => h('div', { class: 'task' + (x.state === 'ready' ? ' ready' : '') }, h('h4', {}, x.title, h('small', {}, x.state === 'ready' ? (x.kind === 'bounty' ? 'Collect at the bounty board' : `Report to ${x.whoName}`) : x.need > 1 ? `${x.have}/${x.need}` : '')), h('p', {}, `${x.goal}${x.kind === 'bounty' ? '' : ` · ${G.profile(x.seed).name} · ${x.seed}`}`)))] : []),
+    ...(q.length ? [h('h3', {}, 'Open tasks'), ...q.map((x) => h('div', { class: 'task' + (x.ready ? ' ready' : '') + (x === on || x.id === on?.id ? ' on' : '') }, h('div', {}, h('h4', {}, x.title), h('p', {}, x.goal), h('p', { class: 'fine' }, x.note)), way(x.id, x.id === on?.id)))] : []),
+    ...(jots.length ? [h('h3', {}, 'Notes on worlds'), ...jots.map((w) => h('p', { class: 'note' }, h('b', {}, `${called(w.seed)} · ${w.seed}`), w.note!))] : []),
     ...(s.evidence.length ? [h('h3', {}, 'Evidence'), h('ul', {}, ...s.evidence.map((e) => h('li', {}, evidenceText(e))))] : []), h('h3', {}, 'Field notes'), ...[...s.journal].reverse().map((n) => h('p', { class: 'note' }, h('b', {}, `Day ${n.day + 1}`), n.text)), s.journal.length ? null : empty('Nothing written yet.')));
-  (box.querySelector('.scroll') as HTMLElement).tabIndex = 0; (box.querySelector('.scroll') as HTMLElement).dataset.f = '1';
+  });
+  show();
 }
 // ---- crew ----------------------------------------------------------------------------------------------------------
 let onCrew: () => void = () => {};
@@ -89,7 +101,7 @@ export const setCrewChange = (f: () => void) => { onCrew = f; };
 function crewPane(box: HTMLElement): void {
   const show = () => redraw(box, () => {
     const s = G.save;
-    box.replaceChildren(s.crew.length ? h('div', { class: 'list people' }, ...s.crew.map((c) => { const on = s.active === crewKey(c), m = S.mem(S.delta(s, c.seed), c.id); return h('div', { class: 'person' + (on ? ' on' : '') }, portrait(c.portrait, 'sm'), h('div', {}, h('h4', {}, c.name, h('span', { class: 'tier ' + S.tier(m) }, S.TIER_LABEL[S.tier(m)])), h('p', {}, `${c.job[0]!.toUpperCase() + c.job.slice(1)} · ${G.profile(c.seed).name} · Danger ${c.danger}`), c.gift ? h('p', { class: 'gift' }, icon(44, 0.6), `${favourOf(c).why}`) : c.favour ? h('p', { class: 'gift' }, icon(49, 0.6), `Meet at ${favourOf(c).spot} on ${c.favour}`) : favourReady(c) ? h('p', { class: 'gift' }, icon(49, 0.6), 'Wants a word') : null, h('div', { class: 'acts' }, button(on ? 'Wait at the garage' : 'Travel with me', () => { s.active = on ? null : crewKey(c); onCrew(); show(); }, { off: G.kind === 'interior' }), c.story ? null : button('Send home', () => { sendHome(s, c); onCrew(); show(); }), c.story || G.kind === 'interior' ? null : button('Settle at the Citadel', () => { if (!settle(s, c)) return; G.toast(`${c.name} is moving to the Citadel`, 44); onCrew(); show(); }, { off: tied(s, c) ? 'Solve the theft first' : undefined })))); })) : empty('Earn someone’s trust, then ask them to travel.'), s.dog ? h('div', { class: 'person dogrow' }, portrait('crumb', 'sm'), h('div', {}, h('h4', {}, 'Crumb'), h('p', {}, 'Crumb noses out hidden finds.'), h('div', { class: 'acts' }, button(s.story.walkies ? 'Stay home, girl' : 'Come for a walk', () => { s.story.walkies = !s.story.walkies; onCrew(); show(); })))) : '');
+    box.replaceChildren(s.crew.length ? h('div', { class: 'list people' }, ...s.crew.map((c) => { const on = s.active === crewKey(c), m = S.mem(S.delta(s, c.seed), c.id); return h('div', { class: 'person' + (on ? ' on' : '') }, portrait(c.portrait, 'sm'), h('div', {}, h('h4', {}, c.name, h('span', { class: 'tier ' + S.tier(m) }, S.TIER_LABEL[S.tier(m)])), h('p', {}, `${c.job[0]!.toUpperCase() + c.job.slice(1)} · ${called(c.seed)} · Danger ${c.danger}`), c.gift ? h('p', { class: 'gift' }, icon(44, 0.6), `${favourOf(c).why}`) : c.favour ? h('p', { class: 'gift' }, icon(49, 0.6), `Meet at ${favourOf(c).spot} on ${c.favour}`) : favourReady(c) ? h('p', { class: 'gift' }, icon(49, 0.6), 'Wants a word') : null, h('div', { class: 'acts' }, button(on ? 'Wait at the garage' : 'Travel with me', () => { s.active = on ? null : crewKey(c); onCrew(); show(); }, { off: G.kind === 'interior' }), c.story ? null : button('Send home', () => { sendHome(s, c); onCrew(); show(); }), c.story || G.kind === 'interior' ? null : button('Settle at the Citadel', () => { if (!settle(s, c)) return; G.toast(`${c.name} is moving to the Citadel`, 44); onCrew(); show(); }, { off: tied(s, c) ? 'Solve the theft first' : undefined })))); })) : empty('Earn someone’s trust, then ask them to travel.'), s.dog ? h('div', { class: 'person dogrow' }, portrait('crumb', 'sm'), h('div', {}, h('h4', {}, 'Crumb'), h('p', {}, 'Crumb noses out hidden finds.'), h('div', { class: 'acts' }, button(s.story.walkies ? 'Stay home, girl' : 'Come for a walk', () => { s.story.walkies = !s.story.walkies; onCrew(); show(); })))) : '');
   });
   show();
 }
@@ -107,7 +119,7 @@ export function optionsPane(box: HTMLElement, close?: () => void): void {
       step('Screen shake', Math.round(s.shake * 100) + '%', () => (s.shake = c(s.shake - 0.25, 0, 1.5)), () => (s.shake = c(s.shake + 0.25, 0, 1.5))), step('Button size', Math.round(s.buttons * 100) + '%', () => (s.buttons = c(s.buttons - 0.1, 0.7, 1.4)), () => (s.buttons = c(s.buttons + 0.1, 0.7, 1.4))),
       flag('Left-handed buttons', s.left, () => (s.left = !s.left)), flag('Vibration', s.haptics, () => (s.haptics = !s.haptics)), flag('Hints', s.hints, () => (s.hints = !s.hints)),
       platform() !== 'android' ? h('div', { class: 'opt-row' }, h('span', {}, 'Full screen'), button('Toggle', toggleFullscreen, { cls: 'mini wide' })) : null,
-      h('details', { class: 'keys' }, h('summary', { 'data-f': 1 }, 'Controls'), h('table', {}, ...[['', 'Keyboard and mouse', 'Controller'], ['Move', 'WASD or arrows', 'Left stick'], ['Light attack', 'J or left click', 'X'], ['Heavy (hold)', 'K or right click', 'Y'], ['Special', 'Q or L', 'RB'], ['Roll, hold to run', 'Space', 'B'], ['Forcefield (hold)', 'Shift', 'LT'], ['Quick item', 'F', 'RT'], ['Swap weapon', 'X', 'LB'], ['Ask your companion', 'C', 'D-pad'], ['Talk, use', 'E', 'A'], ['Portal gun', 'R', 'Left stick click'], ['Menu / map', 'Tab / M', 'Right stick click / Back']].map((r, i) => h('tr', {}, ...r.map((t) => h(i ? 'td' : 'th', {}, t)))))),
+      h('details', { class: 'keys' }, h('summary', { 'data-f': 1 }, 'Controls'), h('table', {}, ...[['', 'Keyboard and mouse', 'Controller'], ['Move', 'WASD or arrows', 'Left stick'], ['Light attack', 'J or left click', 'X'], ['Heavy (hold)', 'K or right click', 'Y'], ['Special', 'Q or L', 'RB'], ['Roll, hold to run', 'Space', 'B'], ['Forcefield (hold)', 'Shift', 'LT'], ['Quick item', 'F', 'RT'], ['Swap weapon', 'X', 'LB'], ['Ask your companion', 'C', 'D-pad'], ['Talk, use', 'E', 'A'], ['Portal gun', 'R', 'Left stick click'], ['Menu / map', 'Tab / M', 'Right stick click / Back'], ['Photo mode', 'P', 'On the map page']].map((r, i) => h('tr', {}, ...r.map((t) => h(i ? 'td' : 'th', {}, t)))))),
       close && G.save ? h('div', { class: 'acts end' }, button('Save now', () => G.persist(false)), button('Save and return to title', () => { close(); leave(false); }), platform() !== 'web' ? button('Save and exit', () => leave(true)) : null) : null));
   });
   show();
@@ -143,7 +155,7 @@ function codexPane(box: HTMLElement): void {
       { id: 'sights', name: 'Strange places', have: SIGHTS.filter((k) => c.sights.includes(k)).length, of: SIGHTS.length, pay: 300, body: h('p', { class: 'chips' }, ...SIGHTS.map((k) => h('span', { class: c.sights.includes(k) ? '' : 'no' }, c.sights.includes(k) ? POI_NAME[k]! : '?'))) },
       { id: 'fish', name: 'Catches', have: FISH.filter((k) => c.fish[k]).length, of: FISH.length, pay: 120, body: h('div', { class: 'grid five' }, ...FISH.map((k) => h('div', { class: 'cell' + (c.fish[k] ? '' : ' unknown'), title: c.fish[k] ? ITEMS[k]!.name : '?' }, icon(ITEMS[k]!.icon, 1), c.fish[k] ? h('b', {}, String(c.fish[k])) : null))) },
     ];
-    const worlds = Object.keys(s.worlds).filter((k) => Number(k) >= 0).length, claim = (q: (typeof sets)[number]) => { const half = q.have * 2 >= q.of && !c.paid.includes(q.id + ':half'), all = q.have >= q.of && !c.paid.includes(q.id + ':all'); return half || all ? button(all && !half ? 'Complete this page for a relic' : `Halfway reward · ${q.pay} credits`, () => { if (half) { c.paid.push(q.id + ':half'); G.gain('credits', q.pay); G.fame(5); show(); } else { c.paid.push(q.id + ':all'); G.fame(15); const r = pickRelic(q.id.length, q.of); if (r) void giveRelic(r).then(() => { G.ui.endTalk(); show(); }); else { G.gain('credits', q.pay * 3); show(); } } }, { cls: 'lit' }) : null; };
+    const worlds = Object.values(s.worlds).filter((w) => w.seed >= 0 && w.visits > 0).length, claim = (q: (typeof sets)[number]) => { const half = q.have * 2 >= q.of && !c.paid.includes(q.id + ':half'), all = q.have >= q.of && !c.paid.includes(q.id + ':all'); return half || all ? button(all && !half ? 'Complete this page for a relic' : `Halfway reward · ${q.pay} credits`, () => { if (half) { c.paid.push(q.id + ':half'); G.gain('credits', q.pay); G.fame(5); show(); } else { c.paid.push(q.id + ':all'); G.fame(15); const r = pickRelic(q.id.length, q.of); if (r) void giveRelic(r).then(() => { G.ui.endTalk(); show(); }); else { G.gain('credits', q.pay * 3); show(); } } }, { cls: 'lit' }) : null; };
     box.replaceChildren(h('div', { class: 'scroll codex' }, h('p', { class: 'fine' }, `Worlds visited ${worlds} · Creatures defeated ${Object.values(c.kills).reduce((a, b) => a + b, 0)} · People helped ${s.helped}${s.deep ? ` · Deepest floor ${s.deep}` : ''}${s.lit.length ? ` · Towns answered ${s.lit.length}` : ''}. Defeat 25 of one kind for 8% more damage against it. Bosses excluded.`),
       ...sets.map((q) => h('details', { class: 'set', open: q.have > 0 }, h('summary', { 'data-f': 1 }, h('b', {}, q.name), h('span', { class: 'meter' }, h('i', { style: `width:${(q.have / q.of) * 100}%` })), h('small', {}, `${q.have}/${q.of}`)), claim(q), q.body))));
   });
@@ -172,7 +184,7 @@ function needle(a: NeedleArg): Promise<number> {
 }
 
 const MENU = [{ label: 'Bag', icon: 1 }, { label: 'Journal', icon: 31 }, { label: 'Map', icon: 43 }, { label: 'People', icon: 44 }, { label: 'Crew', icon: 63 }, { label: 'Relics', icon: 88 }, { label: 'Codex', icon: 127 }, { label: 'Options', icon: 0 }];
-const menu = (start = 0) => panel('Notebook', (b, close) => ({ tabs: MENU, start, onTab: (i) => [bagPane, journalPane, mapPane, peoplePane, crewPane, relicPane, codexPane, (x: HTMLElement) => optionsPane(x, close)][i]!(b) }), { cls: 'wide' });
+const menu = (start = 0) => panel('Notebook', (b, close) => ({ tabs: MENU, start, onTab: (i) => [bagPane, journalPane, (x: HTMLElement) => mapPane(x, close), peoplePane, crewPane, relicPane, codexPane, (x: HTMLElement) => optionsPane(x, close)][i]!(b) }), { cls: 'wide' });
 
 // ---- bench -----------------------------------------------------------------------------------------------------------------
 function bench(): Promise<unknown> {
@@ -217,24 +229,36 @@ function dialPanel(away: boolean): Promise<number | 'citadel' | 'home' | undefin
     const upd = () => {
       disp.textContent = v.padStart(1, '_'); go.disabled = !v; read.replaceChildren();
       if (!v) { read.append(h('p', {}, 'A seed always takes you back to the same world.')); return; }
-      const n = Number(v), p = G.profile(n), w = s.worlds[n], L = scanLines(p, lv, !!w?.visits);
+      const n = Number(v), p = G.profile(n), w = s.worlds[n], L = scanLines(p, lv, !!w?.visits), e = entry(s, n);
+      if (e.been) { read.append(heading(e)); L.shift(); }
       read.append(...(L.length ? [h('dl', {}, ...L.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]))] : [h('p', {}, 'Fit a scanner at the bench to see ahead.')]));
       if (w?.visits) read.append(h('p', { class: 'fine' }, `Previous visits · ${w.visits}`));
       if (s.marks[n]) read.append(h('p', { class: 'fine' }, s.marks[n]!));
       if (n === s.zero && !s.up.null) { read.append(h('p', { class: 'warn' }, s.digits.every((d) => d !== null) ? 'Install the Null Stabilizer at home.' : 'No foothold. The gun can’t open a door here.')); go.disabled = true; }
       if (lastDoor(n)) read.append(h('p', { class: 'warn' }, zeroNote()));
+      read.append(tools(n, () => { redraw(read, upd); fill(); }));
       if (away && G.kind === 'world' && n === G.seed) { read.append(h('p', { class: 'warn' }, 'Already here')); go.disabled = true; }
     };
     const key = (k: string) => { audio.sfx('dial', 0.7, 0.9 + (Number(k) || 5) * 0.03); if (offered && k !== '<') v = ''; offered = false; if (k === '<') v = v.slice(0, -1); else if (v.length < 9) v = String(Math.min(MAX_SEED, Number(v + k))); upd(); };
     const pad = h('div', { class: 'pad' }, ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '<', '0', '?'].map((k) => h('button', { 'data-f': 1, 'aria-label': k === '<' ? 'Delete' : k === '?' ? 'Random' : k, on: () => { if (k === '?') { v = String(1000 + Math.floor(Math.random() * 98999)); audio.sfx('dial'); upd(); } else key(k); } }, k === '<' ? 'DEL' : k === '?' ? 'ANY' : k)));
-    const ent = (n: number, t: string, cls = '') => h('button', { class: 'rowb ' + cls, 'data-f': 1, on: () => { v = String(n); audio.sfx('dial'); upd(); } }, h('b', {}, String(n)), h('span', {}, t));
-    const marks = Object.entries(s.marks).filter(([n]) => !s.worlds[Number(n)]?.visits), seen = [...s.dialled].reverse();
-    const obj = o?.seed !== undefined ? [ent(o.seed, s.worlds[o.seed]?.visits ? G.profile(o.seed).name : 'Next lead', 'own')] : [];
-    box.replaceChildren(h('div', { class: 'cols dial' }, h('div', { class: 'left' }, disp, pad, home ? h('div', { class: 'ways' }, go, home) : go), h('div', { class: 'mid' }, read), h('div', { class: 'right list' }, s.story.citadel && G.kind !== 'citadel' ? button('The Citadel', () => close('citadel'), { icon: 62, cls: 'cit' }) : null, ...obj, marks.length ? h('h3', {}, 'Saved numbers') : null, ...marks.map(([n, t]) => ent(Number(n), t, 'can')), seen.length ? h('h3', {}, 'Visited worlds') : null, ...seen.map((n) => ent(n, G.profile(n).name)))));
-    const onKey = (e: KeyboardEvent) => { if (!box.isConnected) return; if (/^\d$/.test(e.key)) { key(e.key); if (!go.disabled) go.focus(); } else if (e.key === 'Backspace') { e.stopPropagation(); key('<'); } };
+    const go2 = (n: number) => { v = String(n); audio.sfx('dial'); upd(); fill(); };
+    const ent = (n: number, t: string, cls = '', e?: Entry) => h('button', { class: `rowb ${cls}${v === String(n) ? ' sel' : ''}`, 'data-f': 1, on: () => go2(n) }, h('b', {}, String(n)), h('span', {}, t, e?.been && (e.terrain || e.law) ? h('small', {}, [e.terrain, e.law].filter(Boolean).join(' · ')) : null), e?.fav ? sprite('keep_60', 0.45) : null, e?.note ? icon(38, 0.5) : null);
+    // Looking for one you have been to: any part of the number, either name, the ground, the law, or what you wrote about it.
+    const known = new Set([...atlas(s)].filter((e) => e.been).flatMap((e) => e.terrain.split(', '))), find = h('input', { type: 'text', maxLength: 40, 'data-f': 1, 'aria-label': 'Search your worlds', placeholder: 'Search your worlds', autocomplete: 'off', enterkeyhint: 'search' }), rows = h('div', { class: 'list' }), clear = h('button', { class: 'wipe', 'data-f': 1, 'aria-label': 'Clear the search', on: () => { find.value = ''; audio.sfx('uiBack', 0.5); fill(); find.focus(); } }, h('i'));
+    find.dataset.picks = [...known].sort().slice(0, 12).join('|');
+    const MOST = 150, fill = (): void => redraw(rows, () => {
+      const q = find.value.trim(), all = atlas(s), l = search(all, q), name = (e: Entry) => (e.been || !e.mark ? e.name : e.mark); clear.hidden = !q;
+      if (q) { rows.replaceChildren(h('h3', {}, l.length === 1 ? 'One world' : `${l.length} worlds`), ...l.slice(0, MOST).map((e) => ent(e.seed, name(e), e.been ? '' : 'can', e)), l.length ? '' : empty('Nowhere you know matches that.')); return; }
+      const saved = l.filter((e) => !e.been && (e.mark || e.note || e.fav)), seen = l.filter((e) => !saved.includes(e)), lead = o?.seed !== undefined ? [ent(o.seed, s.worlds[o.seed]?.visits ? called(o.seed) : 'Next lead', 'own')] : [];
+      rows.replaceChildren(...lead, saved.length ? h('h3', {}, 'Saved numbers') : '', ...saved.slice(0, MOST).map((e) => ent(e.seed, name(e), 'can', e)), seen.length ? h('h3', {}, 'Visited worlds') : '', ...seen.slice(0, MOST).map((e) => ent(e.seed, name(e), '', e)), seen.length > MOST ? h('p', { class: 'fine' }, `And ${seen.length - MOST} more. Search for them.`) : '');
+    });
+    find.addEventListener('input', fill);
+    find.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (find.value) { find.value = ''; fill(); } else pad.querySelector('button')?.focus(); } else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); rows.querySelector<HTMLElement>('[data-f]')?.focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); pad.querySelector('button')?.focus(); } });
+    box.replaceChildren(h('div', { class: 'cols dial' }, h('div', { class: 'left' }, disp, pad, home ? h('div', { class: 'ways' }, go, home) : go), h('div', { class: 'mid' }, read), h('div', { class: 'right' }, s.story.citadel && G.kind !== 'citadel' ? button('The Citadel', () => close('citadel'), { icon: 62, cls: 'cit' }) : null, h('div', { class: 'find' }, icon(60, 0.6), find, clear), rows)));
+    const onKey = (e: KeyboardEvent) => { if (!box.isConnected || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement)?.tagName ?? '') || !document.querySelector('#ui')?.lastElementChild?.contains(box)) return; if (/^\d$/.test(e.key)) { key(e.key); if (!go.disabled) go.focus(); } else if (e.key === 'Backspace') { e.stopPropagation(); key('<'); } };
     window.addEventListener('keydown', onKey, true);
     if (o?.seed !== undefined && !s.worlds[o.seed]?.visits) { v = String(o.seed); offered = true; }
-    upd();
+    upd(); fill();
     return { onClose: () => window.removeEventListener('keydown', onKey, true) };
   }, { cls: 'wide teal' });
 }
@@ -331,6 +355,7 @@ setOpener(async (p, a) => {
     case 'board': return board(a as { bounty: boolean });
     case 'locker': return locker();
     case 'case': return weaponCase();
+    case 'photo': return photo();
     case 'photos': return photos();
     case 'jukebox': return jukebox();
     case 'tank': return tank();

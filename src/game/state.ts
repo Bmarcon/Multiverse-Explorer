@@ -58,6 +58,8 @@ export interface Save {
   show?: string[];
   /** What your companions have already said, and the day they said it. */
   said?: Record<string, number>;
+  /** The job you are following in place of the story. */
+  track?: string;
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
 }
@@ -328,6 +330,7 @@ function mendSave(s: Save, slot?: number): Save {
   s.dog = !!s.dog; s.evidence = texts(s.evidence); s.journal = (Array.isArray(s.journal) ? s.journal : []).filter((j) => isObj(j) && typeof j.text === 'string'); if (s.bounty && !Array.isArray(s.bounty.list)) delete s.bounty;
   s.relics = texts(s.relics); s.worn = texts(s.worn).filter((id) => s.relics.includes(id)); s.lit = (Array.isArray(s.lit) ? s.lit : []).filter((n) => Number.isInteger(n));
   if (s.show !== undefined) s.show = [...new Set(texts(s.show))].slice(0, SHOW_MAX);
+  if (s.track !== undefined && (typeof s.track !== 'string' || !s.track || s.track.length > 80)) delete s.track;
   if (s.said !== undefined) { s.said = Object.fromEntries((isObj(s.said) ? Object.entries(s.said) : []).filter(([k, d]) => k.length <= 40 && typeof d === 'number' && Number.isFinite(d) && d !== 0).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a)).slice(0, SAID_MAX)); if (!Object.keys(s.said).length) delete s.said; }
   const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid'] as const) s.codex[k] = texts(c[k]);
   // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.

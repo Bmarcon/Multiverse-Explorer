@@ -148,6 +148,8 @@ export class Game {
     this.clampCam();
     this.cam.shake = Math.max(0, this.cam.shake - dt * 22);
   }
+  /** Somebody is taking a picture: no words, no marks, nothing moving. */
+  lens = false;
   clampCam(): void {
     const { w, h } = this.view, m = this.map;
     this.cam.x = m.pw <= w ? m.pw / 2 : Math.max(w / 2, Math.min(m.pw - w / 2, this.cam.x));

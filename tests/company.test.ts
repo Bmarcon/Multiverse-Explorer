@@ -47,7 +47,7 @@ const q = (w: World) => w.s.story, alive = (w: World, seed: number, id: string) 
 const COMMON: Record<string, (w: World, who: Four) => boolean> = {
   sofa: (w) => w.home && q(w).ending === 'answered' && !!q(w).greyHome, ending: (w, who) => w.home && !!q(w).ending && String(q(w).endCrew).split(',').includes(who), feared: (w) => w.done.has('feared:' + w.at),
   empty: (w) => !w.home && profile(w.at, w.s.zero).people === 0, again: (w) => w.done.has('kill'),
-  ...Object.fromEntries((['kill', 'theft', 'spare', 'scrap', 'lit', 'raid', 'guardian', 'double', 'ghost', 'dispute', 'camp'] as const).map((k) => [k, (w: World) => w.done.has(k)])),
+  ...Object.fromEntries((['kill', 'theft', 'spare', 'scrap', 'lit', 'raid', 'guardian', 'double', 'ghost', 'dispute', 'camp', 'star'] as const).map((k) => [k, (w: World) => w.done.has(k)])),
 };
 const ONLY: Record<string, (w: World) => boolean> = {
   'runa.siege': (w) => w.at === 3 && !!q(w).quietDone, 'runa.smoke': (w) => w.at === 3 && !q(w).call, 'runa.den': (w) => w.at === 3 && !!q(w).rime, 'runa.watch': (w) => w.at === 808 && w.s.dog, 'runa.reading': (w) => w.s.dog && !w.home, 'runa.print': (w) => w.home && !!w.s.crew.find((c) => c.story === 'runa')?.gift,
@@ -63,7 +63,7 @@ const STORY: Record<string, (s: S.Save) => void> = {
   greydead: (s) => { s.story.greyDead = 1; }, jukebox: (s) => { s.up.jukebox = true; }, heat: (s) => { s.heat = 8; }, traces: (s) => { s.story.traces = 2; }, gifts: (s) => { for (const c of s.crew) { c.gift = 'gavel'; c.named = true; c.told = 'b'; } }, ivydead: (s) => { S.mem(S.delta(s, 112), 'ivy').dead = true; }, indexdead: (s) => { S.mem(S.delta(s, 2600), 'index').dead = true; },
   pledges: (s) => { let n = 0; for (let i = 5000; n < 6; i++) { const p = P.buildWorld(i).people[0]; if (!p) continue; const m = S.mem(S.delta(s, i), p.id); m.anchor = true; n++; } },
 };
-const HAPPEN: Happening[] = ['theft', 'spare', 'kill', 'scrap', 'lit', 'raid', 'guardian', 'rob', 'camp', 'double', 'ghost', 'dispute'];
+const HAPPEN: Happening[] = ['theft', 'spare', 'kill', 'scrap', 'lit', 'raid', 'guardian', 'rob', 'camp', 'double', 'ghost', 'dispute', 'star'];
 const PLACES = [3, 47, 112, 808, 2600, seeds.empty, seeds.town];
 
 test('in any order at all, nobody mentions anything that is not so', () => {

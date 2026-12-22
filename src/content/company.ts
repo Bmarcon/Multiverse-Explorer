@@ -6,7 +6,7 @@ import type { WorldProfile } from '../world/profile.ts';
 export const FOUR = ['runa', 'sable', 'thessaly', 'juno'] as const;
 export type Four = (typeof FOUR)[number];
 /** Something that has only just happened, while they were stood next to you. */
-export type Happening = 'theft' | 'spare' | 'kill' | 'scrap' | 'lit' | 'raid' | 'guardian' | 'rob' | 'camp' | 'double' | 'ghost' | 'dispute';
+export type Happening = 'theft' | 'spare' | 'kill' | 'scrap' | 'lit' | 'raid' | 'guardian' | 'rob' | 'camp' | 'double' | 'ghost' | 'dispute' | 'star';
 /** Everything a line is allowed to know. */
 export interface Facts {
   s: S.Save; q: S.Save['story']; c: S.Companion;
@@ -115,6 +115,7 @@ const EVERYONE: Record<string, Shared> = {
   dispute: { on: 'dispute', pri: 5, when: () => true, by: {
     runa: { lines: (f) => [third(f) ? 'You left them both room to turn round. That’s harder than it looks.' : 'One of them’ll be walking home the long way tonight.'] }, sable: { lines: (f) => [third(f) ? 'Nobody won and nobody paid. You’d make a terrible harbourmaster.' : 'You picked. Good. The ones who won’t pick charge you more for it.'] },
     thessaly: { lines: (f) => [third(f) ? 'They’ve stopped talking over each other. Listen to that.' : 'That stopped on the wrong chord. One of them can still hear it.'] }, juno: { lines: (f) => [third(f) ? 'I wrote down what each of them said. It’s the first time the two have matched.' : 'I’ve put down both sides. You only have to live with the one.'] } } },
+  star: { on: 'star', pri: 4, when: () => true, by: { runa: { lines: ['There. No, it’s gone. You’ve got to be looking already.'] }, sable: { lines: ['Somebody’s dropped something expensive.'] }, thessaly: { lines: ['Did you hear that? No. Neither did I. Isn’t it strange?'] }, juno: { lines: ['That’s one. I do write them down. Nobody’s ever asked me why.'] } } },
   camp: { on: 'camp', pri: 6, when: () => true, by: { runa: { lines: ['He slept facing the way out. He slept like something was due.'] }, sable: { lines: ['Packed light. That’s somebody who’s left in a hurry more than once.'] }, thessaly: { lines: ['It’s such a quiet place to stop. I think that’s why he picked it.'] }, juno: { lines: ['He never sat with his back to a road. I used to think it was manners.'] } } },
   empty: { pri: 6, when: (f) => wild(f) && f.people === 0, by: { runa: { lines: ['There’s dust on the door handles. Thick. Nobody’s been home for a long time.'] }, sable: { lines: ['No dues and no harbourmaster. I always thought I’d like that more.'] }, thessaly: { lines: ['I sang something just now. It didn’t come back.'] }, juno: { lines: ['Don’t straighten anything. Somebody might want to know how they left it.'] } } },
 };

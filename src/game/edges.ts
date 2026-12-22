@@ -1,12 +1,13 @@
 // Things worth knowing about that are off the side of the screen.
 import { G } from './game.ts';
 
-export interface Edge { id: string; x: number; y: number; icon: number; t: number; far?: boolean; bad?: boolean }
+export interface Edge { id: string; x: number; y: number; icon: number; t: number; far?: boolean; bad?: boolean; quiet?: boolean }
 export const edges: Edge[] = [];
 /** Asking twice about the same thing moves the mark. It does not make another. */
-export function point(id: string, x: number, y: number, icon: number, t: number, o: { far?: boolean; bad?: boolean } = {}): void {
+export function point(id: string, x: number, y: number, icon: number, t: number, o: { far?: boolean; bad?: boolean; quiet?: boolean } = {}): void {
   const q = edges.find((e) => e.id === id); if (q) Object.assign(q, { x, y, icon, t }, o); else edges.push({ id, x, y, icon, t, ...o });
-  if (edges.length > 5) edges.shift();
+  // The one you are following is never the one that makes way.
+  if (edges.length > 5) edges.splice(edges[0]!.id === 'track' ? 1 : 0, 1);
 }
 export const unpoint = (id: string): void => { const i = edges.findIndex((e) => e.id === id); if (i >= 0) edges.splice(i, 1); };
 let map: unknown = null;

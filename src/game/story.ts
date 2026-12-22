@@ -4,6 +4,7 @@ import { G } from './game.ts';
 import { CITADEL, GARAGE, story } from './places.ts';
 import { STORY } from './talk.ts';
 import { quietSeed, relightState } from './relight.ts';
+import { aim, guide } from './track.ts';
 import * as S from './state.ts';
 import type { Person } from '../world/people.ts';
 import { dressGarage, newGame, peopleGarage } from '../story/garage.ts';
@@ -55,6 +56,7 @@ story.mark = (p) => {
 
 /** Returns the per-frame story tick. */
 export function initStory(): (dt: number) => void {
+  guide.f = objective;
   return (dt) => { tickHollow(dt); tickNames(dt); tickAfter(dt); };
 }
 
@@ -76,9 +78,15 @@ function goal(): Goal {
   }
   return A >= 6 ? { text: 'The dial’s live. Pick a number.' } : null;
 }
-export function objective(): { text: string; x?: number; y?: number; seed?: number } | null {
+export interface Objective { text: string; x?: number; y?: number; seed?: number; icon?: number; person?: boolean; mine?: boolean }
+/** What you are following: something of your own if you picked one, and otherwise the story. */
+export function objective(): Objective | null {
   const e = favourSpot();
-  if (e) return { text: `Go together to ${e.spot}`, x: e.x, y: e.y };
+  if (e) return { text: `Go together to ${e.spot}`, x: e.x, y: e.y, icon: 44, mine: true };
+  const t = aim(); if (t) { const at = t.at?.(); return { text: t.text, seed: t.seed, x: at?.x, y: at?.y, icon: t.icon, person: t.person, mine: true }; }
+  return plot();
+}
+export function plot(): Objective | null {
   const g = goal();
   if (!g) return null;
   let at = g.at?.();
