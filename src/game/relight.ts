@@ -47,7 +47,13 @@ function plant(): boolean {
 function tick(dt: number): void {
   const q = siege;
   if (!q) return;
-  if (G.kind !== 'world' || G.dead) { siege = null; if (G.d) { delete G.d.flags.siege; delete G.d.flags.norecall; } return; }
+  if (G.kind !== 'world' || G.dead) {
+    // You fell, or stepped indoors. The light goes out, but the kit is not lost with it.
+    siege = null; G.meter = null; if (G.d) { delete G.d.flags.siege; delete G.d.flags.norecall; }
+    (G.outside?.map ?? G.map).removeProp(q.p); for (const f of [...G.actors, ...(G.outside?.actors ?? [])]) if (f.tag === 'relight') f.gone = true;
+    if (S.give(G.save, 'anchor', 1)) S.stash(G.save, 'anchor', 1);
+    G.toast('The anchor goes out. You still have the kit.', 45); return;
+  }
   if (G.busy) return;
   const P = G.player, near = dist(P.x, P.y, q.p.x, q.p.y) < 190, foes = G.hostiles().filter((a) => a.tag === 'relight');
   q.charge += dt * (near ? 1.35 : 0.25);

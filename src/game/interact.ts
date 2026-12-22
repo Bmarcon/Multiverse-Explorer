@@ -41,7 +41,8 @@ export function findTarget(): void {
   }
   for (const q of G.map.props) if (q.label && !q.gone) see(q.x, q.y, 44 + q.bw / 2, () => (G.target = { prop: q, label: q.label! }));
   for (const f of extraTargets) f(see);
-  if (G.kind === 'world') for (const b of G.map.buildings) see(b.doorX, b.doorY, 30, () => (G.target = { building: b, label: G.hour >= 22 || G.hour < 6 ? 'Knock and enter' : 'Enter' }));
+  // Nobody goes in for a sit-down while they are holding the door.
+  if (G.kind === 'world' && !G.d?.flags.siege && !(G.seed === 3 && G.save.story.siege)) for (const b of G.map.buildings) see(b.doorX, b.doorY, 30, () => (G.target = { building: b, label: G.hour >= 22 || G.hour < 6 ? 'Knock and enter' : 'Enter' }));
 }
 export function interact(): boolean {
   const t = G.target;

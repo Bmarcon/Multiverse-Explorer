@@ -39,7 +39,7 @@ export function updateTouch(): void {
   base.classList.toggle('on', s.active); nub.classList.toggle('on', s.active);
   if (s.active) { base.style.transform = `translate(${s.ox}px,${s.oy}px)`; nub.style.transform = `translate(${s.ox + s.x * STICK_R}px,${s.oy + s.y * STICK_R}px)`; }
   for (const [id, e] of els) e.classList.toggle('dn', input.held(id));
-  const sv = G.save, w = S.weaponOf(sv), next = sv.hands.filter(Boolean).length > 1 ? sv.hands[[1, 2].map((i) => (sv.hand + i) % 3).find((i) => sv.hands[i])!] : null, t = G.target, garage = G.kind === 'garage';
+  const sv = G.save, w = S.weaponOf(sv), next = sv.hands.filter(Boolean).length > 1 ? sv.hands[[1, 2].map((i) => (sv.hand + i) % 3).find((i) => sv.hands[i])!] : null, t = G.target, garage = G.atPeace;
   const k = [w?.id, sv.quick, next, !!t, t?.actor ? 'a' : 'p', garage, G.cds.special > 0].join();
   if (k === key) return;
   key = k;

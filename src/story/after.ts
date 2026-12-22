@@ -97,7 +97,7 @@ export async function enterQuietHollow(): Promise<void> {
   s.quietSeen = 1;
   G.actors = G.actors.filter((a) => a.team !== 'foe' && a.tag !== 'guest');
   wave = 0; warmth = 100;
-  if (!first) { s.siege = 0; delete d.flags.retry; G.ui.toast('The clinic is still holding', 55); return; }
+  if (!first) { for (const a of G.actors) if (a.person && a.mode === 'inside' && a.tag !== 'in') { a.mode = 'idle'; a.hidden = false; } s.siege = 0; delete d.flags.retry; G.ui.toast('The clinic is still holding', 55); return; }
   await scene(async () => {
     await G.ui.picture('c_quiet', ['The lamps are lit. The people are standing in their doorways. Nobody is doing anything.', 'Snow falls on their open mouths and they do not close them.', 'One small voice is coming from the clinic, going very fast.']);
     await hero('Pip!');
@@ -549,7 +549,7 @@ export function goalAfter(): { text: string; seed?: number; at?: () => Spot } | 
   const s = st(), A = G.save.act;
   if (A === 3) {
     if (!s.benchTalk) return s.greyFight ? { text: 'Beat the man in grey' } : { text: 'Somebody is in your garage. Go home.' };
-    if (s.siege) return { text: siegeLine(), at: () => room('clinic') };
+    if (s.siege && G.seed === HOLLOW) return { text: siegeLine(), at: () => room('clinic') };
     return { text: G.seed === HOLLOW ? 'Find Dr. Maren in the clinic' : 'Pip needs you. Dial seed 3', seed: 3, at: () => (G.seed === HOLLOW ? whereIs('ilse') : undefined) };
   }
   if (A === 4) {
@@ -561,6 +561,7 @@ export function goalAfter(): { text: string; seed?: number; at?: () => Spot } | 
     const n = Object.values(G.save.worlds).filter((w) => Object.values(w.people).some((q) => q.anchor && !q.dead)).length, side = s.six ? 'Six worlds will answer.' : `Friends who will answer: ${n} of 6 worlds.`;
     return G.save.up.null ? { text: `Dial his home: ${G.save.zero}. ${side}`, seed: G.save.zero } : { text: `Build the Null Stabilizer at your bench. ${side}` };
   }
+  if (A === 5 && !s.ending && G.seed !== G.save.zero) return { text: `Go back to his home: ${G.save.zero}`, seed: G.save.zero };
   if (A === 5 && !s.ending) return s.zeroStage === 'grey' ? { text: 'Beat him' } : s.zeroStage === 'quiet' ? { text: 'Answer it' } : { text: 'Find him', at: () => (G.kind === 'interior' ? prop('him') : room('garage')) };
   return null;
 }

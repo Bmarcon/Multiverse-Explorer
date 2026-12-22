@@ -132,7 +132,8 @@ function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: n
   G.kind = kind; G.seed = seed; G.map = m;
   G.actors = []; G.shots = []; G.zones = []; G.teles = []; G.waves = []; G.fx = []; G.pickups = []; G.texts = []; G.spawned.clear();
   G.inside = null; G.outside = null; G.deep = null; G.slow = 0;
-  G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1;
+  G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1; G.meter = null;
+  if (kind === 'garage' || kind === 'citadel') G.gloom = 0;
   clearTimers(); resetCombat();
   G.d = S.delta(G.save, seed);
   G.prof = seed >= 0 ? G.profile(seed) : null;
@@ -152,12 +153,13 @@ function addCrew(): void {
   if (G.kind === 'garage') addPet(404, 344); else addPet(p.x - 20, p.y + 30);
 }
 export function refreshCrew(): void {
+  if (G.kind === 'garage' && G.save.story.greyFight) return;                // rebuilding the room now would lose him
   if (G.kind === 'garage') { const { x, y } = G.player; enterGarage(x, y); return; }
   swap();
 }
 const swap = () => {
   // Someone just joined or left: refresh who is standing here.
-  G.actors = G.actors.filter((a) => !a.ally && !(a.person && a.team === 'folk' && a.mem?.away));
+  G.actors = G.actors.filter((a) => (!a.ally || a.tag === 'guest' || a.tag === 'greyally') && !(a.person && a.team === 'folk' && a.mem?.away));
   const s = G.save, c = s.crew.find((q) => `${q.seed}:${q.id}` === s.active);
   if (c && G.kind !== 'garage') { const q = G.map.nearestFree(G.player.x - 26, G.player.y + 8, 7); G.actors.push(makeCompanion(c, q.x, q.y)); }
   const has = !!dog(); if (s.dog && s.story.walkies && !has) { const q = G.map.nearestFree(G.player.x + 26, G.player.y + 8, 7); G.actors.push(makeDog('crumb', q.x, q.y)); } else if (!s.story.walkies) G.actors = G.actors.filter((a) => !a.pet || a.tag === 'critter');
@@ -199,6 +201,7 @@ export function enterGarage(x?: number, y?: number): void {
   audio.play('garage');
 }
 export function enterCitadel(): void {
+  G.save.story.visits = Number(G.save.story.visits ?? 0) + 1;
   if (G.save.where.kind === 'world') leaving();
   const m = citadelMap();
   setScene('citadel', CITADEL, m, m.spawn.x, m.spawn.y);
@@ -363,14 +366,22 @@ export async function die(): Promise<void> {
   G.sfx('quiet'); G.shake(8);
   await wait(1.1);
   await G.ui.fade(true, '#0b0710');
-  if (G.d?.flags.retry) { p.hp = p.maxHp; s.hp = p.maxHp; G.dead = false; G.busy--; await G.ui.fade(false); await story.entered(); return; }
+  if (G.d?.flags.retry) {
+    // Clear the floor before the scene sets it again, or there would be two of whoever won.
+    G.actors = G.actors.filter((a) => a.team !== 'foe'); G.shots = []; G.zones = []; G.teles = []; G.waves = []; G.boss = null; clearTimers(); resetCombat(); p.st = {};
+    p.hp = p.maxHp; s.hp = p.maxHp; G.dead = false; G.busy--; await G.ui.fade(false); await story.entered(); return; }
   // Half of the loose materials stay where you fell. Everything else comes home with you.
   const lost: S.Slot[] = [];
   const fell = G.kind === 'under' ? G.inside!.back : p;
   if (seed >= 0 && (G.kind === 'world' || G.kind === 'under')) {
     s.bag.forEach((x) => { if (x && ITEMS[x.id]!.kind === 'mat' && x.n > 1) { const n = Math.floor(x.n / 2); lost.push({ id: x.id, n }); } });
     for (const l of lost) S.take(s, l.id, l.n);
-    if (lost.length) G.d!.flags.satchel = JSON.stringify({ x: Math.round(fell.x), y: Math.round(fell.y), items: lost });
+    // An older satchel nobody went back for is gathered up with the new one.
+    if (lost.length) {
+      let old: S.Slot[] = []; try { old = (JSON.parse(String(G.d!.flags.satchel ?? '{}')) as { items?: S.Slot[] }).items ?? []; } catch { /* unreadable: start again */ }
+      const items = old.map((x) => ({ ...x })); for (const l of lost) { const q = items.find((x) => x.id === l.id); if (q) q.n += l.n; else items.push({ ...l }); }
+      G.d!.flags.satchel = JSON.stringify({ x: Math.round(fell.x), y: Math.round(fell.y), items });
+    }
   }
   const fee = Math.floor(s.credits * 0.1);
   s.credits -= fee;

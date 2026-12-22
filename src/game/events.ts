@@ -70,7 +70,7 @@ async function find(p: Prop, kind: Way): Promise<void> {
 }
 
 // ---- big events -------------------------------------------------------------------------------------------------------
-let next = 60, storm = 6, raid: { foes: Actor[]; t: number } | null = null, rift: { foes: Actor[]; x: number; y: number } | null = null, self: Actor | null = null, peddler: { a: Actor; t: number } | null = null, lead: Actor | null = null;
+let next = 60, storm = 6, raid: { foes: Actor[]; t: number } | null = null, rift: { foes: Actor[]; x: number; y: number; t: number } | null = null, self: Actor | null = null, peddler: { a: Actor; t: number } | null = null, lead: Actor | null = null;
 const EVENT: Record<string, { w: () => number; go: () => void }> = {
   meteors: { w: () => 3, go: () => {
     G.ui.banner('Falling stars', 'Keep moving'); G.sfx('alert');
@@ -88,7 +88,7 @@ const EVENT: Record<string, { w: () => number; go: () => void }> = {
   } },
   rift: { w: () => 3, go: () => {
     const q = nearby(190), other = any(BIOMES.filter((b) => b !== G.prof!.biome)), L: Actor[] = [];
-    rift = { foes: L, x: q.x, y: q.y }; G.sfx('portalOpen'); G.ui.banner('The air tears', `Something from ${BIOME_INFO[other].label.toLowerCase()} is coming through`);
+    rift = { foes: L, x: q.x, y: q.y, t: 0 }; G.sfx('portalOpen'); G.ui.banner('The air tears', `Something from ${BIOME_INFO[other].label.toLowerCase()} is coming through`);
     for (let i = 0; i < 3 + Math.floor(G.danger / 4); i++) later(0.8 + i * 0.6, () => { if (!rift || G.kind !== 'world') return; const f = G.map.nearestFree(q.x + (Math.random() - 0.5) * 70, q.y + (Math.random() - 0.5) * 50, 9), e = makeFoe(any(BIOME_INFO[other].wild), f.x, f.y, { tag: 'rift', elite: i === 0 }); e.aggro = true; e.cd = 0.6; L.push(e); puff(f.x, f.y, 'fx_12'); G.sfx('portal', f.x, f.y); });
     G.save.story.riftFrom = other;
   } },
@@ -147,6 +147,8 @@ function tickEvents(dt: number): void {
     if (!left) { raid = null; G.fame(6); G.save.helped++; G.sfx('quest'); G.ui.banner('The town is safe', 'They will remember this'); for (const q of G.people) S.addRel(S.mem(G.d!, q.id), 9); const a = G.actors.find((q) => q.person && q.team === 'folk' && !q.hidden); a?.say(any(RAID_WIN), 4, 44); G.gain('credits', 20 + G.danger * 8); }
     else if (raid.t <= 0) { for (const f of raid.foes) if (!f.dead && !f.aggro) f.gone = true; raid = null; for (const q of G.people) S.addRel(S.mem(G.d!, q.id), -3); G.toast('The raiders took what they wanted and left', 45); }
   }
+  if (rift && !rift.foes.length && (rift.t += dt) > 20) rift = null;          // you left before anything came through
+  if (self && dist(self.x, self.y, G.player.x, G.player.y) > 900) { self.gone = true; self = null; }
   if (rift && rift.foes.length && rift.foes.every((f) => f.dead || f.gone)) { const o = G.save.story.riftFrom as string, r = rift; rift = null; G.sfx('door'); G.toast('The tear closes behind them', 62); G.drop('sv_' + o, 1, r.x, r.y); G.drop('rift', 1 + Math.floor(G.danger / 4), r.x, r.y); G.fame(3); }
   if (G.busy || G.dead || G.inCombat() || G.prof.authored || G.d!.flags.siege) return;
   next -= dt;
@@ -166,6 +168,7 @@ export function initEvents(): void {
   G.hooks.kill.push((a) => { if (a.tag === 'duel') { G.toast('"All right! All right. Soup is on me."', 44); G.fame(6); G.drop('rift', 2, a.x, a.y); G.drop('stew', 2, a.x, a.y); G.drop('credits', 40 + G.danger * 10, a.x, a.y); } });
   propHooks.push(async (p) => { const m = /^way\d+:\d+:(\w+)$/.exec(p.tag ?? ''); if (!m || G.kind !== 'world') return false; await find(p, m[1] as Way); return true; });
   extraTargets.push((see) => {
+    if (G.kind !== 'world') return;
     if (self && !self.gone) { const a = self; see(a.x, a.y, 54, () => (G.target = { label: 'Talk to yourself', run: () => void meetSelf(a), actor: undefined }), -10); }
     if (peddler) { const a = peddler.a; see(a.x, a.y, 54, () => (G.target = { label: 'Pedlar', run: () => void (async () => { G.busy++; try { const r = new Rng(hash32(G.seed, today() + 0x9ed)); await G.ui.open('shop', { stock: [...caravanStock(), ...r.sample(SOUVENIRS, 2).map((id) => ({ id, n: 2, price: 34 })), { id: 'rift', n: 2, price: 34 }], factor: 0.9, who: 'Pedlar', buys: true, portrait: 'corvid1', seed: G.seed, id: 'pedlar', line: 'He keeps looking over his shoulder at a hole in the air.' }); } finally { G.busy--; } })() }), -10); }
   });

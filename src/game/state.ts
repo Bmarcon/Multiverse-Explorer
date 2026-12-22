@@ -9,7 +9,7 @@ export interface Slot { id: string; n: number }
 export interface WeaponInst { id: string; mk: number }
 export interface PersonMem {
   rel: number; fear: number; met?: boolean; talkDay?: number; giftDay?: number; saw?: number; silenced?: boolean; grudge?: boolean; locked?: boolean;
-  dead?: boolean; away?: boolean; tip?: boolean; sided?: 'with' | 'against' | 'both'; quest?: 'active' | 'ready' | 'done' | 'failed'; asked?: boolean; stole?: boolean; moved?: string; card?: string; anchor?: boolean;
+  dead?: boolean; away?: boolean; tip?: boolean; sided?: 'with' | 'against' | 'both'; quest?: 'active' | 'ready' | 'done' | 'failed'; asked?: boolean; stole?: boolean; truth?: boolean; moved?: string; card?: string; anchor?: boolean;
 }
 export interface WorldDelta {
   seed: number; visits: number; firstDay: number; lastDay: number;

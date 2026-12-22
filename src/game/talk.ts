@@ -10,7 +10,7 @@ import type { Actor } from './actor.ts';
 import { kill } from './combat.ts';
 import { assault, fill, provoke, speaker } from './folk.ts';
 import { G, type Choice } from './game.ts';
-import { accept, complete, doneLine, offer, questOf, setReady } from './quests.ts';
+import { accept, canOffer, complete, doneLine, local, offer, questOf, receiver, refreshFetch, setReady } from './quests.ts';
 import * as S from './state.ts';
 
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
@@ -39,6 +39,7 @@ export async function talkTo(a: Actor): Promise<void> {
     m.card = JSON.stringify({ n: p.name, p: p.portrait, d: p.danger, j: p.title ?? JOBS[p.job]?.label ?? 'Traveller', t: p.traits.map((t) => TRAIT_LABEL[t]) });
     if (m.talkDay !== S.day(s)) { m.talkDay = S.day(s); S.addRel(m, p.traits.includes('warm') ? 4 : 2); }
     for (;;) {
+      refreshFetch();                                                       // what you carry may have changed since
       const list = [...(st?.topics?.(a) ?? []), ...(st?.plain ? [] : topics(a, say))];
       list.push({ t: 'Goodbye', tag: 'bye', run: async () => 'end' });
       const i = await G.ui.choose(list);
@@ -63,13 +64,13 @@ async function hello(a: Actor, say: Say, st?: StoryTalk): Promise<void> {
 }
 
 function topics(a: Actor, say: Say): Topic[] {
-  const p = a.person!, m = a.mem!, s = G.save, tier = S.tier(m), out: Topic[] = [], q = questOf(p), J = JOBS[p.job];
+  const p = a.person!, m = a.mem!, s = G.save, tier = S.tier(m), out: Topic[] = [], home = local(a), q = home ? questOf(p) : undefined, J = JOBS[p.job];
   const hostile = tier === 'hostile';
   // --- work
   if (q?.state === 'ready') out.push({ t: `About "${q.title}": it is done`, tag: 'quest', run: async () => { await say(doneLine(q), 44); complete(q, a); } });
   else if (q?.kind === 'thief' && q.state === 'active') out.push({ t: 'I know who took the money', tag: 'quest', run: () => accuse(a, q, say) });
   else if (q?.state === 'active') out.push({ t: `Remind me about "${q.title}"`, tag: 'quest', run: async () => { await say(q.text); } });
-  else if (p.quest && !q && !hostile && !m.locked) out.push({ t: 'Do you need a hand with anything?', tag: 'quest', run: async () => {
+  else if (home && canOffer(p) && !hostile && !m.locked) out.push({ t: 'Do you need a hand with anything?', tag: 'quest', run: async () => {
     if (m.rel < -10) { await say('Not from you.'); return; }
     const o = offer(p)!;
     await say(o.ask);
@@ -80,10 +81,10 @@ function topics(a: Actor, say: Say): Topic[] {
     await say(p.traits.includes('joker') ? 'Excellent. If you die, I will say you were taller.' : 'Thank you. Be careful, will you?');
   } });
   // --- things carried for other people
-  for (const d of s.quests) {
+  if (home) for (const d of s.quests) {
     if (d.state !== 'active') continue;
     if (d.kind === 'deliver' && d.seed === G.seed && d.to === p.id && S.count(s, 'parcel')) out.push({ t: `This is from ${d.whoName}`, tag: 'gift', run: async () => { S.take(s, 'parcel', 1); await say(p.ties.find((t) => t.to === d.who)?.kind === 'rival' ? `From ${d.whoName}? ... Tell them the knot was neat. Only that.` : `From ${d.whoName}? They remembered. Tell them I laughed.`, 51); S.addRel(m, 8); setReady(d); } });
-    if (d.kind === 'courier' && d.toSeed === G.seed && S.count(s, 'letter') && G.people[0]?.id === p.id) out.push({ t: 'I have a letter for you, from another world', tag: 'gift', run: async () => { S.take(s, 'letter', 1); await say(`This is ${d.whoName}'s handwriting. That is not possible. I buried... oh. Oh, there is more than one of everything, is there not? Tell them I am well. Tell them I laughed.`, 44); S.addRel(m, 30); setReady(d); } });
+    if (d.kind === 'courier' && d.toSeed === G.seed && S.count(s, 'letter') && receiver() === p.id) out.push({ t: 'I have a letter for you, from another world', tag: 'gift', run: async () => { S.take(s, 'letter', 1); await say(`This is ${d.whoName}'s handwriting. That is not possible. I buried... oh. Oh, there is more than one of everything, is there not? Tell them I am well. Tell them I laughed.`, 44); S.addRel(m, 30); setReady(d); } });
     if (d.kind === 'thief' && d.seed === G.seed && d.suspects?.includes(p.id)) out.push({ t: 'Where were you when the money went?', tag: 'ask', run: () => alibi(a, d, say) });
   }
   // --- a disagreement
@@ -137,8 +138,8 @@ const tierDisc = (t: Tier) => ({ hostile: 2, cold: 1.6, wary: 1.2, friendly: 1, 
 /** Once per person: honesty is worth a good deal, if the trait allows it. */
 async function truth(a: Actor, say: Say): Promise<void> {
   const p = a.person!, m = a.mem!;
-  if (m.stole) { await say('You told me that already. I still think about it.'); return; }
-  m.stole = true;
+  if (m.truth) { await say('You told me that already. I still think about it.'); return; }
+  m.truth = true;
   await G.ui.say({ name: G.save.name, portrait: G.save.look, pitch: 1.05 }, 'I had a dog. A man I had never met came into my house and killed her. Then he said sorry, as if he meant it.');
   const good = !p.traits.includes('bitter') && !p.traits.includes('greedy');
   S.addRel(m, good ? 16 : 7);

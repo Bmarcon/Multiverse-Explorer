@@ -99,7 +99,7 @@ function makeQuest(r: Rng, p: WorldProfile, m: GameMap, q: Person, all: Person[]
   const kinds: [QuestKind, number][] = [['fetch', 4], ['hunt', 4], ['deliver', others.length ? 3 : 0], ['find', pois.length ? 3 : 0], ['clear', camp ? 4 : 0], ['courier', 1.4], ['thief', others.length >= 4 ? 1.6 : 0]];
   const kind = r.weighted(kinds);
   if (kind === 'fetch') { const item = r.pick([...BIOME_INFO[p.biome].res.filter((x) => x !== 'scrap'), 'cloth', 'herb']); return { kind, item, n: r.int(3, 6) }; }
-  if (kind === 'hunt') { const e = r.pick(BIOME_INFO[p.biome].wild); return { kind, enemy: ENEMIES[e]!.id, n: r.int(3, 5) }; }
+  if (kind === 'hunt') { const wild = BIOME_INFO[p.biome].wild, lives = (x: string) => m.groups.some((g) => g.enemy === x), one = r.pick(wild), e = lives(one) ? one : wild.find(lives); if (!e) return { kind: 'fetch', item: 'herb', n: 4 }; return { kind, enemy: ENEMIES[e]!.id, n: r.int(3, 5) }; }
   if (kind === 'deliver') return { kind, to: r.pick(others).id };
   if (kind === 'find') return { kind, poi: r.pick(pois).tag };
   if (kind === 'clear') return { kind, poi: camp!.tag };

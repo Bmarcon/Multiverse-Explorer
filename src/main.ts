@@ -15,11 +15,13 @@ import { findSeed, matches, profile } from './world/profile.ts';
 import { Rng } from './engine/rng.ts';
 import { initRelight } from './game/relight.ts';
 import { makeFoe } from './game/foes.ts';
+import { talkTo } from './game/talk.ts';
 import { crewOf, favourOf, favourReady, initFavours } from './game/favours.ts';
 import { initPets } from './game/pets.ts';
 import { die, enterGarage, startRecall, updateRecall, story, GARAGE } from './game/places.ts';
 import * as places from './game/places.ts';
-import { onKill, refreshFetch, questOf } from './game/quests.ts';
+import * as quests from './game/quests.ts';
+import { canOffer, local, onKill, refreshFetch, questOf } from './game/quests.ts';
 import { bgUrl, initRender, render, resize, setIconOf, setMarker, viewNow } from './game/render.ts';
 import * as S from './game/state.ts';
 import { initStory, objective, newGame } from './game/story.ts';
@@ -121,7 +123,7 @@ function title(): void {
     show([recent ? button(`Continue as ${recent.s!.name}`, () => play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((s) => !s); if (free >= 0) create(free); else choose('Which one should it replace?', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent ? button('Load', () => choose('Load', (i) => { const s = G.loadSlot(i); if (s) play(s); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b)))]);
   };
   const choose = (label: string, on: (i: number) => void, del = false) => show([h('h3', {}, label), ...list().map((s, i) => slotRow(s, i, () => on(i))), del ? button('Delete a save', () => choose('Delete which one?', (i) => { if (G.loadSlot(i)) confirm(i, true); })) : null, button('Back', main)], main);
-  const confirm = (i: number, del = false) => { const s = G.loadSlot(i); show([h('p', {}, `${s?.name ?? 'This save'} and everything they did will be gone.`), button(del ? 'Delete it' : 'Replace it', () => { store.remove('save' + i); if (del) main(); else create(i); }), button('Keep it', main, { cls: 'lit' })], main); };
+  const confirm = (i: number, del = false) => { const s = G.loadSlot(i); show([h('p', {}, `${s?.name ?? 'This save'} and everything they did will be gone.`), button(del ? 'Delete it' : 'Replace it', () => { if (del) { store.remove('save' + i); main(); } else create(i); }), button('Keep it', main, { cls: 'lit' })], main); };
   const create = (slot: number) => {
     let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' });
     const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button({ story: 'Story', normal: 'Normal', hard: 'Hard' }[d], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); };
@@ -155,7 +157,7 @@ async function boot(): Promise<void> {
   await Promise.all([loadAtlas(atlas as never, base, (a, b) => (bar.style.width = `${(a / b) * 80}%`)), ...['8px Silkscreen', '16px "Pixelify Sans"'].map((f) => document.fonts.load(f, 'Ag 0123').catch(() => [])), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);
-  setMarker((a) => { const p = a.person!, q = questOf(p); if (a.tag === 'crew') { const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (p.quest && !q && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
+  setMarker((a) => { const p = a.person!, q = local(a) ? questOf(p) : undefined; if (a.tag === 'crew') { const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
   G.hooks.kill.push(onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`You know ${a.def.name}s well now: 8% more damage`, 60); } if (a.group !== undefined && G.kind === 'world' && groupCleared(a.group)) G.d!.cleared[a.group] = a.tag === 'apex' || a.tag === 'relay' || a.tag === 'camp' ? -1 : S.day(G.save) + 2; if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
   initSights(); initEvents(); initRelight(); initPets(); initFavours();
@@ -183,7 +185,7 @@ async function boot(): Promise<void> {
   };
   window.addEventListener('pagehide', () => { if (running && !G.busy) G.persist(); });
   document.getElementById('boot')!.classList.add('gone');
-  Object.assign(globalThis, { MVX: { G, S, hurt, input, places, ui, step, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile } });
+  Object.assign(globalThis, { MVX: { G, S, hurt, input, places, quests, ui, talkTo, step, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile } });
   title();
   requestAnimationFrame(loop);
 }

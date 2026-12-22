@@ -6,6 +6,7 @@ import { Actor, move } from './actor.ts';
 import { hurt, statuses, shoot } from './combat.ts';
 import { folkDef } from './foes.ts';
 import { G } from './game.ts';
+import { closeFor } from './quests.ts';
 import * as S from './state.ts';
 
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
@@ -65,6 +66,7 @@ function folkDeath(a: Actor): void {
   G.fame(Math.round(p.danger * 0.8));
   S.log(G.save, `${p.name} of ${G.prof?.name ?? 'the Citadel'} is dead. You did that.`);
   G.toast(`${p.name} is dead. That is permanent.`, 52);
+  closeFor(p.id);
   for (const t of p.ties) { const o = G.people.find((q) => q.id === t.to); if (!o) continue; const k = S.mem(G.d!, o.id); if (t.kind === 'rival') continue; k.rel = Math.min(k.rel - 45, -55); k.grudge = true; k.locked = true; }
   for (const w of witnesses(a.x, a.y, a)) { S.addRel(w.mem!, -30); w.mem!.fear = Math.min(100, w.mem!.fear + 40); w.mem!.saw = (w.mem!.saw ?? 0) + 1; flee(w, 4); }
 }

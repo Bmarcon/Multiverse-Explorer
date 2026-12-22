@@ -384,14 +384,14 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
   p.hurtT = Math.max(0, p.hurtT - dt);
   P.regenWait -= dt;
   if (P.regenWait <= 0 && !P.shield) s.energy = Math.min(S.maxEnergy(s), s.energy + (s.up.cap2 ? 30 : 21) * dt * (p.st.hush ? 0.4 : 1) * (G.inCombat() ? 1 : 1.6));
-  for (let i = timers.length - 1; i >= 0; i--) { const q = timers[i]!; q.t -= dt; if (q.t <= 0) { timers.splice(i, 1); q.f(); } }
+  for (let i = timers.length - 1; i >= 0; i--) { const q = timers[i]; if (!q) continue; q.t -= dt; if (q.t <= 0) { timers.splice(i, 1); q.f(); } }
 
   let mx = I.move.x, my = I.move.y;
   const busy = p.act !== 'idle' && p.act !== 'shoot' && p.act !== 'charge';
   if (P.stun > 0 || p.st.shock) { mx = my = 0; P.shield = false; }
   else {
     if (!busy) {
-      const wantShield = I.held('shield') && s.energy > 1 && G.kind !== 'garage';
+      const wantShield = I.held('shield') && s.energy > 1 && !G.atPeace;
       if (wantShield && !P.shield) { P.shield = true; P.shieldT = 0; G.sfx('shieldUp'); }
       if (!wantShield) P.shield = false;
       if (P.shield) { P.shieldT += dt; if (G.buffs.cell <= 0) s.energy -= (s.up.field1 ? 5.5 : 8.5) * (G.wears('halo') ? 0.67 : 1) * dt; P.regenWait = 0.4; }
@@ -405,12 +405,12 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
         p.start('dodge', G.law('lowgrav') ? 0.42 : 0.3); P.dodgeHeld = true; G.sfx('dodge');
         if (G.wears('static')) { for (const a of foesNear(p.x, p.y, 74)) { arc(p.x, p.y - 14, a.x, a.y - 14, '#9feaff'); hurt(a, 6 + S.renown(s) * 2, { from: p }); afflict(a, ['shock', 1], true); } }
         G.addFx({ sprite: 'fx_13', x: p.x, y: p.y, dur: 0.3, scale: 0.4, grow: 0.4, ground: true });
-      } else if (!P.shield && w && G.kind !== 'garage') {
+      } else if (!P.shield && w && !G.atPeace) {
         if (w.def.kind === 'ranged' ? I.held('light') : I.pressed('light') || (I.held('light') && P.comboT < 0.3)) light(w.def, w.mul);
         else if (I.held('heavy')) { if (P.charge === 0) P.charge = 0.001; P.charge = Math.min(1, P.charge + dt / 0.75); p.act = 'charge'; if (P.charge >= 1 && Math.random() < 0.3) G.sparks(p.x, p.y - 20, 1, w.def.tint, 40, -20); }
         else if (P.charge > 0) { const c = P.charge; P.charge = 0; p.act = 'idle'; heavy(w.def, w.mul, c); }
         else if (I.pressed('special')) special(w.def, w.mul);
-      } else if (!w && (I.pressed('light') || I.pressed('heavy')) && G.kind !== 'garage') G.toast('Your hands are empty', 47);
+      } else if (!w && (I.pressed('light') || I.pressed('heavy')) && !G.atPeace) G.toast('Your hands are empty', 47);
     } else if (p.act === 'light' && I.pressed('dodge') && spend(rollCost())) { p.start('dodge', G.law('lowgrav') ? 0.42 : 0.3); G.sfx('dodge'); }
   }
   if (p.act === 'charge' && !I.held('heavy') && P.charge === 0) p.act = 'idle';

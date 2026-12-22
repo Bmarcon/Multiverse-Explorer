@@ -122,6 +122,8 @@ export class Game {
   /** Moves the whole flow field at most four times a second. */
   refreshFlow(dt: number): void { this.flowT -= dt; if (this.flowT <= 0 && this.flow) { this.flowT = 0.25; this.flow.compute(this.player.x, this.player.y, 58); } }
   inCombat(): boolean { return this.combatT > 0; }
+  /** Nobody swings a wrench at home, unless somebody has broken in. */
+  get atPeace(): boolean { return this.kind === 'garage' && !this.actors.some((a) => a.team === 'foe' && !a.dead && !a.gone); }
 
   updateCam(dt: number): void {
     const p = this.cam.focus ?? this.player, L = this.cam.lead, k = this.cam.focus ? 0 : this.player.moving ? 26 : 8;

@@ -7,6 +7,7 @@ import { DISPUTES, POI_NAME, QUEST_TEXT, THANKS } from '../content/voices.ts';
 import type { Person } from '../world/people.ts';
 import { BIOME_INFO, findSeed, profile, type WorldProfile } from '../world/profile.ts';
 import type { Prop } from '../world/map.ts';
+import { generate } from '../world/gen.ts';
 import type { Actor } from './actor.ts';
 import { G } from './game.ts';
 import * as S from './state.ts';
@@ -14,6 +15,16 @@ import * as S from './state.ts';
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
 export const questId = (seed: number, who: string) => `${seed}:${who}`;
 export const questOf = (p: Person) => G.save.quests.find((q) => q.id === questId(G.seed, p.id));
+/** Somebody who can still be spoken to where they live. */
+const here = (id: string): boolean => { const m = G.d?.people[id]; return !m?.dead && !m?.away && !m?.moved; };
+/** A parcel for somebody who has died or moved on is not worth offering. */
+export const canOffer = (p: Person): boolean => !!p.quest && !questOf(p) && (!p.quest.to || here(p.quest.to));
+/** Ids repeat from world to world: a companion called p0 is not the p0 who lives here, unless this is where they are from. */
+export const local = (a: Actor): boolean => !(a.ally || a.tag === 'crew') || G.save.crew.some((c) => c.seed === G.seed && c.id === a.person?.id && c.name === a.person?.name);
+/** Letters go to whoever answers the door first. */
+export const receiver = (): string | undefined => G.people.find((p) => here(p.id))?.id;
+/** Nobody is left to thank you, or to hand it to. */
+export function closeFor(id: string): void { for (const q of G.save.quests) if (q.seed === G.seed && q.kind !== 'bounty' && (q.state === 'active' || q.state === 'ready') && (q.who === id || q.kind === 'deliver' && q.to === id && q.state === 'active')) { q.state = 'failed'; if (q.kind === 'deliver') S.take(G.save, 'parcel', 1); if (q.kind === 'courier') S.take(G.save, 'letter', 1); G.toast('Task closed: ' + q.title, 45); } }
 const nameOf = (id: string) => G.people.find((p) => p.id === id)?.name ?? 'somebody';
 
 export function offer(p: Person): { q: S.Quest; ask: string } | null {
@@ -40,6 +51,8 @@ export function accept(q: S.Quest): void {
   G.toast('New task: ' + q.title, 53);
   refreshFetch();
   if (q.kind === 'find') placeQuestProps();
+  // Somebody may have dealt with the camp before being asked to.
+  if (q.kind === 'clear') { const poi = G.map.pois.find((p) => p.tag === q.poi), L = poi ? G.map.groups.filter((g) => g.tag === 'camp' && dist(g.x, g.y, poi.x, poi.y) < 320) : []; if (L.length && L.every((g) => G.d!.cleared[g.i] === -1)) setReady(q); }
 }
 export function setReady(q: S.Quest): void {
   if (q.state !== 'active') return;
@@ -103,7 +116,7 @@ export function bounties(): S.Quest[] {
   const r = new Rng(hash32(s.born | 0, today + 991)), out: S.Quest[] = [], lv = S.renown(s);
   for (let i = 0; i < 3; i++) {
     const big = i === 2, lo = Math.max(1, lv - 1), hi = Math.min(10, lv + (big ? 3 : 2)), biome = r.pick(Object.keys(BIOME_INFO) as (keyof typeof BIOME_INFO)[]);
-    const seed = findSeed(r, { biome, minDanger: lo, maxDanger: hi, ...(big ? { poi: 'den' } : {}) }), w: WorldProfile = profile(seed), enemy = big ? APEX[biome]! : r.pick(BIOME_INFO[biome].wild), n = big ? 1 : r.int(4, 6);
+    const seed = findSeed(r, { biome, minDanger: lo, maxDanger: hi, ...(big ? { poi: 'den' } : {}) }), w: WorldProfile = profile(seed), wild = BIOME_INFO[biome].wild, one = r.pick(wild), herds = generate(w).groups, lives = (x: string) => herds.some((g) => g.enemy === x), enemy = big ? herds.find((g) => g.tag === 'apex')?.enemy ?? APEX[biome]! : lives(one) ? one : wild.find(lives) ?? one, n = big ? 1 : r.int(4, 6);
     out.push({ id: `b${today}:${i}`, seed, who: '', whoName: 'Bounty board', kind: 'bounty', title: big ? `The ${ENEMIES[enemy]!.name} of ${w.name}`.replace('The The', 'The') : `${ENEMIES[enemy]!.name}s in ${w.name}`, text: big ? 'One animal. Bring friends.' : 'Too many of them. Fewer, please.', goal: `Seed ${seed}: defeat ${n} ${ENEMIES[enemy]!.name}${n > 1 ? 's' : ''}`, enemy, need: n, have: 0, toSeed: seed, state: 'active', reward: { credits: Math.round((30 + w.danger * 14) * (big ? 2.2 : 1)), items: big ? [{ id: r.pick(['alloy', 'rift', 'circuit']), n: 3 }] : [{ id: r.pick(['medgel', 'cell', 'battery', 'lens']), n: 2 }], rel: 0, fame: Math.round((5 + w.danger * 1.5) * (big ? 2 : 1)) } });
   }
   s.bounty = { day: today, list: out };
