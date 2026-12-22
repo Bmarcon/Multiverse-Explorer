@@ -37,13 +37,12 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (h.stagger && !a.def?.boss && a.act === 'wind') a.start('stun', h.stagger);
   G.float(a.x, a.y - 34 * a.scale - a.hover, String(n), crit ? '#ffd75e' : a.team === 'player' ? '#ff8a80' : '#fff', crit);
   if (h.from === G.player || h.from?.ally) { G.combatT = 5; a.aggro = true; a.lostT = 0; }
+  // People give up before they die. What happens after that is a choice, made in words.
+  if (a.person && !a.yielded && a.hp <= 0) a.hp = 1;
   if (a.hp <= 0) return kill(a, h.from);
-  if (a.team === 'folk' && h.from) G.hooks.kill.length && onFolkHit(a, h.from);
 }
-let onFolkHit: (a: Actor, from: Actor) => void = () => {};
-export const setFolkHit = (f: typeof onFolkHit) => { onFolkHit = f; };
 
-function kill(a: Actor, from?: Actor): void {
+export function kill(a: Actor, from?: Actor): void {
   if (a.ally || a.pet) { a.hp = 0; a.downT = 14; a.act = 'idle'; G.float(a.x, a.y - 40, 'Down!', '#ff8a80', true); return; }
   a.dead = true;
   a.hp = 0;
@@ -147,7 +146,7 @@ function melee(def: WeaponDef, dmg: number, reach: number, arc: number, o: { pus
   for (const a of G.actors) {
     if (a.dead || a.gone || a === p || a.ally || a.pet || a.mode === 'inside') continue;
     const d = dist(p.x, p.y, a.x, a.y) - a.r, off = Math.abs(angDiff(face, Math.atan2(a.y - p.y, a.x - p.x)));
-    if (a.team !== 'foe') { if (a.passive) { if (d < reach && off < arc / 2) hurt(a, dmg, { from: p }); } else if (!(d < 22 && off < 0.6 && G.save.story.aggr)) continue; else hurt(a, dmg, { from: p }); any = true; continue; }
+    if (a.team !== 'foe') { if (a.passive && d < reach && off < arc / 2) { hurt(a, dmg, { from: p }); any = true; } continue; }
     if (d > reach || (off > arc / 2 && d > 6)) continue;
     any = true;
     const k = o.push ?? 130;
@@ -275,7 +274,7 @@ function special(def: WeaponDef, mul: number): void {
     case 'acid': for (let i = 0; i < 7; i++) { const a = Math.random() * TAU, r = Math.random() * 74; G.zones.push({ x: p.x + p.fx * 90 + Math.cos(a) * r, y: p.y + p.fy * 90 + Math.sin(a) * r, r: 28, life: 5, max: 5, kind: 'acid', team: 'player', dmg: dm * 0.7, tick: 0 }); } G.sfx('acid'); break;
     case 'blade': G.buffs.dash = 0.22; dash = { x: p.fx * 620, y: p.fy * 620, hit: new Set(), dmg: dm * 1.9 }; G.sfx('dodge'); G.sfx('swing'); break;
     case 'rail': for (const a of G.hostiles()) { const t = (a.x - p.x) * p.fx + (a.y - p.y) * p.fy, o = Math.abs((a.x - p.x) * p.fy - (a.y - p.y) * p.fx); if (t > 0 && t < 460 && o < 16 + a.r) hurt(a, dm * 2.8, { from: p, kx: p.fx * 180, ky: p.fy * 180, stagger: 0.6 }); } beam(p.x + p.fx * 20, p.y - 14, an, 460, '#fff2a8'); G.sfx('rail'); G.shake(9); break;
-    case 'disc': for (let i = 0; i < 3; i++) shoot({ x: p.x, y: p.y, ang: 0, speed: 0, life: 6, dmg: dm * 0.9, team: 'player', sprite: 9, pierce: 9999, orbit: (i / 3) * TAU, r: 12, tint: def.tint }); G.sfx('throw'); break;
+    case 'disc': for (let i = 0; i < 3; i++) shoot({ x: p.x, y: p.y, ang: 0, speed: 0, life: 6, dmg: dm * 0.9, team: 'player', sprite: 3, pierce: 9999, orbit: (i / 3) * TAU, r: 12, tint: def.tint }); G.sfx('throw'); break;
     case 'hive': for (let i = 0; i < 8; i++) fire(def, dm, an + (i - 3.5) * 0.4); G.sfx('throw'); break;
     case 'cleaver': for (let i = -2; i <= 2; i++) shoot({ ...muzzle(), ang: an + i * 0.13, speed: 300, life: 1, dmg: dm * 0.95, team: 'player', sprite: 0, pierce: 99, r: 16, status: ['hush', 0.8], tint: '#ffffff' }); G.sfx('quiet'); G.sfx('swingHeavy'); break;
   }

@@ -36,6 +36,7 @@ export class Actor {
   bubble?: { text: string; t: number; dur: number; emote?: number };
   ally = false; pet = false; passive = false; hidden = false; still = false;
   onDeath?: () => void;
+  strike?: () => void; dashX = 0; dashY = 0; dashing = false; yielded = false; foeT = 0; queue: (() => void)[] = []; script?: { x: number; y: number; speed: number; done: () => void };
   constructor(team: Team, sprite: string, x: number, y: number) {
     this.team = team;
     this.sprite = sprite;

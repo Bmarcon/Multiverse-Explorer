@@ -214,7 +214,7 @@ export function generate(p: WorldProfile): GameMap {
         lm('lm_tent', x - 60, y - 26, 96, 34, { tag: t }); lm('lm_tent', x + 72, y - 14, 96, 34, { flip: true });
         m.add({ sprite: 'pr_common_4', x, y: y + 22, bw: 24, bh: 12, kind: 'light', light: { r: 120, c: '#ff9a4a', dy: -10, flicker: true } });
         chest(x + 6, y - 60, t + 'c', 2); group(p.state === 'cartel' ? 'gunner' : 'raider', 3 + (p.danger > 5 ? 1 : 0), x, y + 40, 80, { tag: 'camp' }); if (p.danger > 4) group(p.state === 'cartel' ? 'bruiser' : 'raider', 1, x, y, 40, { tag: 'camp', elite: true }); break;
-      case 'den': lm('lm_den', x, y - 20, 140, 56, { tag: t }); group(APEX[b]!, 1, x, y + 60, 10, { tag: 'apex' }); chest(x - 86, y + 16, t + 'c', 2); break;
+      case 'den': lm('lm_den', x, y - 20, 140, 56, { tag: t }); group(p.authored === 'archive' ? 'wyrm' : APEX[b]!, 1, x, y + 60, 10, { tag: 'apex' }); chest(x - 86, y + 16, t + 'c', 2); break;
       case 'shrine': lm('lm_shrine', x, y, 60, 26, { tag: t, kind: 'use', label: 'Touch the shrine', light: { r: 90, c: '#66ffe3', dy: -44 } }); break;
       case 'vault':
         lm('lm_vault', x, y - 20, 126, 44, { tag: t, kind: 'use', label: 'Vault door' });

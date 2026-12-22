@@ -1,0 +1,55 @@
+// On-screen controls. The stick appears under the thumb, buttons sit in a controller-style arc.
+import { input, STICK_R, type Btn } from '../engine/input.ts';
+import { spriteUrl } from '../engine/gfx.ts';
+import { ITEMS } from '../content/items.ts';
+import { WEAPONS } from '../content/weapons.ts';
+import { G } from '../game/game.ts';
+import * as S from '../game/state.ts';
+import { h } from './core.ts';
+
+const DEF: [Btn, number, number, number, string][] = [
+  // id, offset from the corner in units, radius, label
+  ['light', 62, 66, 37, 'Hit'], ['heavy', 146, 48, 28, 'Heavy'], ['special', 128, 122, 28, 'Special'], ['dodge', 50, 152, 28, 'Roll'], ['shield', 216, 54, 29, 'Field'], ['item', 200, 124, 22, 'Item'], ['swap', 116, 186, 20, 'Swap'], ['interact', 48, 222, 27, 'Use'],
+];
+const els = new Map<Btn, HTMLElement>();
+let base: HTMLElement, nub: HTMLElement;
+export function buildTouch(): void {
+  const box = document.getElementById('touch')!;
+  base = h('div', { class: 'stick' }); nub = h('div', { class: 'nub' });
+  box.replaceChildren(base, nub);
+  for (const [id, , , , label] of DEF) { const e = h('div', { class: 'tb ' + id }, h('img', { class: 'px', alt: '' }), h('span', {}, label)); els.set(id, e); box.append(e); }
+  layoutTouch();
+}
+const inset = (s: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(s)) || 0;
+export function layoutTouch(): void {
+  const W = window.innerWidth, H = window.innerHeight, short = Math.min(W, H), left = G.set.left, k = Math.max(0.78, Math.min(1.28, short / 390)) * Math.min(1, (W * 0.62) / 250) * G.set.buttons;
+  const r = inset('--safe-r'), l = inset('--safe-l'), b = inset('--safe-b');
+  input.leftHanded = left;
+  input.buttons = DEF.map(([id, x, y, rad]) => ({ id, x: left ? l + x * k + 6 : W - r - x * k - 6, y: H - b - y * k - 4, r: rad * k }));
+  for (const q of input.buttons) { const e = els.get(q.id); if (e) { e.style.cssText = `left:${q.x - q.r}px;top:${q.y - q.r}px;width:${q.r * 2}px;height:${q.r * 2}px`; } }
+}
+let key = '';
+export function updateTouch(): void {
+  const on = input.source === 'touch', live = on && input.gameplay;
+  document.body.classList.toggle('touching', on);
+  const box = document.getElementById('touch')!;
+  box.classList.toggle('on', live);
+  if (!live) return;
+  const s = input.stick;
+  base.classList.toggle('on', s.active); nub.classList.toggle('on', s.active);
+  if (s.active) { base.style.transform = `translate(${s.ox}px,${s.oy}px)`; nub.style.transform = `translate(${s.ox + s.x * STICK_R}px,${s.oy + s.y * STICK_R}px)`; }
+  for (const [id, e] of els) e.classList.toggle('dn', input.held(id));
+  const sv = G.save, w = S.weaponOf(sv), next = sv.hands.filter(Boolean).length > 1 ? sv.hands[[1, 2].map((i) => (sv.hand + i) % 3).find((i) => sv.hands[i])!] : null, t = G.target, garage = G.kind === 'garage';
+  const k = [w?.id, sv.quick, next, !!t, t?.actor ? 'a' : 'p', garage, G.cds.special > 0].join();
+  if (k === key) return;
+  key = k;
+  const set = (id: Btn, src: string, show = true) => { const e = els.get(id)!; e.classList.toggle('none', !show); const i = e.querySelector('img')!; if (src) i.src = src; };
+  set('light', w ? spriteUrl(`weapons_${WEAPONS[w.id]!.icon}`) : spriteUrl('icons_54'), !garage);
+  set('heavy', spriteUrl('fx_1'), !garage && !!w); set('special', spriteUrl('fx_7'), !garage && !!w); set('dodge', spriteUrl('fx_13'));
+  set('shield', spriteUrl('icons_55'), !garage); set('item', sv.quick ? spriteUrl(`icons_${ITEMS[sv.quick]!.icon}`) : '', !!sv.quick);
+  set('swap', next ? spriteUrl(`weapons_${WEAPONS[next]!.icon}`) : '', !!next && !garage); set('interact', spriteUrl(t?.actor ? 'icons_49' : t?.building ? 'icons_37' : 'icons_47'), !!t);
+  els.get('special')!.classList.toggle('cool', G.cds.special > 0);
+  // Buttons that are hidden must not be pressable either.
+  layoutTouch(); input.buttons = input.buttons.filter((b) => !els.get(b.id)!.classList.contains('none'));
+}
+export const refreshTouch = () => { key = ''; };

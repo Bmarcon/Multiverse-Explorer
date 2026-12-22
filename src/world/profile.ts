@@ -141,7 +141,7 @@ export function profile(seed: number, zeroSeed = -1): WorldProfile {
   if (a) out = { ...base, ...a, seed, res: BIOME_INFO[a.biome ?? biome].res.slice(0, 2) };
   if (a && a.biome && !a.arch) out.arch = a.biome;
   if (seed === zeroSeed) {
-    out = { ...base, name: 'Home, Before', authored: 'zero', biome: 'meadow', arch: 'meadow', landform: 'island', state: 'lonely', people: 0, danger: 9, weather: 'fog', echo: 'buried', pois: ['garage', 'grave', 'monolith'], hush: true, tint: 0, night: 22, divergence: 11 };
+    out = { ...base, name: 'Home, Before', authored: 'zero', biome: 'meadow', arch: 'meadow', landform: 'island', state: 'lonely', people: 0, danger: 7, weather: 'fog', echo: 'buried', pois: ['garage', 'grave', 'monolith'], hush: true, tint: 0, night: 22, divergence: 11 };
   }
   cache.set(key, out);
   return out;

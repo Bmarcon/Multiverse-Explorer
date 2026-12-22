@@ -28,6 +28,7 @@ export async function image(url: string): Promise<HTMLImageElement> {
   return i;
 }
 export const imageNow = (url: string) => images.get(url);
+export const page = (i: number) => pages[i]!;
 export const has = (n: string) => n in S;
 export const frames = (n: string) => F[n] ?? 0;
 export const rect = (n: string) => S[n];

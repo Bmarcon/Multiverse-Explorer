@@ -1,0 +1,103 @@
+// Small tools that scenes are written with.
+import { audio } from '../engine/audio.ts';
+import { input, type Btn } from '../engine/input.ts';
+import type { GameMap, Prop } from '../world/map.ts';
+import type { Person } from '../world/people.ts';
+import { Actor } from '../game/actor.ts';
+import { fill, walkTo } from '../game/folk.ts';
+import { G, type Choice } from '../game/game.ts';
+import * as S from '../game/state.ts';
+import { NAMES, PITCH } from '../content/voices.ts';
+import type { Species } from '../world/profile.ts';
+export { wait } from '../game/places.ts';
+export { walkTo };
+
+export const st = (): S.Save['story'] => G.save.story;
+export const num = (k: string): number => Number(st()[k] ?? 0);
+export const W = (seed: number) => S.delta(G.save, seed);
+export const M = (seed: number, id: string) => S.mem(W(seed), id);
+export const rel = (seed: number, id: string, n: number) => S.addRel(M(seed, id), n);
+
+type Mood = 'sad' | 'angry' | 'smile';
+export const hero = (t: string, mood?: Mood) => G.ui.say({ name: G.save.name, portrait: G.save.look + (mood ? '_' + mood : ''), pitch: 1.05 }, fill(t));
+export const tell = (t: string) => G.ui.say(null, fill(t));
+export type Say = (t: string, emote?: number) => Promise<void>;
+export const as = (name: string, portrait: string, pitch = 1, actor?: Actor): Say => (t, emote) => G.ui.say({ name, portrait, pitch, actor }, fill(t), { emote });
+export const by = (a: Actor): Say => as(a.person?.name ?? '???', a.person?.portrait ?? a.sprite, a.person?.pitch ?? 1, a);
+
+export interface Opt extends Choice { run?: () => Promise<unknown> | void }
+/** Offers a choice, runs it, returns its index. */
+export async function pick(opts: (Opt | false | undefined | null | '')[], prompt?: string): Promise<number> {
+  const l = opts.filter((o): o is Opt => !!o), i = await G.ui.choose(l, prompt);
+  await l[i]?.run?.();
+  return opts.indexOf(l[i]);
+}
+/** Runs a scene with the world listening but the player's hands still. */
+export async function scene<T>(f: () => Promise<T>): Promise<T> {
+  G.busy++;
+  try { return await f(); } finally { G.ui.endTalk(); G.busy--; G.cam.focus = null; }
+}
+export function extra(sprite: string, x: number, y: number, face?: { x: number; y: number }): Actor {
+  const a = new Actor('folk', sprite, x, y);
+  a.mode = 'script'; a.maxHp = a.hp = 100;
+  if (face) a.face(face.x, face.y);
+  G.actors.push(a);
+  return a;
+}
+export const stroll = (x: number, y: number, speed = 90): Promise<void> => walkTo(G.player, x, y, speed);
+export const look = (at: { x: number; y: number } | null) => { G.cam.focus = at; };
+export const music = (n: string) => audio.play(n);
+export const pay = (n: number) => { G.save.credits -= n; G.sfx('coin'); };
+export const cash = (n: number) => (G.save.credits < n ? 'Not enough credits' : undefined);
+
+export function digit(i: number): void {
+  if (G.save.digits[i] !== null) return;
+  S.learnDigit(G.save, i);
+  G.sfx('level');
+  G.ui.banner(`${['First', 'Second', 'Third', 'Fourth', 'Last'][i]} digit: ${G.save.digits[i]}`, `${S.knownDigits(G.save)} of 5`);
+  S.log(G.save, `The ${['first', 'second', 'third', 'fourth', 'last'][i]} digit of his home seed is ${G.save.digits[i]}.`);
+}
+export const EV = {
+  bite: 'He was bitten by a dog, and wept while Dr. Maren stitched him.',
+  collars: 'A crate of 411 dog collars on Cinder Key. All the same name.',
+  saint: 'The machine he left with the Moss Choir feeds on voices. It started when he came.',
+  tape: 'Halden went quiet nine days after he came. Its dog lived, and waited, and is fine.',
+  blood: 'The blood in the vial is mine.',
+  route: 'Every silent world lies on his route. The ones he never reached still sing.',
+} as const;
+export const evidence = (k: keyof typeof EV) => { if (!G.save.evidence.includes(EV[k])) { G.save.evidence.push(EV[k]); G.toast('Evidence added to your notebook', 31); } };
+export const has = (k: keyof typeof EV) => G.save.evidence.includes(EV[k]);
+export const log = (t: string) => S.log(G.save, t);
+
+// ---- the answering machine --------------------------------------------------------------------
+export function message(id: string): void { const s = st(), l = String(s.inbox ?? '').split(',').filter(Boolean); if (l.includes(id) || String(s.heard ?? '').split(',').includes(id)) return; l.push(id); s.inbox = l.join(','); s.message = 1; }
+
+// ---- hints, in the language of whatever is in the player's hands ----------------------------------
+const KEY: Partial<Record<Btn, [string, string, string]>> = { light: ['J or left click', 'X', 'the red button'], heavy: ['K or right click', 'Y', 'Heavy'], dodge: ['Space', 'B', 'Roll'], shield: ['Shift', 'LT', 'Field'], interact: ['E', 'A', 'the amber button'], item: ['F', 'RT', 'Item'], recall: ['R', 'the left stick', 'the portal button'], menu: ['Tab', 'the right stick', 'the menu button'], special: ['Q', 'RB', 'Special'] };
+export const key = (b: Btn) => KEY[b]![input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2];
+export function hint(id: string, t: string, icon = 48): void { if (!G.set.hints || st()['h_' + id]) return; st()['h_' + id] = 1; G.toast(t, icon); }
+
+// ---- casting ------------------------------------------------------------------------------------------
+const SPECIES: Record<string, Species> = { oom: 'myconid', myco2: 'myconid', myco3: 'myconid', thessaly: 'mothkin', moth2: 'mothkin', saurian1: 'saurian', saurian2: 'saurian', robot: 'automaton', auto1: 'automaton', auto2: 'automaton', goblin: 'verdan', goblin2: 'verdan', corvid1: 'corvid', corvid2: 'corvid', oculi1: 'oculi', oculi2: 'oculi', tide1: 'tidefolk', tide2: 'tidefolk', lithic1: 'lithic', lithic2: 'lithic', imp: 'blip', imp2: 'blip' };
+export function cast(id: string, name: string, sprite: string, job: string, traits: Person['traits'], danger: number, at: { x: number; y: number }, home: number, o: Partial<Person> = {}): Person {
+  const sp = SPECIES[sprite] ?? 'human';
+  return { id, name, species: sp, sprite, portrait: sprite, job, traits, danger, home, x: at.x, y: at.y, ties: [], likes: ['tea'], pitch: PITCH[sp] ?? 1, tip: { kind: 'lore', text: '', need: 0, price: 0 }, trades: false, canJoin: false, ...o };
+}
+void NAMES;
+export const near = (m: GameMap, x: number, y: number) => m.nearestFree(x, y, 9);
+export const door = (m: GameMap, i: number, dx = 0, dy = 34) => { const b = m.buildings[i]; return b ? near(m, b.doorX + dx, b.doorY + dy) : near(m, m.centre.x + dx, m.centre.y + dy); };
+
+// ---- finding things for the compass -----------------------------------------------------------------
+export type Spot = { x: number; y: number } | undefined;
+export function whereIs(id: string): Spot {
+  const a = G.person(id);
+  if (a && !a.hidden) return a;
+  if (G.kind === 'interior') return exit();
+  const p = G.people.find((q) => q.id === id), b = p && G.map.buildings[p.home];
+  return b ? { x: b.doorX, y: b.doorY } : undefined;
+}
+export const exit = (): Spot => G.map.byTag.get('exit');
+export const prop = (tag: string): Spot => { const q = G.map.byTag.get(tag); return q && !q.gone ? q : G.kind === 'interior' ? exit() : undefined; };
+export const room = (role: string): Spot => { if (G.kind === 'interior') return G.inside?.building.role === role ? undefined : exit(); const b = G.map.buildings.find((q) => q.role === role); return b && { x: b.doorX, y: b.doorY }; };
+export const place = (m: GameMap, sprite: string, x: number, y: number, o: Partial<Prop>): Prop => m.add({ sprite, x, y, bw: 0, bh: 0, kind: 'use', ...o });
+export const doneQuest = (id: string) => G.save.quests.some((q) => q.id === id && q.state === 'done');

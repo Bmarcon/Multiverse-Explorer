@@ -56,8 +56,9 @@ export class Game {
   inside: { seed: number; building: Building; back: { x: number; y: number } } | null = null;
   boss: Actor | null = null;
   outside: { map: GameMap; actors: Actor[]; people: Person[] } | null = null;
-  spawned = new Set<number>();
-  autosaveT = 0; dead = false; talking: Actor | null = null;
+  spawned = new Set<number>(); spawnedOut: Set<number> | null = null;
+  waits: { t: number; ok: () => void }[] = [];
+  autosaveT = 0; dead = false; ringOpen = false; liveScene = false; talking: Actor | null = null;
   view = { w: 480, h: 270 };
   /** Systems register here so that files stay independent. */
   hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], pickup: [] as ((id: string, n: number) => void)[] };

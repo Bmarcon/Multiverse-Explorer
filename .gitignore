@@ -3,7 +3,7 @@ dist/
 release/
 .env
 *.key
-art/raw/
+
 android/.gradle/
 android/build/
 android/app/build/

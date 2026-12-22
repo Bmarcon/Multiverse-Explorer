@@ -14,7 +14,7 @@ export interface Person {
   id: string; name: string; species: Species; sprite: string; portrait: string; job: string;
   traits: [Trait, Trait]; danger: number; home: number; x: number; y: number;
   ties: Tie[]; likes: string[]; pitch: number; tip: Tip; quest?: QuestSeed; trades: boolean; canJoin: boolean; dispute?: { id: string; side: 'a' | 'b'; other: string };
-  story?: string; hue?: number; still?: boolean; title?: string;
+  story?: string; hue?: number; still?: boolean; title?: string; indoors?: boolean; quiet?: boolean; greet?: string[];
 }
 const SPRITES: Record<Species, string[]> = {
   human: ['farmerw', 'farmerm', 'hunter', 'miner', 'guard', 'priest', 'mechanic', 'nomad', 'sailor', 'punk', 'scholar', 'oldman', 'granny', 'astronaut'],

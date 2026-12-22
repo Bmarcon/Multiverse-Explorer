@@ -1,0 +1,279 @@
+// Everyone who is not simply an enemy: neighbours, companions, the dog, and animals minding their own business.
+import { damp, dist, TAU } from '../engine/math.ts';
+import { CHATTER, CHATTER_PLAYER, CHATTER_RIVAL, FIGHT_LINES, FLEE_LINES, HUSHED, NOTICE } from '../content/voices.ts';
+import type { Person } from '../world/people.ts';
+import { Actor, move } from './actor.ts';
+import { hurt, statuses, shoot } from './combat.ts';
+import { folkDef } from './foes.ts';
+import { G } from './game.ts';
+import * as S from './state.ts';
+
+const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
+export const speaker = (a: Actor) => ({ name: a.person?.name ?? '???', portrait: a.person?.portrait ?? a.sprite, pitch: a.person?.pitch ?? 1, actor: a });
+export const fill = (t: string) => t.replaceAll('{n}', G.save.name);
+
+export function makeFolk(p: Person, x = p.x, y = p.y): Actor {
+  const a = new Actor('folk', p.sprite, x, y);
+  a.person = p;
+  a.mem = S.mem(G.d!, p.id);
+  a.hue = p.hue ?? 0;
+  a.maxHp = a.hp = 40 + p.danger * 9;
+  a.still = !!p.still;
+  a.fx = Math.random() < 0.5 ? -0.8 : 0.8; a.fy = 0.6;
+  a.modeT = Math.random() * 3;
+  a.noticed = 2 + Math.random() * 2;
+  a.scale = p.job === 'child' ? 0.86 : 1;
+  return a;
+}
+export function makeCompanion(c: S.Companion, x: number, y: number): Actor {
+  const a = new Actor('player', c.sprite, x, y);
+  a.person = { id: c.id, name: c.name, species: c.species as Person['species'], sprite: c.sprite, portrait: c.portrait, job: c.job, traits: c.traits as Person['traits'], danger: c.danger, home: 0, x, y, ties: [], likes: [], pitch: c.pitch, tip: { kind: 'lore', text: '', need: 0, price: 0 }, trades: false, canJoin: true, story: c.story };
+  a.mem = S.mem(S.delta(G.save, c.seed), c.id);
+  a.ally = true; a.mode = 'follow'; a.hue = c.hue ?? 0;
+  a.maxHp = a.hp = 70 + c.danger * 14 + S.renown(G.save) * 8;
+  a.level = c.danger;
+  return a;
+}
+export function makeDog(sprite: string, x: number, y: number): Actor {
+  const a = new Actor('player', sprite, x, y);
+  a.pet = true; a.human = false; a.mode = 'follow'; a.r = 8; a.maxHp = a.hp = 80;
+  return a;
+}
+export const activeCompanion = () => G.actors.find((a) => a.ally && !a.gone);
+export const dog = () => G.actors.find((a) => a.pet && !a.gone);
+const bed = () => (G.hour >= 22 || G.hour < 6) && G.kind === 'world';
+
+/** What a person feels about you, after the world has had its say. */
+export function tierOf(a: Actor) { return S.tier(a.mem!); }
+
+// ---- harm ----------------------------------------------------------------------------------
+export function witnesses(x: number, y: number, not?: Actor): Actor[] { return G.actors.filter((a) => a !== not && a.person && a.team === 'folk' && !a.dead && !a.hidden && a.mode !== 'inside' && dist(a.x, a.y, x, y) < 270 && G.map.clear(a.x, a.y, x, y)); }
+export function provoke(a: Actor): void {
+  if (a.team === 'foe' || !a.person) return;
+  a.team = 'foe';
+  a.def = folkDef(a.person);
+  a.level = 5;
+  a.aggro = true; a.lostT = 0; a.cd = 0.6; a.homeX = a.x; a.homeY = a.y;
+  a.mode = 'idle';
+  a.say(pick(FIGHT_LINES), 1.8);
+  a.onDeath = () => folkDeath(a);
+}
+function folkDeath(a: Actor): void {
+  const m = a.mem!, p = a.person!;
+  m.dead = true;
+  G.save.heat += 2;
+  G.fame(Math.round(p.danger * 0.8));
+  S.log(G.save, `${p.name} of ${G.prof?.name ?? 'the Citadel'} is dead. You did that.`);
+  G.toast(`${p.name} is dead. That is permanent.`, 52);
+  for (const t of p.ties) { const o = G.people.find((q) => q.id === t.to); if (!o) continue; const k = S.mem(G.d!, o.id); if (t.kind === 'rival') continue; k.rel = Math.min(k.rel - 45, -55); k.grudge = true; k.locked = true; }
+  for (const w of witnesses(a.x, a.y, a)) { S.addRel(w.mem!, -30); w.mem!.fear = Math.min(100, w.mem!.fear + 40); w.mem!.saw = (w.mem!.saw ?? 0) + 1; flee(w, 4); }
+}
+export function flee(a: Actor, t: number): void { if (a.still || a.team !== 'folk') return; a.mode = 'flee'; a.modeT = t; a.partner = undefined; if (Math.random() < 0.6) a.say(pick(FLEE_LINES), 1.6, 50); }
+/** You swung first. Everyone who can see it will have an opinion. */
+export function assault(a: Actor): void {
+  const m = a.mem!, p = a.person!;
+  S.addRel(m, -30); m.grudge = true; m.fear = Math.min(100, m.fear + 12);
+  if (m.rel < -20) m.locked = true;
+  for (const w of witnesses(a.x, a.y, a)) {
+    const tie = w.person!.ties.find((t) => t.to === p.id);
+    S.addRel(w.mem!, tie?.kind === 'rival' ? 0 : -8);
+    w.mem!.saw = (w.mem!.saw ?? 0) + 1;
+    if (w.person!.danger >= 5 && tie && tie.kind !== 'rival') provoke(w); else flee(w, 3);
+  }
+  if (p.danger >= 2) provoke(a); else flee(a, 6);
+}
+/** Beaten people yield once. Finishing them is a choice, and it is remembered as one. */
+export function checkYield(a: Actor): void {
+  if (a.team !== 'foe' || !a.person || a.yielded || a.dead || a.hp > a.maxHp * 0.25) return;
+  a.yielded = true;
+  a.team = 'folk'; a.def = undefined; a.mode = 'idle'; a.modeT = 6; a.act = 'idle';
+  a.mem!.fear = 100; a.mem!.grudge = true;
+  a.say('Enough! Enough. You win.', 3, 50);
+  a.hp = Math.max(a.hp, a.maxHp * 0.1);
+  G.fame(a.person.danger);
+}
+
+// ---- walking about -----------------------------------------------------------------------------
+function walk(a: Actor, x: number, y: number, sp: number, dt: number, slack = 5): boolean {
+  const d = dist(a.x, a.y, x, y);
+  if (d < slack) { a.moving = false; return true; }
+  const dx = (x - a.x) / d, dy = (y - a.y) / d, ox = a.x, oy = a.y;
+  let ok = move(G.map, a, dx * sp * dt, dy * sp * dt);
+  if (!ok && Math.hypot(a.x - ox, a.y - oy) < sp * dt * 0.4) { const s = a.id % 2 ? 1 : -1; ok = move(G.map, a, -dy * s * sp * dt, dx * s * sp * dt); a.line += dt; } else a.line = Math.max(0, a.line - dt * 0.5);
+  a.fx = damp(a.fx, dx, 10, dt); a.fy = damp(a.fy, dy, 10, dt);
+  a.moving = true; a.moveT += (dt * sp) / 62;
+  return false;
+}
+const HOME = () => G.kind === 'world';
+
+export function updateFolk(dt: number): void {
+  const p = G.player, night = bed(), talking = G.talking;
+  for (const a of G.actors) {
+    if (a.gone || a === p) continue;
+    if (a.team === 'foe') { if (a.person) checkYield(a); continue; }
+    a.t += dt;
+    a.flash = Math.max(0, a.flash - dt);
+    a.hurtT = Math.max(0, a.hurtT - dt * 0.4);
+    if (a.bubble) { a.bubble.t += dt; if (a.bubble.t > a.bubble.dur) a.bubble = undefined; }
+    if (a.dead) { a.modeT += dt; if (a.modeT > 0.6) a.gone = true; continue; }
+    if (a.script) { const s = a.script; if (walk(a, s.x, s.y, s.speed, dt, 6) || a.line > 2.5) { a.moving = false; a.script = undefined; a.line = 0; s.done(); } continue; }
+    if (a.mode === 'script') { a.moving = false; continue; }
+    if (a.ally || a.pet) { follower(a, dt); continue; }
+    if (a.passive) { animal(a, dt); continue; }
+    if (!a.person) continue;
+    const m = a.mem!, d = dist(a.x, a.y, p.x, p.y);
+    if (a === talking) { a.moving = false; a.face(p.x, p.y); continue; }
+    if (d > 760) { if (a.mode === 'chat') endChat(a); a.moving = false; if (!night || a.still) continue; }
+    a.modeT -= dt; a.noticed -= dt;
+    // Bedtime. Walk to the door if you can be seen doing it.
+    if (HOME() && !a.still && a.person.job !== 'guard' && G.map.buildings.length) {
+      const b = G.map.buildings[a.person.home];
+      if (night && b && a.mode !== 'inside') {
+        a.partner = undefined;
+        if (d > 420 || walk(a, b.doorX, b.doorY, 44, dt, 14) || a.line > 4) { a.mode = 'inside'; a.hidden = true; a.moving = false; }
+        continue;
+      }
+      if (!night && a.mode === 'inside' && b) { a.mode = 'idle'; a.hidden = false; a.x = b.doorX; a.y = b.doorY + 8; a.modeT = Math.random() * 4; }
+    }
+    if (a.mode === 'inside') continue;
+    if (a.mode === 'flee') { const dx = a.x - p.x, dy = a.y - p.y, k = Math.hypot(dx, dy) || 1; walk(a, a.x + (dx / k) * 80, a.y + (dy / k) * 80, 96, dt); if (a.modeT <= 0) { a.mode = 'idle'; a.modeT = 2; } continue; }
+    // Trouble nearby: stand well back, or help if you are liked and they are able.
+    if (G.combatT > 0 && G.kind === 'world') {
+      const near = G.actors.find((q) => q.team === 'foe' && !q.dead && q.aggro && dist(q.x, q.y, a.x, a.y) < 150);
+      if (near && !near.person) {
+        if (a.person.danger >= 5 && m.rel > -10) { helpFight(a, near, dt); continue; }
+        if (!a.still) { a.mode = 'flee'; a.modeT = 1.4; continue; }
+      }
+    }
+    // Look up when somebody comes over.
+    if (d < 92 && !G.busy) {
+      const t = S.tier(m);
+      if (a.noticed <= 0 && !G.inCombat()) {
+        a.noticed = 14 + Math.random() * 14;
+        const line = a.person.quiet ? pick(HUSHED) : a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : pick(NOTICE[t]);
+        a.say(fill(line), 2.2, t === 'bound' || t === 'trusted' ? 44 : t === 'hostile' ? 46 : m.met ? undefined : 48);
+        const o = a.partner; if (o && a.mode === 'chat') { o.noticed = 6; }
+      }
+      if (d < 64 && a.mode !== 'chat') { a.moving = false; a.fx = damp(a.fx, (p.x - a.x) / (d + 1), 8, dt); a.fy = damp(a.fy, (p.y - a.y) / (d + 1), 8, dt); continue; }
+    }
+    if (a.mode === 'chat') { chat(a, dt); continue; }
+    if (a.still) { a.moving = false; if (a.modeT <= 0) { a.modeT = 2 + Math.random() * 4; const q = nearestTalker(a, 120); if (q) startChat(a, q); else if (Math.random() < 0.5) { a.fx = Math.random() * 2 - 1; a.fy = Math.random(); } } continue; }
+    if (a.mode === 'wander' && a.goal) { if (walk(a, a.goal.x, a.goal.y, 34, dt) || a.modeT <= 0 || a.line > 1) { a.mode = 'idle'; a.line = 0; a.modeT = 1.5 + Math.random() * 4; } continue; }
+    a.moving = false;
+    if (a.modeT <= 0) {
+      const q = Math.random() < 0.62 ? nearestTalker(a, 230) : undefined;
+      if (q) startChat(a, q);
+      else { const an = Math.random() * TAU, r = 20 + Math.random() * 74, g = { x: a.person.x + Math.cos(an) * r, y: a.person.y + Math.sin(an) * r * 0.8 }; if (!G.map.blocked(g.x, g.y, 8)) { a.goal = g; a.mode = 'wander'; a.modeT = 6; } else a.modeT = 0.4; }
+    }
+  }
+}
+
+// ---- small talk between other people ---------------------------------------------------------------
+function nearestTalker(a: Actor, r: number): Actor | undefined {
+  const l = G.actors.filter((q) => q !== a && q.person && q.team === 'folk' && !q.dead && !q.partner && (q.mode === 'idle' || q.mode === 'wander') && dist(q.x, q.y, a.x, a.y) < r && q.y > 0);
+  l.sort((x, y) => (a.person!.ties.some((t) => t.to === y.person!.id) ? 1 : 0) - (a.person!.ties.some((t) => t.to === x.person!.id) ? 1 : 0) || dist(x.x, x.y, a.x, a.y) - dist(y.x, y.y, a.x, a.y));
+  return l[0];
+}
+function startChat(a: Actor, b: Actor): void {
+  a.mode = b.mode = 'chat'; a.partner = b; b.partner = a; a.phase = 0; b.phase = -1; a.modeT = 9; b.modeT = 9;
+  const tie = a.person!.ties.find((t) => t.to === b.person!.id), hush = G.d?.flags.quiet;
+  const about = a.mem!.sided || b.mem!.sided ? CHATTER_PLAYER.side : a.mem!.rel > 25 || b.mem!.rel > 25 ? CHATTER_PLAYER.good : a.mem!.rel < -25 || b.mem!.rel < -25 ? CHATTER_PLAYER.bad : null;
+  const pool = hush ? ([['...', '...']] as [string, string][]) : tie?.kind === 'rival' ? CHATTER_RIVAL : about && Math.random() < 0.4 ? about : CHATTER;
+  const [x, y] = pick(pool);
+  chats.set(a.id, [x, y, tie?.kind === 'rival' ? 46 : tie?.kind === 'sweet' ? 44 : 51]);
+}
+const chats = new Map<number, [string, string, number]>();
+function endChat(a: Actor): void { const b = a.partner; for (const q of [a, b]) if (q) { q.partner = undefined; if (q.mode === 'chat') q.mode = 'idle'; q.modeT = 4 + Math.random() * 8; } chats.delete(a.id); }
+function chat(a: Actor, dt: number): void {
+  const b = a.partner;
+  if (!b || b.dead || b.mode !== 'chat' || b.team !== 'folk') { a.partner = undefined; a.mode = 'idle'; a.modeT = 2; return; }
+  const d = dist(a.x, a.y, b.x, b.y), p = G.player;
+  if (d > 40 && !(a.still && b.still) && a.phase < 1 && b.phase < 1) {
+    if (!a.still && !(d < 60 && a.phase < 0)) walk(a, b.x + (a.x > b.x ? 34 : -34), b.y + 2, 40, dt);
+    else { a.moving = false; a.face(b.x, b.y); }
+    if (a.modeT < 1 || a.line > 1.5) { a.line = 0; endChat(a); }
+    return;
+  }
+  a.moving = false;
+  // Both turn to you if you walk right up, then go back to each other.
+  const pd = dist(a.x, a.y, p.x, p.y), look = pd < 58 && a.noticed > 11;
+  const tx = look ? p.x : b.x, ty = look ? p.y : b.y, q = Math.hypot(tx - a.x, ty - a.y) || 1;
+  a.fx = damp(a.fx, (tx - a.x) / q, 10, dt); a.fy = damp(a.fy, (ty - a.y) / q, 10, dt);
+  if (a.phase < 0) return;
+  const c = chats.get(a.id);
+  if (!c) { endChat(a); return; }
+  if (a.phase === 0) { a.phase = 1; a.modeT = 2.9; a.say(c[0], 2.6); }
+  else if (a.phase === 1 && a.modeT <= 0) { a.phase = 2; a.modeT = 2.9; b.say(c[1], 2.6); }
+  else if (a.phase === 2 && a.modeT <= 0) { a.phase = 3; a.modeT = 1.6; (Math.random() < 0.5 ? a : b).emote(c[2], 1.4); }
+  else if (a.phase === 3 && a.modeT <= 0) endChat(a);
+}
+function helpFight(a: Actor, f: Actor, dt: number): void {
+  a.cd -= dt;
+  const d = dist(a.x, a.y, f.x, f.y);
+  a.face(f.x, f.y);
+  if (d > 34 + f.r) walk(a, f.x, f.y, 70, dt, 20);
+  else { a.moving = false; if (a.cd <= 0) { a.cd = 1.1; a.start('light', 0.3); hurt(f, 5 + a.person!.danger * 1.6, { kx: a.fx * 80, ky: a.fy * 80 }); G.addFx({ sprite: 'fx_0', x: a.x + a.fx * 16, y: a.y - 14 + a.fy * 14, dur: 0.15, scale: 0.8, rot: Math.atan2(a.fy, a.fx) }); } }
+  if (a.act !== 'idle') { a.actT += dt; if (a.actT > a.actDur) a.act = 'idle'; }
+}
+
+// ---- companions and the dog -------------------------------------------------------------------------
+function follower(a: Actor, dt: number): void {
+  const p = G.player, d = dist(a.x, a.y, p.x, p.y);
+  statuses(a, dt);
+  if (a.downT > 0) { a.downT -= dt; a.moving = false; if (a.downT <= 0 || !G.inCombat() && a.downT < 9) { a.downT = 0; a.hp = a.maxHp * 0.5; a.say(a.pet ? '' : 'I am up. I am up.', 1.6, a.pet ? 44 : 50); } return; }
+  if (!G.inCombat()) a.hp = Math.min(a.maxHp, a.hp + dt * 6);
+  if (d > 420) { const q = G.map.nearestFree(p.x - p.fx * 30, p.y - p.fy * 30, 7); a.x = q.x; a.y = q.y; return; }
+  a.cd -= dt;
+  if (a.act !== 'idle') { a.actT += dt; if (a.actT > a.actDur) a.act = 'idle'; }
+  let f: Actor | undefined, fd = Infinity;
+  if (G.inCombat()) for (const q of G.actors) if (q.team === 'foe' && !q.dead && q.aggro && !q.hidden) { const k = dist(q.x, q.y, a.x, a.y) + dist(q.x, q.y, p.x, p.y) * 0.4; if (k < fd && k < 330) { fd = k; f = q; } }
+  if (f && !G.busy) {
+    const e = dist(a.x, a.y, f.x, f.y), gun = !a.pet && ['guard', 'hunter', 'smith', 'drifter'].includes(a.person!.job), reach = gun ? 150 : 26 + f.r;
+    a.face(f.x, f.y);
+    if (e > reach || (gun && !G.map.clear(a.x, a.y, f.x, f.y))) walk(a, f.x, f.y, a.pet ? 128 : 100, dt, reach - 4);
+    else {
+      a.moving = false;
+      if (a.cd <= 0) {
+        const dmg = a.pet ? 6 + S.renown(G.save) * 1.5 : 7 + a.level * 2 + S.renown(G.save);
+        a.cd = a.pet ? 1 : gun ? 0.95 : 0.8;
+        a.start('light', 0.25);
+        if (gun) { shoot({ x: a.x + a.fx * 14, y: a.y + a.fy * 8, ang: Math.atan2(f.y - a.y, f.x - a.x), speed: 340, life: 0.9, dmg, team: 'player', sprite: 14, from: a, tint: '#ffe9b8' }); G.sfx('shoot', a.x, a.y, 1.2); }
+        else { hurt(f, dmg, { from: a, kx: a.fx * 90, ky: a.fy * 90 }); if (a.pet) G.sfx('bark', a.x, a.y); else G.addFx({ sprite: 'fx_0', x: a.x + a.fx * 16, y: a.y - 14 + a.fy * 14, dur: 0.15, scale: 0.8, rot: Math.atan2(a.fy, a.fx) }); }
+      }
+    }
+    return;
+  }
+  const want = a.pet ? 34 : 50;
+  if (d > want + 16) {
+    const sp = d > 170 ? 178 : d > 90 ? 122 : 88;
+    const straight = G.map.clear(a.x, a.y, p.x, p.y), q = straight ? null : G.flow?.dir(a.x, a.y);
+    if (q) walk(a, a.x + q.x * 24, a.y + q.y * 24, sp, dt, 1); else walk(a, p.x, p.y, sp, dt, want);
+    if (a.line > 2.5) { a.line = 0; const f2 = G.map.nearestFree(p.x - p.fx * 26, p.y - p.fy * 26, 7); a.x = f2.x; a.y = f2.y; }
+  } else {
+    a.moving = false;
+    if (d < 60) { a.fx = damp(a.fx, (p.x - a.x) / (d + 1), 4, dt); a.fy = damp(a.fy, (p.y - a.y) / (d + 1), 4, dt); }
+    if (d < 15) { move(G.map, a, ((a.x - p.x) || 1) * dt * 3, ((a.y - p.y) || 1) * dt * 3); }
+    if (a.pet) sniff(a, dt);
+  }
+}
+/** Crumb points at things worth finding. */
+function sniff(a: Actor, dt: number): void {
+  a.modeT -= dt;
+  if (a.modeT > 0 || G.kind !== 'world' || G.busy) return;
+  a.modeT = 9 + Math.random() * 8;
+  const q = G.map.props.find((o) => !o.gone && (o.kind === 'chest' || o.kind === 'clue' || o.kind === 'log' || o.res === 'rift') && !(o.tag && G.d!.opened[o.tag]) && dist(o.x, o.y, a.x, a.y) < 300);
+  if (q) { a.face(q.x, q.y); a.emote(47, 1.8); G.sfx('bark', a.x, a.y); for (let i = 1; i < 7; i++) G.addFx({ sprite: 'icons_63', x: a.x + ((q.x - a.x) * i) / 7, y: a.y + ((q.y - a.y) * i) / 7, dur: 0.8 + i * 0.22, scale: 0.35, ground: true }); }
+  else if (Math.random() < 0.4) a.emote(44, 1.2);
+}
+function animal(a: Actor, dt: number): void {
+  const p = G.player, d = dist(a.x, a.y, p.x, p.y);
+  if (d > 600) return;
+  a.modeT -= dt;
+  if (d < 62 || a.mode === 'flee') { if (d < 62) { a.mode = 'flee'; a.modeT = 1.6; } const k = Math.hypot(a.x - p.x, a.y - p.y) || 1; walk(a, a.x + ((a.x - p.x) / k) * 60, a.y + ((a.y - p.y) / k) * 60, 104, dt); if (a.modeT <= 0) a.mode = 'idle'; return; }
+  if (a.mode === 'wander' && a.goal) { if (walk(a, a.goal.x, a.goal.y, 26, dt) || a.modeT <= 0) { a.mode = 'idle'; a.modeT = 1 + Math.random() * 5; } return; }
+  a.moving = false;
+  if (a.modeT <= 0) { const an = Math.random() * TAU, r = 24 + Math.random() * 60; a.goal = { x: a.homeX + Math.cos(an) * r, y: a.homeY + Math.sin(an) * r }; a.mode = 'wander'; a.modeT = 4; }
+}
+
+/** Scripted walk, for scenes. Always resolves, even if somebody left a chair in the way. */
+export function walkTo(a: Actor, x: number, y: number, speed = 62): Promise<void> { return new Promise((done) => { a.line = 0; a.script = { x, y, speed, done }; }); }
