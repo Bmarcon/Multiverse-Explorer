@@ -3,7 +3,7 @@ import { TAU, dist } from '../engine/math.ts';
 import { G } from '../game/game.ts';
 import { alert, makeFoe } from '../game/foes.ts';
 import { kill, later } from '../game/combat.ts';
-import { makeCompanion } from '../game/folk.ts';
+import { clearBubbles, makeCompanion } from '../game/folk.ts';
 import { propHooks } from '../game/interact.ts';
 import { GARAGE, enterGarage, leaveRoom, refreshCrew, wait } from '../game/places.ts';
 import { STORY, join, type Topic } from '../game/talk.ts';
@@ -11,11 +11,13 @@ import * as S from '../game/state.ts';
 import type { Actor } from '../game/actor.ts';
 import type { Building, GameMap } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
-import { EV, M, W, as, by, cast, digit, door, evidence, exit, extra, has, hero, log, look, message, music, near, num, pick, place, prop, rel, room, scene, st, stroll, tell, walkTo, whereIs, type Spot } from './lib.ts';
+import { M, W, as, by, cast, digit, door, evidence, exit, extra, has, heardLive, hero, lives, log, look, message, music, near, num, pick, place, prop, rel, room, scene, st, stroll, tell, walkTo, whereIs, type Spot } from './lib.ts';
 import { HOLLOW } from './hollowmere.ts';
+import { PIP_CALL } from './garage.ts';
+import { deliverKit } from '../game/relight.ts';
 
 export const ARCHIVE = 2600;
-const GREY = (a?: Actor) => as('The man in grey', 'greyopen', 0.72, a), CRY = (a?: Actor) => as('The man in grey', 'greycry', 0.72, a);
+const GREY = (a?: Actor) => as('Grey', 'greyopen', 0.72, a), CRY = (a?: Actor) => as('Grey', 'greycry', 0.72, a);
 
 // ================================ III: at your bench ============================================================
 export async function benchScene(): Promise<void> {
@@ -28,32 +30,40 @@ export async function benchScene(): Promise<void> {
     music('quiet');
     const say = GREY(g);
     if (!again) {
-      await G.ui.picture('c_bench', ['The light over the bench is on. You did not leave it on.', 'There is a grey coat in your chair. He has fixed the third shelf.']);
-      await say('It was the bracket. All those years I thought it was the wall.');
-      await hero('Get up.', 'angry');
+      await G.ui.picture('c_bench', ['A work light burns over the bench. Somebody has cleared a space just big enough for two elbows.', 'Grey sits in your chair. Above him, the third shelf is level.']);
+      await say('Wrong screws. I spent fourteen months blaming the wall.');
+      await hero('Get out of my chair.', 'angry');
       g.face(G.player.x, G.player.y);
-      await say('You are the first one who has ever come after me. The others... I used to hope they would. Then I would remember what I had left them with, and I would hope that they did not.');
-      await hero('You are me.');
-      await say('I was. I had the same Tuesday. Same coil, same wire. She ran through the ring before I could get up. I laughed. I thought: first dog in history.');
-      await say('She was gone for a week. Then she came home. I was so glad that I did not look at her properly.', 45);
-      await say('It was wearing her. It sat in the kitchen and it did not bark. Nobody who spoke to it ever spoke again. My street. Then my town. I was the last voice in my world for two years, {n}. I used to read tins aloud.');
-      await hero('So you kill the dogs.', 'sad');
-      await say('It is always her that goes first. Every number. If she never goes through, it never comes back. I get there the night before, and she comes to me, because she knows me, and it is quick.');
+      await say('I kept thinking one of you would come after me. I thought about what I’d say on the way over. It’s gone.');
+      await hero('Start with our dog.');
+      await say('Wednesday at mine. Same loop of wire with teeth marks. She went straight through. I laughed. First dog in another universe.');
+      await say('A week later I heard her at the kitchen door. I’d slept there every night. I let her in before I turned on the light.', 45);
+      await say('Something was wearing her. It took my neighbour’s voice. Then the street.');
+      await say('Two years I was the last voice in the world, {n}. I read the backs of tins to finish a sentence.', 45);
+      await hero('So you came here and killed her.', 'sad');
+      await say('I found the other garages. I worked out the night the coil would take. If she never goes through, nothing can come back in her skin.');
+      await say('Four hundred and eleven times I took the collar away with me. I left yours here.');
+      await say('I thought if I came away empty-handed, it would mean I was finished.', 45);
       const talk = async () => {
-        if (has('tape')) { await hero('I have been to Halden. You could not do it there. Crumb is alive. She is FINE. It was not the dog!', 'angry'); await say('Nine days. I went back on the tenth with flowers for the pair of them. You have seen what I found. Do not tell me that she was fine.', 45); await hero('She was the only thing there that WAS fine. Think about it. Who else had been through that door?'); await tell('For a moment there is nothing behind his face at all. Then something shuts, gently, like a man closing the door of a room with somebody asleep in it.'); await say('No. If that were true, then I... No.'); }
+        if (!has('tape')) return;
+        await hero('Crumb sat on your feet. You let her live. I’ve heard the tape.', 'angry');
+        await say('Nine days. I went back on the tenth with a bag of shopping. A whole town gone because I couldn’t bring myself to move my feet.', 45);
+        await hero('Who did you buy the pear from? Did Crumb go into the shop with you?');
+        await tell('He grips the edge of the bench. You can see him finding his way back down that street.');
+        await say('Don’t. I’ve got to be able to do this again.');
       };
       await pick([
-        { t: '"You are wrong. It is not the dogs."', tag: 'heart', run: talk },
-        { t: '"She trusted you."', tag: 'side', run: async () => { await say('Yes. That is what makes it possible.', 45); await talk(); } },
-        { t: 'Say nothing. Pick up the wrench.', tag: 'fear', run: async () => { await say('Yes. I would have.'); } },
+        { t: '“Halden. You’re wrong about the dogs.”', tag: 'heart', run: talk },
+        { t: '“She trusted you.”', tag: 'side', run: async () => { await say('I know. If I’d been anyone else I couldn’t have got near enough.', 45); await talk(); } },
+        { t: 'Reach for your weapon', tag: 'fear', run: async () => { await say('I’d have done the same.'); } },
       ]);
-      await say('You are building something in here to follow me with. I know, because I would. I cannot have two of us walking about. Stand still. It is only the gun I want.');
-    } else await say('Again, then. I am sorry. You always were stubborn.');
+      await say('I came for the gun. One of us going through those doors is enough. Put it on the bench and move away.');
+    } else await say('Leave it on the bench. Please don’t make me ask again.');
     g.gone = true;
     s.greyFight = 1; G.d!.flags.retry = 1;
     const b = makeFoe('grey', 226, 158, { tag: 'greyboss', name: 'The Man in Grey', danger: 4 });
     b.face(G.player.x, G.player.y); alert(b); b.cd = 1;
-    G.ui.banner('The Man in Grey', 'Four hundred and eleven worlds of practice');
+    G.ui.banner('The Man in Grey', 'He knows every move you mean to make');
     music('boss');
   });
 }
@@ -65,25 +75,25 @@ async function benchEnd(b: Actor): Promise<void> {
   await scene(async () => {
     const g = extra('greyopen', b.x, b.y, G.player), say = GREY(g);
     music('quiet');
-    await say('You are better than I was. You fight like somebody who expects to come home.', 50);
+    await say('I forgot how hard you fight when there’s someone expecting you back.', 50);
     G.sfx('dial');
-    await tell('Behind you, the answering machine clicks on. Nobody has touched it.');
-    const pip = as('A radio, badly tuned', 'pip_scared', 1.5);
-    await pip('Hello? Doctor Ilse said to turn it till it whistles. Is anybody... Nobody is talking. I said good morning to Bram and he only opened his mouth.', 50);
-    await pip('I sang the loud song in the square and nobody told me to stop. There is a dog by the clinic, and it is not a dog. Please come. I am going to keep talking so that you can find me. My name is Pip. My name is Pip. My name is');
+    await tell('The answering machine picks up. Through a whistle of static, a child takes an enormous breath.');
+    const pip = as('Pip, radio', 'pip_scared', 1.5);
+    for (const t of PIP_CALL) await pip(t, 50);
+    heardLive('pip');
     await wait(0.6);
-    await say('That is Hollowmere. That is not possible. There is no dog in Hollowmere. I checked. I have not been there since the autumn.', 47);
-    await hero('You bled in their clinic. You slept in their bed.', 'angry');
-    await tell('He looks at his hands. He puts them in his pockets, as if somebody might see.');
-    await say('I will not... I cannot watch another one.', 45);
+    await say('Hollowmere? I checked every house. There’s no bench there. No first crossing. I checked last autumn.', 47);
+    await hero('You slept in the clinic.', 'angry');
+    await tell('He looks at his hands. He tries to wipe them on his coat without you seeing.');
+    await say('I can’t stand in another street and listen to it happen.', 45);
     G.sfx('portalOpen'); G.ringOpen = true;
     await walkTo(g, 359, 150, 90);
     G.sfx('portal'); g.gone = true; G.ringOpen = false;
     s.call = 1; G.save.act = 3;
     W(HOLLOW).flags.quiet = 1;
-    log('He was sitting at my bench. He is me: his dog came home wrong, and it took everyone\'s voice. He thinks that killing the dogs stops it. Then Pip called. Hollowmere is going quiet.');
+    log('Grey says something came back wearing his dog. He kills the others before they can cross. Now it’s in Hollowmere, where nobody built a ring.');
     G.gain('credits', 60); G.award('medgel', 3); G.award('cell', 2);
-    await hero('Three. Hold on, Pip. Keep talking.', 'angry');
+    await hero('Seed three. I’m coming, Pip.', 'angry');
     music('garage');
   });
   G.persist();
@@ -97,11 +107,11 @@ export async function enterQuietHollow(): Promise<void> {
   s.quietSeen = 1;
   G.actors = G.actors.filter((a) => a.team !== 'foe' && a.tag !== 'guest');
   wave = 0; warmth = 100;
-  if (!first) { for (const a of G.actors) if (a.person && a.mode === 'inside' && a.tag !== 'in') { a.mode = 'idle'; a.hidden = false; } s.siege = 0; delete d.flags.retry; G.ui.toast('The clinic is still holding', 55); return; }
+  if (!first) { for (const a of G.actors) if (a.person && a.mode === 'inside' && a.tag !== 'in') { a.mode = 'idle'; a.hidden = false; } s.siege = 0; delete d.flags.retry; G.ui.toast('The clinic’s holding. See Ilse.', 55); return; }
   await scene(async () => {
-    await G.ui.picture('c_quiet', ['The lamps are lit. The people are standing in their doorways. Nobody is doing anything.', 'Snow falls on their open mouths and they do not close them.', 'One small voice is coming from the clinic, going very fast.']);
+    await G.ui.picture('c_quiet', ['The lamps are lit. People stand in doorways with snow collecting on their tongues.', 'You can see a loose shutter hitting a wall.', 'Somewhere behind the red cross, somebody is counting very fast.']);
     await hero('Pip!');
-    await tell('"Seventy one thousand and four. Seventy one thousand and five. Seventy one thousand and SIX, I can hear boots, Doctor Ilse, I can hear boots!"');
+    await tell('“Seventy-one thousand and four, seventy-one thousand and five, seventy-one thousand and BOOTS! Doctor, I can hear boots!”');
   });
 }
 export const quietIlse = async (a: Actor): Promise<'end' | 'menu' | void> => {
@@ -109,16 +119,16 @@ export const quietIlse = async (a: Actor): Promise<'end' | 'menu' | void> => {
   if (!s.call || s.quietDone) return;
   if (!s.ilsePlan) {
     s.ilsePlan = 1;
-    await say('You came. Pip said you would. He has said it about nine thousand times, bless him.', 45);
-    await say('It started with the bed. The one your friend slept in, in the autumn. The boy in the next bed. Then his mother. Then everybody she had said goodnight to. It goes along voices, the way fever goes along hands.');
-    await say('But it will not come in here. I have been trying to work out why. Then I noticed that it stays exactly as far away as the noise of the boiler.');
-    await hero('It does not like being answered.');
-    await say('Then let us be unbearable. I can run this boiler until the rivets sing. If they can hear it all over the village, I think they might remember how it goes.');
-    await say('It will not like that. It will send everything it has. You would have to hold the door until I get the pressure up. Tell me when you are ready. Get yourself some soup first, if you know where there is soup.');
-    log('Dr. Maren thinks that the Quiet cannot bear to be answered. If she runs the boiler hot enough, the whole village will hear it. I have to hold the clinic door until then.');
-  } else await say('Pressure is steady. Pip is on seventy two thousand. Are you ready?');
-  const i = await pick([{ t: 'Light it. I will hold the door.', tag: 'fear' }, { t: 'I need to get ready', tag: 'bye' }]);
-  if (i === 0) { await say('Good. And... mind yourself. I would rather not have to sew that up twice.', 44); await startSiege(); }
+    await say('He said you’d come. Every hundred, he fitted it in.', 45);
+    await say('The first case slept in the bed your man used. Then the next bed. By morning half the village. I could see them trying to call from the windows.');
+    await say('Watch the frost. The pipe knocks, Tam knocks back, and the frost retreats an inch. When he sleeps, it comes right up to the glass.');
+    await hero('What if we get the whole street answering?');
+    await say('I can run the boiler high enough to rattle every pan in Hollowmere. Pip knows what to do with a spoon.');
+    await say('Keep them off the clinic door while I get the pressure up. If the heat goes we start again. Tell me when you’re ready.');
+    log('The Quiet recedes when someone answers the pipes. Hold the clinic door while Ilse gets the boiler hot.');
+  } else await say('We’ve got pressure. Pip’s got a spoon. Ready?');
+  const i = await pick([{ t: 'Light it. I’ll hold the door.', tag: 'fear' }, { t: 'Give me time to prepare', tag: 'bye' }]);
+  if (i === 0) { await say('Come back in through this door when it’s done. That’s an instruction.', 44); await startSiege(); }
   return 'end';
 };
 async function startSiege(): Promise<void> {
@@ -135,13 +145,14 @@ async function startSiege(): Promise<void> {
   invite('edda', fuel === 'own' && R('edda') >= 10);
   await scene(async () => {
     G.sfx('boom'); G.shake(6);
-    await tell('Under the snow, the boiler clears its throat. Every window in the clinic goes orange.');
-    if (come.includes('Bram Holt')) await as('Bram Holt', 'bram', 0.82)(fuel === 'own' ? 'You stood up for my house. I am standing in front of yours.' : 'The doctor said, bring the whole tin. I brought the whole tin.', 56);
-    if (come.length) await tell(come.length === 1 ? `${come[0]} is standing next to you, mouth moving, making no sound. It takes you a moment to see that it is singing.` : `${come.slice(0, -1).join(', ')} and ${come[come.length - 1]} are standing next to you. The sound comes and goes in their throats, like a bad radio. They have come anyway.`);
-    else await tell('Nobody comes out to stand with you. You did not give them much reason to. You take a better grip on what you are holding.');
-    if (fuel === 'store' || fuel === 'ice') await tell('The fuel is all in one place, because you said that it should be. The boiler does not have to be careful. It roars.');
+    await tell('Orange light climbs the panes. A pipe knocks twice. A spoon strikes a pan.');
+    if (come.includes('Bram Holt')) await as('Bram Holt', 'bram', 0.82)(fuel === 'own' ? 'You stood up for my house. My turn.' : 'Brought what I could. Where d’you want it?', 56);
+    if (come.length) await tell(come.length === 1 ? `${come[0]} takes the step beside you. A boot heel comes down in time with the spoon.` : `${come.slice(0, -1).join(', ')} and ${come[come.length - 1]} take the step beside you. One by one their heels pick up the beat.`);
+    else await tell('The step beside you stays empty. From the other side of the door, one small clang.');
+    if (fuel === 'store') await tell('Ilse opens the clinic reserve. The second load is ready before the first burns down.');
+    if (fuel === 'ice') await tell('There’s north ice melting off the sacks. Ilse feeds the boiler by the shovelful.');
   });
-  G.ui.banner('Hold the clinic', 'Keep them away from the door');
+  G.ui.banner('Hold the clinic', 'Keep the doorway clear');
   music('boss');
 }
 function siegeWave(n: number): void {
@@ -153,25 +164,25 @@ function siegeWave(n: number): void {
     G.addFx({ sprite: 'fx_6', x: q.x, y: q.y - 14, dur: 0.6, scale: 0.9, grow: 0.5 });
     if (k % 2) { f.aggro = true; f.cd = 1 + Math.random(); } else { f.guardX = b.doorX + (Math.random() - 0.5) * 50; f.guardY = b.doorY + 6; f.lostT = 999; }
   }
-  if (n === 3) { const q = G.map.nearestFree(b.doorX, b.doorY + 300, 9), f = makeFoe('hushhound', q.x, q.y, { tag: 'siege', danger: 4, elite: true, name: 'The dog that is not a dog' }); f.aggro = true; f.cd = 2; }
+  if (n === 3) { const q = G.map.nearestFree(b.doorX, b.doorY + 300, 9), f = makeFoe('hushhound', q.x, q.y, { tag: 'siege', danger: 4, elite: true, name: 'The Borrowed Bark' }); f.aggro = true; f.cd = 2; }
   G.sfx('quiet');
-  G.ui.banner(`Wave ${n + 1} of 4`, ['They come out of the gaps between the houses', 'They have noticed the noise', 'Some of them used to be travellers', 'There is a dog by the clinic. It is not a dog.'][n]);
+  G.ui.banner(`Wave ${n + 1} of 4`, ['Between the houses', 'They’re heading for the pipes', 'Look at the coats they’re wearing', 'The barking comes from inside your head'][n]);
 }
-export const siegeLine = () => `Hold the clinic. Wave ${Math.max(1, wave)} of 4. Warmth ${Math.ceil(warmth)}%`;
+export const siegeLine = () => `Defend the door · ${Math.max(1, wave)}/4 · Warmth ${Math.ceil(warmth)}%`;
 function tickSiege(dt: number): void {
   const s = st();
   if (!s.siege || G.busy || G.dead || G.kind !== 'world' || G.seed !== HOLLOW) return;
   const b = G.map.buildings[0]!, foes = G.hostiles().filter((a) => a.tag === 'siege');
   let at = 0;
   for (const f of foes) if (dist(f.x, f.y, b.doorX, b.doorY) < 62) at++;
-  if (at) { warmth -= dt * at * (s.fuel === 'store' || s.fuel === 'ice' ? 1.6 : 2.8); if (Math.random() < dt * 5) G.addFx({ sprite: 'fx_6', x: b.doorX + (Math.random() - 0.5) * 50, y: b.doorY - 20, dur: 0.5, scale: 0.5, grow: 0.4 }); if (!told) { told = true; G.toast('They are at the door. Drive them off!', 47); } }
+  if (at) { warmth -= dt * at * (s.fuel === 'store' || s.fuel === 'ice' ? 1.6 : 2.8); if (Math.random() < dt * 5) G.addFx({ sprite: 'fx_6', x: b.doorX + (Math.random() - 0.5) * 50, y: b.doorY - 20, dur: 0.5, scale: 0.5, grow: 0.4 }); if (!told) { told = true; G.toast('Clear the door! You’re losing heat!', 47); } }
   if (warmth <= 0) { warmth = 100; void lostDoor(); return; }
   if (foes.length === 0) {
     waveT -= dt;
     if (waveT <= 0) {
       if (wave >= 4) { s.siege = 0; void siegeWon(); return; }
       siegeWave(wave); wave++; waveT = 3.2; told = false;
-      if (wave > 1) { G.player.hp = Math.min(G.player.maxHp, G.player.hp + 20); G.float(G.player.x, G.player.y - 50, 'Warmth from the clinic', '#ffc36b'); }
+      if (wave > 1) { G.player.hp = Math.min(G.player.maxHp, G.player.hp + 20); G.float(G.player.x, G.player.y - 50, 'Clinic warmth', '#ffc36b'); }
     }
   }
 }
@@ -184,37 +195,39 @@ async function lostDoor(): Promise<void> {
     for (const a of G.actors) if (a.person && a.mode === 'inside' && a.tag !== 'in') { a.mode = 'idle'; a.hidden = false; }
     G.player.hp = G.player.maxHp;
     await G.ui.fade(false);
-    await as('Dr. Ilse Maren', 'ilse', 1)('It is out. I am lighting it again. I have done this in worse rooms than this one. Come and tell me when you have your breath back.');
+    await as('Dr. Ilse Maren', 'ilse', 1)('We’ve lost the heat. I’ve got the pilot going again. Catch your breath and come find me.');
   });
   delete W(HOLLOW).flags.retry; music('quiet');
 }
 async function siegeWon(): Promise<void> {
   const s = st(), d = W(HOLLOW);
-  delete d.flags.retry; delete d.flags.quiet;
+  delete d.flags.retry; delete d.flags.quiet; clearBubbles();
   s.quietDone = 1; G.save.act = 4; G.save.helped += 3;
   await scene(async () => {
     G.sfx('boom'); G.shake(6); await wait(0.4);
-    await tell('The boiler hits its note. It is not a nice note. It goes through the ground and the walls and the soles of your feet, and it goes on, and on.');
-    await tell('Across the square, somebody coughs. Then somebody swears. It is Bram. It is the most beautiful word you have ever heard.');
+    await tell('Two great knocks run under the square. The answer comes from a house so far up the hill you can barely see the roof.');
+    await tell('Then a cough. A saucepan. A chair dragged over boards. Somebody swears at the top of their lungs.');
     music('frost');
     for (const a of G.actors) if (a.person && a.team === 'folk' && !a.mem?.dead) { if (a.tag !== 'in') { a.hidden = false; a.mode = 'idle'; } }
     G.actors = G.actors.filter((a) => a.tag !== 'guest');
     const b = G.map.buildings[0]!, il = extra('ilse', b.doorX, b.doorY + 4, G.player), pp = extra('pip', b.doorX + 26, b.doorY + 12, G.player), P = as('Pip', 'pip', 1.55, pp), I = as('Dr. Ilse Maren', 'ilse_smile', 1, il);
     look(il);
-    await P('Seventy three thousand, two hundred and nine! That is how many I did! Did you hear me? Did you hear me the whole time?', 44);
-    await hero('The whole time. I heard you the whole time.', 'smile');
-    await I('He has not drawn breath in a day and a half. I have never in my life been so grateful to anyone, and I would like him to be quiet for five minutes.', 44);
-    await as('Dr. Ilse Maren', 'ilse', 1, il)('It followed him. Your grey man. It was in the mattress, and in the cup he drank from. He does not know that he is carrying it, does he? Oh, that poor stupid man.', 45);
-    await as('Dr. Ilse Maren', 'ilse', 1, il)('He left something under that mattress. A letter he did not send. "Juno. You were right to go. You should have gone sooner. Do not let me in if I come back." And a number on the back: 2600.');
-    G.save.marks[ARCHIVE] = 'The Long Archive. Somebody called Juno used to travel with him.'; if (!G.save.dialled.includes(ARCHIVE)) G.save.dialled.push(ARCHIVE);
+    await P('Seventy-three thousand two hundred and nine. Did you hear the first one?', 44);
+    await hero('I heard you get to four. Then I lost you. I’m glad you kept going.', 'smile');
+    if (s.pipHow === 'fear') { s.pipSorry = 1; await P('I shut my eyes like before. This time I kept my mouth open.'); await hero('I was wrong to scare you. I’m sorry, Pip.', 'sad'); }
+    await I('That’s the first accurate case history I’ve had all day. Both of you sit down.', 44);
+    const ilse = as('Dr. Ilse Maren', 'ilse', 1, il);
+    await ilse('I stripped that bed. Same blue grit you get round the feet of your gun. All the way through the mattress.', 45);
+    await ilse('Found this in the seam. “Juno, you were right to leave. If I turn up again, don’t let me in. I’ll ask in the voice you know.” On the back, 2600.');
+    G.save.marks[ARCHIVE] = 'The Long Archive · Juno, the woman who left'; if (!G.save.dialled.includes(ARCHIVE)) G.save.dialled.push(ARCHIVE);
     s.page = 1;
-    log('Hollowmere has its voices back. The Quiet came in with the man in grey and grew in the bed he slept in. He has no idea. He left an unsent letter to somebody called Juno, at seed 2600.');
+    log('Hollowmere answered. Grey left rift grit in the mattress and an unsent letter to Juno. The address is 2600.');
     G.fame(40); G.gain('credits', 120); G.award('ink', 2); G.award('alloy', 3);
     for (const p of G.people) rel(HOLLOW, p.id, 18);
     il.gone = pp.gone = true;
   });
   message('dot2');
-  G.toast('Seed 2600 is marked on your dial', 62);
+  G.toast('Long Archive added · 2600', 62);
   G.persist();
 }
 
@@ -222,32 +235,61 @@ async function siegeWon(): Promise<void> {
 export function peopleArchive(m: GameMap): Person[] {
   return [
     cast('juno', 'Juno Azar', 'juno', 'scholar', ['paranoid', 'loyal'], 6, door(m, 0, 50, 46), 0, { story: 'juno', still: true, title: 'Archivist', likes: ['tea', 'book', 'record'], pitch: 1.02, ties: [{ to: 'index', kind: 'friend' }] }),
-    cast('index', 'Index', 'auto1', 'scholar', ['loyal', 'proud'], 4, door(m, 1, -40, 46), 1, { likes: ['book', 'record'], pitch: 0.85, trades: true, ties: [{ to: 'juno', kind: 'friend' }], quest: { kind: 'fetch', item: 'lens', n: 3 }, greet: ['I have filed you under "Him", with a pencilled question mark.', 'She does not sleep. I have started doing it for her.'] }),
+    cast('index', 'Index', 'auto1', 'scholar', ['loyal', 'proud'], 4, door(m, 1, -40, 46), 1, { likes: ['book', 'record'], pitch: 0.85, trades: true, ties: [{ to: 'juno', kind: 'friend' }], quest: { kind: 'fetch', item: 'lens', n: 3 }, greet: st().quietDone || st().route ? ['Filed under HIM, pending a second opinion.', 'I do her sleeping for her. The dreams are quite good.'] : ['Provisional filing only. Visitors may leave by any convenient door.'] }),
     cast('tamsin', 'Tamsin', 'nomad', 'trader', ['joker', 'greedy'], 5, near(m, m.centre.x - 90, m.centre.y + 70), 1, { likes: ['whisky', 'watch'], trades: true, ties: [{ to: 'index', kind: 'friend' }], tip: { kind: 'poi', poi: 'poi3', text: 'poi:vault', need: 12, price: 26 }, quest: { kind: 'hunt', enemy: 'scorpion', n: 4 } }),
   ];
 }
-export function dressArchive(m: GameMap): void { const h = m.buildings[0]; void h; }
+/** An old save can have lost her before she showed anybody the reels. Her desk still knows. */
+export const junoLost = () => !!st().quietDone && !st().route && !lives(ARCHIVE, 'juno');
+export function roomArchive(b: Building, m: GameMap): void {
+  if (b === (G.outside?.map ?? G.map).buildings[0] && junoLost()) place(m, 'pr_common_6', 150, 132, { tag: 'junoNotes', label: 'Juno’s field notes', light: { r: 60, c: '#9fd8ff', dy: -8 } });
+}
+propHooks.push(async (p) => {
+  if (G.seed !== ARCHIVE || p.tag !== 'junoNotes') return false;
+  const s = st();
+  if (!junoLost()) { await tell('The last reel ticks round. A blue light falls across an empty chair.'); return true; }
+  if (!s.wyrm) {
+    await tell('A reel labelled FOR THE NEXT ONE. The reading lens has been torn out of the projector. Glass scales are wedged in the hole.');
+    if (!s.wyrmAsk) wyrmAsk('The Glass Wyrm has the reading lens. Bring it to the projector in Juno’s archive.');
+    return true;
+  }
+  await scene(async () => {
+    await tell('The lens slips into place. A blue light falls across your hands.');
+    const rec = as('Juno, recording', 'juno', 1.02);
+    await rec('If this is playing, I’ve missed you. Pull up a chair. You’ll want to check my figures.');
+    await analysis(rec);
+    grant(false);
+  });
+  return true;
+});
 STORY.juno = {
   before: async (a) => {
     const s = st(), say = by(a), good = G.save.evidence.length >= 5 || S.renown(G.save) >= 5 || !!s.wyrm;
     if (a.ally || a.tag === 'crew' || s.route) return;
+    if (!s.quietDone) {
+      await say('Keep your hands in sight. If you’re here for his address, bring me something he wrote and never sent.', 47);
+      if (!s.junoEarly) { s.junoEarly = 1; log('Juno at 2600 wants an unsent letter in Grey’s hand. Keep following his trail.'); }
+      return 'end';
+    }
     if (!s.juno) {
       s.juno = 1; a.mem!.met = true;
-      await tell('A rifle, very long and very steady. Behind it, a woman in goggles who has gone completely white.');
-      await say('Hands. Show me your hands. Which arm did she bite?', 47);
-      await hero('Neither. That was the other one. I am the one he took her from.');
-      await say('...', 45);
-      await say('You are number four hundred and twelve. He did it, then. I hoped that he would stop at a round number.');
-      await say('I travelled with him. Forty worlds. He got me out of a silent one when I was nineteen, and he carried me through the door like a cat. It was six years before I thought to ask why it had gone silent.');
-      log('Juno Azar keeps an archive at seed 2600. She travelled with the man in grey for forty worlds. She is afraid of my face.');
-    } else await say('Still you. Good. I check.');
-    if (!good) { await say('I want to believe you. I believed him. Show me something. Proof, or a name people say kindly, or that wyrm out in the glass with its mouth shut. Then I will open the door.'); s.junoWait = 1; if (!s.wyrmAsk) wyrmAsk(); return 'menu'; }
+      if (s.junoEarly) await say('So he wrote back after all. Give me a second.', 45);
+      await tell('A rifle barrel tracks your right hand. Behind it a woman in goggles has gone very pale.');
+      await say('Sleeves up. Which arm did she bite?', 47);
+      await hero('Neither. He came to my garage. I’m four hundred and twelve.');
+      await say('Put your sleeves down.', 45);
+      await say('I used to keep count for him. I stopped. Apparently he didn’t.');
+      await say('I was nineteen when he carried me out of a silent town. I went through forty worlds with him.');
+      await say('Took me six years to ask which way he’d been going when he found me.', 45);
+      log('Juno Azar travelled with Grey. She used to keep his count. She keeps an archive now.');
+    } else await say('Sleeves. Sorry. Every time.');
+    if (!good) { await say('I believed that face once. Bring five pieces of evidence, get your renown to five, or bring back my lens from the Glass Wyrm. Then we’ll talk.'); s.junoWait = 1; if (!s.wyrmAsk) wyrmAsk(); return 'menu'; }
     if (!s.junoOpen) {
       s.junoOpen = 1;
       if (!s.wyrm) {
-        await say(G.save.evidence.length >= 5 ? 'You wrote it all down. He never wrote anything down. He said it was so that he would not have to carry it.' : 'I have heard of you. Not of him: of you. People say it differently. All right.');
-        await say('Four hundred worlds, and I have a tape from every one of them. If you lay them all out in order you can see it. I could see it, and he would not look.');
-        await say('But I cannot show you. The reading lens is gone. Something out in the glass ate it, along with the wall it was in.');
+        await say(G.save.evidence.length >= 5 ? 'Five entries. Dates, places, the bits that don’t fit. I can work with this.' : 'I’ve asked around. People remember what you did after you got what you came for. Come in.');
+        await say('Four hundred recordings. Play them in order and you’ll hear it. I showed him once.');
+        await say('Since then a Glass Wyrm’s eaten the reading lens. And the wall around it. I need the lens back.');
         wyrmAsk();
         return 'menu';
       }
@@ -255,38 +297,48 @@ STORY.juno = {
     if (s.wyrm) { await route(a); return 'end'; }
     return 'menu';
   },
-  greet: (a) => (a.ally || a.tag === 'crew' ? 'I keep reaching for the light switch on the wrong side. His garage was the other way round.' : st().route ? 'You are allowed in without the rifle now. I have told the rifle.' : undefined),
+  greet: (a) => (a.ally || a.tag === 'crew' ? 'His light switch was on the other side. Still find myself reaching for it.' : st().route ? 'You’re cleared for entry. I’ve explained it to the rifle.' : undefined),
   topics: (a) => {
     const s = st(), say = by(a), out: Topic[] = [];
-    if (a.ally || a.tag === 'crew') return [{ t: 'What was he like?', tag: 'talk', run: async () => { await say('Funny. You would not think it. He used to do voices for the instruments. Then one day he stopped, and I did not ask him why. That is the one I go back to.', 45); } }];
-    if (!s.wyrm) out.push({ t: 'Tell me about the wyrm', tag: 'ask', run: async () => { await say('Glass, all through. You can see its breakfast. It throws light in a straight line, so do not stand in a straight line. When it rears up, get in close and get rude.'); } });
-    if (s.route) out.push({ t: 'How do I close his door for good?', tag: 'ask', run: async () => { await say('The stabilizer will hold a door open where there is not a world any more. Then somebody has to be on the end of the line and not let go. One person, from the inside, for good. Or six people outside, who will pick up when you ring.'); await say('I know which one he would choose. I know which one is better. They have to like you, though. There is no trick to that part. I looked for one.'); } });
-    if (s.route) out.push({ t: 'Come with me', tag: 'join', off: a.mem!.rel >= 20 ? undefined : 'Not yet', run: async () => { await say('To him?'); await say('I have been writing him letters for nine years. I suppose that I could just read them out.', 44); join(a); refreshCrew(); return 'end' as const; } });
+    if (a.ally || a.tag === 'crew') return [{ t: 'What was Grey like?', tag: 'talk', run: async () => { await say('Funny. He gave the voltmeter a little voice. “I can’t take much more of this, Doctor.”'); await say('Then one day the needle hit the stop and I did the voice. He didn’t even look up.', 45); } }];
+    if (!s.wyrm) out.push({ t: 'Any advice on the wyrm?', tag: 'ask', run: async () => { await say('You’ll see the light coming up its throat. Get off that line. When the head’s up, get in under it.'); } });
+    if (s.route && !s.ending) out.push({ t: 'How do I seal the door?', tag: 'ask', run: async () => { await say('One person can brace it from inside. I don’t know how you’d get them back. Or six people can hold it from outside, one line to each world.'); await say('Ask someone who trusts you to hold a line. Get an actual yes. Two friends from one world still give you one point.'); } });
+    if (s.route) out.push({ t: 'Come with me', tag: 'join', off: a.mem!.rel >= 20 ? undefined : 'Juno needs more trust', run: async () => { if (s.ending) await say('Somewhere he’s never been?'); else { await say('Back to his garage?'); await say('I’ve written him nine years of letters. I’m going to take the short one.', 44); } join(a); refreshCrew(); return 'end' as const; } });
     return out;
   },
 };
-function wyrmAsk(): void { const s = st(); s.wyrmAsk = 1; const q = (G.outside?.map ?? G.map).pois.find((z) => z.kind === 'den'); if (q && !G.d!.found.includes(q.tag)) { G.d!.found.push(q.tag); G.toast('The wyrm\'s den is on your map', 43); } log('The Glass Wyrm has swallowed Juno\'s reading lens. She cannot show me the archive without it.'); }
-async function route(a: Actor): Promise<void> {
-  const s = st(), say = by(a);
-  s.route = 1;
-  await say('That is it. That is my lens. It is a bit... digested. Come in. Mind the tapes. Mind ALL the tapes.');
-  await G.ui.picture('c_archive', ['Four hundred tapes, one for each world. She puts the lens in front of the lamp, and the wall fills up with small lights.', 'The dark ones are silent. There are a great many. They make a line, and the line has a beginning.', 'She lays a second sheet over the first. On it is every step he ever took. It is the same line.']);
-  evidence('route');
-  await say('I showed him this. Every silent world, he had been there first. Never the other way round. The ones he never reached still sing.');
-  await say('He said that it was coincidence. Then he said it was my arithmetic. Then he broke my good lamp, and he sat on the floor, and said sorry to the lamp.', 45);
-  await hero('He is not chasing it. He is carrying it. He has been carrying it the whole time.', 'sad');
-  await say('He was in that kitchen with it for two years. The last voice in the world. Of course it learned to ride on him. It had nobody else.');
+function wyrmAsk(note = 'The Glass Wyrm swallowed Juno’s reading lens. She needs it for the tapes.'): void { const s = st(); s.wyrmAsk = 1; const q = (G.outside?.map ?? G.map).pois.find((z) => z.kind === 'den'); if (q && !G.d!.found.includes(q.tag)) { G.d!.found.push(q.tag); G.toast('Glass Wyrm’s den marked', 43); } log(note); }
+/** What the reels show, in her own voice or on the recording she left. */
+async function analysis(say: ReturnType<typeof as>): Promise<void> {
+  await G.ui.picture('c_archive', ['Four hundred reels. On the wall each recording becomes a point of light. Juno runs the film forward.', 'One light goes out. Then another. Sometimes days apart. Sometimes months.', 'She winds back and adds a second track. A pinprick of blue moving from world to world.']);
+  await say('Blue is his gate. Dark is the last voice on a recording. Find me a dark one where the blue didn’t get there first.');
+  await say('He said I had the dates wrong. We spent a winter checking. I wanted them wrong too.', 45);
+  await hero('He gets there ahead of it because he brings it with him.', 'sad');
+  await say('Two years in a kitchen with the thing. His was the only voice left for it to learn.');
+  await say('I travelled beside him. When I took a gate alone, nothing followed. It waits for him. I’ve got the dates for that too.');
   digit(4);
-  await say(`And that is the last number. All five. ${String(G.save.zero).split('').join(', ')}. His own front door. He has gone home. It is where he goes when one of them goes wrong.`);
-  s.design = 1; s.anchors = 1; G.save.act = 5 - 1;
-  G.award('null', 1);
-  await say('There is no world there now, so your gun will not find a floor. You need this. A Null Stabilizer. I drew it for him. He said that he would build it when he was finished.');
-  await say('And listen. I ran the other sum as well. It cannot hold on to anything that gets an answer. If six people in six different worlds all pick up at once, nobody has to stay behind and hold the door.');
-  await say('It has to be people who would be sorry if you did not ring. I do not know anyone like that. But I think that perhaps you do.', 44);
-  message('juno'); G.fame(20); rel(ARCHIVE, 'juno', 25);
-  log(`Every silent world lies along his route. He carries it. His home is seed ${G.save.zero}. I need a Null Stabilizer to stand there. And if six people in six worlds promise to answer when I call, nobody has to be left behind.`);
-  G.toast('New design at the bench: Null Stabilizer', 19);
+  await say(`Last digit’s on the original reel. ${String(G.save.zero).split('').join(', ')}. We called his place Seed Zero. That’s where we started counting.`);
+  await say('Dial the five digits. You’ll need a Null Stabilizer to get a foothold. Here’s the design. Once you’re in, the gun won’t bring you out until this is settled.');
+  await say('One more test. I sent a tone into the dark on six lines. Nothing. Then six people answered, each in a different world. The dark let go.');
+  await say('Find people who trust you. Ask them to hold a line. Six worlds, six promises. You can go with fewer, but someone will have to stay inside.', 44);
+}
+/** Everything the archive gives you, once, however you came by it. */
+function grant(live: boolean): void {
+  const s = st();
+  if (s.route || !s.quietDone) return;
+  s.route = 1; s.design = 1; s.anchors = 1; G.save.act = 4;
+  evidence('route'); digit(4);
+  G.award('null', 1); G.fame(20);
+  if (live) { message('juno'); rel(ARCHIVE, 'juno', 25); }
+  log(live ? `Grey’s gate reaches each silent town before the Quiet. Seed Zero is ${G.save.zero}. Build a Null Stabilizer. For a way out together, ask Trusted friends in six different worlds to hold a line.` : `Juno left a recording. Grey carried the Quiet. His home is ${G.save.zero}. Fit a Null Stabilizer. Six promises in six different worlds can close the door.`);
+  G.toast('Bench design · Null Stabilizer', 19);
   G.persist();
+}
+async function route(a: Actor): Promise<void> {
+  const say = by(a);
+  await say('There it is. Hold it up to the light. Good. That crack’s in my glasses.');
+  await analysis(say);
+  grant(true);
 }
 
 // ================================ V: Seed Zero ======================================================================
@@ -300,13 +352,13 @@ export async function enterZero(): Promise<void> {
   if (s.zeroIn) return;
   s.zeroIn = 1;
   await scene(async () => {
-    await G.ui.picture('c_zero', ['The gun shows five digits, and then it shows nothing, and then you are standing in the nothing.', 'It was a street. You know every stone in it. The light in the garage is still on.']);
+    await G.ui.picture('c_zero', ['The gun counts off five digits. For a moment you can see through your own boots.', 'Then there’s the slope of your street. A light on in the garage. The rest of the houses are gone.']);
     await hero('Hello?');
     await wait(1.1);
-    await tell('Your own voice does not come back.');
+    await tell('You feel your throat move. That’s all.');
     const c = G.actors.find((q) => q.ally);
-    if (c) await by(c)({ sable: 'I do not like how loud my boots are.', runa: 'No tracks. Not old ones. None.', juno: 'It is smaller than I remember.', thessaly: 'There is no note here at all. I did not know that there could be none.' }[c.person?.id ?? ''] ?? 'I am still here. I am only saying it so that somebody has.', 45);
-    log('Seed Zero. His home, or what is left of it. The gun will not open again until this is finished.');
+    if (c) await by(c)({ sable: 'If we get out of here, I’m sleeping down by an engine.', runa: 'Dust like this should take a print. Look behind us.', juno: 'That light. He said he’d leave it on for me.', thessaly: 'Put your hand here. You can feel me singing, can’t you?' }[c.person?.id ?? ''] ?? 'Take my sleeve. I’m right here.', 45);
+    log('Seed Zero. His garage is still standing. No recall until the door is dealt with.');
   });
 }
 export function roomZero(b: Building, m: GameMap): void {
@@ -314,13 +366,13 @@ export function roomZero(b: Building, m: GameMap): void {
   if (b.role !== 'garage' || G.save.act >= 6) return;
   if (s.zeroStage && s.zeroStage !== 'met') return;
   const g = extra('greyopen', 158, 134); g.tag = 'grey'; g.fx = 0; g.fy = -1;
-  place(m, '', 158, 140, { tag: 'him', label: 'Him', light: { r: 60, c: '#9fd8ff', dy: -20 } });
+  place(m, '', 158, 140, { tag: 'him', label: 'Grey', light: { r: 60, c: '#9fd8ff', dy: -20 } });
 }
 propHooks.push(async (p) => {
   const s = st(), zero = G.seed === G.save.zero;
   if (zero && p.tag === 'him') { await confront(); return true; }
-  if (zero && p.tag && G.map.pois.find((q) => q.tag === p.tag)?.kind === 'grave') { await tell(s.ending ? 'BISCUIT. Somebody has planted something here. It is only small.' : 'BISCUIT. "Good dog." The stone has been washed. Everything else here is grey with dust, and the stone has been washed.'); return true; }
-  if (zero && s.ending && p.tag === 'poi0') { await tell('The light is off. It is allowed to be off.'); return true; }
+  if (zero && p.tag && G.map.pois.find((q) => q.tag === p.tag)?.kind === 'grave') { await tell(s.ending ? 'BISCUIT. A little green shoot has split the earth at the foot of the stone.' : 'BISCUIT. GOOD GIRL. Grey dust on everything except the letters. Somebody cleans them out by hand.'); return true; }
+  if (zero && s.ending && p.tag === 'poi0') { await tell('The light’s out. For once you don’t reach for the switch.'); return true; }
   return false;
 });
 async function confront(): Promise<void> {
@@ -328,37 +380,37 @@ async function confront(): Promise<void> {
   if (g) { g.face(G.player.x, G.player.y); G.player.face(g.x, g.y); }
   if (!s.zeroMet) {
     s.zeroMet = 1; s.zeroStage = 'met';
-    await say('You found the shelf bracket, then. And the way here. I did wonder which of us would be the clever one.');
-    await say('Keep your voice down. It is asleep. It sleeps outside the kitchen, where she used to.');
-    await hero('I did not come to fight you.');
-    await say('No? I would have.');
-  } else await say('Still here? So am I.');
+    await say('That bracket holding? I had to drill new holes.');
+    await say('Keep it down. It sleeps outside the kitchen now. Right where she used to.');
+    await hero('I’ve got things to show you.');
+    await say('I remember saying that to somebody.');
+  } else await say('I’m listening. Go on.');
   let points = num('points'), broke = false;
   const said = (k: string) => String(s.said ?? '').includes(k), mark = (k: string, n: number) => { s.said = String(s.said ?? '') + k; points += n; s.points = points; };
   while (!broke) {
     await pick([
-      has('bite') && !said('b') && { t: '"You wept while Dr. Maren stitched you."', tag: 'heart', run: async () => { mark('b', 1); await say('It hurt.'); await hero('She says it was not the stitches.'); await say('... She had a kind way of lying about how much there was left to do. I remember that.', 45); } },
-      has('collars') && !said('c') && { t: '"You kept the collars. All of them."', tag: 'heart', run: async () => { mark('c', 1); await say('Somebody should. It would not be right if there was nobody who knew how many.'); await say('I say them, sometimes. It is the same name every time. It still takes twenty minutes.', 45); } },
-      has('saint') && !said('s') && { t: '"The box you gave the Moss Choir is eating them."', tag: 'side', run: async () => { mark('s', 1); await say('It hides them. I built it the night after Juno left. I soldered it myself.'); await hero('You soldered it backwards. You always do. So do I.'); await tell('He opens his mouth. He looks at his thumb, where there is a small old burn, in the same place as yours.'); } },
-      has('blood') && !said('l') && { t: '"I know who you are. I have read your blood."', tag: 'talk', run: async () => { mark('l', 1); await say('Then you know why I could do it. They were all me. I was not hurting anybody else. That was what I used to say, on the way home. I was only ever hurting myself.', 45); await hero('I was somebody else. I was somebody else the whole time.', 'sad'); } },
-      has('tape') && !said('t') && { t: 'Play him the tape from Halden', tag: 'heart', run: async () => { mark('t', 2); await tell('You put it on the bench and press the button. Neither of you speaks. "It is not the dog," says your voice. "He carries it in with him, like snow on his boots."'); await say('That is... he does not know what he is...'); await tell('At the end of the tape, there is a bark. He puts out his hand as if there might be a head under it.'); } },
-      has('route') && !said('r') && { t: 'Lay Juno\'s map over his own', tag: 'side', run: async () => { mark('r', 2); await say('She showed me this. I told her that her arithmetic was wrong.'); await hero('Show me where. Show me one world that went quiet before you got there.'); await tell('He looks for a long time. He is very thorough. You watch him look at the same place three times.'); } },
-      { t: '"Enough. You killed my dog."', tag: 'fear', run: async () => { broke = true; } },
-      { t: 'Step back for a moment', tag: 'bye', run: () => { lastWasStep = true; } },
-    ], points >= 5 ? 'He is holding on to the edge of the bench' : undefined);
-    if (broke) { await say('Yes. Not in here. She will hear. Come outside.'); await duel(); return; }
+      has('bite') && !said('b') && { t: '“You wept while Ilse stitched you.”', tag: 'heart', run: async () => { mark('b', 1); await say('She told you it was a bite?'); await hero('She told me you asked her twice if she had a dog.'); await say('First time I was hoping she’d say no. Second time I was hoping I could go in the next room and sit with it.', 45); } },
+      has('collars') && !said('c') && { t: '“You kept the collars.”', tag: 'heart', run: async () => { mark('c', 1); await say('Put them in order. Wrote down where each one came from. Took me twenty minutes to go through them at night.'); await say('There’s one with a bell. I kept a finger on it while I read.', 45); } },
+      has('saint') && !said('s') && { t: '“Your box took their voices.”', tag: 'side', run: async () => { mark('s', 1); await say('It kept the sound from reaching her. I wound every turn myself.'); await hero('Where was the return wire?'); await tell('He draws the circuit with his finger in the dust. At the gap his finger keeps going, all the way off the edge.'); } },
+      has('blood') && !said('l') && { t: '“Ixi tested your blood against mine.”', tag: 'talk', run: async () => { mark('l', 1); await say('So you know. It was my bench. My house. My dog. I told myself the only person I was hurting was me.', 45); await hero('I was in the room.', 'sad'); } },
+      has('tape') && !said('t') && { t: 'Play him the Halden tape', tag: 'heart', run: async () => { mark('t', 2); await tell('“Crumb’s fine. She’s just eaten the heel off my slipper. If you come back here looking for the first case, start at the pear shop.”'); await say('He couldn’t have known I went in there.'); await tell('Two taps. One bark. Grey reaches down beside his knee.'); } },
+      has('route') && !said('r') && { t: 'Lay Juno’s route over the blackouts', tag: 'side', run: async () => { mark('r', 2); await say('She’s got the dates wrong.'); await hero('Pick one. I’ll wait.'); await tell('He starts at the beginning. He checks the dates in both directions. Then he starts again.'); } },
+      { t: '“Enough. You killed my dog.” Fight Grey', tag: 'fear', run: async () => { broke = true; } },
+      { t: 'Step away', tag: 'bye', run: () => { lastWasStep = true; } },
+    ], points >= 5 ? 'His knuckles have gone white' : undefined);
+    if (broke) { await say('Yes. Come outside before we wake it.'); await duel(); return; }
     if (points >= 5 && said('r') && said('t')) break;
     if (lastWasStep) { lastWasStep = false; return; }
   }
-  await tell('It is not loud, when it happens. He simply stops holding himself up.');
-  await cry('It was me.', 45);
-  await cry('I washed my hands. I washed my hands every time. I said good morning to them. I bought a pear.', 45);
-  await cry('She was all right. They were all of them all right. Every one. Four hundred and... and they came right up to me.', 45);
-  await hero('I know.', 'sad');
-  await tell('You do not forgive him. You sit down next to him on the floor anyway. It takes both of you a while to notice that the kitchen has gone very quiet.');
+  await tell('His knees give. Halfway down the wall he seems to decide to sit.');
+  await cry('I went in for a pear.', 45);
+  await cry('He said they’d be good by Friday. We talked about ripening them in a paper bag.', 45);
+  await cry('I remember thinking how nice it was to talk to somebody who didn’t know what I’d done.', 45);
+  await hero('He was the first.', 'sad');
+  await tell('You sit a little way from him. For a minute it’s just the two of you breathing. Then a third breath, trying to keep time.');
   s.greyAlly = 1; s.mercy = 1;
-  log('I showed him. All of it. He believed me.');
-  await say('It has woken up. It does not like it when I am not alone.', 47);
+  log('Grey finally looked at the dates. We heard a third breath in the room.');
+  await say('It’s awake. Stay beside me.', 47);
   await toQuiet();
 }
 let lastWasStep = false;
@@ -376,27 +428,27 @@ async function duelEnd(b: Actor): Promise<void> {
   await scene(async () => {
     const g = extra('greyopen', b.x, b.y, G.player), say = GREY(g), cry = CRY(g);
     music('quiet');
-    await say('Go on, then. I would like it to be you. I would like it to be somebody who knew her.', 50);
+    await say('Go on. At least you’ll know who she was.', 50);
     const i = await pick([
-      { t: 'Put the wrench down. Tell him the truth.', tag: 'heart' },
-      { t: 'Finish it', tag: 'fear' },
+      { t: 'Spare him. Tell him what happened.', tag: 'heart' },
+      { t: 'Finish it. Kill Grey.', tag: 'fear' },
     ]);
     if (i === 0) {
-      await hero('It was not the dogs. It rides on you. Every silent world is one you had been to. Juno has the map. Halden has the tape. I have been to all of them. I am the only person in the world who has been to all of them, except you.', 'sad');
-      await cry('No. No, I washed my hands.', 45);
-      await cry('... I bought a pear.', 45);
+      await hero('The fruit seller went quiet first. Crumb never went near him. Juno’s got four hundred reels and the order never changes. You arrive. Then the voices go.', 'sad');
+      await cry('But I washed my hands. Every time.', 45);
+      await cry('He told me the pears would be good by Friday.', 45);
       s.greyAlly = 1; s.mercy = 1; g.gone = true;
-      log('I beat him, and then I told him. He believed me.');
+      log('I beat Grey and let him live. When I told him about the shop he remembered the man behind the counter.');
     } else {
       G.sfx('hitHeavy'); await G.ui.fade(true); await wait(0.6);
-      await tell('It is quick. He taught you that, in a way.');
+      await tell('This time you see how quick it is.');
       g.gone = true; s.greyDead = 1;
       await G.ui.fade(false);
-      await hero('That was for...', 'sad');
-      await tell('It was not for anybody. It is only finished. You look around for somebody to say so to.');
-      log('I killed him. I thought there would be more to it.');
+      await hero('That was for—', 'sad');
+      await tell('You wait for the rest of the sentence. A drop of water falls from his coat onto the step.');
+      log('I killed him. I couldn’t bring myself to say her name over it.');
     }
-    await tell('Behind the garage, something very big gets to its feet.');
+    await tell('Behind the garage something gets up on four feet.');
   });
   await toQuiet();
 }
@@ -414,9 +466,9 @@ async function quietRises(again: boolean): Promise<void> {
   await scene(async () => {
     G.actors = G.actors.filter((a) => a.team !== 'foe' && a.tag !== 'greyally' && a.tag !== 'grey');
     const c = G.map.pois.find((q) => q.kind === 'garage')!, Q = near(G.map, c.x, c.y + 150), P = near(G.map, c.x, c.y + 300);
-    if (!again) await G.ui.picture('c_shape', ['It has her ears. It has her red collar. It got the eyes wrong. It never understood what they were for.', 'It is not angry. It has been alone since before there were numbers, and it has only ever learned one trick: be the thing that somebody is calling for.']);
+    if (!again) await G.ui.picture('c_shape', ['Her ears. Her red collar. The little lean to the left where she broke a toe as a pup.', 'It wags its tail twice. Then it makes the sound of your knuckles on wood.']);
     G.player.x = P.x; G.player.y = P.y; G.player.hp = G.player.maxHp; G.save.energy = S.maxEnergy(G.save); G.snapCam();
-    if (s.greyAlly) { const q = near(G.map, P.x - 40, P.y); ally = makeCompanion({ seed: G.save.zero, id: 'grey', name: G.save.name, sprite: 'greyopen', portrait: 'greyopen', danger: 9, species: 'human', traits: ['bitter', 'loyal'], job: 'smith', mood: 60, pitch: 0.72 }, q.x, q.y); ally.tag = 'greyally'; G.actors.push(ally); if (!again) await GREY(ally)('Hello, old girl. No. You are not, are you? You never were.', 45); }
+    if (s.greyAlly) { const q = near(G.map, P.x - 40, P.y); ally = makeCompanion({ seed: G.save.zero, id: 'grey', name: 'Grey', sprite: 'greyopen', portrait: 'greyopen', danger: 9, species: 'human', traits: ['bitter', 'loyal'], job: 'smith', mood: 60, pitch: 0.72 }, q.x, q.y); ally.tag = 'greyally'; G.actors.push(ally); if (!again) await GREY(ally)('All those years I’d hear her in the kitchen. She never once got the order right.', 45); }
     const f = makeFoe('quiet', Q.x, Q.y, { tag: 'final', name: 'The Quiet', danger: 6 });
     f.face(G.player.x, G.player.y); alert(f); f.cd = 1.6;
     music('boss');
@@ -424,9 +476,9 @@ async function quietRises(again: boolean): Promise<void> {
 }
 /** Everyone who would be sorry if you did not ring. */
 function callers(): { name: string; line: string }[] {
-  const out: { name: string; line: string; rel: number; seed: string }[] = [], L = ['I am here.', 'Picking up. I am here.', 'You rang. What do you need?', 'Yes. Yes! I have got you.', 'I was hoping it would be you.', 'Say something. Anything. I am listening.', 'Hello? Hello, love.', 'Took you long enough.'];
+  const out: { name: string; line: string; rel: number; seed: string }[] = [], L = ['Got you.', 'Stay on. I’m here.', 'You’re coming through.', 'A little louder!', 'I knew that ring.', 'Go on. I can hear.', 'Still with you.', 'I’ve got this end.'];
   for (const [seed, w] of Object.entries(G.save.worlds)) { let best: S.PersonMem | null = null; for (const m of Object.values(w.people)) if (!m.dead && m.card && (m.anchor || m.rel >= 40) && (!best || Number(!!m.anchor) * 100 + m.rel > Number(!!best.anchor) * 100 + best.rel)) best = m; if (best) out.push({ name: (JSON.parse(best.card!) as { n: string }).n, line: '', rel: best.rel, seed }); }
-  return out.sort((a, b) => b.rel - a.rel).slice(0, 8).map((q, i) => ({ name: q.name, line: q.name === 'Dot' ? 'Hello, love. I have got the kettle on.' : q.name === 'Pip' ? 'HELLO! It is me! I am still talking!' : L[i % L.length]! }));
+  return out.sort((a, b) => b.rel - a.rel).slice(0, 8).map((q, i) => ({ name: q.name, line: q.name === 'Dot' ? 'Love, I’m right here.' : q.name === 'Pip' ? 'Five! Six! Can you hear?' : L[i % L.length]! }));
 }
 function tickZero(dt: number): void {
   const s = st();
@@ -436,19 +488,19 @@ function tickZero(dt: number): void {
   const f = G.actors.find((a) => a.tag === 'final');
   if (!f) return;
   const k = f.hp / f.maxHp;
-  if (spare === 0 && k < 0.7) { spare = 1; G.ui.banner('It tries on other voices', undefined); G.sfx('quiet'); for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, q = near(G.map, f.x + Math.cos(a) * 90, f.y + Math.sin(a) * 80), h = makeFoe(i ? 'shadeling' : 'hollow', q.x, q.y, { tag: 'final2', danger: 4 }); h.aggro = true; h.cd = 1.5; } }
+  if (spare === 0 && k < 0.7) { spare = 1; G.ui.banner('It’s borrowing voices', undefined); G.sfx('quiet'); for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, q = near(G.map, f.x + Math.cos(a) * 90, f.y + Math.sin(a) * 80), h = makeFoe(i ? 'shadeling' : 'hollow', q.x, q.y, { tag: 'final2', danger: 4 }); h.aggro = true; h.cd = 1.5; } }
   if (k < 0.5) {
     const C = callers();
     calls += dt;
     if (calls > 2.4 && heard.length < C.length) {
       calls = 0;
-      if (!heard.length) G.ui.banner('The gun is ringing', 'Somebody is answering');
+      if (!heard.length) G.ui.banner('Incoming calls', 'Someone picked up');
       const c = C[heard.length]!; heard.push(c.name);
-      G.ui.toast(`${c.name}: "${c.line}"`, 44); G.sfx('perfect');
+      G.ui.toast(`${c.name}: “${c.line}”`, 44); G.sfx('perfect');
       const a = Math.random() * TAU;
       for (let i = 0; i < 26; i++) G.addFx({ x: f.x + Math.cos(a) * i * 13, y: f.y - 24 + Math.sin(a) * i * 13, dur: 0.3 + Math.random() * 0.4, size: 7, color: '#9ffcf0', vx: (Math.random() - 0.5) * 20, vy: (Math.random() - 0.5) * 20 });
       f.hp = Math.max(1, f.hp - f.maxHp * 0.055); f.flash = 0.2; f.start('stun', 0.8); G.shake(5); G.player.hp = Math.min(G.player.maxHp, G.player.hp + 14);
-      G.float(f.x, f.y - 90, 'answered', '#9ffcf0', true);
+      G.float(f.x, f.y - 90, 'Answered', '#9ffcf0', true);
     }
   }
   if (k < 0.07) { f.mode = 'script'; void finale(f); }
@@ -456,20 +508,19 @@ function tickZero(dt: number): void {
 
 // ---- endings --------------------------------------------------------------------------------------------------------
 async function finale(f: Actor): Promise<void> {
-  const s = st(), P = G.save, six = !!s.six, alive = !!s.greyAlly;
+  const s = st(), P = G.save, six = S.pledgedWorlds(P) >= 6, alive = !!s.greyAlly;
   f.tag = 'done'; G.shots = []; G.teles = []; G.waves = []; G.zones = [];
   for (const a of G.actors) if (a.team === 'foe' && a !== f) a.gone = true;
   let end = '';
   await scene(async () => {
     music('quiet');
-    await tell('It lies down, the way she used to: all at once, with a sigh. It does not die. There is not enough of it to die.');
-    await tell('Behind it there is a door, standing in the air with no wall, and wind coming through it. While that door is open it will get up again.');
-    const G1 = GREY(ally ?? undefined);
-    if (alive) await G1('Somebody has to hold it shut from the other side. I have been practising being alone for a very long time. It would be a shame to waste it.', 45);
-    else await hero('Somebody has to hold it shut. From the other side.', 'sad');
-    if (six) await hero('Or nobody does.');
+    await tell('It folds down onto the ground. A long sigh leaks out of it in a dozen different voices.');
+    await tell('Behind it, a door swings in empty air. Each time the wind pulls it open, the thing draws another breath.');
+    if (alive) await GREY(ally ?? undefined)('I can hold it shut from the far side. Go home. Leave me the handle.', 45);
+    else await hero('I can get a grip on it from inside. I don’t think I can get back.', 'sad');
+    if (six) await hero('Wait. I’ve got six promises.');
     const o = await pick([
-      six && { t: 'Call them. All six.', tag: 'heart' },
+      six && { t: 'All six. Call in the promises.', tag: 'heart' },
       alive && { t: 'Let him hold the door', tag: 'side' },
       { t: 'Hold the door yourself', tag: 'fear' },
     ]);
@@ -478,68 +529,93 @@ async function finale(f: Actor): Promise<void> {
   });
   s.ending = end; s.zeroStage = 'over'; P.act = 6;
   const d = W(P.zero); delete d.flags.norecall; delete d.flags.retry;
-  log({ answered: 'Six people picked up. The door is shut, and nobody is behind it.', walk: 'He held the door. He looked almost young.', stay: 'I held the door. Then somebody knocked on it.' }[end]!);
+  if (end !== 'stay') log(end === 'walk' ? 'Grey stayed inside. I brought his list of addresses home.' : 'Six people answered. The door held. Nobody had to stay.');
   await epilogue(end);
 }
 async function endAnswered(alive: boolean): Promise<void> {
   G.sfx('dial');
-  await hero('Hello? It is me. You said that you would pick up.');
-  await G.ui.picture('c_six', ['A kitchen in the snow. A boat. A cave full of singing. Six lights, in six worlds, and a hand on every one.', '"I am here," somebody says. "I am here." "Go on, love, I am listening." "HELLO!"', 'It lifts its head. Nobody has ever answered it before. It had not known that it was a question.', 'It takes off the collar, very carefully, and puts it down at your feet. Then it goes out of the door like any dog that has been let into a garden, and the door shuts after it, and there is a wall there.']);
-  if (alive) { await CRY(ally ?? undefined)('Is that all? All that time. Is that all it wanted?', 45); await hero('I think that it is all anybody wants.', 'smile'); await tell('He does not ask to come with you. You tell him that there is a sofa, and that you are not ready to talk to him, and that there is a sofa.'); st().greyHome = 1; }
+  await hero('It’s me. Is anybody there?');
+  await G.ui.picture('c_six', ['You tap twice on the gun. Six little lights come up. For once the voices tumble over one another, each trying to be first.', 'The door stops moving. At your feet the thing lifts its head.', 'Two soft taps. They come from inside the red collar. This time it waits.', 'You put one knuckle against the buckle. Once.', 'The collar slips to the ground. Whatever was inside it goes out through the open door. All six lines pull tight. The door shuts.']);
+  if (!alive) { await tell('There’s a space on the step where a second pair of boots would fit. You close the ring yourself.'); return; }
+  await CRY(ally ?? undefined)('When it did that at my house I used to turn the radio up.', 45);
+  await hero('You can sleep on the sofa. I don’t want to talk on the way home.');
+  await tell('At the ring he stops. You go through first. You leave it open.');
+  st().greyHome = 1;
 }
 async function endWalk(): Promise<void> {
   const g = GREY(ally ?? undefined);
-  await g('Do not make a speech. I would only know what was coming.', 44);
-  await g('There is a tin on the second shelf. It has all their names in it. It is just the one name. Would you...?', 45);
-  await hero('I will read it out. Every one.', 'sad');
-  await g('Twenty minutes. Put the kettle on first.');
-  await G.ui.picture('c_hold', ['He goes through, and he turns round, and he puts his shoulder to it from the other side.', 'Through the gap, just before it closes, you see something large and dark come and sit on his feet.', 'He looks down at it. He looks as if he is about to say hello.']);
+  await g('Don’t tell me what you’d do in my place. I’ve spent years getting that wrong about you.', 44);
+  await g('All right. There’s a tin on the shelf. Addresses, in order. If you ever have twenty minutes—', 45);
+  await hero('I’ll read every one.', 'sad');
+  await g('Start with the one who wore a bell. She liked going first.');
+  await G.ui.picture('c_hold', ['He steps through and sets his shoulder against the door. The wind drops.', 'In the last strip of light you see a great dark shape sit down on his boots.', 'Two taps from the other side. You answer once. You keep your hand on the wood until it’s gone.']);
 }
 async function endStay(alive: boolean): Promise<void> {
-  if (alive) await GREY(ally ?? undefined)('No. No, you have a street full of people. You cannot...', 47);
-  await hero('You have done enough doors.');
-  await G.ui.picture('c_stay', ['You take the handle. It is quite an ordinary handle.', 'You pull it shut from the inside, and there is no more wind.', 'Something leans on your leg in the dark. It is heavy, and it does not understand, and it is not alone. Neither are you, if you think about it.', 'You start to tell it about a dog you knew.']);
+  if (alive) { await GREY(ally ?? undefined)('Give me the handle. You’ve got people waiting.', 47); await hero('Then tell them where I am.'); }
+  else await hero('If anybody can hear me, I’m going through.');
+  await G.ui.picture('c_stay', ['The handle’s cold. You carry the gun across the threshold and pull until the wind stops. The latch won’t catch. You brace your back against the boards.', 'Something heavy leans against your leg. Its breathing slows to match yours.', 'You start with the time Biscuit stole a whole string of sausages and the butcher helped her get away.']);
 }
+/** One card for each person at the other end, by what became of them and what you chose. */
+export function epilogueCards(P: S.Save, end: string): { name?: string; p?: string; t: string }[] {
+  const s = P.story, out: { name?: string; p?: string; t: string }[] = [], at = (seed: number, id: string) => P.worlds[seed]?.people[id];
+  const dead = (seed: number, id: string) => !!at(seed, id)?.dead || !!P.worlds[-2]?.people[`m${seed}_${id}`]?.dead, grey = !!s.greyAlly;
+  const card = (name: string, p: string, t: string) => out.push({ name, p, t }), tell = (t: string) => out.push({ t });
+  card('Dr. Ilse Maren', 'ilse_smile', 'A second boiler stands beside the first. Both run perfectly. Every afternoon Dr. Maren makes her rounds with a spanner, tapping on the pipes to see who’s awake.');
+  card('Pip', 'pip', s.pipHow === 'fear' ? 'Pip gets to a hundred thousand. When he tells the story he includes the bit about the stranger who frightened him. He makes them wait for the apology.' : s.pipHow === 'none' ? 'Pip tells the whole village how he found a door in the air. This time he gets to finish before anybody runs off.' : 'Pip gets to a hundred thousand. He saves the last number until Granny Osk’s in the room to hear it.');
+  if (at(HOLLOW, 'bram') && !dead(HOLLOW, 'bram')) card('Bram Holt', 'bram', { store: 'Ilse cuts a second key for Bram. He wears it on a cord under his shirt. Ask who’s in charge and each points at the other.', ice: 'The first boat back brings enough ember for a winter. The second brings Dr. Maren, who insists she was that colour when she left.', own: 'The Holt tin has a new place by the door. When the river freezes, someone leaves it on a different step every morning.' }[String(s.fuel)] ?? 'Bram teaches his girl to mend a net. She asks for a chair of her own. By winter he’s built her two.');
+  if (dead(47, 'sable')) tell('On the quay there’s a boat with QUIN cut into the rail. Even at the height of the season nobody takes her berth.');
+  else if (s.sable) card('Sable Quin', 'sable', s.vanceDead ? 'The mooring fees end. Sable draws up a new harbour tariff. One good story per night. No charge in bad weather.' : s.sablePage ? 'Vance employs a guard to watch the gap in his ledger. Sable sends him a bill for the paper.' : 'Vance still has a page with Sable’s name on it. Under “assets” someone has written, in her hand, “a very good memory.”');
+  if (s.choir === 'third') card('Prior Oom', 'oom', 'A whole choir and a bass note nobody can quite place. Prior Oom conducts with one hand on the floor.');
+  else if (s.choir === 'oom') card('Prior Oom', 'oom', 'The box stays on. Oom teaches the choir to sing with their hands. At the end of each rehearsal he waits until every hand has come down.');
+  else if (s.choir) { const t = s.mother ? 'They sing in shifts. Half keep watch at the doors. When the ground stirs, the next verse begins a little faster.' : 'At the first outdoor concert, everyone takes a long breath together. Two people start laughing. It takes three tries to get to the song.'; if (dead(112, 'thessaly')) tell(t); else card('Thessaly', 'thessaly', t); }
+  if (s.route) { if (dead(ARCHIVE, 'juno')) tell('One drawer in the archive stands open. It contains a pair of goggles, a blunt pencil and an index card marked “Things we know because she checked.”'); else card('Juno Azar', 'juno', 'Juno leaves the recorder running through a whole uneventful afternoon. On the label she writes “Good copy” and, after some thought, “Keep.”'); }
+  if (s.greyHome) card('The man on the sofa', 'greyopen', 'He starts writing to the addresses. “I have her collar. Would you like it back?” Some say yes. He keeps the letters that say no, too.');
+  else if (end === 'stay' && grey) card('Grey', 'greyopen', 'He goes to the Citadel, puts both hands flat on Nine’s counter and gives his real name. Then he draws them a plan of the door.');
+  const others = Object.values(P.worlds).flatMap((w) => Object.entries(w.people).filter(([id, m]) => m.card && !m.dead && m.rel >= 45 && !['ilse', 'pip', 'bram', 'sable', 'oom', 'thessaly', 'juno', 'dot'].includes(id)).map(([, m]) => m)).sort((a, b) => b.rel - a.rel).slice(0, 4);
+  const L = ['puts a second peg by the door. Under it, in careful letters, COAT FROM ELSEWHERE.', 'can do a convincing impression of a portal opening. It’s mostly elbows.', 'starts saying hello twice on the telephone, just to be safe.', 'puts a lamp in the window and begins getting visitors from very far away.'];
+  for (const [i, m] of others.entries()) { const c = JSON.parse(m.card!) as { n: string; p: string }; card(c.n, c.p, `${c.n} ${L[i % L.length]}`); }
+  card('Dot', 'dot', 'Dot gets a larger pot. When the shop asks how many it’s for she says she’ll have to get back to them.');
+  if (P.dog) card('Crumb', 'crumb', 'Crumb learns the noise the ring makes just before a visitor steps through. She’s usually there to meet them. Occasionally she brings a slipper.');
+  else tell('At 808 the road is still empty. There are two sets of prints by the bowl, one leading back to a ring in the air.');
+  return out;
+}
+const ENDS: Record<string, string> = { answered: 'The Answered', walk: 'The Long Walk Home', stay: 'Four Hundred and Thirteen' };
 async function epilogue(end: string): Promise<void> {
   const s = st(), P = G.save;
   await scene(async () => {
     await G.ui.fade(true);
     music('ending');
-    const W1 = (seed: number, id: string) => P.worlds[seed]?.people[id], alive = (seed: number, id: string) => { const m = W1(seed, id); return !!m && !m.dead; };
-    const card = (name: string, p: string, t: string) => G.ui.say({ name, portrait: p, pitch: 1 }, t.replaceAll('{n}', P.name));
-    if (end === 'stay') await tell('Four hundred and thirteen days go by. You count them. It passes the time.');
-    await card('Dr. Ilse Maren', 'ilse_smile', 'The clinic in Hollowmere is warm. There is a second boiler now, and nobody knows what for. She says that it is in case the first one gets lonely.');
-    await card('Pip', 'pip', s.pipHow === 'fear' ? 'Pip counted to a hundred thousand in the end. He still hides when he hears boots, but only for a moment.' : 'Pip counted to a hundred thousand in the end. When people ask him why, he says that somebody was listening.');
-    if (alive(HOLLOW, 'bram')) await card('Bram Holt', 'bram', s.fuel === 'store' ? 'Bram Holt has the key to the fuel store. The doctor gave it to him. They both pretend that this is an insult.' : s.fuel === 'ice' ? 'Bram Holt takes a boat out on the north ice every week. The doctor goes along to sew. She is terrible at boats.' : 'Bram Holt kept his tin. Last winter he took it round to the Selbys, and left it on the step, and denied it.');
-    if (W1(47, 'sable')) await card('Sable Quin', 'sable', s.vanceDead ? 'Cinder Key elected nobody. It is going very well. Sable Quin bought her boat back and named it after a page in a ledger.' : 'Marrow Vance still owns Cinder Key. He is short of one page, one smuggler, and, lately, most of his sleep.');
-    if (s.choir) await card(s.choir === 'thessaly' ? 'Thessaly' : 'Prior Oom', s.choir === 'thessaly' ? 'thessaly' : 'oom', s.choir === 'third' ? 'There are forty one voices in the Moss Choir. The new one is very small, and flat, or early. There is some debate.' : s.choir === 'oom' ? 'You went back to Moss Choir and switched off the box. It took a long time for the first one to sing. It was Oom. He sang the wrong song, and nobody has ever corrected him.' : 'Moss Choir is the loudest village in any world. Oom complains about it every morning, at five, in tune.');
-    if (s.route) await card('Juno Azar', 'juno', 'Juno Azar has started a new shelf. It is for worlds where nothing happened. She says it is the best one.');
-    if (s.greyHome) await card('The man on the sofa', 'greyopen', 'He fixes things. He does not talk much. On Tuesdays he goes round the numbers with a sack, and gives back the collars.');
-    const extraPeople = Object.values(P.worlds).flatMap((w) => Object.entries(w.people).filter(([id, m]) => m.card && !m.dead && m.rel >= 45 && !['ilse', 'pip', 'bram', 'sable', 'oom', 'thessaly', 'juno', 'dot'].includes(id)).map(([, m]) => m)).sort((a, b) => b.rel - a.rel).slice(0, 4);
-    const L = ['still sets an extra place. Nobody at the table asks who it is for.', 'tells the story of the hole in the air. In this version you were taller.', 'learned to whistle, badly, and does it at the door every evening, in case.', 'kept what you gave them. It is on the shelf with the good cups.'];
-    for (const [i, m] of extraPeople.entries()) { const c = JSON.parse(m.card!) as { n: string; p: string }; await card(c.n, c.p, `${c.n} ${L[i % L.length]}`); }
-    await card('Dot', 'dot', 'Dot knew all along. She did not know what she knew, but she knew it. She has bought a bigger pot.');
-    if (P.dog) await card('Crumb', 'crumb', 'Crumb no longer looks up the road. She looks at the ring, and she thumps her tail, because that is where people come from.');
-    if (end === 'stay') { await tell('On the four hundred and thirteenth day, somebody knocks.'); await tell(`It is not a polite knock. "${P.name}! Your lights have been on for a YEAR!" Behind Dot, there are quite a lot of people. One of them has brought a crowbar. One of them has brought soup.`); await tell('It turns out that a door can be held shut from both sides at once. It only needs enough hands. You are so stiff that they have to help you up.'); P.clock += 413 * S.DAY; }
-    await G.ui.picture(P.dog ? 'c_home' : 'c_empty', P.dog ? ['It is a Tuesday. It is not raining.', 'You take the long way home.', 'There are nine hundred and ninety-nine million, nine hundred and ninety-nine thousand, nine hundred and ninety-nine numbers left. You have promised to ring them.'] : ['It is a Tuesday. It is not raining.', 'You wash the bed, and you put it back where it goes. Somewhere there is a dog who has been told to stay.', 'There are nine hundred and ninety-nine million, nine hundred and ninety-nine thousand, nine hundred and ninety-nine numbers left. You have promised to ring them.']);
-    await G.ui.picture('title', ['MULTIVERSE EXPLORER', { answered: 'Ending: The Answered', walk: 'Ending: The Long Walk Home', stay: 'Ending: Four Hundred and Thirteen' }[end]!, `Worlds visited: ${Object.keys(P.worlds).filter((k) => Number(k) >= 0).length}. People helped: ${P.helped}. Friends: ${S.friends(P)}.`, 'For Biscuit. Good dog.']);
-    s.dotHere = 1; message('after1'); message('after2'); s.relight = 1; S.give(P, 'anchor', 1);
+    if (end === 'stay') await tell('You scratch a mark in the wood for each day. At four hundred and twelve, you run out of door.');
+    for (const c of epilogueCards(P, end)) await (c.name ? G.ui.say({ name: c.name, portrait: c.p!, pitch: 1 }, c.t) : tell(c.t));
+    if (end === 'stay') {
+      await tell('On day four hundred and thirteen, two hard knocks come through the wood, right against your spine.');
+      await tell('You knock once. “There you are!” Dot shouts. “Mind your head, love. We’ve brought a bar.”');
+      await tell('Hands take the weight from outside, one after another. They wedge the door fast. When the ring opens beside you, you need help getting to your feet.');
+      P.clock += 413 * S.DAY;
+      log('I held the door for 413 days. Someone kept looking.');
+    }
+    const rain = 'It’s raining when you get home. You sit on the garage floor to take your boots off.';
+    await G.ui.picture(P.dog ? 'c_home' : 'c_empty', P.dog ? [rain, 'Crumb comes over and puts a paw on your knee. Twice.', 'You answer before her paw comes down a second time. For once it’s you who’s cheating.'] : [rain, 'Two taps at the side door. Dot, with both hands full, knocking with her elbow.', 'You tap back once. Then you get up to let her in.']);
+    const n = Object.keys(P.worlds).filter((k) => Number(k) >= 0).length, k = S.friends(P);
+    await G.ui.picture('title', ['MULTIVERSE EXPLORER', ENDS[end]!, `${n} world${n === 1 ? '' : 's'} visited · ${P.helped} helped · ${k} friend${k === 1 ? '' : 's'}`, 'For Biscuit, who always went first.']);
+    s.dotHere = 1; message('after1'); message('after2'); s.relight = 1;
     enterGarage(280, 230); music('garage');
+    deliverKit();
     G.persist();
     await G.ui.fade(false);
   });
-  G.ui.banner('Home', 'The dial still works');
-  log('It is over, and the dial still works. Some of the quiet worlds are only waiting to be answered.');
+  G.ui.banner('Home', 'The dial is live');
+  log('A different number is ringing. I can still get there.');
 }
 
 // ---- hooks -----------------------------------------------------------------------------------------------------------
 G.hooks.kill.push((a) => {
   const s = st();
-  if (a.def?.id === 'wyrm' && G.seed === ARCHIVE) { s.wyrm = 1; log('Killed the Glass Wyrm. Juno\'s reading lens was still in it.'); G.toast('You found Juno\'s reading lens', 5); }
+  if (a.def?.id === 'wyrm' && G.seed === ARCHIVE) { s.wyrm = 1; log(junoLost() ? 'Found the reading lens inside the Glass Wyrm. It belongs to the projector in Juno’s archive.' : 'Found the reading lens inside the Glass Wyrm. Take it to Juno.'); G.toast('Reading lens recovered', 5); }
   // These three do not die from a blow. What happens to them is decided in words.
   if (a.tag === 'final' || a.tag === 'greyboss' || a.tag === 'greylast') { a.dead = false; a.gone = false; a.hp = 1; a.act = 'idle'; }
 });
-void kill; void later; void EV; void dist;
+void kill; void later; void dist;
 export function tickAfter(dt: number): void {
   const s = st();
   if (G.kind === 'garage' && s.greyFight && !G.busy && !G.dead) { const b = G.actors.find((a) => a.tag === 'greyboss'); if (b && b.hp < b.maxHp * 0.4) { void benchEnd(b); return; } }
@@ -548,21 +624,23 @@ export function tickAfter(dt: number): void {
 export function goalAfter(): { text: string; seed?: number; at?: () => Spot } | null {
   const s = st(), A = G.save.act;
   if (A === 3) {
-    if (!s.benchTalk) return s.greyFight ? { text: 'Beat the man in grey' } : { text: 'Somebody is in your garage. Go home.' };
+    if (!s.benchTalk) return s.greyFight ? { text: 'Disarm Grey' } : { text: 'Intruder in the garage · go home' };
     if (s.siege && G.seed === HOLLOW) return { text: siegeLine(), at: () => room('clinic') };
-    return { text: G.seed === HOLLOW ? 'Find Dr. Maren in the clinic' : 'Pip needs you. Dial seed 3', seed: 3, at: () => (G.seed === HOLLOW ? whereIs('ilse') : undefined) };
+    return { text: G.seed === HOLLOW ? 'See Ilse in the clinic' : 'Answer Pip · Hollowmere, seed 3', seed: 3, at: () => (G.seed === HOLLOW ? whereIs('ilse') : undefined) };
   }
   if (A === 4) {
     if (!s.route) {
-      if (G.seed !== ARCHIVE) return { text: 'Find Juno Azar at seed 2600', seed: ARCHIVE };
-      if (!s.juno) return { text: 'Find Juno Azar', at: () => whereIs('juno') };
-      return s.wyrm ? { text: 'Take the lens back to Juno', at: () => whereIs('juno') } : { text: 'Kill the Glass Wyrm and get the reading lens', at: () => (G.kind === 'world' ? G.map.pois.find((p) => p.kind === 'den') : exit()) };
+      if (G.seed !== ARCHIVE) return { text: 'Find Juno at 2600', seed: ARCHIVE };
+      const den = () => (G.kind === 'world' ? G.map.pois.find((p) => p.kind === 'den') : exit());
+      if (junoLost()) return s.wyrm ? { text: 'Fit the lens in Juno’s archive', at: () => (G.kind === 'interior' ? prop('junoNotes') ?? exit() : { x: G.map.buildings[0]!.doorX, y: G.map.buildings[0]!.doorY }) } : { text: 'Recover the lens from the Glass Wyrm', at: den };
+      if (!s.juno) return { text: 'Talk to Juno Azar', at: () => whereIs('juno') };
+      return s.wyrm ? { text: 'Return the lens to Juno', at: () => whereIs('juno') } : { text: 'Recover the lens from the Glass Wyrm', at: den };
     }
-    const n = Object.values(G.save.worlds).filter((w) => Object.values(w.people).some((q) => q.anchor && !q.dead)).length, side = s.six ? 'Six worlds will answer.' : `Friends who will answer: ${n} of 6 worlds.`;
-    return G.save.up.null ? { text: `Dial his home: ${G.save.zero}. ${side}`, seed: G.save.zero } : { text: `Build the Null Stabilizer at your bench. ${side}` };
+    const n = S.pledgedWorlds(G.save), side = n >= 6 ? 'Six worlds ready' : `Lines held in ${n}/6 worlds`;
+    return G.save.up.null ? { text: `Dial ${G.save.zero} · ${side}`, seed: G.save.zero } : { text: `Fit the Null Stabilizer · ${side}` };
   }
-  if (A === 5 && !s.ending && G.seed !== G.save.zero) return { text: `Go back to his home: ${G.save.zero}`, seed: G.save.zero };
-  if (A === 5 && !s.ending) return s.zeroStage === 'grey' ? { text: 'Beat him' } : s.zeroStage === 'quiet' ? { text: 'Answer it' } : { text: 'Find him', at: () => (G.kind === 'interior' ? prop('him') : room('garage')) };
+  if (A === 5 && !s.ending && G.seed !== G.save.zero) return { text: `Return to Seed Zero · ${G.save.zero}`, seed: G.save.zero };
+  if (A === 5 && !s.ending) return s.zeroStage === 'grey' ? { text: 'Defeat Grey' } : s.zeroStage === 'quiet' ? { text: 'Face the Quiet' } : { text: 'Find Grey in his garage', at: () => (G.kind === 'interior' ? prop('him') : room('garage')) };
   return null;
 }
 export { GARAGE, stroll };

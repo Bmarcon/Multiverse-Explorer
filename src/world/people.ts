@@ -79,16 +79,16 @@ export function makeTip(r: Rng, p: WorldProfile, m: GameMap, q: Pick<Person, 'da
   }
   if (kind === 'grey') return { kind, need: need + 4, price, text: 'grey:' + r.int(0, 11) };
   const T: [TipQuery, string][] = [
-    [{ biome: 'crystal', minRich: 1.2 }, 'The ground there glows. You could fill a cart with it and nobody would shout.'],
-    [{ poi: 'vault', maxDanger: 6 }, 'There is a vault with three pylons and nobody left who remembers why.'],
-    [{ state: 'lonely', biome: 'city' }, 'Nobody there. Nobody at all. But they left the lights on, and the shelves full.'],
-    [{ biome: 'ash', minRich: 1.2 }, 'Hot country. The crystals come up out of the ash like teeth.'],
-    [{ biome: 'glass', poi: 'crash' }, 'A ship came down in the glass. Good metal, if you are quicker than the scorpions.'],
-    [{ state: 'thriving', echo: 'loved' }, 'A kind place. They have a statue of someone who looks rather like you.'],
-    [{ biome: 'fungal', poi: 'grotto' }, 'It smells like a cellar and shines like a church.'],
-    [{ poi: 'monolith', minDanger: 7 }, 'There is a black stone there. My uncle read it aloud. He does not speak now.'],
-    [{ res: 'rift', minRich: 1.3 }, 'Rift crystal, lying about like gravel. I have seen it. I did not stay.'],
-    [{ state: 'cartel', minDanger: 6 }, 'Meridian country. Bad people, very good warehouses.'],
+    [{ biome: 'crystal', minRich: 1.2 }, 'Crystal country. Rich enough to leave a sparkle on your boots.'],
+    [{ poi: 'vault', maxDanger: 6 }, 'A vault with three pylons. I’d wake all three.'],
+    [{ state: 'lonely', biome: 'city' }, 'The city was empty when we went through. Whole streets with the lights on.'],
+    [{ biome: 'ash', minRich: 1.2 }, 'Good pickings in the ash. Bring something to wrap hot finds in.'],
+    [{ biome: 'glass', poi: 'crash' }, 'Wreck in the glass. Last I saw you could still make out the hatch.'],
+    [{ state: 'thriving', echo: 'loved' }, 'Busy town. Someone with your face is very well thought of.'],
+    [{ biome: 'fungal', poi: 'grotto' }, 'A grotto among the mushrooms. Follow the glow.'],
+    [{ poi: 'monolith', minDanger: 7 }, 'Black stone with writing on it. Dangerous country. Don’t go in unprepared.'],
+    [{ res: 'rift', minRich: 1.3 }, 'Plenty of rift crystal there. The cargo sang all the way back.'],
+    [{ state: 'cartel', minDanger: 6 }, 'Cartel territory. Take a weapon you know how to use.'],
   ];
   const [query, text] = r.pick(T);
   return { kind: 'seed', seed: findSeed(r, query), need, price, text };

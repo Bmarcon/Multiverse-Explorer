@@ -51,7 +51,7 @@ const T = {
     await page.evaluate(() => { const G = MVX.G; if (G.map.buildings[0]) MVX.places.enterRoom(G.map.buildings[0]); }); if (await page.evaluate(() => MVX.G.kind === 'interior')) { await key('r'); ok(!(await open_()), 'opened indoors'); await page.evaluate(() => MVX.places.leaveRoom()); await page.waitForTimeout(200); }
     await page.evaluate(() => { MVX.G.d.flags.norecall = 1; }); await key('r'); ok(!(await open_()), 'opened where the story holds the door'); await page.evaluate(() => { delete MVX.G.d.flags.norecall; });
     // A number the story offers gives way to one you type.
-    await page.evaluate(() => { const s = MVX.G.save; s.act = 2; s.story.nine = s.story.ixi = 1; }); await key('r'); const shows = () => page.evaluate(() => document.querySelector('.disp').textContent); ok((await shows()) === '47', 'offers ' + (await shows())); await key('8', '8'); ok((await shows()) === '88', 'typed over it: ' + (await shows())); await key('Escape');
+    await page.evaluate(() => { const s = MVX.G.save; s.act = 2; s.story.nine = s.story.ixi = s.story.vial = 1; }); await key('r'); const shows = () => page.evaluate(() => document.querySelector('.disp').textContent); ok((await shows()) === '47', 'offers ' + (await shows())); await key('8', '8'); ok((await shows()) === '88', 'typed over it: ' + (await shows())); await key('Escape');
     await key('r', 'Enter'); await arrive(-1); return [errors, close, ''];
   },
   /** The same with a thumb. */

@@ -42,6 +42,11 @@ export function makeDog(sprite: string, x: number, y: number): Actor {
 }
 export const activeCompanion = () => G.actors.find((a) => a.ally && !a.gone);
 export const dog = () => G.actors.find((a) => a.pet && !a.gone && a.tag !== 'critter');
+/** Whether somebody has lost their voice. The clinic is where the Quiet cannot get in, and travellers bring their own. */
+export const hushed = (a: Actor): boolean => !!a.person?.quiet || !!G.d?.flags.quiet && !!a.person && !a.ally && a.tag !== 'crew' && !['ilse', 'pip'].includes(a.person.story ?? '');
+const BREATHS = HUSHED.filter((t) => !t.startsWith('('));
+/** Speech has just come back, or just gone: nobody should be left holding half a sentence. */
+export function clearBubbles(): void { for (const a of [...G.actors, ...(G.outside?.actors ?? [])]) if (a.person) a.bubble = undefined; chats.clear(); }
 const bed = () => (G.hour >= 22 || G.hour < 6) && G.kind === 'world';
 
 /** What a person feels about you, after the world has had its say. */
@@ -64,8 +69,8 @@ function folkDeath(a: Actor): void {
   m.dead = true;
   G.save.heat += 2;
   G.fame(Math.round(p.danger * 0.8));
-  S.log(G.save, `${p.name} of ${G.prof?.name ?? 'the Citadel'} is dead. You did that.`);
-  G.toast(`${p.name} is dead. That is permanent.`, 52);
+  S.log(G.save, `I killed ${p.name} in ${G.prof?.name ?? 'the Citadel'}.`);
+  G.toast(`${p.name} is dead for good`, 52);
   closeFor(p.id);
   for (const t of p.ties) { const o = G.people.find((q) => q.id === t.to); if (!o) continue; const k = S.mem(G.d!, o.id); if (t.kind === 'rival') continue; k.rel = Math.min(k.rel - 45, -55); k.grudge = true; k.locked = true; }
   for (const w of witnesses(a.x, a.y, a)) { S.addRel(w.mem!, -30); w.mem!.fear = Math.min(100, w.mem!.fear + 40); w.mem!.saw = (w.mem!.saw ?? 0) + 1; flee(w, 4); }
@@ -90,7 +95,7 @@ export function checkYield(a: Actor): void {
   a.yielded = true;
   a.team = 'folk'; a.def = undefined; a.mode = 'idle'; a.modeT = 6; a.act = 'idle';
   a.mem!.fear = 100; a.mem!.grudge = true;
-  a.say('Enough! Enough. You win.', 3, 50);
+  a.say('Enough! Hands up!', 3, 50);
   a.hp = Math.max(a.hp, a.maxHp * 0.1);
   G.fame(a.person.danger);
 }
@@ -152,7 +157,7 @@ export function updateFolk(dt: number): void {
       const t = S.tier(m);
       if (a.noticed <= 0 && !G.inCombat()) {
         a.noticed = 14 + Math.random() * 14;
-        const line = a.person.quiet ? pick(HUSHED) : a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : pick(NOTICE[t]);
+        const line = hushed(a) ? pick(BREATHS) : a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : pick(NOTICE[t]);
         a.say(fill(line), 2.2, t === 'bound' || t === 'trusted' ? 44 : t === 'hostile' ? 46 : m.met ? undefined : 48);
         const o = a.partner; if (o && a.mode === 'chat') { o.noticed = 6; }
       }
@@ -178,9 +183,9 @@ function nearestTalker(a: Actor, r: number): Actor | undefined {
 }
 function startChat(a: Actor, b: Actor): void {
   a.mode = b.mode = 'chat'; a.partner = b; b.partner = a; a.phase = 0; b.phase = -1; a.modeT = 9; b.modeT = 9;
-  const tie = a.person!.ties.find((t) => t.to === b.person!.id), hush = G.d?.flags.quiet;
+  const tie = a.person!.ties.find((t) => t.to === b.person!.id), hush = hushed(a) || hushed(b);
   const about = a.mem!.sided || b.mem!.sided ? CHATTER_PLAYER.side : a.mem!.rel > 25 || b.mem!.rel > 25 ? CHATTER_PLAYER.good : a.mem!.rel < -25 || b.mem!.rel < -25 ? CHATTER_PLAYER.bad : null;
-  const pool = hush ? ([['...', '...']] as [string, string][]) : tie?.kind === 'rival' ? CHATTER_RIVAL : about && Math.random() < 0.4 ? about : CHATTER;
+  const pool = hush ? ([['…', '…']] as [string, string][]) : tie?.kind === 'rival' ? CHATTER_RIVAL : about && Math.random() < 0.4 ? about : CHATTER;
   const [x, y] = pick(pool);
   chats.set(a.id, [x, y, tie?.kind === 'rival' ? 46 : tie?.kind === 'sweet' ? 44 : 51]);
 }
@@ -222,7 +227,7 @@ function helpFight(a: Actor, f: Actor, dt: number): void {
 function follower(a: Actor, dt: number): void {
   const p = G.player, d = dist(a.x, a.y, p.x, p.y);
   statuses(a, dt);
-  if (a.downT > 0) { a.downT -= dt * (G.wears('knot') ? 2 : 1); a.moving = false; if (a.downT <= 0 || !G.inCombat() && a.downT < 9) { a.downT = 0; a.hp = a.maxHp * 0.5; a.say(a.pet ? '' : 'I am up. I am up.', 1.6, a.pet ? 44 : 50); } return; }
+  if (a.downT > 0) { a.downT -= dt * (G.wears('knot') ? 2 : 1); a.moving = false; if (a.downT <= 0 || !G.inCombat() && a.downT < 9) { a.downT = 0; a.hp = a.maxHp * 0.5; a.say(a.pet ? '' : 'I’ve got my feet.', 1.6, a.pet ? 44 : 50); } return; }
   if (!G.inCombat()) a.hp = Math.min(a.maxHp, a.hp + dt * 6);
   if (d > 420) { const q = G.map.nearestFree(p.x - p.fx * 30, p.y - p.fy * 30, 7); a.x = q.x; a.y = q.y; return; }
   a.cd -= dt;

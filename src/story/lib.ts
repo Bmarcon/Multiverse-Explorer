@@ -7,6 +7,7 @@ import { Actor } from '../game/actor.ts';
 import { fill, walkTo } from '../game/folk.ts';
 import { G, type Choice } from '../game/game.ts';
 import * as S from '../game/state.ts';
+import { EV, type EvidenceKey } from '../content/evidence.ts';
 import { NAMES, PITCH } from '../content/voices.ts';
 import type { Species } from '../world/profile.ts';
 export { wait } from '../game/places.ts';
@@ -48,29 +49,27 @@ export const stroll = (x: number, y: number, speed = 90): Promise<void> => walkT
 export const look = (at: { x: number; y: number } | null) => { G.cam.focus = at; };
 export const music = (n: string) => audio.play(n);
 export const pay = (n: number) => { G.save.credits -= n; G.sfx('coin'); };
-export const cash = (n: number) => (G.save.credits < n ? 'Not enough credits' : undefined);
+export const cash = (n: number) => (G.save.credits < n ? 'Short of credits' : undefined);
 
 export function digit(i: number): void {
   if (G.save.digits[i] !== null) return;
   S.learnDigit(G.save, i);
   G.sfx('level');
-  G.ui.banner(`${['First', 'Second', 'Third', 'Fourth', 'Last'][i]} digit: ${G.save.digits[i]}`, `${S.knownDigits(G.save)} of 5`);
-  S.log(G.save, `The ${['first', 'second', 'third', 'fourth', 'last'][i]} digit of his home seed is ${G.save.digits[i]}.`);
+  G.ui.banner(`${['First', 'Second', 'Third', 'Fourth', 'Fifth'][i]} digit · ${G.save.digits[i]}`, `${S.knownDigits(G.save)} of 5 found`);
+  S.log(G.save, `His address, digit ${['one', 'two', 'three', 'four', 'five'][i]} of five — ${G.save.digits[i]}.`);
 }
-export const EV = {
-  bite: 'He was bitten by a dog, and wept while Dr. Maren stitched him.',
-  collars: 'A crate of 411 dog collars on Cinder Key. All the same name.',
-  saint: 'The machine he left with the Moss Choir feeds on voices. It started when he came.',
-  tape: 'Halden went quiet nine days after he came. Its dog lived, and waited, and is fine.',
-  blood: 'The blood in the vial is mine.',
-  route: 'Every silent world lies on his route. The ones he never reached still sing.',
-} as const;
-export const evidence = (k: keyof typeof EV) => { if (!G.save.evidence.includes(EV[k])) { G.save.evidence.push(EV[k]); G.toast('Evidence added to your notebook', 31); } };
-export const has = (k: keyof typeof EV) => G.save.evidence.includes(EV[k]);
+export { EV };
+export const evidence = (k: EvidenceKey) => { if (!G.save.evidence.includes(EV[k])) { G.save.evidence.push(EV[k]); G.toast('Evidence filed', 31); } };
+export const has = (k: EvidenceKey) => G.save.evidence.includes(EV[k]);
 export const log = (t: string) => S.log(G.save, t);
 
 // ---- the answering machine --------------------------------------------------------------------
 export function message(id: string): void { const s = st(), l = String(s.inbox ?? '').split(',').filter(Boolean); if (l.includes(id) || String(s.heard ?? '').split(',').includes(id)) return; l.push(id); s.inbox = l.join(','); s.message = 1; }
+
+/** Adds a call to the saved ones without it ever ringing: it was heard as it happened. */
+export function heardLive(id: string): void { const s = st(), l = String(s.heard ?? '').split(',').filter(Boolean); if (!l.includes(id)) s.heard = [...l, id].join(','); }
+/** Somebody who has not died, whether or not you have met them. Reads the save without adding to it. */
+export const lives = (seed: number, id: string): boolean => !G.save.worlds[seed]?.people[id]?.dead;
 
 // ---- hints, in the language of whatever is in the player's hands ----------------------------------
 const KEY: Partial<Record<Btn, [string, string, string]>> = { light: ['J or left click', 'X', 'the red button'], heavy: ['K or right click', 'Y', 'Heavy'], dodge: ['Space', 'B', 'Roll'], shield: ['Shift', 'LT', 'Field'], interact: ['E', 'A', 'the amber button'], item: ['F', 'RT', 'Item'], recall: ['R', 'the left stick', 'the portal button'], menu: ['Tab', 'the right stick', 'the menu button'], special: ['Q', 'RB', 'Special'] };

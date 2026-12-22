@@ -1,25 +1,22 @@
 // Words for things that happen while you are out walking.
 export const ECHOES: { t: string; a: string; b: string; ra: string; rb: string }[] = [
-  { t: 'Oh. You kept the coat. I went with the scarf. Do you miss the scarf?', a: '"Every winter."', b: '"The coat has pockets."', ra: 'I knew it. Here. I have six now, they multiply.', rb: 'It DOES have pockets. Damn. Good for you.' },
-  { t: 'Quick, before the gun cools. In yours, did she come home?', a: '"No."', b: '"I am still looking for him."', ra: 'No. Mine neither. ... I put the light on for yours too, if you like. It is no trouble.', rb: 'If you find him, do not do what I did. Talk first. I never got to hear why.' },
-  { t: 'I am a dentist where I come from. A DENTIST. Tell me you at least finished the third shelf.', a: '"I finished it."', b: '"It is still leaning."', ra: 'Liar. We never finish the shelf. But thank you.', rb: 'Thank goodness. I thought I had lost my mind.' },
-  { t: 'Do not get up. I am only here to borrow a screwdriver from you, and then in eleven years you will borrow it back.', a: 'Hand it over', b: '"Which screwdriver?"', ra: 'The good one! You gave me the GOOD one. You have grown.', rb: 'Ha. Yes. That is exactly what I said too.' },
-  { t: 'I counted. There are more of us who stayed home than who went. We went. Do you ever think that makes us the odd ones?', a: '"Somebody had to."', b: '"I think it makes us the lonely ones."', ra: 'Somebody had to. I am going to write that on the wall.', rb: 'Not today, though. Look. Two of us. That is practically a party.' },
+  { t: 'You kept the coat! I went for a scarf. What’ve I missed?', a: 'Six pockets', b: 'A lot of wet sleeves', ra: 'Six? I’ve been carrying my lunch in my hands.', rb: 'Ah. I can wring my entire wardrobe out in one go.' },
+  { t: 'In yours, did she do the thing with the socks?', a: 'Only the left ones', b: 'I’d rather hear about yours', ra: 'Mine too. Funny, I never worked out how she could tell.', rb: 'She’d take a clean one to bed and bring me yesterday’s. Fair exchange, I thought.' },
+  { t: 'I mend teeth. You’ve got a portal gun. Which of us do you reckon got the good deal?', a: 'Show me your hours', b: 'Do you get bitten?', ra: 'Nine to five. Wednesdays off. I see you’ve made up your mind.', rb: 'Twice a week. Less since I started knocking first.' },
+  { t: 'I’m here for the screwdriver. You’ll get it back eleven years ago.', a: 'Hand over the good one', b: 'Which end of the eleven years is this?', ra: 'Oh! The nice handle. We’re having a better childhood already.', rb: 'That’s what I said. I still haven’t worked it out.' },
+  { t: 'Most of us stayed home. I keep checking. What made you leave?', a: 'I wanted an answer', b: 'It got too quiet', ra: 'Let me know if you find a good one. I’ve got quite a collection of bad ones.', rb: 'We’re doing all right for noise at the moment.' },
 ];
-export const RAID_WIN = ['You did not have to do that. You did it anyway. We saw.', 'Tell them at the gate that your money is no good here.', 'My gran threw a kettle at one. You did the rest.'];
-export const BOTTLE = ['"If the sea gives this back, I am in the lighthouse. If it does not, never mind."', '"To whoever: the soup was lovely. Sorry about the boat."', '"I have been writing these for years, and the only one who answers is the tide."', '"They were kind to me here. I wanted somebody to know."'];
-export const DUG = ['Somebody buried this and drew a map and then buried the map with it.', 'Wrapped in oilcloth, with a note: MINE. Not any more.', 'A dog was here first. The hole is dog shaped. The treasure is not.', 'A time capsule. The time, apparently, was up.'];
-export const ROBOT = ['It has been sitting here so long that a bird has moved in. One light, very faint, behind the glass.', 'Its last task is still on its screen: WAIT HERE. BACK SOON.', 'It is holding a flower, which it has clearly been told to deliver.'];
-export const CART = ['"They took the horse! Who takes a HORSE? It was not even a good horse!"', '"Do not touch the jam. Everything else, I forgive. The jam is spoken for."', '"I am not crying. It is the onions. There were a great many onions."'];
-export const LIT_LINES = [
-  'Hello? ... Hello. Is somebody holding that light?', 'I was only in the next room. I think I was in the next room for a very long time.', 'It was so quiet. I kept meaning to say something.', 'You stayed. We could hear you staying.',
-  'Is it still Tuesday?', 'I dreamed there was a dog.', 'My voice sounds funny. Does my voice sound funny? Say something back.', 'Who are you? No, never mind. Sit down. You look dreadful.',
-];
+export const RAID_WIN = ['We saw you turn back for us.', 'There’s a place for you at our table.', 'Gran got one with a pan!'];
+export const BOTTLE = ['“I’ll keep the lamp on till you see this. Write back if the tide’s going your way.”', '“Thank you for the soup. About the boat, I can explain.”', '“Dear tide, please forward this to someone with hands.”', '“They made room for me here. If it’s you reading this, there’s room for two.”'];
+export const DUG = ['A treasure map wrapped round its own treasure.', 'A tin stamped DO NOT DIG HERE.', 'Someone got here first. They’ve traded everything edible for a fine collection of sticks.', 'A time capsule. The instructions for when to open it are inside.'];
+export const ROBOT = ['A nest sits between its shoulders. Something behind the glass still blinks.', 'One instruction scrolls across the cracked display. WAIT HERE. I’LL BE BACK.', 'A dead flower held upright, very carefully, in a brass fist.'];
+export const CART = ['“Took the horse! They’ll bring him back when they try to turn left.”', '“Please tell me I’m lying in jam.”', '“I’m all right. I’d be better the other way up.”'];
+export const LIT_LINES = ['Who’s got the light?', 'I was right next door.', 'I’ve got my voice back!', 'Wait. Stay there a second.', 'Is it still Tuesday?', 'I heard a dog. Did you?', 'Say my name again.', 'Oh, it’s you with the lamp!'];
 export const LIT_MILE: Record<number, [string, string]> = {
-  1: ['The first bell', 'Registrar Nine has hung a bell on the wall of the Citadel. It rings by itself, once, at a quarter past four. It is the first number in a very long time that has come back.'],
-  3: ['Three bells', 'People have started to leave their windows open at the Citadel, to hear them. Sable says it is bad for business. Sable has moved the counter closer to the window.'],
-  6: ['A carillon', 'The Moss Choir have asked for the notes. They would like to sing along. Oom says that they are flat. Everyone has agreed not to tell him it is the bells that are right.'],
-  10: ['The long road lit', 'From the roof of the Citadel you can see them now, if you know where to look: little gold windows, a long way out in the dark. A man in grey is standing up there. He has been counting them. He has lost count, and he is smiling.'],
-  15: ['Nobody\'s job', 'You are not the only one doing it any more. There are anchors at the bottom of the sea and one in a balloon. Nobody asked them to. Somebody showed them how it is done.'],
-  25: ['The answered', 'Registrar Nine closes the big book, and opens a new one. "The old one was for numbers that went quiet," they say. "I have run out of room in this one, and I find that I do not mind."'],
+  1: ['The first hook', 'Nine hangs a bell at the Citadel. At a quarter past four it rings once. That evening a visitor arrives to ask if it worked.'],
+  3: ['Open windows', 'There are three bells now. People take their lunch out into the new garden. Nobody wants to miss the first few notes.'],
+  6: ['The gallery', 'From the gallery you can hear all six. Ladle tries to set them to a tune and burns the onions for the first time in living memory.'],
+  10: ['The tenth light', 'You can pick out ten towns from the roof. Someone’s given Nine a telescope. He’s been waving through the wrong end of it all morning.'],
+  15: ['Instructions enclosed', 'A parcel arrives containing a drawing of an anchor, copied in a dozen different hands. Along the bottom someone has added, “Pass it on. It works.”'],
+  25: ['The day off', 'Nine closes the book of silent numbers for the afternoon. A call comes through. He reaches for a pencil, then puts it down. “Oh,” he says. “Yes, I’ve got time. How are you?”'],
 };

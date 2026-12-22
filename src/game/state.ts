@@ -1,4 +1,5 @@
 // Saved state and the rules that change it. No drawing, no DOM: everything here runs in tests.
+import { EV } from '../content/evidence.ts';
 import { ITEMS, type Cost } from '../content/items.ts';
 import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
 import type { Tier } from '../content/voices.ts';
@@ -28,7 +29,7 @@ export interface Quest {
   item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
   state: 'active' | 'ready' | 'done' | 'failed'; reward: { credits: number; items: Slot[]; rel: number; fame: number };
 }
-export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; story?: string; pitch: number; hue?: number }
+export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; named?: boolean; story?: string; pitch: number; hue?: number }
 export interface Settings { music: number; sfx: number; shake: number; textSpeed: number; difficulty: 'story' | 'normal' | 'hard'; buttons: number; left: boolean; haptics: boolean; hints: boolean }
 export interface Save {
   v: 1; slot: number; name: string; look: 'hero' | 'herof'; born: number; playtime: number; clock: number;
@@ -124,32 +125,32 @@ export function addWeapon(s: Save, id: string, mk = 1): boolean {
 export const weaponOf = (s: Save): WeaponInst | null => s.weapons.find((w) => w.id === s.hands[s.hand]) ?? null;
 export function craftWeapon(s: Save, id: string): string | null {
   const w = WEAPONS[id]!;
-  if (s.weapons.some((x) => x.id === id)) return 'Already in the case.';
-  if (benchTier(s) < w.bench) return 'Needs a better bench.';
-  if (!canPay(s, w.cost)) return 'Missing parts.';
+  if (s.weapons.some((x) => x.id === id)) return 'Already in the case';
+  if (benchTier(s) < w.bench) return 'Upgrade your bench first';
+  if (!canPay(s, w.cost)) return 'Parts missing';
   pay(s, w.cost);
   addWeapon(s, id);
   return null;
 }
 export function upgradeWeapon(s: Save, id: string): string | null {
   const w = s.weapons.find((x) => x.id === id);
-  if (!w) return 'You do not have that.';
-  if (w.mk >= MAX_MK) return 'As good as it gets.';
-  if (w.mk >= 2 + benchTier(s)) return 'Needs a better bench.';
+  if (!w) return 'Weapon missing';
+  if (w.mk >= MAX_MK) return 'Maximum mark reached';
+  if (w.mk >= 2 + benchTier(s)) return 'Upgrade your bench first';
   const c = mkCost(id, w.mk);
-  if (!canPay(s, c)) return 'Missing parts.';
+  if (!canPay(s, c)) return 'Parts missing';
   pay(s, c);
   w.mk++;
   return null;
 }
 export function buyUpgrade(s: Save, id: string): string | null {
   const u = UPGRADE[id]!;
-  if (s.up[id]) return 'Already installed.';
-  if (u.needs && !s.up[u.needs]) return `Needs ${UPGRADE[u.needs]!.name} first.`;
-  if (u.story && !s.story[u.story]) return 'You do not know how to build this yet.';
-  if (benchTier(s) < u.bench) return 'Needs a better bench.';
-  if (s.credits < u.credits) return 'Not enough Rift Credits.';
-  if (!canPay(s, u.cost)) return 'Missing parts.';
+  if (s.up[id]) return 'Already installed';
+  if (u.needs && !s.up[u.needs]) return `Install ${UPGRADE[u.needs]!.name} first`;
+  if (u.story && !s.story[u.story]) return 'Design not yet learned';
+  if (benchTier(s) < u.bench) return 'Upgrade your bench first';
+  if (s.credits < u.credits) return 'Short of Rift Credits';
+  if (!canPay(s, u.cost)) return 'Parts missing';
   pay(s, u.cost);
   s.credits -= u.credits;
   s.up[id] = true;
@@ -166,7 +167,7 @@ export const dmgSelf = (danger: number) => 0.8 + danger * 0.08;
 // ---- renown ----------------------------------------------------------------
 export const FAME_AT = [0, 25, 70, 140, 240, 370, 530, 720, 940, 1200];
 export function renown(s: Save): number { let l = 1; for (let i = 1; i < 10; i++) if (s.fame >= FAME_AT[i]!) l = i + 1; return l; }
-export const RENOWN_NAME = ['Nobody', 'A Rumour', 'Somebody', 'Known', 'Talked About', 'Respected', 'Notorious', 'A Name', 'A Warning', 'A Legend'];
+export const RENOWN_NAME = ['Unknown', 'A Whisper', 'Recognised', 'Familiar', 'Talk of the Town', 'Respected', 'Notorious', 'A Household Name', 'A Warning', 'A Legend'];
 
 // ---- worlds and people --------------------------------------------------------
 export const day = (s: Save) => Math.floor(s.clock / DAY);
@@ -194,6 +195,22 @@ export const priceFactor = (m: PersonMem) => ({ hostile: 2, cold: 1.5, wary: 1.2
 /** People who like you, or owe you, anywhere. The best ending counts these. */
 export function friends(s: Save, min = 40): number { let n = 0; for (const w of Object.values(s.worlds)) for (const m of Object.values(w.people)) if (!m.dead && m.rel >= min) n++; return n; }
 export function friendWorlds(s: Save, min = 40): number { return Object.values(s.worlds).filter((w) => Object.values(w.people).some((m) => !m.dead && m.rel >= min)).length; }
+
+/** Settled friends and visitors are remembered at the Citadel under a second id. This is the world they come from. */
+const homeOf = (seed: number, id: string): number => { const q = seed === -2 ? /^(?:m(-?\d+)_|guest(\d+)$)/.exec(id) : null; return q ? Number(q[1] ?? q[2]) : seed; };
+/** Different worlds where somebody living has promised to hold a line. The best ending counts these, not people. */
+export function pledgedWorlds(s: Save): number {
+  const out = new Set<number>(), here = s.worlds[-2]?.people ?? {};
+  for (const w of Object.values(s.worlds)) for (const [id, m] of Object.entries(w.people)) if (m.anchor && !m.dead && !here[`m${w.seed}_${id}`]?.dead) out.add(homeOf(w.seed, id));
+  return out.size;
+}
+/** Bag, then shelves. What fits in neither is owed, so that a gift is never lost to a full bag. Returns what is still owed. */
+export function deliver(s: Save, id: string, n: number): number {
+  const k = 'owed:' + id, left = stash(s, id, give(s, id, n + Number(s.story[k] ?? 0)));
+  if (left) s.story[k] = left; else delete s.story[k];
+  return left;
+}
+export const owed = (s: Save, id: string) => Number(s.story['owed:' + id] ?? 0);
 
 export function log(s: Save, text: string): void { s.journal.push({ day: day(s), text }); if (s.journal.length > 160) s.journal.shift(); }
 
@@ -227,6 +244,9 @@ export function decode(t: string | null): Save | null {
     if (s.v !== 1 || !Array.isArray(s.bag) || !s.worlds) return null;
     while (s.bag.length < BAG) s.bag.push(null);
     s.keys ??= []; s.bag.forEach((x, i) => { if (x && ITEMS[x.id]?.kind === 'key') { s.keys.push(x); s.bag[i] = null; } });
+    const held = (x: Slot) => ITEMS[x.id]?.kind === 'key'; s.keys.push(...s.locker.filter(held)); s.locker = s.locker.filter((x) => !held(x));
+    // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
+    if (s.story.ixi && !s.story.vial && s.evidence.includes(EV.bite) && !count(s, 'vial')) s.story.vial = 1;
     s.relics ??= []; s.worn ??= []; s.deep ??= 0; s.lit ??= []; s.codex = { ...CODEX(), ...(s.codex ?? {}) };
     return s;
   } catch { return null; }

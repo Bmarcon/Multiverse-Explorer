@@ -210,7 +210,7 @@ export function enterCitadel(): void {
   G.people = [...story.people(CITADEL, m), ...moved, ...guests];
   story.dress(CITADEL, m);
   for (const p of G.people) {
-    if (!moved.includes(p) && !present(p)) continue;
+    if (moved.includes(p) ? G.d!.people[p.id]?.dead : !present(p)) continue;
     const i = moved.indexOf(p), a = makeFolk(p, ...(i >= 0 ? ([m.centre.x + Math.cos(i * 1.7 + 0.6) * 230, m.centre.y + Math.sin(i * 1.7 + 0.6) * 170] as const) : ([p.x, p.y] as const)));
     if (i >= 0) { const f = m.nearestFree(a.x, a.y, 8); a.x = p.x = f.x; a.y = p.y = f.y; }
     G.actors.push(a);
@@ -248,7 +248,7 @@ export function enterWorld(seed: number, at?: { x: number; y: number }): void {
   // On some arrivals somebody happens to be looking.
   if (first && !prof.authored && people.length > 1 && r.chance(0.42)) {
     const w = G.actors.find((a) => a.person && !a.hidden && a.person.job !== 'child');
-    if (w) { const q = map.nearestFree(map.spawn.x + 96, map.spawn.y - 70, 8); w.x = q.x; w.y = q.y; w.mem!.saw = 1; w.noticed = 30; w.face(map.spawn.x, map.spawn.y); w.mode = 'idle'; w.modeT = 14; later(1.6, () => { w.say('You came out of... nothing.', 3, 47); G.toast('Somebody saw you arrive', 60); }); }
+    if (w) { const q = map.nearestFree(map.spawn.x + 96, map.spawn.y - 70, 8); w.x = q.x; w.y = q.y; w.mem!.saw = 1; w.noticed = 30; w.face(map.spawn.x, map.spawn.y); w.mode = 'idle'; w.modeT = 14; later(1.6, () => { w.say('I could see right through you!', 3, 47); G.toast('Your arrival had a witness', 60); }); }
   }
   for (const q of map.passive) { const a = new Actor('wild', q.sprite, q.x, q.y); a.passive = true; a.human = false; a.r = 8; a.maxHp = a.hp = 8; a.onDeath = () => G.drop('bone', 1, a.x, a.y); G.actors.push(a); }
   addCrew();
@@ -264,8 +264,8 @@ export function songOf(): void { const p = G.prof!, d = G.d!; audio.play(d.flags
 function hunters(): void {
   G.save.heat = Math.max(0, G.save.heat - 3);
   const p = G.player, n = 1 + (G.danger > 3 ? 1 : 0);
-  for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = G.map.nearestFree(p.x + Math.cos(a) * 250, p.y + Math.sin(a) * 200, 9), f = makeFoe('hunter', q.x, q.y, { tag: 'hunt' }); f.aggro = true; f.cd = 2; if (i === 0) f.say('Somebody talked. Somebody always talks.', 3, 60); G.addFx({ sprite: 'fx_6', x: q.x, y: q.y - 18, dur: 0.6, scale: 1.2, grow: 0.5 }); }
-  G.sfx('portalOpen'); G.toast('Bounty hunters. Fight, or run.', 52);
+  for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = G.map.nearestFree(p.x + Math.cos(a) * 250, p.y + Math.sin(a) * 200, 9), f = makeFoe('hunter', q.x, q.y, { tag: 'hunt' }); f.aggro = true; f.cd = 2; if (i === 0) f.say('Word got out', 3, 60); G.addFx({ sprite: 'fx_6', x: q.x, y: q.y - 18, dur: 0.6, scale: 1.2, grow: 0.5 }); }
+  G.sfx('portalOpen'); G.toast('Bounty hunters · fight or run', 52);
 }
 /** Loose ends from the world you are leaving. */
 function leaving(): void {
@@ -337,7 +337,7 @@ export async function travel(to: number): Promise<void> {
     if (G.kind !== 'garage') G.portal = { x: G.player.x, y: G.player.y, t: 0.5, closing: true };
     await G.ui.fade(false);
     if (to >= 0) { const q = G.prof!; G.ui.banner(q.name, `Seed ${q.seed}`); }
-    else G.ui.banner(to === GARAGE ? 'The Garage' : 'The Citadel', to === GARAGE ? 'Home, more or less' : 'Between numbers');
+    else G.ui.banner(to === GARAGE ? 'The Garage' : 'The Citadel', to === GARAGE ? 'Home, for now' : 'Between the numbers');
   } finally { G.busy--; G.ringOpen = false; }
   await story.entered();
 }
@@ -347,9 +347,9 @@ export const recallTime = () => (G.save.up.recall1 ? 1.6 : 3.2);
 /** Whether the portal gun can open a door where you are standing. Says why, if not. */
 export function canRecall(): boolean {
   if (G.kind === 'garage' || G.busy || G.dead || G.recallT >= 0) return false;
-  if (G.d?.flags.norecall) { G.toast('The gun will not open here. Not yet.', 47); return false; }
-  if (G.kind === 'interior') { G.toast('Not enough room. Step outside.', 47); return false; }
-  if (G.kind === 'under') { G.toast('Too much stone overhead. Find the stairs.', 47); return false; }
+  if (G.d?.flags.norecall) { G.toast('Recall unavailable here', 47); return false; }
+  if (G.kind === 'interior') { G.toast('Step outside to open a portal', 47); return false; }
+  if (G.kind === 'under') { G.toast('Follow the stairs back to the surface', 47); return false; }
   return true;
 }
 /** Starts opening a door home, or to any other seed. */
@@ -378,7 +378,7 @@ export async function die(): Promise<void> {
     p.hp = p.maxHp; s.hp = p.maxHp; G.dead = false; G.busy--; await G.ui.fade(false); await story.entered(); return; }
   // Half of the loose materials stay where you fell. Everything else comes home with you.
   const lost: S.Slot[] = [];
-  const fell = G.kind === 'under' ? G.inside!.back : p;
+  const below = G.kind === 'under', fell = below ? G.inside!.back : p;
   if (seed >= 0 && (G.kind === 'world' || G.kind === 'under')) {
     s.bag.forEach((x) => { if (x && ITEMS[x.id]!.kind === 'mat' && x.n > 1) { const n = Math.floor(x.n / 2); lost.push({ id: x.id, n }); } });
     for (const l of lost) S.take(s, l.id, l.n);
@@ -397,8 +397,8 @@ export async function die(): Promise<void> {
   G.dead = false; G.busy--;
   G.persist();
   await G.ui.fade(false);
-  await G.ui.say(null, 'The gun has a safety. It opened under you and dropped you on the garage floor.');
-  if (lost.length) await G.ui.say(null, `You left a satchel of parts behind in seed ${seed}. It will still be there.`);
+  await G.ui.say(null, `The safety fires. You come round on the garage floor, five hours later and ${fee} credits lighter.`);
+  if (lost.length) await G.ui.say(null, `Some materials stayed behind on seed ${seed}. Look for your satchel ${below ? 'at the dungeon entrance' : 'where you fell'}.`);
   G.ui.endTalk();
   await story.entered();
 }

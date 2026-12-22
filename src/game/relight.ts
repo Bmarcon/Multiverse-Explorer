@@ -19,28 +19,37 @@ interface Siege { p: Prop; charge: number; hp: number; wave: number; t: number; 
 let siege: Siege | null = null;
 const s0 = () => G.save;
 export const relightState = () => siege;
+/** Whether a kit would take in this world: silent, nobody's in particular, and still dark. */
+export const canRing = (n: number): boolean => { if (!Number.isInteger(n) || n <= 0 || n === s0().zero || s0().lit.includes(n)) return false; const p = profile(n, s0().zero); return p.state === 'lonely' && !p.authored; };
 /** A number that is still ringing. The same one until it is answered. */
 export function quietSeed(): number {
   const s = G.save, k = s.lit.length, at = Number(s.story.ringing ?? 0);
-  if (at && !s.lit.includes(at)) return at;
-  const n = findSeed(new Rng(hash32(s.zero, 0x9e1 + k)), { state: 'lonely', hush: true, maxDanger: Math.min(10, 3 + k) });
-  s.story.ringing = n; s.marks[n] = `${profile(n, s.zero).name}. Quiet. Waiting to be answered.`;
+  if (at && canRing(at)) return at;
+  // The search is seeded, so walking on from a number that will not do always finds the same next one.
+  let n = 0;
+  for (let i = 0; i < 40 && !canRing(n); i++) n = findSeed(new Rng(hash32(s.zero, 0x9e1 + k + i * 0x1009)), { state: 'lonely', hush: i < 30, maxDanger: Math.min(10, 3 + k) });
+  s.story.ringing = n; s.marks[n] = `${profile(n, s.zero).name} · A faint ring on an open line`;
   if (!s.dialled.includes(n)) s.dialled.push(n);
   return n;
+}
+/** Bag, then shelves, then on account until there is room. A kit is never lost to a full bag. */
+export function deliverKit(n = 1): void {
+  const had = S.count(G.save, 'anchor'), left = S.deliver(G.save, 'anchor', n);
+  G.toast(left ? 'Make room for your free Anchor Kit at the garage.' : `Anchor Kit delivered · ${S.count(G.save, 'anchor') > had ? 'bag' : 'shelves'}`, 122);
 }
 /** People in other worlds who promised to hold the line. */
 const holders = (): string[] => Object.values(G.save.worlds).flatMap((w) => Object.values(w.people).filter((m) => m.anchor && !m.dead && m.card).map((m) => (JSON.parse(m.card!) as { n: string }).n));
 
 function plant(): boolean {
   const d = G.d, p = G.prof;
-  if (G.kind !== 'world' || !d || !p || siege) { G.toast('Plant it out in the open, in a world gone silent', 122); return false; }
-  if (p.state !== 'lonely' || p.authored) { G.toast(G.save.lit.includes(G.seed) ? 'Somebody is already holding this one' : 'This place does not need holding down', 122); return false; }
-  if (!G.save.story.relight) { G.toast('It hums, and waits for an answer that is not coming. Not yet.', 122); return false; }
+  if (G.kind !== 'world' || !d || !p || siege) { G.toast('Use outdoors in a silent town', 122); return false; }
+  if (p.state !== 'lonely' || p.authored) { G.toast(G.save.lit.includes(G.seed) ? 'This world’s already lit' : 'The kit can’t take hold here', 122); return false; }
+  if (!G.save.story.relight) { G.toast('The kit hums once and goes still.', 122); return false; }
   const c = G.map.centre;
-  if (dist(G.player.x, G.player.y, c.x, c.y) > 260) { G.toast('Closer to the middle of town, where people would hear it', 122); return false; }
+  if (dist(G.player.x, G.player.y, c.x, c.y) > 260) { G.toast('Move closer to the town centre', 122); return false; }
   const q = G.map.nearestFree(G.player.x + G.player.fx * 30, G.player.y + G.player.fy * 26, 14), prop = G.map.add({ sprite: 'pr_extra_1', x: q.x, y: q.y, bw: 0, bh: 0, kind: 'deco', light: { r: 90, c: '#4fe8d0', dy: -20 } });
   siege = { p: prop, charge: 0, hp: 100, wave: 0, t: 3, bell: 18 }; d.flags.siege = 1; d.flags.norecall = 1;
-  G.sfx('portalOpen'); G.shake(4); G.ui.banner('Hold the light', 'Stay close. Be loud.'); G.cam.focus = null;
+  G.sfx('portalOpen'); G.shake(4); G.ui.banner('Defend the anchor', 'Stay close to charge it faster'); G.cam.focus = null;
   audio.play('boss');
   return true;
 }
@@ -51,8 +60,7 @@ function tick(dt: number): void {
     // You fell, or stepped indoors. The light goes out, but the kit is not lost with it.
     siege = null; G.meter = null; if (G.d) { delete G.d.flags.siege; delete G.d.flags.norecall; }
     (G.outside?.map ?? G.map).removeProp(q.p); for (const f of [...G.actors, ...(G.outside?.actors ?? [])]) if (f.tag === 'relight') f.gone = true;
-    if (S.give(G.save, 'anchor', 1)) S.stash(G.save, 'anchor', 1);
-    G.toast('The anchor goes out. You still have the kit.', 45); return;
+    G.toast(S.deliver(G.save, 'anchor', 1) ? 'Make room for your free Anchor Kit at the garage.' : 'Signal lost · check your bag or shelves for the kit', 45); return;
   }
   if (G.busy) return;
   const P = G.player, near = dist(P.x, P.y, q.p.x, q.p.y) < 190, foes = G.hostiles().filter((a) => a.tag === 'relight');
@@ -61,7 +69,7 @@ function tick(dt: number): void {
   const on = foes.filter((a) => dist(a.x, a.y, q.p.x, q.p.y) < 46).length;
   if (on) { q.hp -= dt * on * 3.2; if (Math.random() < dt * 5) G.sparks(q.p.x, q.p.y - 24, 4, '#ef5b5b', 70); } else q.hp = Math.min(100, q.hp + dt * 1.2);
   q.p.light = { r: 90 + q.charge * 2.4 + Math.sin(G.time * 5) * 6, c: q.hp < 35 ? '#ef5b5b' : '#ffd98a', dy: -24 };
-  G.meter = { label: q.hp < 35 ? 'They are putting it out' : near ? 'Somebody is starting to hear you' : 'Get back to the light', v: q.charge / 100, bad: q.hp < 35 };
+  G.meter = { label: q.hp < 35 ? 'Clear the anchor!' : near ? 'The signal’s growing' : 'Move closer to the light', v: q.charge / 100, bad: q.hp < 35 };
   q.t -= dt;
   if (q.t <= 0 && q.charge < 94) {
     q.wave++; q.t = 13;
@@ -70,8 +78,8 @@ function tick(dt: number): void {
     G.sfx('quiet', q.p.x, q.p.y);
   }
   q.bell -= dt;
-  if (q.bell <= 0) { q.bell = 17; const h = holders(); if (h.length) { const who = h[Math.floor(Math.random() * h.length)]!; G.toast(`${who} rings back`, 54); P.hp = Math.min(P.maxHp, P.hp + 14 + h.length * 3); G.save.energy = Math.min(S.maxEnergy(G.save), G.save.energy + 30); blast(q.p.x, q.p.y, 120, 20 + h.length * 8, { team: 'player', push: 160 } as never); G.waves.push({ x: q.p.x, y: q.p.y, r: 10, speed: 260, max: 170, dmg: 0, hit: true, color: '#ffd98a' }); G.sfx('quest'); } }
-  if (q.hp <= 0) { siege = null; G.meter = null; delete G.d!.flags.siege; delete G.d!.flags.norecall; q.p.sprite = 'pr_extra_1'; q.p.light = undefined; for (const f of foes) f.gone = true; G.sfx('quiet'); G.shake(6); G.toast('The anchor goes out. The kit still works. Try again.', 45); G.award('anchor', 1); G.map.removeProp(q.p); songOf(); return; }
+  if (q.bell <= 0) { q.bell = 17; const h = holders(); if (h.length) { const who = h[Math.floor(Math.random() * h.length)]!; G.toast(`${who} answers your call`, 54); P.hp = Math.min(P.maxHp, P.hp + 14 + h.length * 3); G.save.energy = Math.min(S.maxEnergy(G.save), G.save.energy + 30); blast(q.p.x, q.p.y, 120, 20 + h.length * 8, { team: 'player', push: 160 } as never); G.waves.push({ x: q.p.x, y: q.p.y, r: 10, speed: 260, max: 170, dmg: 0, hit: true, color: '#ffd98a' }); G.sfx('quest'); } }
+  if (q.hp <= 0) { siege = null; G.meter = null; delete G.d!.flags.siege; delete G.d!.flags.norecall; q.p.sprite = 'pr_extra_1'; q.p.light = undefined; for (const f of foes) f.gone = true; G.sfx('quiet'); G.shake(6); S.deliver(G.save, 'anchor', 1); G.toast('Anchor down · recover the kit and try again', 45); G.map.removeProp(q.p); songOf(); return; }
   if (q.charge >= 100) { siege = null; G.meter = null; void answered(q.p); }
 }
 async function answered(p: Prop): Promise<void> {
@@ -97,17 +105,17 @@ async function answered(p: Prop): Promise<void> {
       later(1.4 + i * 0.7, () => a.say(LIT_LINES[(G.seed + i) % LIT_LINES.length]!, 3.4, i === 2 ? 44 : undefined));
     }
     await new Promise<void>((ok) => G.waits.push({ t: 5.2, ok }));
-    await G.ui.say(null, `${G.prof.name} is awake. Somebody has already put a kettle on.`);
+    await G.ui.say(null, `In ${G.prof.name} a door opens. Then another. Across the square two people are shouting each other’s names from arm’s length.`);
     for (const a of G.actors) if (a.mode === 'script' && a.person) { a.mode = 'idle'; a.modeT = 2 + Math.random() * 4; }
     G.cam.focus = null;
     s.helped += 3; G.fame(18); G.gain('credits', 120 + s.lit.length * 20);
     spill([{ id: 'rift', n: 3 }, { id: 'null', n: 1 }, { id: 'sv_' + G.prof.biome, n: 2 }], p.x, p.y + 20);
-    S.log(s, `${G.prof.name}, seed ${G.seed}, is answering again. That makes ${s.lit.length}.`);
+    S.log(s, `${G.prof.name} answered on ${G.seed}. That makes ${s.lit.length}.`);
     const m = LIT_MILE[s.lit.length];
-    if (m) { G.ui.endTalk(); G.ui.banner(m[0], `${s.lit.length} world${s.lit.length > 1 ? 's' : ''} answered`); await G.ui.say(null, m[1]); const r = pickRelic(0x1e1 + s.lit.length); if (r) await giveRelic(r); }
-    if (s.lit.length % 2 === 0) G.award('anchor', 1);
+    if (m) { G.ui.endTalk(); G.ui.banner(m[0], `Worlds back in touch · ${s.lit.length}`); await G.ui.say(null, m[1]); const r = pickRelic(0x1e1 + s.lit.length); if (r) await giveRelic(r); }
+    if (s.lit.length % 2 === 0) deliverKit();
     quietSeed();
-    G.toast('Another number is ringing', 62);
+    G.toast('Another line is ringing', 62);
   } finally { G.cam.focus = null; G.ui.endTalk(); G.busy--; G.persist(); }
 }
 /** Lamps, windows and a notice board, for a place with people in it again. */
@@ -118,13 +126,16 @@ function brighten(): void {
 export function initRelight(): void {
   plantHook.f = plant;
   propHooks.push(async (p) => {
-    if (p.tag === 'lights') { const L = s0().lit; await G.ui.say(null, `You count them. ${L.length}. The furthest is ${profile(L[L.length - 1]!, s0().zero).name}, and it is flickering, and then you see that it is not flickering. Somebody is walking up and down in front of a window.`); return true; }
+    if (p.tag === 'lights') { const L = s0().lit; await G.ui.say(null, `${L.length} light${L.length === 1 ? '' : 's'}. The one at ${profile(L[L.length - 1]!, s0().zero).name} keeps blinking. Then you make out a figure pacing past a window, a small bundle asleep against one shoulder.`); return true; }
     if (!p.tag?.startsWith('bell:')) return false;
     const n = Number(p.tag.slice(5)), f = profile(n, s0().zero);
     G.sfx('perfect', p.x, p.y); G.waves.push({ x: p.x, y: p.y - 14, r: 6, speed: 90, max: 90, dmg: 0, hit: true, color: '#ffd98a' });
-    await G.ui.say(null, [`It rings before you touch it. ${f.name}, seed ${n}. All well.`, `You give it a push. A moment later, from a very long way off, ${f.name} gives it a push back.`, `${f.name}. Somebody has tied a ribbon to the rope since you were last here. It is not a colour you have a word for.`][(n + S.day(s0())) % 3]!);
+    await G.ui.say(null, [`The bell knows your hand. A single bright note. ${f.name}, seed ${n}.`, `You set the bell swinging. A moment later ${f.name} rings back.`, `Somebody from ${f.name} has tied a strip of cloth round the rope. It’s worn smooth at the height of a small hand.`][(n + S.day(s0())) % 3]!);
     return true;
   });
   G.hooks.tick.push(tick);
+  // A kit that is owed turns up as soon as there is a slot for it at home.
+  let look = 0;
+  G.hooks.tick.push((dt) => { if (G.kind !== 'garage' || G.busy || !S.owed(G.save, 'anchor') || (look -= dt) > 0) return; look = 1; const n = S.owed(G.save, 'anchor'), had = S.count(G.save, 'anchor'); if (S.deliver(G.save, 'anchor', 0) < n) { G.toast(`Anchor Kit delivered · ${S.count(G.save, 'anchor') > had ? 'bag' : 'shelves'}`, 122); G.persist(); } });
   G.hooks.enter.push(() => { siege = null; G.meter = null; const d = G.d!; delete d.flags.siege; if (d.flags.norecall && !G.prof!.authored) delete d.flags.norecall; if (d.flags.lit) { brighten(); G.map.add({ sprite: 'pr_extra_2', x: Number(d.flags.anchorX), y: Number(d.flags.anchorY), bw: 0, bh: 0, kind: 'deco', light: { r: 220, c: '#ffd98a', dy: -26 } }); } });
 }

@@ -1,6 +1,6 @@
 // Plays the whole story through the real interface, from the title screen to an ending.
 //   node tests/e2e/story.mjs [answered|walk|stay] [shot dir]
-import { open, begin, talk, use, enter, leave, travel, beat, state } from './lib.mjs';
+import { open, begin, talk, use, enter, leave, travel, beat, state, picked } from './lib.mjs';
 const end = process.argv[2] ?? 'walk', dir = process.argv[3], T0 = Date.now();
 const { page, errors, close } = await open();
 let n = 0; const shot = async (k) => { if (dir) await page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${k}.png` }); };
@@ -22,7 +22,7 @@ try {
   await page.evaluate(() => { for (const k of MVX.G.pickups) { k.x = MVX.G.player.x; k.y = MVX.G.player.y; } }); await page.waitForTimeout(900); await say('crab');
   await enter(page, 'clinic'); await use(page, 'ilse', ['three ember crystals']); await say('boiler');
   await leave(page); await page.waitForTimeout(1200);
-  await talk(page, [{ answered: 'Side with Ilse', walk: 'go together', stay: 'Side with Bram' }[end]]); await shot('argued'); await say('argument');
+  await talk(page, [{ answered: 'Side with Ilse', walk: 'You can go together', stay: 'Side with Bram' }[end]]); await shot('argued'); await say('argument');
   await travel(page, -2); await shot('citadel'); await use(page, 'nine', ['Goodbye']); await use(page, 'ixi', ['Goodbye']); await say('citadel');
   await travel(page, 47, ['Play along']); await shot('cinder'); await use(page, 'sable', ['Goodbye']);
   await enter(page, 'store'); await shot('store'); await use(page, 'collars'); await leave(page);
@@ -66,6 +66,13 @@ try {
   await talk(page, [{ answered: 'All six', walk: 'Let him hold', stay: 'Hold the door yourself' }[end]], 90000); await page.waitForTimeout(600); await shot('home'); await say('ending');
   const e = await page.evaluate(() => MVX.G.save.story.ending);
   if (e !== end) throw new Error('wrong ending: ' + e);
+  // Prove the run went the way it meant to: the fallback click takes the last option, which is always a real one.
+  const want = { answered: ['bread', 'three ember crystals', 'Side with Ilse', 'Play along', 'touched my collars', 'Tear out', 'Come with me', 'Leave it on, as', 'Come on home', 'Light it', 'hold a line', 'wept while', 'kept the collars', 'Play him', 'Lay Juno', 'All six'], walk: ['truth', 'three ember crystals', 'You can go together', 'Play along', 'Take it from him', 'Tear out', 'Smash it', 'Come on home', 'Light it', 'wept while', 'kept the collars', 'Play him', 'Lay Juno', 'Let him hold'], stay: ['Frighten', 'three ember crystals', 'Side with Bram', 'Play along', 'touched my collars', 'Turn it round', 'Come on home', 'Light it', 'Enough.', 'Finish it', 'Hold the door yourself'] }[end];
+  const lost = want.filter((w) => !picked.some((t) => t.includes(w))); if (lost.length) throw new Error('never offered: ' + lost.join(' | '));
+  const s = await page.evaluate(() => { const q = MVX.G.save.story; return { pipHow: q.pipHow, fuel: q.fuel, choir: q.choir, act: MVX.G.save.act, digits: MVX.G.save.digits.every((d) => d !== null), pledges: MVX.S.pledgedWorlds(MVX.G.save), marks: document.body.innerText.match(/[{}]| \/ /g) }; });
+  const flags = { answered: { pipHow: 'bread', fuel: 'store', choir: 'oom' }, walk: { pipHow: 'truth', fuel: 'ice', choir: 'thessaly' }, stay: { pipHow: 'fear', fuel: 'own', choir: 'third' } }[end];
+  for (const [k, v] of Object.entries(flags)) if (s[k] !== v) throw new Error(`${k} is ${s[k]}, not ${v}`);
+  if (s.act !== 6 || !s.digits || s.marks || (end === 'answered' && s.pledges < 6)) throw new Error('wrong state: ' + JSON.stringify(s));
   console.log('PASS', end);
 } catch (e) { console.log('FAIL', e.message); await shot('fail'); try { await say('at'); } catch {} process.exitCode = 1; }
 if (errors.length) { console.log('page errors:', errors.slice(0, 5)); process.exitCode = 1; }
