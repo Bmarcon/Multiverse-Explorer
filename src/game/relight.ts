@@ -3,6 +3,7 @@ import { audio } from '../engine/audio.ts';
 import { TAU, dist } from '../engine/math.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 import { LIT_LINES, LIT_MILE } from '../content/events.ts';
+import { ITEMS } from '../content/items.ts';
 import { findSeed, profile } from '../world/profile.ts';
 import { makePeople } from '../world/people.ts';
 import type { Prop } from '../world/map.ts';
@@ -27,13 +28,16 @@ const s0 = () => G.save;
 export const relightState = () => siege;
 /** Whether a kit would take in this world: silent, nobody's in particular, and still dark. */
 export const canRing = (n: number): boolean => { if (!Number.isInteger(n) || n <= 0 || n === s0().zero || s0().lit.includes(n)) return false; const p = profile(n, s0().zero); return p.state === 'lonely' && !p.authored; };
-/** A number that is still ringing. The same one until it is answered. */
+/** A number that is still ringing. The same one until it is answered, and zero if there is none. */
 export function quietSeed(): number {
   const s = G.save, k = s.lit.length, at = Number(s.story.ringing ?? 0);
   if (at && canRing(at)) return at;
   // The search is seeded, so walking on from a number that will not do always finds the same next one.
   let n = 0;
   for (let i = 0; i < 40 && !canRing(n); i++) n = findSeed(new Rng(hash32(s.zero, 0x9e1 + k + i * 0x1009)), { state: 'lonely', hush: i < 30, maxDanger: Math.min(10, 3 + k) });
+  // Nearly every number has been answered by the time this matters. Walk on from the last one, and admit it if there is nobody left.
+  for (let i = 0; i < 4000 && !canRing(n); i++) n = (n + 1) % 1_000_000_000;
+  if (!canRing(n)) { delete s.story.ringing; return 0; }
   s.story.ringing = n; s.marks[n] = `${profile(n, s.zero).name} · A faint ring on an open line`;
   if (!s.dialled.includes(n)) s.dialled.push(n);
   return n;
@@ -120,8 +124,7 @@ async function answered(p: Prop): Promise<void> {
     const m = LIT_MILE[s.lit.length];
     if (m) { G.ui.endTalk(); G.ui.banner(m[0], `Worlds back in touch · ${s.lit.length}`); await G.ui.say(null, m[1]); const r = pickRelic(0x1e1 + s.lit.length); if (r) await giveRelic(r); }
     if (s.lit.length % 2 === 0) deliverKit();
-    quietSeed();
-    G.toast('Another line is ringing', 62);
+    if (quietSeed()) G.toast('Another line is ringing', 62);
   } finally { G.cam.focus = null; G.ui.endTalk(); G.busy--; G.persist(); }
 }
 /** Lamps, windows and a notice board, for a place with people in it again. */
@@ -140,9 +143,17 @@ export function initRelight(): void {
     return true;
   });
   G.hooks.tick.push(tick);
-  // A kit that is owed turns up as soon as there is a slot for it at home.
+  // Whatever is owed turns up as soon as there is a slot for it at home.
   let look = 0;
-  G.hooks.tick.push((dt) => { if (G.kind !== 'garage' || G.busy || !S.owed(G.save, 'anchor') || (look -= dt) > 0) return; look = 1; const n = S.owed(G.save, 'anchor'), had = S.count(G.save, 'anchor'); if (S.deliver(G.save, 'anchor', 0) < n) { G.toast(`Anchor Kit delivered · ${S.count(G.save, 'anchor') > had ? 'bag' : 'shelves'}`, 122); G.persist(); } });
+  G.hooks.tick.push((dt) => {
+    if (G.kind !== 'garage' || G.busy || (look -= dt) > 0) return; look = 1;
+    let came = false;
+    for (const k of Object.keys(G.save.story)) if (k.startsWith('owed:') && ITEMS[k.slice(5)]) {
+      const id = k.slice(5), n = S.owed(G.save, id), had = S.count(G.save, id), left = S.deliver(G.save, id, 0); if (left >= n) continue;
+      came = true; G.toast(`${ITEMS[id]!.name}${n - left > 1 ? ` × ${n - left}` : ''} delivered · ${S.count(G.save, id) > had ? 'bag' : 'shelves'}`, ITEMS[id]!.icon);
+    }
+    if (came) G.persist();
+  });
   // Going back to the title drops the defence without a refund here: the file still says it was running, and reading it pays.
   G.hooks.end.push(() => { siege = null; });
   G.hooks.enter.push(() => { endSiege(siege?.of === G.save); G.meter = null; const d = G.d!; if (d.flags.norecall && !G.prof!.authored) delete d.flags.norecall; if (d.flags.lit) { brighten(); G.map.add({ sprite: 'pr_extra_2', x: Number(d.flags.anchorX), y: Number(d.flags.anchorY), bw: 0, bh: 0, kind: 'deco', light: { r: 220, c: '#ffd98a', dy: -26 } }); } });

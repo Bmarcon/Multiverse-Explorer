@@ -29,7 +29,7 @@ export interface Zone { x: number; y: number; r: number; life: number; max: numb
 export interface Tele { shape: 'circle' | 'line' | 'cone'; x: number; y: number; r: number; ang: number; w: number; t: number; dur: number; foe: boolean }
 export interface Wave { x: number; y: number; r: number; speed: number; max: number; dmg: number; hit: boolean; status?: [Status, number]; color: string }
 export interface Fx { sprite?: string; anim?: number; x: number; y: number; vx: number; vy: number; g: number; t: number; dur: number; size: number; color: string; rot?: number; scale?: number; grow?: number; tint?: string; flip?: boolean; ground?: boolean }
-export interface Pickup { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; z: number; vz: number }
+export interface Pickup { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; z: number; vz: number; left?: boolean }
 export interface FloatText { text: string; x: number; y: number; t: number; color: string; big?: boolean }
 export type SceneKind = 'garage' | 'citadel' | 'world' | 'interior' | 'under';
 
@@ -58,7 +58,7 @@ export class Game {
   target: { prop?: Prop; actor?: Actor; building?: Building; label: string; run?: () => void } | null = null;
   inside: { seed: number; building: Building; back: { x: number; y: number } } | null = null;
   boss: Actor | null = null;
-  outside: { map: GameMap; actors: Actor[]; people: Person[] } | null = null;
+  outside: { map: GameMap; actors: Actor[]; people: Person[]; pickups?: Pickup[] } | null = null;
   spawned = new Set<number>(); spawnedOut: Set<number> | null = null;
   waits: { t: number; ok: () => void }[] = [];
   autosaveT = 0; dead = false; ringOpen = false; resumed = false; liveScene = false; talking: Actor | null = null;
@@ -108,8 +108,21 @@ export class Game {
     if (left > 0 && !quiet) this.toast('Bag full', 1);
     return left;
   }
-  /** For quest rewards: overflow lands at your feet. */
-  award(id: string, n: number): void { const left = this.gain(id, n); if (left > 0) this.drop(id, left, this.player.x, this.player.y); }
+  /** For what you were promised or paid for. Bag, then shelves, then kept for you until there is room. Never the floor. */
+  award(id: string, n: number): void {
+    const over = id === 'credits' ? (this.gain(id, n), 0) : S.give(this.save, id, n), got = n - over; if (id === 'credits') return;
+    if (got > 0) { this.toast(`${ITEMS[id]!.name} × ${got}`, ITEMS[id]!.icon); this.hooks.pickup.forEach((h) => h(id, got)); }
+    if (!over) return;
+    const owed = S.owed(this.save, id), left = S.deliver(this.save, id, over) - owed;
+    if (left < over) this.toast(`Bag full · ${ITEMS[id]!.name} × ${over - Math.max(0, left)} sent to your shelves`, 1);
+    if (left > 0) this.toast(`No room · ${ITEMS[id]!.name} × ${left} kept for you at the garage`, 1);
+  }
+  /** Puts a bag slot on the ground. It stays there until you walk away from it, or pick it up on purpose. */
+  discard(i: number): void {
+    const x = this.save.bag[i]; if (!x) return;
+    this.save.bag[i] = null; S.fixQuick(this.save);
+    this.drop(x.id, x.n, this.player.x, this.player.y + 26); this.pickups[this.pickups.length - 1]!.left = true;
+  }
   fame(n: number): void {
     const a = S.renown(this.save);
     if (n > 0 && this.wears('medal')) n = Math.ceil(n * 1.25);

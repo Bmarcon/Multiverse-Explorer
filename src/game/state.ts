@@ -1,6 +1,6 @@
 // Saved state and the rules that change it. No drawing, no DOM: everything here runs in tests.
 import { EV } from '../content/evidence.ts';
-import { ITEMS, type Cost } from '../content/items.ts';
+import { ITEMS, type Cost, type Recipe } from '../content/items.ts';
 import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
 import type { Tier } from '../content/voices.ts';
 import type { QuestKind } from '../world/people.ts';
@@ -83,10 +83,10 @@ export const countAll = (s: Save, id: string) => count(s, id) + s.locker.reduce(
 /** Returns how many did not fit. */
 export function give(s: Save, id: string, n: number): number {
   if (ITEMS[id]!.kind === 'key') { const k = s.keys.find((x) => x.id === id); if (k) k.n += n; else s.keys.push({ id, n }); return 0; }
-  const max = ITEMS[id]!.stack;
-  for (const x of s.bag) if (x && x.id === id && x.n < max) { const k = Math.min(max - x.n, n); x.n += k; n -= k; if (!n) return 0; }
+  const max = ITEMS[id]!.stack, was = n;
+  for (const x of s.bag) if (x && x.id === id && x.n < max) { const k = Math.min(max - x.n, n); x.n += k; n -= k; if (!n) break; }
   for (let i = 0; i < s.bag.length && n > 0; i++) if (!s.bag[i]) { const k = Math.min(max, n); s.bag[i] = { id, n: k }; n -= k; }
-  if (ITEMS[id]!.kind === 'use' && !s.quick) s.quick = id;
+  if (ITEMS[id]!.kind === 'use' && !s.quick && n < was) s.quick = id;
   return n;
 }
 export const lockerSize = (s: Save) => (s.up.locker ? 48 : 24);
@@ -105,14 +105,29 @@ export function take(s: Save, id: string, n: number, locker = false): boolean {
   if (ITEMS[id]!.kind === 'key') { const l: (Slot | null)[] = s.keys; pull(l, id, n); s.keys = l.filter((x): x is Slot => !!x); return true; }
   n = pull(s.bag, id, n);
   if (n && locker) { const l: (Slot | null)[] = s.locker; pull(l, id, n); s.locker = l.filter((x): x is Slot => !!x); }
-  if (s.quick === id && !count(s, id)) s.quick = s.bag.find((x) => x && ITEMS[x.id]!.kind === 'use')?.id ?? null;
+  fixQuick(s);
   return true;
 }
+/** The quick slot follows the bag. Call it after anything leaves. */
+export function fixQuick(s: Save): void { if (!s.quick || !count(s, s.quick)) s.quick = s.bag.find((x) => x && ITEMS[x.id]!.kind === 'use')?.id ?? null; }
 export const canPay = (s: Save, c: Cost, locker = true) => Object.entries(c).every(([id, n]) => (locker ? countAll(s, id) : count(s, id)) >= n);
 export function pay(s: Save, c: Cost, locker = true): boolean {
   if (!canPay(s, c, locker)) return false;
   for (const [id, n] of Object.entries(c)) take(s, id, n, locker);
   return true;
+}
+
+/** Makes a recipe so many times, or does nothing at all. Says where the results went. */
+export function craft(s: Save, r: Recipe, times: number): { bag: number; shelves: number } | { err: string } {
+  const t = { ...s, bag: s.bag.map((x) => x && { ...x }), locker: s.locker.map((x) => ({ ...x })), keys: s.keys.map((x) => ({ ...x })) };
+  let bag = 0, shelves = 0;
+  for (let i = 0; i < times; i++) {
+    if (!pay(t, r.cost)) return { err: 'Parts missing' };
+    const over = give(t, r.out, r.n); if (stash(t, r.out, over)) return { err: 'Make room first' };
+    bag += r.n - over; shelves += over;
+  }
+  s.bag = t.bag; s.locker = t.locker; s.keys = t.keys; s.quick = t.quick;
+  return { bag, shelves };
 }
 
 // ---- weapons and upgrades --------------------------------------------------
@@ -298,7 +313,8 @@ function mendSave(s: Save, slot?: number): Save {
   if (odd.length) s.unknown = odd; else delete s.unknown;
   // A kit was standing in a square when the game was closed. It comes home, once, and the door it held shut opens.
   for (const w of Object.values(s.worlds)) if (w.flags.siege) { delete w.flags.siege; delete w.flags.norecall; deliver(s, 'anchor', 1); }
-  if (!s.quick || !ITEMS[s.quick] || !count(s, s.quick)) s.quick = solid(s.bag).find((x) => ITEMS[x.id]!.kind === 'use')?.id ?? null;
+  if (typeof s.quick !== 'string' || !ITEMS[s.quick]) s.quick = null;
+  fixQuick(s);
   s.hp = num(s.hp, maxHp(s), 1); s.energy = num(s.energy, maxEnergy(s), 0);
   return s;
 }

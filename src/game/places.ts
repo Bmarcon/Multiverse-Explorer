@@ -279,7 +279,7 @@ function leaving(): void {
 
 // ---- rooms -------------------------------------------------------------------------------------------
 export function enterRoom(b: Building): void {
-  const back = { x: b.doorX, y: b.doorY + 8 }, seed = G.seed, out = { map: G.map, actors: G.actors, people: G.people }, spawned = new Set(G.spawned), people = G.people;
+  const back = { x: b.doorX, y: b.doorY + 8 }, seed = G.seed, out = { map: G.map, actors: G.actors, people: G.people, pickups: G.pickups }, spawned = new Set(G.spawned), people = G.people;
   out.actors = out.actors.filter((a) => a !== G.player && !a.ally && !a.pet);
   const m = roomMap(b), R = ROOMS[b.interior] ?? ROOMS.timber!;
   setScene('interior', seed, m, m.spawn.x, m.spawn.y);
@@ -295,12 +295,14 @@ export function enterRoom(b: Building): void {
 export function leaveRoom(): void {
   const i = G.inside, o = G.outside;
   if (!i || !o) return;
-  const seed = G.seed, spawned = G.spawnedOut;
+  const seed = G.seed, spawned = G.spawnedOut, floor = G.kind === 'interior' ? G.pickups : [];
   setScene('world', seed, o.map, i.back.x, i.back.y);
   G.people = o.people;
   G.actors.push(...o.actors.filter((a) => !a.person || (!a.mem?.dead && !a.mem?.away && !a.mem?.moved)));
   G.spawned = spawned ?? new Set();
   G.inside = null; G.outside = null;
+  // What lay in the square is still there, and what lay on the floor inside comes out onto the step.
+  G.pickups = [...(o.pickups ?? []), ...floor.map((k, n) => ({ ...k, x: i.back.x + ((n % 5) - 2) * 9, y: i.back.y + 6, vx: 0, vy: 0, z: 0, vz: 0 }))];
   G.player.fy = 1;
   addCrew();
   songOf();
@@ -311,7 +313,7 @@ export function leaveRoom(): void {
 const UNDER: Building = { i: -9, sprite: '', x: 0, y: 0, w: 0, doorX: 0, doorY: 0, role: 'under', interior: '', prop: -1 };
 export function enterUnder(poi: string, pi: number, depth: number): void {
   const seed = G.seed, prof = G.prof!, up = G.kind === 'world';
-  const out = up ? { map: G.map, actors: G.actors.filter((a) => a !== G.player && !a.ally && !a.pet), people: G.people } : G.outside, back = up ? { x: G.player.x, y: G.player.y + 6 } : G.inside!.back, spawned = up ? new Set(G.spawned) : G.spawnedOut;
+  const out = up ? { map: G.map, actors: G.actors.filter((a) => a !== G.player && !a.ally && !a.pet), people: G.people, pickups: G.pickups } : G.outside, back = up ? { x: G.player.x, y: G.player.y + 6 } : G.inside!.back, spawned = up ? new Set(G.spawned) : G.spawnedOut;
   const D = dungeon(prof, pi, depth), m = D.map;
   setScene('under', seed, m, m.spawn.x, m.spawn.y);
   G.deep = { poi, pi, depth, order: D.order, levers: D.levers, lit: [], boss: D.boss, seen: new Set() };
