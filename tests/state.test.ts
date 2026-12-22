@@ -27,7 +27,7 @@ test('crafting draws from bag and locker together', () => {
   assert.equal(S.craftWeapon(s, 'wrench'), null);
   assert.equal(S.countAll(s, 'screws'), 6);
   assert.equal(S.weaponOf(s)?.id, 'wrench');
-  assert.equal(S.craftWeapon(s, 'wrench'), 'Already in the case.');
+  assert.equal(S.craftWeapon(s, 'wrench'), 'Already in the case');
 });
 test('every cost and drop names a real item', () => {
   for (const c of [...WEAPON_LIST.map((w) => w.cost), ...UPGRADES.map((u) => u.cost), ...RECIPES.map((r) => r.cost), ...WEAPON_LIST.flatMap((w) => [1, 2, 3, 4].map((k) => mkCost(w.id, k)))]) for (const id of Object.keys(c)) assert.ok(ITEMS[id], id);
@@ -45,7 +45,7 @@ test('upgrades respect order, bench and credits', () => {
   s.credits = 40; S.give(s, 'lens', 2); S.give(s, 'copper', 3);
   assert.equal(S.buyUpgrade(s, 'scan1'), null);
   assert.equal(S.scanLevel(s), 1); assert.equal(s.credits, 0);
-  assert.equal(S.buyUpgrade(s, 'null'), 'You do not know how to build this yet.');
+  assert.equal(S.buyUpgrade(s, 'null'), 'Design not yet learned');
 });
 test('fear needs fame, grudges slow forgiveness, tiers are ordered', () => {
   const s = fresh();

@@ -25,6 +25,8 @@ export async function begin(page, name = 'Ryan') {
   await page.waitForFunction(() => MVX.G.map && MVX.G.save?.story.intro, null, { timeout: 10000 });
   void name;
 }
+/** Every option clicked so far, so a script can prove it took the branch it meant to and not the fallback. */
+export const picked = [];
 /** Clicks through whatever is being said until nobody is talking. Picks option text from `choices` when offered. */
 export async function talk(page, choices = [], ms = 60000) {
   await page.waitForTimeout(160);
@@ -37,6 +39,7 @@ export async function talk(page, choices = [], ms = 60000) {
       return MVX.G.busy ? 'wait' : 'done';
     }, choices);
     if (r === 'done') return;
+    if (r !== 'wait' && r !== '-') picked.push(r);
     await page.waitForTimeout(r === 'wait' ? 80 : 40);
   }
   throw new Error('talk() timed out');

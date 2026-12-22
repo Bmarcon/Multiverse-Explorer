@@ -33,8 +33,8 @@ async function visit(page, kind, picks, log) {
     log.push(`${kind}: ${go[0] ?? 'look'}`);
   }
 }
-const S1 = { arena: [['Three rounds']], balloon: [['Go straight up'], ['Fly to town']], statue: [['Leave a healing']], skull: [['Climb in'], ['Put your ear']], wreck: [['Force the']], circus: [['Three cups', 'The left', 'Take the'], ['Watch the'], ['+f', 'Put in'], ['+s', 'Swing']], observatory: [[': ']], clock: [['Midnight']] };
-const S2 = { train: [['Get off here'], ['Stay on until']], treehouse: [['Ask to rest'], ['Ask what'], ['Ask after']], dish: [[]], arch: [['Step through']], fireside: [['Sit down']], market: [['Browse'], ['Ask about the box']], hand: [['Give it something'], ['Give it some blood'], ['Give it a null']] };
+const S1 = { arena: [['Three rounds']], balloon: [['Rise and map'], ['Fly to town']], statue: [['Leave 1 healing']], skull: [['Climb through'], ['Listen at']], wreck: [['Force the']], circus: [['Find the pea', 'Left cup', 'Bank'], ['Watch the'], ['+f', 'Feed in'], ['+s', 'Take a swing']], observatory: [[' · ']], clock: [['Midnight']] };
+const S2 = { train: [['Get off now'], ['Ride to']], treehouse: [['Ask for a bed'], ['Ask to trade'], ['Ask about']], dish: [[]], arch: [['Cross to seed']], fireside: [['Take a seat']], market: [['Browse'], ['Buy the hidden box']], hand: [['Offer your cheapest'], ['Give about 40%'], ['Offer 1 null']] };
 const RUN = {
   async sights1(page, log) { for (const [k, v] of Object.entries(S1)) await visit(page, k, v, log); },
   async sights2(page, log) { for (const [k, v] of Object.entries(S2)) await visit(page, k, v, log); },
@@ -49,11 +49,11 @@ const RUN = {
       log.push(id);
     }
     const ways = await page.evaluate(() => MVX.G.map.props.filter((p) => /^way/.test(p.tag ?? '') && p.label && !p.gone).map((p) => p.tag));
-    for (const w of ways) { await use(page, w, ['Repair', 'Lift', 'Sit down']); log.push(w); }
+    for (const w of ways) { await use(page, w, ['Repair', 'Lift', 'Share lunch', 'Sit a minute']); log.push(w); }
   },
   async deep(page, log) {
     const seed = await page.evaluate(() => MVX.find({ poi: 'ruins', maxDanger: 4 }, 5)); await travel(page, seed);
-    await use(page, await page.evaluate(() => MVX.G.map.pois.find((q) => q.kind === 'ruins').tag), ['Go down to']); await page.waitForTimeout(500);
+    await use(page, await page.evaluate(() => MVX.G.map.pois.find((q) => q.kind === 'ruins').tag), ['Descend to floor']); await page.waitForTimeout(500);
     for (let floor = 1; floor <= 2; floor++) {
       const at = await page.evaluate(() => ({ kind: MVX.G.kind, depth: MVX.G.deep?.depth, levers: MVX.G.deep?.levers, order: MVX.G.deep?.order })); if (at.kind !== 'under' || at.depth !== floor) throw new Error('not on floor ' + floor + ' ' + JSON.stringify(at));
       const tags = await page.evaluate(() => MVX.G.map.props.filter((p) => p.tag && p.label).map((p) => p.tag));
@@ -97,6 +97,20 @@ const RUN = {
     // A Citadel with bells in it.
     await page.evaluate(() => { const G = MVX.G; G.save.lit = [1020, 1023, 1034, 1010, 1003, 1008]; for (const n of G.save.lit) G.save.story['guest:' + n] = JSON.stringify(MVX.places.buildWorld(n).people.find((q) => q.job !== 'child')); });
     await travel(page, -2); await use(page, 'bell:1020'); await use(page, 'lights'); const g = await page.evaluate(() => MVX.G.actors.filter((a) => a.person?.id.startsWith('guest')).map((a) => a.person.id)); if (g.length !== 6) throw new Error('visitors: ' + g); await use(page, g[0], ['Goodbye']); log.push('six visitors');
+  },
+  async door(page, log) {
+    // The one door that asks twice: backing out costs nothing, going through happens once, and nobody is asked again.
+    await page.evaluate(() => { const s = MVX.G.save; s.act = 4; s.digits = String(s.zero).padStart(5, '0').split('').map(Number); s.up.null = true; Object.assign(s.story, { gun: 1, dead: 1, citadel: 1, route: 1, design: 1, quietDone: 1 }); for (const n of [3, 47, 112]) MVX.S.mem(MVX.S.delta(s, n), 'x').anchor = true; });
+    const zero = await page.evaluate(() => MVX.G.save.zero), look = () => page.evaluate(() => JSON.stringify([MVX.G.kind, MVX.G.save.where, MVX.G.save.credits, MVX.G.save.bag, MVX.G.save.worlds[MVX.G.save.zero]?.visits ?? 0]));
+    const ask = async (want) => {
+      await page.evaluate(() => { const G = MVX.G, r = G.map.byTag.get('ring'), q = G.map.nearestFree(r.x, r.y + 30, 8); G.player.x = q.x; G.player.y = q.y; G.player.face(r.x, r.y); }); await page.waitForTimeout(150); await page.keyboard.press('e'); await page.waitForSelector('.dial .pad');
+      for (let i = 0; i < 9; i++) await page.keyboard.press('Backspace'); for (const d of String(zero)) await page.keyboard.press(d);
+      const note = await page.evaluate(() => document.querySelector('.read').innerText); if (!note.includes('Lines held in 3/6 worlds')) throw new Error('no warning on the dial: ' + note);
+      await page.evaluate(() => document.querySelector('.dial .go').click()); await page.waitForTimeout(300);
+      const o = await page.evaluate(() => [...document.querySelectorAll('#ui .opt')].map((b) => b.textContent)); if (o.length !== 2) throw new Error('not asked: ' + o); await page.locator('#ui .opt', { hasText: want }).click(); await page.waitForTimeout(400);
+    };
+    const was = await look(); await ask('Keep preparing'); if ((await look()) !== was) throw new Error('backing out changed something: ' + (await look())); if (await page.evaluate(() => MVX.G.busy)) throw new Error('left busy'); log.push('stayed');
+    await ask('Enter Seed Zero'); await page.waitForFunction(() => MVX.G.seed === MVX.G.save.zero, null, { timeout: 8000 }); log.push('went');
   },
   async panels(page, log) {
     await page.evaluate(() => { const s = MVX.G.save; s.relics = ['tooth', 'boots', 'globe', 'coin']; s.worn = ['tooth']; s.codex.kills.boar = 30; s.codex.kills.shade = 2; s.codex.biomes = ['frost', 'reef']; s.codex.fish.fish = 3; s.codex.peoples = ['human', 'vulpin']; s.story.dead = 1; });

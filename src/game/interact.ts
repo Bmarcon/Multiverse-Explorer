@@ -180,6 +180,9 @@ export async function openGun(): Promise<void> {
   const to = await choose(true);
   if (to !== null) startRecall(to);
 }
+/** Seed Zero, before anyone has been through and lived to say so. */
+export const lastDoor = (n: number): boolean => n === G.save.zero && !!G.save.up.null && !G.save.story.ending && !G.save.worlds[n]?.visits;
+export const zeroNote = (): string => `No recall until the door is sealed. Lines held in ${Math.min(6, S.pledgedWorlds(G.save))}/6 worlds.`;
 async function choose(away: boolean): Promise<number | null> {
   const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | null;
   if (to === null || to === undefined) return null;
@@ -187,6 +190,8 @@ async function choose(away: boolean): Promise<number | null> {
   if (to === 'citadel') return CITADEL;
   const no = story.block(to);
   if (no) { G.sfx('uiBad'); await G.ui.say(null, no); G.ui.endTalk(); return null; }
+  // The first crossing cannot be walked back until it is over, so it is the one door that asks twice.
+  if (lastDoor(to)) { const c = await G.ui.choose([{ t: 'Enter Seed Zero', tag: 'fear' }, { t: 'Keep preparing', tag: 'bye' }], zeroNote()); G.ui.endTalk(); if (c !== 0) return null; }
   return to;
 }
 /** Walking near a landmark is enough to put it on the map. */

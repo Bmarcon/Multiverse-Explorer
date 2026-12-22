@@ -1,6 +1,6 @@
 # Multiverse Explorer
 
-An offline, top-down pixel-art RPG for Android and Windows. Every number is a world.
+An offline, top-down pixel-art RPG for Android and Windows. Every number opens a world.
 
 Somebody stepped into your garage, killed your dog, and vanished. You build a portal gun and go after him. Finding him depends as much on the people you meet as on the weapons you make.
 

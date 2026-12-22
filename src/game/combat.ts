@@ -103,10 +103,10 @@ function hurtPlayer(dmg: number, h: Hit): void {
   p.hurtT = h.pure ? 0 : 0.42;
   p.kx += h.kx ?? 0;
   p.ky += h.ky ?? 0;
-  if (!h.pure) { G.combatT = 5; G.sfx('hurt'); G.shake(4); if (!G.save.up.recall2 && G.recallT >= 0) { G.recallT = -1; G.toast('Recall broken', 47); } }
+  if (!h.pure) { G.combatT = 5; G.sfx('hurt'); G.shake(4); if (!G.save.up.recall2 && G.recallT >= 0) { G.recallT = -1; G.toast('Portal interrupted', 47); } }
   afflict(p, h.status);
   G.float(p.x, p.y - 46, String(n), '#ff6b6b', n > 20);
-  if (p.hp <= 0 && G.wears('second') && G.d && G.d.flags.second !== G.d.visits) { G.d.flags.second = G.d.visits; p.hp = Math.round(p.maxHp * 0.35); p.hurtT = 1.6; G.slow = 1.2; G.sfx('heal'); G.toast('Your second heart caught you', 44); G.addFx({ sprite: 'fx_15', x: p.x, y: p.y - 18, dur: 0.8, scale: 1.6, grow: 0.8 }); return; }
+  if (p.hp <= 0 && G.wears('second') && G.d && G.d.flags.second !== G.d.visits) { G.d.flags.second = G.d.visits; p.hp = Math.round(p.maxHp * 0.35); p.hurtT = 1.6; G.slow = 1.2; G.sfx('heal'); G.toast('Second Heart kept you alive', 44); G.addFx({ sprite: 'fx_15', x: p.x, y: p.y - 18, dur: 0.8, scale: 1.6, grow: 0.8 }); return; }
   if (p.hp <= 0) { p.hp = 0; onPlayerDeath(); }
 }
 let onPlayerDeath: () => void = () => {};
@@ -285,7 +285,7 @@ function landHeavy(): void {
 function special(def: WeaponDef, mul: number): void {
   const p = G.player;
   if (G.cds.special > 0) return;
-  if (!spend(def.special.cost)) { G.sfx('uiBad'); G.toast('Not enough energy', 56); return; }
+  if (!spend(def.special.cost)) { G.sfx('uiBad'); G.toast('Low energy', 56); return; }
   aimAt(260);
   G.cds.special = def.special.cd * (G.wears('whet') ? 0.75 : 1);
   p.start('special', 0.4);
@@ -307,7 +307,7 @@ function special(def: WeaponDef, mul: number): void {
     case 'horn': for (let i = 0; i < 3; i++) later(i * 0.28, () => { blast(p.x, p.y, 70 + i * 40, dm * 1.1, { push: 120 }); for (const a of foesNear(p.x, p.y, 70 + i * 40)) a.start('stun', a.def?.boss ? 0.3 : 0.9); G.addFx({ sprite: 'fx_14', x: p.x, y: p.y - 14, dur: 0.4, scale: 1.4 + i * 0.7, grow: 0.8 }); G.sfx('perfect', undefined, undefined, 0.8 + i * 0.15); }); break;
     case 'tesla': foesNear(p.x, p.y, 230).slice(0, 8).forEach((a, i) => later(i * 0.12, () => { if (a.dead) return; for (let k = 0; k < 4; k++) G.addFx({ sprite: 'fx_7', x: a.x + (Math.random() - 0.5) * 8, y: a.y - 14 - k * 32, dur: 0.2, scale: 1, rot: Math.PI / 2 }); hurt(a, dm * 2.2, { from: p, stagger: 0.4 }); afflict(a, ['shock', 1], true); G.sfx('zap', a.x, a.y, 0.8); G.shake(3); })); break;
     case 'scythe': spin(1, 0, 96, 1.7, () => { p.hp = Math.min(p.maxHp, p.hp + Math.round(dm * 0.28)); G.addFx({ sprite: 'fx_15', x: p.x, y: p.y - 18, dur: 0.4, scale: 0.5 }); }); break;
-    case 'parasol': G.buffs.cover = 5; G.sfx('shieldUp'); G.toast('Under cover', 55); break;
+    case 'parasol': G.buffs.cover = 5; G.sfx('shieldUp'); G.toast('Covered', 55); break;
     case 'paint': (['fire', 'frost', 'acid'] as const).forEach((k, j) => { for (let i = 0; i < 4; i++) G.zones.push({ x: p.x + p.fx * (34 + (j * 4 + i) * 20) - p.fy * Math.sin((j * 4 + i) * 0.8) * 16, y: p.y + p.fy * (34 + (j * 4 + i) * 20) + p.fx * Math.sin((j * 4 + i) * 0.8) * 16, r: 26, life: 5, max: 5, kind: k, team: 'player', dmg: dm * 0.55, tick: j * 0.1 }); }); G.sfx('acid'); break;
     case 'xbow': for (let i = 0; i < 11; i++) later(i * 0.05, () => { fire(def, dm * 0.7, faceAng() + (Math.random() - 0.5) * 0.3); G.sfx('shoot', undefined, undefined, 0.9 + i * 0.03); }); break;
     case 'honey': for (let i = 0; i < 7; i++) later(i * 0.12, () => { const a = Math.random() * TAU, r = Math.random() * 90, x = p.x + p.fx * 100 + Math.cos(a) * r, y = p.y + p.fy * 100 + Math.sin(a) * r; blast(x, y, 50, dm * 0.8, { status: ['chill', 1], force: true, push: 0 }); G.addFx({ sprite: 'fx_2', x, y: y - 8, dur: 0.35, scale: 1.2, grow: 0.3, tint: '#ffcf4a' }); G.sfx('boom', x, y, 1.3); }); break;
@@ -346,27 +346,27 @@ export function arc(x0: number, y0: number, x1: number, y1: number, color: strin
 export function beam(x: number, y: number, an: number, len: number, color: string): void { for (let i = 0; i < len; i += 5) G.addFx({ x: x + Math.cos(an) * i, y: y + Math.sin(an) * i, vx: (Math.random() - 0.5) * 20, vy: (Math.random() - 0.5) * 20, dur: 0.2 + Math.random() * 0.2, size: 5, color }); }
 
 /** The relight story decides whether an anchor may be planted here. */
-export const plantHook = { f: (): boolean => { G.toast('This place does not need holding down', 122); return false; } };
+export const plantHook = { f: (): boolean => { G.toast('No anchor point here', 122); return false; } };
 // ---- items ----------------------------------------------------------------------
 export function useItem(id: string): boolean {
   const s = G.save, p = G.player;
   if (S.count(s, id) < 1) return false;
   const heal = (n: number) => { if (G.wears('gill')) n = Math.round(n * 1.33); p.hp = Math.min(p.maxHp, p.hp + n); G.float(p.x, p.y - 46, '+' + n, '#8df59a'); G.addFx({ sprite: 'fx_15', x: p.x, y: p.y - 16, dur: 0.5, scale: 0.8, grow: 0.3 }); G.sfx('heal'); };
   switch (id) {
-    case 'medgel': if (p.hp >= p.maxHp) { G.toast('You are not hurt', 44); return false; } heal(45); break;
+    case 'medgel': if (p.hp >= p.maxHp) { G.toast('Already at full health', 44); return false; } heal(45); break;
     case 'stew': G.buffs.stew = 10; heal(25); break;
-    case 'stim': s.energy = S.maxEnergy(s); G.buffs.stim = 8; G.sfx('heal'); G.float(p.x, p.y - 46, 'Quick!', '#ffd75e'); break;
+    case 'stim': s.energy = S.maxEnergy(s); G.buffs.stim = 8; G.sfx('heal'); G.float(p.x, p.y - 46, 'Faster!', '#ffd75e'); break;
     case 'cell': G.buffs.cell = 8; s.energy = Math.min(S.maxEnergy(s), s.energy + 30); G.sfx('shieldUp'); break;
     case 'smoke': for (const a of G.hostiles()) { if (a.def?.boss) a.cd = 2; else { a.aggro = false; a.lostT = 6; a.act = 'idle'; } } for (let i = 0; i < 9; i++) G.addFx({ sprite: 'fx_13', x: p.x + (Math.random() - 0.5) * 80, y: p.y - 10 + (Math.random() - 0.5) * 50, dur: 1.2 + Math.random(), scale: 1, grow: 0.8 }); G.combatT = 0; G.sfx('acid'); break;
     case 'bang': shoot({ ...muzzle(), ang: faceAng(), speed: 230, life: 0.55, dmg: 46 + S.renown(s) * 7, team: 'player', sprite: -24, boom: 72, r: 8 }); G.sfx('throw'); break;
     case 'lure': { const x = p.x + p.fx * 80, y = p.y + p.fy * 80; for (const a of G.hostiles()) if (!a.human && !a.def?.boss && dist(a.x, a.y, p.x, p.y) < 320) { a.guardX = x; a.guardY = y; a.lostT = 7; a.aggro = false; } G.addFx({ sprite: 'icons_25', x, y, dur: 7, scale: 0.8 }); G.sfx('throw'); break; }
-    case 'fish': if (p.hp >= p.maxHp) { G.toast('You are not hurt', 44); return false; } heal(20); break;
-    case 'eel': s.energy = S.maxEnergy(s); G.sfx('zap'); G.float(p.x, p.y - 46, 'Bzzt!', '#9fd8ff'); break;
+    case 'fish': if (p.hp >= p.maxHp) { G.toast('Already at full health', 44); return false; } heal(20); break;
+    case 'eel': s.energy = S.maxEnergy(s); G.sfx('zap'); G.float(p.x, p.y - 46, 'Charged!', '#9fd8ff'); break;
     case 'anchor': { const r = plantHook.f(); if (!r) return false; break; }
     case 'antitoxin': p.st = {}; heal(8); break;
     default: return false;
   }
-  if (!(G.wears('cork') && Math.random() < 0.28)) S.take(s, id, 1); else G.float(p.x, p.y - 58, 'Kept!', '#ffd75e');
+  if (!(G.wears('cork') && Math.random() < 0.28)) S.take(s, id, 1); else G.float(p.x, p.y - 58, 'Saved one!', '#ffd75e');
   G.toast(`Used ${ITEMS[id]!.name}`, ITEMS[id]!.icon);
   return true;
 }
@@ -397,7 +397,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
       if (P.shield) { P.shieldT += dt; if (G.buffs.cell <= 0) s.energy -= (s.up.field1 ? 5.5 : 8.5) * (G.wears('halo') ? 0.67 : 1) * dt; P.regenWait = 0.4; }
       if (I.pressed('interact') && interact()) { /* handled */ }
       else if (I.pressed('swap')) cycle(1);
-      else if (I.pressed('item') && G.cds.item <= 0) { if (s.quick && useItem(s.quick)) G.cds.item = 0.6; else if (!s.quick) G.toast('No item ready', 48); }
+      else if (I.pressed('item') && G.cds.item <= 0) { if (s.quick && useItem(s.quick)) G.cds.item = 0.6; else if (!s.quick) G.toast('Set a quick item first', 48); }
       else if (I.pressed('dodge') && spend(rollCost())) {
         P.shield = false; P.charge = 0;
         const m = Math.hypot(mx, my);
@@ -410,7 +410,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
         else if (I.held('heavy')) { if (P.charge === 0) P.charge = 0.001; P.charge = Math.min(1, P.charge + dt / 0.75); p.act = 'charge'; if (P.charge >= 1 && Math.random() < 0.3) G.sparks(p.x, p.y - 20, 1, w.def.tint, 40, -20); }
         else if (P.charge > 0) { const c = P.charge; P.charge = 0; p.act = 'idle'; heavy(w.def, w.mul, c); }
         else if (I.pressed('special')) special(w.def, w.mul);
-      } else if (!w && (I.pressed('light') || I.pressed('heavy')) && !G.atPeace) G.toast('Your hands are empty', 47);
+      } else if (!w && (I.pressed('light') || I.pressed('heavy')) && !G.atPeace) G.toast('Equip a weapon', 47);
     } else if (p.act === 'light' && I.pressed('dodge') && spend(rollCost())) { p.start('dodge', G.law('lowgrav') ? 0.42 : 0.3); G.sfx('dodge'); }
   }
   if (p.act === 'charge' && !I.held('heavy') && P.charge === 0) p.act = 'idle';

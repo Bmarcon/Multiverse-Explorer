@@ -16,7 +16,7 @@ export async function giveRelic(id: string): Promise<void> {
   G.ui.banner(r.name, r.desc);
   G.addFx({ sprite: `icons_${64 + r.icon}`, x: G.player.x, y: G.player.y - 60, vy: -10, dur: 2.2, scale: 1.2 });
   await G.ui.say(null, `${r.name}. ${r.lore}`);
-  if (!on) G.toast('Swap relics in your notebook', 64 + r.icon);
+  if (!on) G.toast('Change worn relics in your notebook', 64 + r.icon);
 }
 /** The same spot always holds the same relic for this save, and never one you already own. */
 export function pickRelic(...key: number[]): string | null {

@@ -29,9 +29,9 @@ A persistent objective line and compass always say what to do next. The player m
 
 **The truth.** The stranger is you, from Seed Zero. In his world Biscuit ran through the first rift,
 came home a week later, and something came back wearing her. It took everyone's voices, then
-everyone. He worked out that the first rift always opens on one night, on one bench, and that the
-dog always goes first. So he goes from world to world and gets there before she does. Yours is
-number 412. He has never been right: the empty worlds lie along *his* route. He is the carrier.
+everyone. He believes that the dog always goes first, so he goes from world to world and gets there
+before she does. Yours is number 412. He has never been right: the empty worlds lie along *his*
+route. Neither dog carries anything. Each gate he opens lets it through.
 
 | Act | Place | What happens | What is learned |
 |---|---|---|---|
@@ -39,16 +39,20 @@ number 412. He has never been right: the empty worlds lie along *his* route. He 
 | I: Seed Three | Hollowmere, a frozen village built around a clinic | A boy sees you arrive. The clinic boiler is dying and Dr. Ilse Maren wants three ember crystals. Bram Holt is hoarding three for his own family; a crab the size of a cart is sitting on more. | A man with a dog bite paid for silence. He wept while she stitched him. Digit 1, a blood vial, the Citadel channel. |
 | II: The Names He Used | The Citadel, then three worlds in any order | **Seed 47, Cinder Key**: a cartel on an ash island bought its rift gate from him. **Seed 112, Moss Choir**: they call him a saint, and they are going quiet. **Seed 808, Halden**: nobody left at all, and a dog waiting outside a garage. | Three digits. A crate of 411 dog collars. A log recorded in your own voice. |
 | III: Four Hundred and Twelve | Citadel, garage, Hollowmere | The blood is yours. He is sitting at your bench. Then Hollowmere goes quiet and you hold the clinic with whoever still likes you. | He believes the dogs carry it. |
-| IV: The Witness | Seed 2600, the glass desert | Juno Azar used to travel with him. Your face frightens her. She opens the archive only for evidence or a good name. | The dead worlds follow his route. Digit 5. The Null Stabilizer design. |
+| IV: The Witness | Seed 2600, the glass desert | Juno Azar used to travel with him. Your face frightens her. She opens the archive for five pieces of evidence, a good name, or somebody who has dealt with the Wyrm. | The dead worlds follow his route. Digit 5. The Null Stabilizer design. |
 | V: Seed Zero | His garage | Allies come if they have reason to. Tell him, or fight him. Then the Quiet, wearing Biscuit. | |
 
 **Endings**
 1. *The Long Walk Home*: he learns the truth and holds the door from the inside.
 2. *Four Hundred and Thirteen*: you kill him, and you hold the door yourself.
-3. *The Answered*: six people in six worlds each hold an anchor, so nobody has to stay. It needs
+3. *The Answered*: living people in six different worlds each hold a line, so nobody has to stay. It needs
    real relationships, and it is the best ending because the theme says so.
 
 An epilogue shows a card for each person whose life you changed. Free play continues afterwards.
+
+**Writing notes.** Contractions, short boxes, one joke at a time. Dialogue lives with its scene in
+`src/story`; everybody else's words live in `src/content`. The sentences in `src/content/evidence.ts`
+under `EV` are written into saves and must never change. Edit `EV_TEXT`, which is what players read.
 
 ## 4. The loop
 

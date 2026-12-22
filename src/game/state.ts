@@ -1,4 +1,5 @@
 // Saved state and the rules that change it. No drawing, no DOM: everything here runs in tests.
+import { EV } from '../content/evidence.ts';
 import { ITEMS, type Cost } from '../content/items.ts';
 import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
 import type { Tier } from '../content/voices.ts';
@@ -124,32 +125,32 @@ export function addWeapon(s: Save, id: string, mk = 1): boolean {
 export const weaponOf = (s: Save): WeaponInst | null => s.weapons.find((w) => w.id === s.hands[s.hand]) ?? null;
 export function craftWeapon(s: Save, id: string): string | null {
   const w = WEAPONS[id]!;
-  if (s.weapons.some((x) => x.id === id)) return 'Already in the case.';
-  if (benchTier(s) < w.bench) return 'Needs a better bench.';
-  if (!canPay(s, w.cost)) return 'Missing parts.';
+  if (s.weapons.some((x) => x.id === id)) return 'Already in the case';
+  if (benchTier(s) < w.bench) return 'Upgrade your bench first';
+  if (!canPay(s, w.cost)) return 'Parts missing';
   pay(s, w.cost);
   addWeapon(s, id);
   return null;
 }
 export function upgradeWeapon(s: Save, id: string): string | null {
   const w = s.weapons.find((x) => x.id === id);
-  if (!w) return 'You do not have that.';
-  if (w.mk >= MAX_MK) return 'As good as it gets.';
-  if (w.mk >= 2 + benchTier(s)) return 'Needs a better bench.';
+  if (!w) return 'Weapon missing';
+  if (w.mk >= MAX_MK) return 'Maximum mark reached';
+  if (w.mk >= 2 + benchTier(s)) return 'Upgrade your bench first';
   const c = mkCost(id, w.mk);
-  if (!canPay(s, c)) return 'Missing parts.';
+  if (!canPay(s, c)) return 'Parts missing';
   pay(s, c);
   w.mk++;
   return null;
 }
 export function buyUpgrade(s: Save, id: string): string | null {
   const u = UPGRADE[id]!;
-  if (s.up[id]) return 'Already installed.';
-  if (u.needs && !s.up[u.needs]) return `Needs ${UPGRADE[u.needs]!.name} first.`;
-  if (u.story && !s.story[u.story]) return 'You do not know how to build this yet.';
-  if (benchTier(s) < u.bench) return 'Needs a better bench.';
-  if (s.credits < u.credits) return 'Not enough Rift Credits.';
-  if (!canPay(s, u.cost)) return 'Missing parts.';
+  if (s.up[id]) return 'Already installed';
+  if (u.needs && !s.up[u.needs]) return `Install ${UPGRADE[u.needs]!.name} first`;
+  if (u.story && !s.story[u.story]) return 'Design not yet learned';
+  if (benchTier(s) < u.bench) return 'Upgrade your bench first';
+  if (s.credits < u.credits) return 'Short of Rift Credits';
+  if (!canPay(s, u.cost)) return 'Parts missing';
   pay(s, u.cost);
   s.credits -= u.credits;
   s.up[id] = true;
@@ -166,7 +167,7 @@ export const dmgSelf = (danger: number) => 0.8 + danger * 0.08;
 // ---- renown ----------------------------------------------------------------
 export const FAME_AT = [0, 25, 70, 140, 240, 370, 530, 720, 940, 1200];
 export function renown(s: Save): number { let l = 1; for (let i = 1; i < 10; i++) if (s.fame >= FAME_AT[i]!) l = i + 1; return l; }
-export const RENOWN_NAME = ['Nobody', 'A Rumour', 'Somebody', 'Known', 'Talked About', 'Respected', 'Notorious', 'A Name', 'A Warning', 'A Legend'];
+export const RENOWN_NAME = ['Unknown', 'A Whisper', 'Recognised', 'Familiar', 'Talk of the Town', 'Respected', 'Notorious', 'A Household Name', 'A Warning', 'A Legend'];
 
 // ---- worlds and people --------------------------------------------------------
 export const day = (s: Save) => Math.floor(s.clock / DAY);
@@ -243,6 +244,9 @@ export function decode(t: string | null): Save | null {
     if (s.v !== 1 || !Array.isArray(s.bag) || !s.worlds) return null;
     while (s.bag.length < BAG) s.bag.push(null);
     s.keys ??= []; s.bag.forEach((x, i) => { if (x && ITEMS[x.id]?.kind === 'key') { s.keys.push(x); s.bag[i] = null; } });
+    const held = (x: Slot) => ITEMS[x.id]?.kind === 'key'; s.keys.push(...s.locker.filter(held)); s.locker = s.locker.filter((x) => !held(x));
+    // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
+    if (s.story.ixi && !s.story.vial && s.evidence.includes(EV.bite) && !count(s, 'vial')) s.story.vial = 1;
     s.relics ??= []; s.worn ??= []; s.deep ??= 0; s.lit ??= []; s.codex = { ...CODEX(), ...(s.codex ?? {}) };
     return s;
   } catch { return null; }

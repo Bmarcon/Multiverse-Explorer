@@ -11,7 +11,7 @@ export const BOTTLE = ['“I’ll keep the lamp on till you see this. Write back
 export const DUG = ['A treasure map wrapped round its own treasure.', 'A tin stamped DO NOT DIG HERE.', 'Someone got here first. They’ve traded everything edible for a fine collection of sticks.', 'A time capsule. The instructions for when to open it are inside.'];
 export const ROBOT = ['A nest sits between its shoulders. Something behind the glass still blinks.', 'One instruction scrolls across the cracked display. WAIT HERE. I’LL BE BACK.', 'A dead flower held upright, very carefully, in a brass fist.'];
 export const CART = ['“Took the horse! They’ll bring him back when they try to turn left.”', '“Please tell me I’m lying in jam.”', '“I’m all right. I’d be better the other way up.”'];
-export const LIT_LINES = ['Instructions enclosed', 'A parcel arrives containing a drawing of an anchor, copied in a dozen different hands. Along the bottom someone has added, “Pass it on. It works.”', 'Is it still Tuesday?', 'I heard a dog. Did you?', 'Say my name again.', 'Oh, it’s you with the lamp!'];
+export const LIT_LINES = ['Who’s got the light?', 'I was right next door.', 'I’ve got my voice back!', 'Wait. Stay there a second.', 'Is it still Tuesday?', 'I heard a dog. Did you?', 'Say my name again.', 'Oh, it’s you with the lamp!'];
 export const LIT_MILE: Record<number, [string, string]> = {
   1: ['The first hook', 'Nine hangs a bell at the Citadel. At a quarter past four it rings once. That evening a visitor arrives to ask if it worked.'],
   3: ['Open windows', 'There are three bells now. People take their lunch out into the new garden. Nobody wants to miss the first few notes.'],

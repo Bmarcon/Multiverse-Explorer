@@ -102,10 +102,10 @@ export class Game {
   }
   /** Bag first. What does not fit stays on the ground, so loot is never silently lost. */
   gain(id: string, n: number, quiet = false): number {
-    if (id === 'credits') { if (this.wears('washer')) n = Math.round(n * 1.25); this.save.credits += n; if (!quiet) this.toast(`${n} Rift Credits`, 36); this.sfx('coin'); return 0; }
+    if (id === 'credits') { if (this.wears('washer')) n = Math.round(n * 1.25); this.save.credits += n; if (!quiet) this.toast(`+${n} Rift Credits`, 36); this.sfx('coin'); return 0; }
     const left = S.give(this.save, id, n), got = n - left;
-    if (got > 0) { if (!quiet) this.toast(`${ITEMS[id]!.name} x${got}`, ITEMS[id]!.icon); this.hooks.pickup.forEach((h) => h(id, got)); }
-    if (left > 0 && !quiet) this.toast('Your bag is full', 1);
+    if (got > 0) { if (!quiet) this.toast(`${ITEMS[id]!.name} × ${got}`, ITEMS[id]!.icon); this.hooks.pickup.forEach((h) => h(id, got)); }
+    if (left > 0 && !quiet) this.toast('Bag full', 1);
     return left;
   }
   /** For quest rewards: overflow lands at your feet. */
@@ -147,8 +147,8 @@ export class Game {
     if (!this.save) return;
     this.save.hp = Math.max(1, Math.round(this.player?.hp ?? this.save.hp));
     const ok = store.write('save' + this.save.slot, S.encode(this.save));
-    if (ok === false) this.toast('Could not save. Storage may be full.', 47);
-    else if (!quiet) this.toast('Saved', 53);
+    if (ok === false) this.toast('Save failed. Check free storage and try again.', 47);
+    else if (!quiet) this.toast('Game saved', 53);
     this.autosaveT = 0;
   }
   saveSettings(): void { store.write('settings', JSON.stringify(this.set)); }

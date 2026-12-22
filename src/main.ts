@@ -105,6 +105,7 @@ function loop(t: number): void {
   requestAnimationFrame(loop);
 }
 
+const ENDINGS: Record<string, string> = { answered: 'The Answered', walk: 'The Long Walk Home', stay: 'Four Hundred and Thirteen' };
 // ---- title --------------------------------------------------------------------------------------------------------
 function title(): void {
   running = false;
@@ -112,23 +113,23 @@ function title(): void {
   G.busy = 0; G.waits = []; clearTimers();
   audio.play('title');
   const inner = h('div', { class: 'inner' }), el = h('div', { class: 'title' }, h('div', { class: 'art', style: `background-image:url(${bgUrl('title')})` }), h('div', { class: 'shade' }), inner);
-  const head = () => [h('h1', {}, 'Multiverse ', h('em', {}, 'Explorer')), h('p', { class: 'sub' }, 'Every number is a world.')];
+  const head = () => [h('h1', {}, 'Multiverse ', h('em', {}, 'Explorer')), h('p', { class: 'sub' }, 'Every number opens a world.')];
   const list = () => [0, 1, 2].map((i) => G.loadSlot(i));
   let back: (() => void) | undefined;
   const m = { el, get back() { return back; } };
   const show = (kids: (Node | null)[], b?: () => void) => { back = b; inner.replaceChildren(...head(), ...kids.filter((k): k is Node => !!k)); requestAnimationFrame(() => { if (input.source !== 'touch') inner.querySelector<HTMLElement>('[data-f]:not(:disabled)')?.focus(); }); };
-  const slotRow = (s: S.Save | null, i: number, on: () => void) => h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? portrait(s.look, 'sm') : sprite('icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : `Empty slot ${i + 1}`), h('p', {}, s ? `Day ${S.day(s) + 1}. ${s.story.ending ? 'Finished. ' : ''}Renown ${S.renown(s)}. ${Object.keys(s.worlds).filter((k) => Number(k) >= 0).length} worlds. ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start here')));
+  const slotRow = (s: S.Save | null, i: number, on: () => void) => h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? portrait(s.look, 'sm') : sprite('icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : `Empty save ${i + 1}`), h('p', {}, s ? `Day ${S.day(s) + 1} · ${s.story.ending ? `${ENDINGS[String(s.story.ending)] ?? 'Complete'} · ` : ''}Renown ${S.renown(s)} · ${Object.keys(s.worlds).filter((k) => Number(k) >= 0).length} worlds · ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start a story')));
   const main = () => {
     const L = list(), recent = L.map((s, i) => ({ s, i })).filter((q) => q.s).sort((a, b) => Number(store.read('at' + b.i) ?? 0) - Number(store.read('at' + a.i) ?? 0))[0];
-    show([recent ? button(`Continue as ${recent.s!.name}`, () => play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((s) => !s); if (free >= 0) create(free); else choose('Which one should it replace?', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent ? button('Load', () => choose('Load', (i) => { const s = G.loadSlot(i); if (s) play(s); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b)))]);
+    show([recent ? button(`Continue as ${recent.s!.name}`, () => play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((s) => !s); if (free >= 0) create(free); else choose('Choose a save to replace', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent ? button('Load game', () => choose('Load game', (i) => { const s = G.loadSlot(i); if (s) play(s); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b)))]);
   };
-  const choose = (label: string, on: (i: number) => void, del = false) => show([h('h3', {}, label), ...list().map((s, i) => slotRow(s, i, () => on(i))), del ? button('Delete a save', () => choose('Delete which one?', (i) => { if (G.loadSlot(i)) confirm(i, true); })) : null, button('Back', main)], main);
-  const confirm = (i: number, del = false) => { const s = G.loadSlot(i); show([h('p', {}, `${s?.name ?? 'This save'} and everything they did will be gone.`), button(del ? 'Delete it' : 'Replace it', () => { if (del) { store.remove('save' + i); main(); } else create(i); }), button('Keep it', main, { cls: 'lit' })], main); };
+  const choose = (label: string, on: (i: number) => void, del = false) => show([h('h3', {}, label), ...list().map((s, i) => slotRow(s, i, () => on(i))), del ? button('Delete a save', () => choose('Choose a save to delete', (i) => { if (G.loadSlot(i)) confirm(i, true); })) : null, button('Back', main)], main);
+  const confirm = (i: number, del = false) => { const s = G.loadSlot(i); show([h('p', {}, `This will permanently erase ${s?.name ?? 'this save'} and all progress in this slot.`), button(del ? 'Delete save' : 'Replace save', () => { if (del) { store.remove('save' + i); main(); } else create(i); }), button('Keep save', main, { cls: 'lit' })], main); };
   const create = (slot: number) => {
     let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' });
     const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button({ story: 'Story', normal: 'Normal', hard: 'Hard' }[d], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); };
     paint();
-    show([h('h3', {}, 'Who are you?'), looks, name, h('h3', {}, 'How hard?'), diff, button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); play(s, true); }, { cls: 'lit' }), button('Back', main)], main);
+    show([h('h3', {}, 'Choose your explorer'), looks, name, h('h3', {}, 'Difficulty'), diff, button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); play(s, true); }, { cls: 'lit' }), button('Back', main)], main);
   };
   titleOff?.(); titleOff = push(m);
   main();
@@ -158,7 +159,7 @@ async function boot(): Promise<void> {
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);
   setMarker((a) => { const p = a.person!, q = local(a) ? questOf(p) : undefined; if (a.tag === 'crew') { const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
-  G.hooks.kill.push(onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`You know ${a.def.name}s well now: 8% more damage`, 60); } if (a.group !== undefined && G.kind === 'world' && groupCleared(a.group)) G.d!.cleared[a.group] = a.tag === 'apex' || a.tag === 'relay' || a.tag === 'camp' ? -1 : S.day(G.save) + 2; if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
+  G.hooks.kill.push(onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`${a.def.name} studied · +8% damage`, 60); } if (a.group !== undefined && G.kind === 'world' && groupCleared(a.group)) G.d!.cleared[a.group] = a.tag === 'apex' || a.tag === 'relay' || a.tag === 'camp' ? -1 : S.day(G.save) + 2; if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
   initSights(); initEvents(); initRelight(); initPets(); initFavours();
   G.known = (n) => !!rect(n);

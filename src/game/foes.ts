@@ -281,5 +281,5 @@ export function alert(a: Actor): void {
   a.emote(47, 0.8);
   G.sfx('alert', a.x, a.y, a.def?.boss ? 0.5 : 1);
   for (const q of G.actors) if (q !== a && q.team === 'foe' && !q.aggro && !q.dead && (q.group === a.group || dist(q.x, q.y, a.x, a.y) < 120)) { q.aggro = true; q.lostT = 0; q.cd = 0.8 + Math.random(); }
-  if (a.def?.boss && a.bossName) G.ui.banner(a.bossName, a.def.id === 'quiet' ? 'It is wearing her' : undefined);
+  if (a.def?.boss && a.bossName) G.ui.banner(a.bossName, a.def.id === 'quiet' ? 'It knows her shape' : undefined);
 }
