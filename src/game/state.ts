@@ -28,7 +28,7 @@ export interface Quest {
   item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
   state: 'active' | 'ready' | 'done' | 'failed'; reward: { credits: number; items: Slot[]; rel: number; fame: number };
 }
-export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; story?: string; pitch: number; hue?: number }
+export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; named?: boolean; story?: string; pitch: number; hue?: number }
 export interface Settings { music: number; sfx: number; shake: number; textSpeed: number; difficulty: 'story' | 'normal' | 'hard'; buttons: number; left: boolean; haptics: boolean; hints: boolean }
 export interface Save {
   v: 1; slot: number; name: string; look: 'hero' | 'herof'; born: number; playtime: number; clock: number;
@@ -194,6 +194,22 @@ export const priceFactor = (m: PersonMem) => ({ hostile: 2, cold: 1.5, wary: 1.2
 /** People who like you, or owe you, anywhere. The best ending counts these. */
 export function friends(s: Save, min = 40): number { let n = 0; for (const w of Object.values(s.worlds)) for (const m of Object.values(w.people)) if (!m.dead && m.rel >= min) n++; return n; }
 export function friendWorlds(s: Save, min = 40): number { return Object.values(s.worlds).filter((w) => Object.values(w.people).some((m) => !m.dead && m.rel >= min)).length; }
+
+/** Settled friends and visitors are remembered at the Citadel under a second id. This is the world they come from. */
+const homeOf = (seed: number, id: string): number => { const q = seed === -2 ? /^(?:m(-?\d+)_|guest(\d+)$)/.exec(id) : null; return q ? Number(q[1] ?? q[2]) : seed; };
+/** Different worlds where somebody living has promised to hold a line. The best ending counts these, not people. */
+export function pledgedWorlds(s: Save): number {
+  const out = new Set<number>(), here = s.worlds[-2]?.people ?? {};
+  for (const w of Object.values(s.worlds)) for (const [id, m] of Object.entries(w.people)) if (m.anchor && !m.dead && !here[`m${w.seed}_${id}`]?.dead) out.add(homeOf(w.seed, id));
+  return out.size;
+}
+/** Bag, then shelves. What fits in neither is owed, so that a gift is never lost to a full bag. Returns what is still owed. */
+export function deliver(s: Save, id: string, n: number): number {
+  const k = 'owed:' + id, left = stash(s, id, give(s, id, n + Number(s.story[k] ?? 0)));
+  if (left) s.story[k] = left; else delete s.story[k];
+  return left;
+}
+export const owed = (s: Save, id: string) => Number(s.story['owed:' + id] ?? 0);
 
 export function log(s: Save, text: string): void { s.journal.push({ day: day(s), text }); if (s.journal.length > 160) s.journal.shift(); }
 
