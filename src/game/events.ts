@@ -8,7 +8,7 @@ import { BIOMES, BIOME_INFO, findSeed } from '../world/profile.ts';
 import type { Prop } from '../world/map.ts';
 import { Actor } from './actor.ts';
 import { blast, later } from './combat.ts';
-import { activeCompanion, dog, walkTo } from './folk.ts';
+import { activeCompanion, dog, walkTo, witness } from './folk.ts';
 import { makeFoe, strikeAt } from './foes.ts';
 import { did } from './deeds.ts';
 import { G } from './game.ts';
@@ -56,7 +56,7 @@ async function find(p: Prop, kind: Way): Promise<void> {
     case 'robot': {
       const c = await G.ui.choose([{ t: 'Repair · 1 circuit, 1 battery', tag: 'heart', off: S.canPay(s, { circuit: 1, battery: 1 }) ? undefined : 'Missing parts' }, { t: 'Salvage the machine', tag: 'fear' }, { t: 'Leave it alone', tag: 'bye' }], r.pick(ROBOT));
       if (c === 0) { S.pay(s, { circuit: 1, battery: 1 }); done(); G.sfx('upgrade'); p.light = { r: 70, c: '#4fe8d0', dy: -20 }; did(s, G.seed, 'mend'); await say('“THANK YOU.” A dial turns itself down. “Thank you. Delivery delayed. Recipient very patient. Please accept.”'); spill([...loot(tag, 2), { id: 'sv_' + G.prof!.biome, n: 1 }], p.x, p.y + 10); G.fame(4); s.helped++; for (const q of G.people) S.addRel(S.mem(d, q.id), 3); }
-      if (c === 1) { done(); did(s, G.seed, 'scrap'); G.map.removeProp(p); G.sfx('break'); spill([{ id: 'circuit', n: 1 }, { id: 'copper', n: 3 }, { id: 'screws', n: 6 }], p.x, p.y); const a = activeCompanion(); if (a?.mem) { S.addRel(a.mem, -4); a.say('That light was still blinking.', 2.6, 45); } }
+      if (c === 1) { done(); did(s, G.seed, 'scrap'); G.map.removeProp(p); G.sfx('break'); spill([{ id: 'circuit', n: 1 }, { id: 'copper', n: 3 }, { id: 'screws', n: 6 }], p.x, p.y); const a = activeCompanion(), own = witness.f('scrap'); if (a?.mem) { S.addRel(a.mem, -4); if (!own) a.say('That light was still blinking.', 2.6, 45); } }
       return;
     }
     case 'cart': {
@@ -113,7 +113,7 @@ const EVENT: Record<string, { w: () => number; go: () => void }> = {
     const spot = G.map.pois.filter((q) => !G.d!.found.includes(q.tag)).sort((a, b) => dist(a.x, a.y, G.player.x, G.player.y) - dist(b.x, b.y, G.player.x, G.player.y))[0];
     if (!spot) return;
     const an = Math.atan2(spot.y - G.player.y, spot.x - G.player.x), q = nearby(120, an), a = new Actor('wild', 'biscuit', q.x, q.y); a.human = false; a.passive = true; a.alpha = 0.55; a.r = 6; a.hover = 0.01; a.tag = 'ghostdog'; a.mode = 'script'; G.actors.push(a); lead = a; a.goal = { x: spot.x, y: spot.y + 40 }; a.face(G.player.x, G.player.y);
-    G.sfx('bark', undefined, undefined, 0.8); G.toast('A dog looks back at you. You can see the ground through her.', 63);
+    G.sfx('bark', undefined, undefined, 0.8); G.toast('A dog looks back at you. You can see the ground through her.', 63); witness.f('ghost');
   } },
   gloom: { w: () => (G.night ? 0 : G.prof!.law === 'noon' ? 0 : 2), go: () => {
     G.gloom = 46; G.sfx('quiet'); G.ui.banner('Eclipse', 'Keep close to a light');
@@ -133,7 +133,7 @@ async function meetSelf(a: Actor): Promise<void> {
     if (k === 0) { const q = findSeed(new Rng(hash32(G.seed, 0xec0 + today())), any([{ law: 'garden' as const }, { poi: 'ruins' as const, minRich: 1.2 }, { state: 'thriving' as const }, { poi: 'market' as const }, { law: 'bounty' as const }])); await G.ui.say(who, `Try ${q}. I meant to stay ten minutes. Lost an afternoon.`); mark(q, 'Recommended by someone with my handwriting.'); }
     if (k === 1) { G.award(any(['tea', 'record', 'watch', 'lens', 'rift', 'scarf', 'sv_' + any(BIOMES)]), 1); await G.ui.say(who, 'I wondered what I’d put that in there for. Here.'); }
     if (k === 2) { await G.ui.say(who, 'First one on the ground buys supper!'); a.gone = true; const f = makeFoe('hunter', a.x, a.y, { tag: 'duel', elite: true, name: `${G.save.name}, elsewhere` }); f.sprite = G.save.look; f.hue = a.hue; f.aggro = true; f.cd = 1; self = null; return; }
-    self = null; a.say('Go easy on us, will you?', 3, 44); later(2.4, () => { puff(a.x, a.y, 'fx_12'); G.sfx('portal', a.x, a.y); a.gone = true; });
+    self = null; witness.f('double'); a.say('Go easy on us, will you?', 3, 44); later(2.4, () => { puff(a.x, a.y, 'fx_12'); G.sfx('portal', a.x, a.y); a.gone = true; });
   } finally { G.ui.endTalk(); G.busy--; }
 }
 function tickEvents(dt: number): void {

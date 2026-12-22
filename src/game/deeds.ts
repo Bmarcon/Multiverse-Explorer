@@ -12,6 +12,8 @@ const GLAD: Record<string, number> = { boiler: 4, quiet: 4, vancedead: 4, third:
 /** The time in days, to a quarter of an hour or so. */
 export const now = (s: S.Save): number => Math.round((s.clock / S.DAY) * 100) / 100;
 
+/** Whoever is stood next to you hears about it, too. */
+export const told = { f: (_seed: number, _k: DeedKind, _x?: string): void => {} };
 /** Writes one thing down. The same thing again on the same day is the same entry. */
 export function did(s: S.Save, seed: number, k: DeedKind, x?: string, at = now(s)): void {
   if (seed < 0) return;
@@ -20,6 +22,7 @@ export function did(s: S.Save, seed: number, k: DeedKind, x?: string, at = now(s
   const e = l.find((q) => q.k === k && q.x === x && Math.floor(q.d) === Math.floor(at));
   if (e) e.n = (e.n ?? 1) + 1; else l.push(x === undefined ? { k, d: at } : { k, d: at, x });
   trim(l);
+  if (now(s) - at < 0.02) told.f(seed, k, x);
 }
 /** A long history is told in fewer entries. Nothing that shows is thrown away while something that repeats is left. */
 function trim(l: Deed[]): void {

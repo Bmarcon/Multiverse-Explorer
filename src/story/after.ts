@@ -530,7 +530,7 @@ async function finale(f: Actor): Promise<void> {
     end = ['answered', 'walk', 'stay'][o]!;
     if (end === 'answered') await endAnswered(alive); else if (end === 'walk') await endWalk(); else await endStay(alive);
   });
-  s.ending = end; s.zeroStage = 'over'; P.act = 6;
+  s.ending = end; s.zeroStage = 'over'; P.act = 6; s.endCrew = P.crew.flatMap((c) => c.story ?? []).join(',');
   const d = W(P.zero); delete d.flags.norecall; delete d.flags.retry;
   if (end !== 'stay') log(end === 'walk' ? 'Grey stayed inside. I brought his list of addresses home.' : 'Six people answered. The door held. Nobody had to stay.');
   await epilogue(end);

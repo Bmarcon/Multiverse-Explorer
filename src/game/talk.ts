@@ -34,7 +34,7 @@ export async function talkTo(a: Actor): Promise<void> {
   try {
     if (hushed(a)) { const h = pick(HUSHED); if (h.startsWith('(')) await G.ui.say(null, h.slice(1, -1)); else await say(h); await G.ui.say(null, 'They’re still trying. You can feel their breath on your cheek.'); return; }
     const st = p.story ? STORY[p.story] : undefined;
-    const r = await st?.before?.(a);
+    const r = (a.ally || a.tag === 'crew') && await word.f(a, say) ? 'menu' : await st?.before?.(a);
     if (r === 'end') return;
     if (r !== 'menu') await hello(a, say, st);
     m.met = true;
@@ -42,7 +42,7 @@ export async function talkTo(a: Actor): Promise<void> {
     if (m.talkDay !== S.day(s)) { m.talkDay = S.day(s); S.addRel(m, p.traits.includes('warm') ? 4 : 2); }
     for (;;) {
       refreshFetch();                                                       // what you carry may have changed since
-      const list = [...(st?.topics?.(a) ?? []), ...(st?.plain ? [] : topics(a, say))];
+      const list = [...word.topics(a, say), ...(st?.topics?.(a) ?? []), ...(st?.plain ? [] : topics(a, say))];
       list.push({ t: 'Goodbye', tag: 'bye', run: async () => 'end' });
       const i = await G.ui.choose(list);
       const c = list[i] ?? list[list.length - 1]!;
@@ -56,6 +56,8 @@ export async function talkTo(a: Actor): Promise<void> {
   }
 }
 type Say = (t: string, emote?: number) => Promise<void>;
+/** Somebody with something on their mind says that first. Then there may be something you overheard. */
+export const word = { f: async (_a: Actor, _say: Say): Promise<boolean> => false, topics: (_a: Actor, _say: Say): Topic[] => [] };
 /** What a place as a whole makes of you, which can colour a hello and a price. */
 export const regard = { hello: (_a: Actor): string | undefined => undefined, price: (): number => 1 };
 async function hello(a: Actor, say: Say, st?: StoryTalk): Promise<void> {

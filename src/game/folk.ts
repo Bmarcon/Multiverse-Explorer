@@ -1,6 +1,7 @@
 // Everyone who is not simply an enemy: neighbours, companions, the dog, and animals minding their own business.
 import { damp, dist, TAU } from '../engine/math.ts';
 import { CHATTER, CHATTER_PLAYER, CHATTER_RIVAL, FIGHT_LINES, FLEE_LINES, HUSHED, NOTICE } from '../content/voices.ts';
+import type { Happening } from '../content/company.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
 import { hurt, statuses, shoot } from './combat.ts';
@@ -52,6 +53,12 @@ const BREATHS = HUSHED.filter((t) => !t.startsWith('('));
 export function clearBubbles(): void { for (const a of [...G.actors, ...(G.outside?.actors ?? [])]) if (a.person) a.bubble = undefined; chats.clear(); }
 const bed = () => (G.hour >= 22 || G.hour < 6) && G.kind === 'world';
 
+/** Something the person walking with you may want to remark on. True if they will. */
+export const witness = { f: (_on: Happening, _x?: string): boolean => false };
+/** While two people at home are having a conversation worth hearing, nobody else starts one. */
+export const hearing = { on: false };
+/** People with a story have better things to say at home than what anybody says over a fence. */
+const idler = (a: Actor) => !(G.kind === 'garage' && a.person?.story);
 /** How a whole place has come to feel about you can overrule what one person was going to do. Says true when it has. */
 export const manners = { f: (_a: Actor, _d: number, _dt: number): boolean => false, notice: (_a: Actor): string | undefined => undefined };
 /** What a person feels about you, after the world has had its say. */
@@ -175,7 +182,7 @@ export function updateFolk(dt: number): void {
     // Look up when somebody comes over.
     if (d < 92 && !G.busy) {
       const t = S.tier(m);
-      if (a.noticed <= 0 && !G.inCombat()) {
+      if (a.noticed <= 0 && !G.inCombat() && !hearing.on) {
         a.noticed = 14 + Math.random() * 14;
         const line = hushed(a) ? pick(BREATHS) : manners.notice(a) ?? (a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : pick(NOTICE[t]));
         a.say(fill(line), 2.2, t === 'bound' || t === 'trusted' ? 44 : t === 'hostile' ? 46 : m.met ? undefined : 48);
@@ -184,7 +191,7 @@ export function updateFolk(dt: number): void {
       if (d < 64 && a.mode !== 'chat') { a.moving = false; a.fx = damp(a.fx, (p.x - a.x) / (d + 1), 8, dt); a.fy = damp(a.fy, (p.y - a.y) / (d + 1), 8, dt); continue; }
     }
     if (a.mode === 'chat') { chat(a, dt); continue; }
-    if (a.still) { a.moving = false; if (a.modeT <= 0) { a.modeT = 2 + Math.random() * 4; const q = nearestTalker(a, 120); if (q) startChat(a, q); else if (Math.random() < 0.5) { a.fx = Math.random() * 2 - 1; a.fy = Math.random(); } } continue; }
+    if (a.still) { a.moving = false; if (a.modeT <= 0) { a.modeT = 2 + Math.random() * 4; const q = idler(a) && !hearing.on ? nearestTalker(a, 120) : undefined; if (q) startChat(a, q); else if (Math.random() < 0.5) { a.fx = Math.random() * 2 - 1; a.fy = Math.random(); } } continue; }
     if (a.mode === 'wander' && a.goal) { if (walk(a, a.goal.x, a.goal.y, 34, dt) || a.modeT <= 0 || a.line > 1) { a.mode = 'idle'; a.line = 0; a.modeT = 1.5 + Math.random() * 4; } continue; }
     a.moving = false;
     if (a.modeT <= 0) {
@@ -197,7 +204,7 @@ export function updateFolk(dt: number): void {
 
 // ---- small talk between other people ---------------------------------------------------------------
 function nearestTalker(a: Actor, r: number): Actor | undefined {
-  const l = G.actors.filter((q) => q !== a && q.person && q.team === 'folk' && !q.dead && !q.partner && (q.mode === 'idle' || q.mode === 'wander') && dist(q.x, q.y, a.x, a.y) < r && q.y > 0);
+  const l = G.actors.filter((q) => q !== a && q.person && q.team === 'folk' && !q.dead && !q.partner && idler(q) && (q.mode === 'idle' || q.mode === 'wander') && dist(q.x, q.y, a.x, a.y) < r && q.y > 0);
   l.sort((x, y) => (a.person!.ties.some((t) => t.to === y.person!.id) ? 1 : 0) - (a.person!.ties.some((t) => t.to === x.person!.id) ? 1 : 0) || dist(x.x, x.y, a.x, a.y) - dist(y.x, y.y, a.x, a.y));
   return l[0];
 }

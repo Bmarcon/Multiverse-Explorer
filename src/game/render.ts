@@ -416,12 +416,14 @@ function wrap(t: string, max: number): string[] {
   if (wraps.size > 300) wraps.clear();
   wraps.set(k, out); return out;
 }
+let spoken: [number, number, number, number][] = [];
 function bubble(a: Actor): void {
   const b = a.bubble!; if (a.hidden || G.busy && a === G.talking) return;
   const k = Math.min(1, b.t * 8, (b.dur - b.t) * 6), top = a.y - oy - (isChar(a.sprite) ? 54 * a.scale : a.def?.boss ? 118 : 44) - a.hover, x = Math.round(a.x - ox);
   if (k <= 0) return;
   if (!b.text) { draw(cx, `icons_${b.emote}`, x, top - 6 - Math.sin(Math.min(1, b.t * 5) * Math.PI) * 5, { scale: 0.62, alpha: k }); return; }
   const ls = wrap(b.text, 128), w = Math.max(...ls.map((l) => textImg(l, '#2a1c28', 'body', '').width)) + 10, h = ls.length * 12 + 9, X = Math.round(clamp(x - w / 2, 3, cv.width - w - 3)), Y = Math.round(Math.max(3, top - h - 4 + (1 - k) * 4));
+  spoken.push([X, Y, w, h]);
   cx.globalAlpha = k;
   cx.fillStyle = PAL.ink; cx.fillRect(X + 1, Y - 1, w - 2, h + 2); cx.fillRect(X - 1, Y + 1, w + 2, h - 2); cx.fillRect(x - 4, Y + h, 8, 2); cx.fillRect(x - 2, Y + h + 2, 4, 2);
   cx.fillStyle = a.team === 'foe' ? '#ffd9cf' : PAL.paper; cx.fillRect(X + 1, Y, w - 2, h); cx.fillRect(X, Y + 1, w, h - 2); cx.fillRect(x - 3, Y + h - 1, 6, 2); cx.fillRect(x - 1, Y + h + 1, 2, 1);
@@ -435,16 +437,19 @@ function labels(): void {
     if (a.team === 'foe' && !a.def?.boss && (a.hp < a.maxHp || a.aggro)) { const w = a.elite ? 34 : 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - (isChar(a.sprite) ? 52 : 40) * a.scale - a.hover); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = '#5a2a34'; cx.fillRect(x, y, w, 3); cx.fillStyle = a.elite ? '#ffb45e' : '#ef5b5b'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 3); }
     if (a.team === 'foe' && (a.expose > 0 || a.pin > 0)) { const top = Math.round(a.y - oy - (a.def?.boss ? 104 : isChar(a.sprite) ? 66 : 54) * a.scale - a.hover), x = Math.round(a.x - ox); if (a.expose > 0) draw(cx, 'icons_5', x + (a.pin > 0 ? 8 : 0), top + 8, { scale: 0.42 + Math.sin(G.time * 7) * 0.05, alpha: Math.min(1, a.expose) }); if (a.pin > 0) draw(cx, 'weapons_14', x - (a.expose > 0 ? 8 : 0), Math.round(a.y - oy) + 3, { scale: 0.4, rot: 1.1, alpha: Math.min(1, a.pin * 2) }); }
     if (a.ally && G.inCombat()) { const w = 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - 52); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = '#7de08a'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 2); }
-    if (a.person && a.team === 'folk' && !a.bubble && !G.inCombat() && a !== G.talking) { const q = marker(a); if (q) draw(cx, `icons_${q}`, a.x - ox, a.y - oy - 58 + Math.round(Math.sin(G.time * 3) * 2), { scale: 0.6 }); }
+    if (a.person && (a.team === 'folk' || a.ally) && !a.bubble && !G.inCombat() && a !== G.talking) { const q = marker(a); if (q) draw(cx, `icons_${q}`, a.x - ox, a.y - oy - (G.target?.actor === a && !G.busy ? 82 : 58) + Math.round(Math.sin(G.time * 3) * 2), { scale: 0.6 }); }
   }
   // What people say goes on top of everything that is only happening.
+  spoken = [];
   for (const a of G.actors) if (a.bubble && !a.gone && !a.dead && !a.hidden) bubble(a);
   needle();
   const t = G.target;
   if (t && !G.busy) {
     const x = t.actor?.x ?? t.prop?.x ?? t.building?.doorX ?? G.player.x, y = t.actor ? t.actor.y - (t.actor.pet ? 34 : 56) : t.prop ? t.prop.y - Math.min(64, (rect(t.prop.sprite)?.[4] ?? 34) + 6) : t.building ? t.building.doorY - 46 : G.player.y - 58;
     if (!(t.actor?.bubble)) {
-      const k = input.source === 'pad' ? 'A' : input.source === 'touch' ? '' : 'E', l = textImg(t.label, '#fff3d8', 'body'), kw = k ? 13 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)), Y = Math.round(Math.max(4, y - oy - 14));
+      const k = input.source === 'pad' ? 'A' : input.source === 'touch' ? '' : 'E', l = textImg(t.label, '#fff3d8', 'body'), kw = k ? 13 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)); let Y = Math.round(Math.max(4, y - oy - 14));
+      // Under their feet instead, when somebody else is talking up there.
+      if (t.actor && spoken.some(([a, b, c, d]) => X < a + c + 3 && X + w > a - 3 && Y < b + d + 5 && Y + 13 > b - 3)) Y = Math.round(t.actor.y - oy + 7);
       if (k) { cx.fillStyle = PAL.ink; cx.fillRect(X - 1, Y, 12, 13); cx.fillStyle = PAL.amber; cx.fillRect(X, Y + 1, 10, 10); text(cx, k, X + 6, Y + 10, '#2a1c28', { align: 'c', outline: '' }); }
       cx.drawImage(l, X + kw, Y - 2);
     }

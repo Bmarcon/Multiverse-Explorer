@@ -3,9 +3,11 @@ import { hash32, hashStr } from '../engine/rng.ts';
 import { audio } from '../engine/audio.ts';
 import { dist } from '../engine/math.ts';
 import { BASKET, BIOME_KEEP, COAT, CORNER, CORNER_TOP, JUKE_FIRST, KETTLE, KETTLE_FIRST, PHOTO, RADIO, RADIO_FIRST, TANK, TANK_BOOT, TRACE, WINDOW, WINDOW_FIRST, WORLD_KEEP, type Memento, type Sky } from '../content/home.ts';
+import { PEG, ROPE } from '../content/company.ts';
 import { RELIC } from '../content/relics.ts';
 import type { Trait } from '../content/voices.ts';
 import type { GameMap, Prop } from '../world/map.ts';
+import { heard, mug } from './company.ts';
 import { crewKey } from './crew.ts';
 import { since, standing } from './deeds.ts';
 import { G } from './game.ts';
@@ -192,6 +194,8 @@ export function dressHome(m: GameMap): void {
     // Before 1.2 they may have had somebody else's errand. It leaves the mark that errand leaves.
     const top = !c.gift ? -1 : c.named ? CORNER_TOP[story]![c.told ?? 'a'] : (TRACE[c.traits[0] as Trait] ?? TRACE.warm).art;
     const p = thing(m, `corner:${story}`, CORNER[story]!.name, sprite, x, y, k, top >= 0 ? { over: [{ s: `keep_${top}`, dx: tx, dy: ty, k: 0.5 }] } : {});
+    const cup = mug(s); if (cup?.corner === story) (p.over ??= []).push({ s: 'keep_14', dx: ({ runa: -14, sable: -12, thessaly: 24, juno: -13 } as Record<string, number>)[story]!, dy: ({ runa: -4, sable: -21, thessaly: -2, juno: -14 } as Record<string, number>)[story]!, k: 0.4 });
+    if (story === 'runa' && heard(s, 'runa+crumb.2')) (p.over ??= []).push({ s: 'keep_58', dx: 2, dy: -3, k: 0.4 });
     if (solid) block(m, ...solid); return p;
   };
   corner('runa', 'pr_home_7', 484, 236, 0.72, 13, -22);
@@ -233,7 +237,9 @@ async function use(p: Prop): Promise<boolean> {
   const s = G.save, q = s.story, tag = p.tag ?? '', dark = daylight(G.hour) < 0.25;
   if (tag.startsWith('corner:')) {
     const id = tag.slice(7), k = CORNER[id]!, c = s.crew.find((z) => z.story === id), l = !c?.gift ? k.look : c.named ? (c.told === 'b' ? k.b : k.a) : [fill((TRACE[c.traits[0] as Trait] ?? TRACE.warm).note[c.told === 'b' ? 2 : 1], { n: c.name })];
-    await tell(today(c?.gift && (day() + 1) % 3 === 0 ? k.look : l, tag.length)); return true;
+    await tell(today(c?.gift && (day() + 1) % 3 === 0 ? k.look : l, tag.length));
+    const cup = mug(s); if (cup?.corner === id) await tell(cup.note); else if (id === 'runa' && s.dog && heard(s, 'runa+crumb.2')) await tell(PEG);
+    return true;
   }
   switch (tag) {
     case 'window': if (!(await once('hWindow', WINDOW_FIRST))) await tell(today(WINDOW[room.sky][dark ? 'night' : 'day'])); return true;
@@ -253,7 +259,7 @@ async function use(p: Prop): Promise<boolean> {
       if (n === 0) await look(); else if (n === 1) await wireless(); else if (n === 2) { if (on) q.radioOff = 1; else delete q.radioOff; G.sfx('ui'); sounds(); }
       return true;
     }
-    case 'basket': await tell(today(s.dog ? BASKET.crumb : BASKET.alone)); return true;
+    case 'basket': await tell(today(s.dog ? BASKET.crumb : BASKET.alone)); if (s.dog && heard(s, 'sable+crumb.1')) await tell(ROPE); return true;
     case 'coat': await tell(today(COAT)); return true;
     case 'jukebox': await once('hJuke', JUKE_FIRST); await G.ui.open('jukebox'); return true;
     case 'tank': if (!room.fish.length) { await tell('Water, weed and a stone. All it needs is somebody to live in it.'); return true; } await G.ui.open('tank'); return true;

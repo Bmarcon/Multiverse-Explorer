@@ -121,7 +121,7 @@ export class Game {
   discard(i: number): void {
     const x = this.save.bag[i]; if (!x) return;
     this.save.bag[i] = null; S.fixQuick(this.save);
-    this.drop(x.id, x.n, this.player.x, this.player.y + 26); this.pickups[this.pickups.length - 1]!.left = true;
+    this.drop(x.id, x.n, this.player.x, this.player.y + 26); const k = this.pickups[this.pickups.length - 1]!; k.left = true; k.vx *= 0.4; k.vy *= 0.4;
   }
   fame(n: number): void {
     const a = S.renown(this.save);
