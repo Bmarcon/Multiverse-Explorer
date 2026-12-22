@@ -13,6 +13,7 @@ import * as S from './state.ts';
 
 const CH = 512, UP = 8;
 let cv: HTMLCanvasElement, cx: CanvasRenderingContext2D, lightCv: HTMLCanvasElement, lx: CanvasRenderingContext2D;
+let fitted: unknown = null, wasRoom = false;
 let view: View = { w: 480, h: 270, scale: 3, css: 3 }, zoom = 1, frameNo = 0;
 let atlasPage: (i: number) => HTMLImageElement;
 const chunks = new Map<string, HTMLCanvasElement>();
@@ -30,7 +31,8 @@ export function initRender(canvas: HTMLCanvasElement, page: (i: number) => HTMLI
 }
 /** Folding or unfolding changes the window: ease from the old framing to the new one. */
 export function resize(now = false): void {
-  const v = viewFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1), old = view.css * zoom;
+  const v = viewFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, G.kind === 'interior' && G.map ? { w: G.map.pw, h: G.map.ph } : undefined), old = view.css * zoom;
+  fitted = G.map;
   view = v;
   cv.width = v.w + 2; cv.height = v.h + 2;
   cv.style.width = (v.w + 2) * v.css + 'px'; cv.style.height = (v.h + 2) * v.css + 'px';
@@ -197,7 +199,7 @@ function drawProp(p: Prop): void {
 const isChar = (s: string) => has(`ch_${s}_s`);
 function drawActor(a: Actor): void {
   if (a.gone || a.hidden) return;
-  const x = Math.round(a.x - ox), y = Math.round(a.y - oy), S0 = a.scale, me = a === G.player;
+  const x = Math.round(a.x - ox), y = Math.round(a.y - oy), S0 = a.scale * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
   let alpha = a.alpha;
   if (a.dead) alpha *= Math.max(0, 1 - a.modeT * 2.2);
   if (me && a.hurtT > 0 && Math.floor(G.time * 18) % 2) alpha *= 0.55;
@@ -425,6 +427,7 @@ function labels(): void {
     if (a.ally && G.inCombat()) { const w = 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - 52); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = '#7de08a'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 2); }
     if (a.person && a.team === 'folk' && !a.bubble && !G.inCombat() && a !== G.talking) { const q = marker(a); if (q) draw(cx, `icons_${q}`, a.x - ox, a.y - oy - 58 + Math.round(Math.sin(G.time * 3) * 2), { scale: 0.6 }); }
   }
+  needle();
   const t = G.target;
   if (t && !G.busy) {
     const x = t.actor?.x ?? t.prop?.x ?? t.building?.doorX ?? G.player.x, y = t.actor ? t.actor.y - (t.actor.pet ? 34 : 56) : t.prop ? t.prop.y - Math.min(64, (rect(t.prop.sprite)?.[4] ?? 34) + 6) : t.building ? t.building.doorY - 46 : G.player.y - 58;
@@ -438,6 +441,40 @@ function labels(): void {
   if (G.recallT >= 0) { const w = 44, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
   if (playerState.charge > 0.12) { const w = 26, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 6); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = playerState.charge >= 1 ? '#ffd75e' : PAL.amber; cx.fillRect(x, y, w * playerState.charge, 2); }
 }
+/** Little Compass: a needle that circles you and points at the nearest landmark nobody has shown you. */
+function needle(): void {
+  if (G.kind !== 'world' || G.busy || !G.wears('compass')) return;
+  const p = G.player; let q: { x: number; y: number } | undefined, d = Infinity;
+  for (const o of G.map.pois) if (!G.d!.found.includes(o.tag)) { const k = Math.hypot(o.x - p.x, o.y - p.y); if (k < d) { d = k; q = o; } }
+  if (!q || d < 170) return;
+  const a = Math.atan2(q.y - p.y, q.x - p.x), r = 32 + Math.sin(G.time * 4) * 1.5, x = p.x - ox + Math.cos(a) * r, y = p.y - oy - 16 + Math.sin(a) * r * 0.8;
+  cx.save(); cx.translate(x, y); cx.rotate(a);
+  cx.fillStyle = PAL.ink; cx.beginPath(); cx.moveTo(10, 0); cx.lineTo(-6, 6); cx.lineTo(-3, 0); cx.lineTo(-6, -6); cx.fill();
+  cx.fillStyle = '#ffd75e'; cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-4, 4); cx.lineTo(-2, 0); cx.fill();
+  cx.fillStyle = '#ef5b5b'; cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-4, -4); cx.lineTo(-2, 0); cx.fill();
+  cx.restore();
+}
+/** Everything big you have put down hangs from the string lights at home, cut out of cardboard. */
+const cuts = new Map<string, HTMLCanvasElement>();
+function cutout(id: string): HTMLCanvasElement | null {
+  const hit = cuts.get(id); if (hit) return hit;
+  const n = has('cr_' + id) ? 'cr_' + id : has(`ch_${id}_s`) ? `ch_${id}_s` : id === 'greyboss' ? 'ch_grey_s' : '', r = n && rect(n);
+  if (!r) return null;
+  const big = document.createElement('canvas'), b = big.getContext('2d')!; big.width = r[3]; big.height = r[4]; draw(b, n, r[3] / 2, r[4]);
+  const k = 24 / Math.max(r[3], r[4]), c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = Math.ceil(r[3] * k) + 4; c.height = Math.ceil(r[4] * k) + 4;
+  const put = (dx: number, dy: number) => x.drawImage(big, 2 + dx, 2 + dy, c.width - 4, c.height - 4);
+  x.imageSmoothingQuality = 'high';
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]] as const) put(dx, dy);
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = '#f4e3c1'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'source-over'; put(0, 0);
+  cuts.set(id, c); return c;
+}
+function trophies(): void {
+  const L = Object.keys(G.save.codex.bosses).filter((id) => cutout(id)).slice(0, 18);
+  L.forEach((id, i) => {
+    const c = cutout(id)!, x = Math.round(20 + ((i * 7) % 18) * 27.5 - ox), y = 14 + ((i * 5) % 3) * 4 - oy, sw = Math.sin(G.time * 1.1 + i * 1.9) * 0.09;
+    cx.save(); cx.translate(x, y); cx.rotate(sw); cx.fillStyle = 'rgba(244,227,193,.7)'; cx.fillRect(0, -6, 1, 10); cx.drawImage(c, -Math.round(c.width / 2), 3); cx.restore();
+  });
+}
 let marker: (a: Actor) => number = () => 0;
 export const setMarker = (f: typeof marker) => { marker = f; };
 
@@ -445,6 +482,7 @@ export const setMarker = (f: typeof marker) => { marker = f; };
 export function render(dt: number): void {
   if (!G.map) return;
   frameNo++;
+  if (fitted !== G.map && (wasRoom || G.kind === 'interior')) { resize(true); G.snapCam(); } wasRoom = G.kind === 'interior';
   zoom = damp(zoom, 1, 5, dt); if (Math.abs(zoom - 1) < 0.003) zoom = 1;
   const sh = G.cam.shake, qx = G.cam.x - view.w / 2 + (sh ? (Math.random() - 0.5) * sh : 0), qy = G.cam.y - view.h / 2 + (sh ? (Math.random() - 0.5) * sh : 0);
   ox = Math.floor(qx); oy = Math.floor(qy);
@@ -476,6 +514,7 @@ export function render(dt: number): void {
 let iconOf: (id: string) => number = () => 0;
 export const setIconOf = (f: typeof iconOf) => { iconOf = f; };
 function garageExtras(): void {
+  trophies();
   // The ring is painted lit. Before the gun works it should be a dark circle of stone.
   const x = 359 - ox, y = 87 - oy, on = !!G.save.story.gun || !!G.save.story.coil;
   if (!on) { cx.fillStyle = 'rgba(12,14,22,0.94)'; cx.beginPath(); cx.ellipse(x, y, 34, 36, 0, 0, TAU); cx.fill(); return; }

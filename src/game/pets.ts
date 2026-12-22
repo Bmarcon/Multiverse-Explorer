@@ -10,7 +10,7 @@ export const pet = (): { sprite: string; name: string } | null => { try { return
 export function addPet(x: number, y: number): void {
   const q = pet(); if (!q) return;
   const f = G.map.nearestFree(x, y, 7), a: Actor = makeDog(q.sprite, f.x, f.y);
-  a.tag = 'critter'; a.r = 6; a.scale = 0.9; a.cd = 20;
+  a.tag = 'critter'; a.r = 6; a.scale = 0.66; a.cd = 20;
   if (G.kind === 'garage') a.still = true;
   G.actors.push(a);
 }

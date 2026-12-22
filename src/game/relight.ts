@@ -10,13 +10,14 @@ import { blast, later, plantHook } from './combat.ts';
 import { makeFolk, walkTo } from './folk.ts';
 import { makeFoe } from './foes.ts';
 import { G } from './game.ts';
-import { spill } from './interact.ts';
+import { propHooks, spill } from './interact.ts';
 import { songOf } from './places.ts';
 import { giveRelic, pickRelic } from './relics.ts';
 import * as S from './state.ts';
 
 interface Siege { p: Prop; charge: number; hp: number; wave: number; t: number; bell: number }
 let siege: Siege | null = null;
+const s0 = () => G.save;
 export const relightState = () => siege;
 /** A number that is still ringing. The same one until it is answered. */
 export function quietSeed(): number {
@@ -80,6 +81,7 @@ async function answered(p: Prop): Promise<void> {
   try {
     songOf();
     G.people = makePeople(G.prof, G.map);
+    { const g = G.people.find((q) => q.job !== 'child') ?? G.people[0]; if (g) s.story['guest:' + G.seed] = JSON.stringify(g); }
     // They come out of their own front doors, one at a time, blinking.
     const L = G.people.slice(0, 6); G.cam.focus = { x: p.x, y: p.y };
     for (const [i, q] of L.entries()) {
@@ -109,6 +111,14 @@ function brighten(): void {
 }
 export function initRelight(): void {
   plantHook.f = plant;
+  propHooks.push(async (p) => {
+    if (p.tag === 'lights') { const L = s0().lit; await G.ui.say(null, `You count them. ${L.length}. The furthest is ${profile(L[L.length - 1]!, s0().zero).name}, and it is flickering, and then you see that it is not flickering. Somebody is walking up and down in front of a window.`); return true; }
+    if (!p.tag?.startsWith('bell:')) return false;
+    const n = Number(p.tag.slice(5)), f = profile(n, s0().zero);
+    G.sfx('perfect', p.x, p.y); G.waves.push({ x: p.x, y: p.y - 14, r: 6, speed: 90, max: 90, dmg: 0, hit: true, color: '#ffd98a' });
+    await G.ui.say(null, [`It rings before you touch it. ${f.name}, seed ${n}. All well.`, `You give it a push. A moment later, from a very long way off, ${f.name} gives it a push back.`, `${f.name}. Somebody has tied a ribbon to the rope since you were last here. It is not a colour you have a word for.`][(n + S.day(s0())) % 3]!);
+    return true;
+  });
   G.hooks.tick.push(tick);
   G.hooks.enter.push(() => { siege = null; G.meter = null; const d = G.d!; delete d.flags.siege; if (d.flags.norecall && !G.prof!.authored) delete d.flags.norecall; if (d.flags.lit) { brighten(); G.map.add({ sprite: 'pr_extra_2', x: Number(d.flags.anchorX), y: Number(d.flags.anchorY), bw: 0, bh: 0, kind: 'deco', light: { r: 220, c: '#ffd98a', dy: -26 } }); } });
 }

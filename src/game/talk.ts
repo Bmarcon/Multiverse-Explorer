@@ -4,6 +4,8 @@ import { ITEMS } from '../content/items.ts';
 import { BRIBED, BRIBE_NO, DISPUTES, ECHO_LINES, GIFT_BAD, GIFT_LIKE, GIFT_OK, GREET, GREET_TRAIT, GREY_RUMOURS, HUSHED, JOBS, JOIN_NO, JOIN_YES, POI_NAME, REFUSE, SCARED, TRAIT_LABEL, UNSCARED, type Tier } from '../content/voices.ts';
 import type { Person } from '../world/people.ts';
 import { BIOME_INFO, DIVERGENCES, profile } from '../world/profile.ts';
+import { BIOME_TALK, LAW_TALK, SPECIES_TALK } from '../content/talk.ts';
+import { favourTopic } from './favours.ts';
 import type { Actor } from './actor.ts';
 import { kill } from './combat.ts';
 import { assault, fill, provoke, speaker } from './folk.ts';
@@ -93,13 +95,25 @@ function topics(a: Actor, say: Say): Topic[] {
   if (m.saw && !m.silenced) out.push(...silence(a, say));
   if (p.trades && !hostile) out.push({ t: 'Show me what you have', tag: 'coin', run: async () => { await G.ui.open('shop', { stock: stockOf(p), factor: S.priceFactor(m), who: p.name, buys: true, portrait: p.portrait, seed: G.seed, id: p.id }); } });
   if (!hostile || a.yielded) out.push({ t: 'I brought you something', tag: 'gift', off: S.tier(m) === 'hostile' && !a.yielded ? 'Not now' : undefined, run: () => gift(a, say) });
-  if (J && !hostile) out.push({ t: 'How is life here?', tag: 'talk', run: async () => { await say(Math.random() < 0.5 || !G.prof ? pick(J.small) : Math.random() < 0.6 ? DIVERGENCES[G.prof.divergence]!.local : tieLine(p)); if (m.rel < 20 && Math.random() < 0.4) S.addRel(m, 1); } });
+  if (a.ally || a.tag === 'crew') out.unshift(...favourTopic(a, say));
+  if (J && !hostile) out.push({ t: a.ally || a.tag === 'crew' ? 'How are you holding up?' : 'How is life here?', tag: 'talk', run: async () => { await say(lifeLine(p, J.small)); if (m.rel < 20 && Math.random() < 0.4) S.addRel(m, 1); } });
   if (p.canJoin && !p.story && G.kind !== 'garage') out.push({ t: 'Come with me', tag: 'join', off: m.rel < 25 ? 'They barely know you' : undefined, run: () => recruit(a, say) });
   if (tier === 'cold' || tier === 'hostile' || m.grudge) out.push({ t: 'I want to make it right', tag: 'gift', run: () => amends(a, say) });
   if (s.story.anchors && m.rel >= 40 && !m.anchor && !m.dead) out.push({ t: 'Will you hold a line for me?', tag: 'heart', run: () => anchor(a, say) });
   if (!m.dead && p.job !== 'child' && !(p.story && STORY[p.story]?.safe) && !a.ally && a.tag !== 'crew') out.push({ t: a.yielded ? 'Finish it' : 'Threaten them', tag: 'fear', run: () => (a.yielded ? finish(a, say) : frighten(a, say)) });
   return out;
 }
+/** One thing about life here: the work, the place, the sky, the family next door. Never the same twice running. */
+let lastLife = '';
+const lifeLine = (p: Person, work: string[]): string => {
+  const f = G.prof, L: string[][] = [work, work];
+  if (f) L.push([DIVERGENCES[f.divergence]!.local], BIOME_TALK[f.biome] ?? work, [tieLine(p)]);
+  if (f?.second && f.second !== f.biome) L.push(BIOME_TALK[f.second] ?? work);
+  if (f?.law && LAW_TALK[f.law]) L.push(LAW_TALK[f.law]!, LAW_TALK[f.law]!);
+  if (SPECIES_TALK[p.species]) L.push(SPECIES_TALK[p.species]!);
+  for (let i = 0; i < 6; i++) { const t = pick(pick(L)); if (t && t !== lastLife) return (lastLife = t); }
+  return lastLife;
+};
 const tieLine = (p: Person): string => {
   const t = pick(p.ties.length ? p.ties : [{ to: '', kind: 'friend' as const }]), n = G.people.find((q) => q.id === t.to)?.name;
   if (!n) return 'Quiet. I have decided to like it.';

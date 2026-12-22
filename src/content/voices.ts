@@ -1,4 +1,5 @@
 // How people talk. Everything a generated person says is assembled from here, so tone lives in one file.
+import { MORE_CHATTER, MORE_DISPUTES, MORE_LOGS, MORE_RUMOURS, MORE_STONES } from './talk.ts';
 export type Trait = 'warm' | 'greedy' | 'proud' | 'timid' | 'curious' | 'bitter' | 'devout' | 'joker' | 'paranoid' | 'loyal';
 export const TRAITS: Trait[] = ['warm', 'greedy', 'proud', 'timid', 'curious', 'bitter', 'devout', 'joker', 'paranoid', 'loyal'];
 export type Tier = 'hostile' | 'cold' | 'wary' | 'friendly' | 'trusted' | 'bound';
@@ -62,6 +63,7 @@ export const CHATTER: [string, string][] = [
   ['Is that a new hat?', 'It is an old hat with ambition.'], ['I dreamed about the sea.', 'Was I in it?'], ['He is not coming back, you know.', 'I know. I just like the window.'], ['Try this.', 'What is in it?'],
   ['They say the lights moved.', 'They say a lot of things.'], ['Good harvest?', 'Good enough to argue about.'], ['You look tired.', 'I look finished. There is a difference.'], ['Who is that?', 'Do not stare. Stare later.'],
   ['My knee says snow.', 'Your knee says that in summer.'], ['I fixed it.', 'It is on fire.'], ['Do you ever miss it?', 'Every day about this time.'], ['Shh. Listen.', 'I do not hear anything.'],
+  ...MORE_CHATTER,
 ];
 export const CHATTER_RIVAL: [string, string][] = [['You are in my light.', 'It is the sun. It is everyone\'s.'], ['I have not forgotten.', 'You have not stopped talking about it either.'], ['Walk on the other side.', 'I was here first.'], ['Say that again.', 'Gladly.']];
 export const CHATTER_PLAYER: Record<'good' | 'bad' | 'side', [string, string][]> = {
@@ -107,6 +109,7 @@ export const DISPUTES: Dispute[] = [
   { id: 'hider', title: 'The Man in the Cellar', a: 'There is a deserter in {B}\'s cellar. If they come looking and find him, they will burn us all. He goes tonight.', b: 'He is nineteen. {A} would hand over a nineteen year old to keep the curtains nice.', aChoice: 'Send him away', bChoice: 'Let him stay', third: 'I found his unit\'s orders. Nobody is looking. They all went home.', clueLabel: 'Torn orders', clue: 'Orders, torn in half. The unit was dissolved in the spring. Nobody is looking for anybody.', afterA: 'He left before light. He thanked us. I wish he had shouted.', afterB: 'He is good with the animals. I check the road every hour.', after3: 'He cried when we told him. Then he slept for two days.' },
   { id: 'bell', title: 'The Bell', a: 'The bell rings at dawn. It has rung at dawn for two hundred years. {B} has cut the rope.', b: 'It brings them. The things in the trees. They come when it rings. {A} would rather be holy than alive.', aChoice: 'Ring the bell', bChoice: 'Leave it silent', third: 'It is the crack in the bell that calls them. Patch it with resin.', clueLabel: 'Sliver of bronze', clue: 'A sliver of the bell, humming on its own. Beasts have been gnawing at it. It is the crack they hear, not the note.', afterA: 'It rang this morning. We lost two sheep. We also remembered who we are.', afterB: 'Quiet mornings. I oversleep. I do not know what day it is.', after3: 'It rings lower now. Softer. The trees stay where they are.' },
   { id: 'letter', title: 'The Letter', a: 'A letter came for {B}\'s mother. It is bad news. She is ninety. I burned it, and I would again.', b: '{A} had no right. She asks me every day if there is post, and now I know why I have been lying.', aChoice: 'It was a kindness', bChoice: 'She deserved to know', third: 'There was a second page. It is not all bad news.', clueLabel: 'Scorched page', clue: 'A scorched second page. He did not die. He was hurt, he is mending, and he is coming home by autumn.', afterA: 'She still asks about the post. I still say no.', afterB: 'She wept for a day, then asked for the good plates. She is tougher than us.', after3: 'He came up the road on a crutch. She said, "You are late."' },
+  ...MORE_DISPUTES,
 ];
 
 export const QUEST_TEXT = {
@@ -129,14 +132,17 @@ export const GREY_RUMOURS = [
   'He helped pull a cart out of the mud, said nothing, and cried when the driver thanked him.',
   'He asked me what year it was, then what colour the garage was. I said, what garage? He looked so relieved.',
   'He told me my voice was lovely. The next morning I had lost it for a week. So did the whole street.',
+  ...MORE_RUMOURS,
 ];
 export const LONELY_LOGS = [
   'The cups are still on the table. Six cups. Somebody had started to pour.', 'A chalk line on the door frame marks a child\'s height, twelve times. The last mark has no date.',
   'A note: "Gone to look for the others. Back by supper." It is laminated by dust.', 'A radio, still on, still tuned. You can hear somebody not speaking.',
   'Every bed is made. Every shoe is by a door. Nobody took a coat.', 'On the wall, very small: "it starts with the voices".',
   'A birthday banner. The candles were never lit. You count them twice.', 'A diary. The last forty pages are the same sentence: "Did anyone else hear that stop?"',
+  ...MORE_LOGS,
 ];
 export const MONOLITH = [
   'EVERY DOOR IS THE SAME DOOR. ONLY THE ROOM CHANGES.', 'WE COUNTED THE WORLDS AND THE NUMBER WAS US.', 'WHAT GOES THROUGH FIRST COMES BACK LAST.', 'SILENCE IS NOT AN ABSENCE. IT IS A TENANT.',
   'THE ONE WHO RUNS FROM THE HOUSE CARRIES THE KEY.', 'IF NOBODY ANSWERS, ASK WHO TAUGHT THEM NOT TO.', 'A WORLD ENDS AT THE LAST CONVERSATION.',
+  ...MORE_STONES,
 ];

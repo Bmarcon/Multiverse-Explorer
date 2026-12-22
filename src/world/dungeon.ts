@@ -118,7 +118,7 @@ function plan(p: WorldProfile, poi: number, depth: number, salt: number): Dungeo
   let lo = Math.round(across ? gy : gx), hi = lo;
   while (!wall(lo - 1) && lo > (across ? gy : gx) - 6) lo--;
   while (!wall(hi + 1) && hi < (across ? gy : gx) + 6) hi++;
-  const cx = across ? gx * TILE : ((lo + hi) / 2) * TILE, cy = across ? ((lo + hi) / 2) * TILE : gy * TILE, span = (hi - lo + 1.4) * TILE, step = across ? 34 : 50, side = Math.max(1, Math.ceil((span / step - 1) / 2));
+  const cx = across ? gx * TILE : ((lo + hi) / 2) * TILE, cy = across ? ((lo + hi) / 2) * TILE : gy * TILE, span = (hi - lo + 1.4) * TILE, step = across ? 34 : 50, side = Math.max(1, Math.round((span / step - 1) / 2));
   for (let j = -side; j <= side; j++) m.add({ sprite: j ? 'pr_deep_11' : 'pr_deep_15', x: cx + (across ? 0 : j * step), y: cy + 14 + (across ? j * step : 0), bw: 0, bh: 0, kind: j ? 'deco' : 'use', tag: j ? `gate${j + side + 10}` : 'gate1', ...(j ? {} : { label: 'Sealed gate', light: { r: 90, c: '#4fe8d0', dy: -30 } }) });
   // The pieces above are what you see. This is what actually stops you, wall to wall.
   m.add({ sprite: 'none', x: cx, y: cy + (across ? span / 2 : 16), bw: across ? 44 : span, bh: across ? span : 36, kind: 'deco', tag: 'gate0' });

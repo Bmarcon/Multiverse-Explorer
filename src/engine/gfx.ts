@@ -136,11 +136,11 @@ export function textImg(t: string, color: string, font: keyof typeof FONT = 'sma
   if (hit) return hit;
   if (textCache.size > 500) textCache.clear();
   const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true })!;
-  x.font = FONT[font];
+  x.font = FONT[font]; x.textRendering = 'optimizeSpeed';
   const w = Math.ceil(x.measureText(t).width) + 4, h = font === 'small' ? 13 : 18;
   c.width = w;
   c.height = h;
-  x.font = FONT[font];
+  x.font = FONT[font]; x.textRendering = 'optimizeSpeed';
   x.textBaseline = 'alphabetic';
   x.fillStyle = '#fff';
   x.fillText(t, 2, font === 'small' ? 9 : 13);
@@ -166,8 +166,9 @@ export function text(ctx: CanvasRenderingContext2D, t: string, x: number, y: num
 // ---- view ------------------------------------------------------------------------------------
 export interface View { w: number; h: number; scale: number; css: number }
 /** Bigger windows show more world, not bigger pixels. Always a whole number of device pixels per game pixel. */
-export function viewFor(cssW: number, cssH: number, dpr: number): View {
+/** Whole-number scale for this screen. A small room may be drawn bigger, as long as all of it still fits. */
+export function viewFor(cssW: number, cssH: number, dpr: number, room?: { w: number; h: number }): View {
   const short = Math.min(cssW, cssH), target = Math.max(286, Math.min(430, 190 + short * 0.31));
-  const scale = Math.max(1, Math.round((short * dpr) / target));
+  const scale = Math.max(1, Math.round((short * dpr) / target), room ? Math.floor(Math.min((cssW * dpr) / (room.w + 4), (cssH * dpr) / (room.h + 4))) : 1);
   return { w: Math.ceil((cssW * dpr) / scale), h: Math.ceil((cssH * dpr) / scale), scale, css: scale / dpr };
 }

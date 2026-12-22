@@ -1,5 +1,6 @@
 // A world profile is everything the seed decides at a glance. It is cheap to compute, so the
 // scanner can preview it and the game can search real seeds when someone gives you a tip.
+import { MORE_DIVERGENCES } from '../content/talk.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 
 export type Biome = 'frost' | 'ash' | 'verdant' | 'fungal' | 'glass' | 'drowned' | 'meadow' | 'crystal' | 'city' | 'neon' | 'reef' | 'autumn' | 'sky' | 'bloom' | 'bone';
@@ -95,6 +96,7 @@ export const DIVERGENCES: { short: string; local: string }[] = [
   { short: 'Names are inherited, faces are not', local: 'I am the ninth of me. You get used to other people\'s mistakes.' },
   { short: 'Rain falls up at the equator', local: 'They say the ocean is on the ceiling down there.' },
   { short: 'Someone answered the last question', local: 'It was "yes", apparently. Nobody wrote down what was asked.' },
+  ...MORE_DIVERGENCES,
 ];
 
 const NAME_A = ['Hollow', 'Bright', 'Under', 'Cinder', 'Pale', 'Long', 'Amber', 'Salt', 'Iron', 'Thistle', 'Low', 'Glass', 'Wren', 'Ember', 'Dusk', 'Quill', 'Marrow', 'Fen', 'Copper', 'Saint', 'Lark', 'Rime', 'Moss', 'Tallow', 'Crow', 'Stil', 'Vesper', 'Oxide'];

@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 export const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
 export async function open(opt = {}) {
-  const srv = createServer((q, r) => { try { const p = q.url.split('?')[0], f = join(root, 'dist', p === '/' ? 'index.html' : p); r.setHeader('content-type', type[extname(f)] ?? 'application/octet-stream'); r.end(readFileSync(f)); } catch { r.statusCode = 404; r.end(); } });
+  const srv = createServer((q, r) => { try { const p = q.url.split('?')[0], f = join(process.env.MVX_DIST ?? join(root, 'dist'), p === '/' ? 'index.html' : p); r.setHeader('content-type', type[extname(f)] ?? 'application/octet-stream'); r.end(readFileSync(f)); } catch { r.statusCode = 404; r.end(); } });
   await new Promise((ok) => srv.listen(0, ok));
   const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opt }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 700)));
@@ -43,6 +43,9 @@ export async function talk(page, choices = [], ms = 60000) {
 /** Stands next to something and uses it: a person's id, or a prop's tag. */
 export async function use(page, what, choices = [], ms = 60000) {
   await page.waitForFunction(() => !MVX.G.busy && !MVX.ui.modal(), null, { timeout: 15000 });
+  // It is late and they have gone in: knock at their own door, as a player would.
+  const home = await page.evaluate((w) => { const G = MVX.G, a = G.person(w); if (G.kind !== 'world' || !a?.hidden || a.mode !== 'inside') return false; MVX.places.enterRoom(G.map.buildings[a.person.home]); return true; }, what);
+  if (home) { await page.waitForTimeout(250); await use(page, what, choices, ms); await leave(page); return; }
   const ok = await page.evaluate((w) => {
     const G = MVX.G, a = G.person(w), p = G.map.byTag.get(w) ?? G.map.props.find((q) => q.tag === w && !q.gone), t = a && !a.hidden ? a : p;
     if (!t) return `nothing called ${w} in ${G.kind} ${G.seed}: ${G.actors.filter((q) => q.person).map((q) => q.person.id + (q.hidden ? '(in)' : '')).join()} | ${G.map.props.filter((q) => q.tag).map((q) => q.tag).slice(0, 60).join()}`;

@@ -28,7 +28,7 @@ export interface Quest {
   item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
   state: 'active' | 'ready' | 'done' | 'failed'; reward: { credits: number; items: Slot[]; rel: number; fame: number };
 }
-export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; story?: string; pitch: number; hue?: number }
+export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; story?: string; pitch: number; hue?: number }
 export interface Settings { music: number; sfx: number; shake: number; textSpeed: number; difficulty: 'story' | 'normal' | 'hard'; buttons: number; left: boolean; haptics: boolean; hints: boolean }
 export interface Save {
   v: 1; slot: number; name: string; look: 'hero' | 'herof'; born: number; playtime: number; clock: number;
@@ -48,7 +48,8 @@ export interface Save {
   deep: number; lit: number[];
 }
 const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [], biomes: [], peoples: [], sights: [], paid: [] });
-export const wears = (s: Save, id: string) => s.worn.includes(id);
+/** Worn by you, or lent by the friend who is walking beside you. */
+export const wears = (s: Save, id: string) => s.worn.includes(id) || (!!s.active && s.crew.some((c) => c.gift === id && `${c.seed}:${c.id}` === s.active));
 /** Adds to a codex list once. True when it is new. */
 export function note(s: Save, list: 'laws' | 'biomes' | 'peoples' | 'sights', id: string): boolean { if (s.codex[list].includes(id)) return false; s.codex[list].push(id); return true; }
 export const BAG = 10, CASE = 32;

@@ -77,7 +77,7 @@ export function makeTip(r: Rng, p: WorldProfile, m: GameMap, q: Pick<Person, 'da
     const c = m.pois.filter((x) => ['vault', 'grotto', 'crash', 'shrine'].includes(x.kind));
     if (c.length) { const t = r.pick(c); return { kind, poi: t.tag, need: need - 6, price: Math.round(price * 0.6), text: `poi:${t.kind}` }; }
   }
-  if (kind === 'grey') return { kind, need: need + 4, price, text: 'grey:' + r.int(0, 5) };
+  if (kind === 'grey') return { kind, need: need + 4, price, text: 'grey:' + r.int(0, 11) };
   const T: [TipQuery, string][] = [
     [{ biome: 'crystal', minRich: 1.2 }, 'The ground there glows. You could fill a cart with it and nobody would shout.'],
     [{ poi: 'vault', maxDanger: 6 }, 'There is a vault with three pylons and nobody left who remembers why.'],

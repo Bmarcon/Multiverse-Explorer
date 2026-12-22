@@ -234,7 +234,7 @@ function follower(a: Actor, dt: number): void {
     else {
       a.moving = false;
       if (a.cd <= 0) {
-        const dmg = a.pet ? (6 + S.renown(G.save) * 1.5) * (G.wears('whistle') ? 3 : 1) : (7 + a.level * 2 + S.renown(G.save)) * (G.wears('knot') ? 1.4 : 1);
+        const dmg = a.pet ? (6 + S.renown(G.save) * 1.5) * (G.wears('whistle') ? 3 : 1) : (7 + a.level * 2 + S.renown(G.save)) * (G.wears('knot') ? 1.4 : 1) * (a.tag !== 'critter' && G.save.crew.some((c) => c.gift && c.name === a.person!.name) ? 1.35 : 1);
         a.cd = a.pet ? 1 : gun ? 0.95 : 0.8;
         a.start('light', 0.25);
         if (gun) { shoot({ x: a.x + a.fx * 14, y: a.y + a.fy * 8, ang: Math.atan2(f.y - a.y, f.x - a.x), speed: 340, life: 0.9, dmg, team: 'player', sprite: 14, from: a, tint: '#ffe9b8' }); G.sfx('shoot', a.x, a.y, 1.2); }
@@ -243,7 +243,7 @@ function follower(a: Actor, dt: number): void {
     }
     return;
   }
-  const want = a.pet ? 34 : 50;
+  const want = a.tag === 'critter' ? 62 : a.pet ? 34 : 50;
   if (d > want + 16) {
     const sp = d > 170 ? 178 : d > 90 ? 122 : 88;
     const straight = G.map.clear(a.x, a.y, p.x, p.y), q = straight ? null : G.flow?.dir(a.x, a.y);

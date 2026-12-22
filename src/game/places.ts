@@ -79,6 +79,10 @@ function citadelMap(): GameMap {
   const disc = (cx: number, cy: number, rad: number, v: number) => { for (let y = 0; y <= m.h; y++) for (let x = 0; x <= m.w; x++) if (Math.hypot(x - cx, (y - cy) * 1.08) <= rad) m.setC(x, y, v); };
   disc(30, 23, 14.5, T_GROUND); disc(13, 24, 8, T_GROUND); disc(47, 24, 8, T_GROUND); disc(30, 41, 6.4, T_GROUND); disc(30, 9, 7, T_GROUND);
   for (const [a, b] of [[[30, 38], [30, 28]], [[16, 24], [26, 23]], [[44, 24], [34, 23]], [[30, 12], [30, 20]]] as const) carve(m, { x: a[0], y: a[1] }, { x: b[0], y: b[1] }, r, 1);
+  // The Citadel grows as worlds start to answer: first a garden, then a gallery to see the lights from.
+  const lit = G.save.lit, garden = lit.length >= 2, gallery = lit.length >= 6;
+  if (garden) { disc(46, 38, 6.6, T_GROUND); carve(m, { x: 34, y: 31 }, { x: 44, y: 37 }, r, 1); }
+  if (gallery) { disc(14, 38, 6.6, T_GROUND); carve(m, { x: 26, y: 31 }, { x: 16, y: 37 }, r, 1); }
   disc(30, 23, 6.2, T_PATH);
   for (let k = 0; k < 2; k++) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const cs = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]] as const, ts = cs.map(([i, j]) => m.c(i, j)); if (ts.includes(T_LIQUID) && ts.includes(T_PATH)) for (const [i, j] of cs) if (m.c(i, j) === T_PATH) m.setC(i, j, T_GROUND); }
   const at = (sprite: string, tx: number, ty: number, bw: number, bh: number, o: Partial<Prop> = {}) => m.add({ sprite, x: tx * TILE, y: ty * TILE, bw, bh, kind: 'stall', ...o });
@@ -89,10 +93,18 @@ function citadelMap(): GameMap {
   at('lm_stall_curio', 47, 28.4, 118, 36, { light: { r: 90, c: '#c69bff', dy: -40 } });
   at('lm_stall_lab', 30, 7.4, 108, 40, { light: { r: 120, c: '#66ffe3', dy: -50 } });
   at('lm_registry', 22.4, 15.4, 108, 26, { light: { r: 70, c: '#ffc36b', dy: -70 } });
-  at('lm_bounty', 37.6, 15.6, 60, 12, { kind: 'use', tag: 'bounty', label: 'Bounty board', light: { r: 60, c: '#ffc36b', dy: -40 } });
+  at('lm_notice', 37.6, 15.6, 60, 12, { kind: 'use', tag: 'bounty', label: 'Bounty board', light: { r: 60, c: '#ffc36b', dy: -40 } });
   at('lm_ring', 30, 42, 110, 24, { kind: 'use', tag: 'home', label: 'Go home', light: { r: 150, c: '#4fe8d0', dy: -60 } });
   for (const [x, y] of [[24, 34], [36, 34], [19, 19], [41, 19], [19, 29], [41, 29], [8, 27], [52, 27], [26, 13], [34, 13], [26, 38], [34, 38]] as const) at('pr_crystal_12', x, y, 10, 8, { kind: 'light', light: { r: 100, c: '#dfe9ff', dy: -44 } });
   for (const [x, y, s] of [[17, 15.6, 'crystal_13'], [43, 15.6, 'meadow_2'], [18, 33, 'crystal_14'], [42, 33, 'crystal_14'], [6.8, 24, 'crystal_13'], [53.4, 24, 'crystal_13'], [34.6, 40.6, 'verdant_2'], [25.4, 40.6, 'verdant_2'], [24, 9, 'crystal_13'], [36, 9, 'verdant_2']] as const) at('pr_' + s, x, y, 34, 14, { kind: 'deco' });
+  // One bell for every world that rang back.
+  lit.slice(0, 36).forEach((n, i) => { const a = -Math.PI / 2 + ((i % 18) / 18) * TAU + 0.17, k = i < 18 ? 1 : 0.86; at('pr_extra_2', 30 + Math.cos(a) * 12.6 * k, 23.6 + Math.sin(a) * 11.6 * k, 14, 8, { kind: 'use', tag: 'bell:' + n, label: `Bell of ${profile(n, G.save.zero).name}`, light: { r: 84, c: '#ffd98a', dy: -26 } }); });
+  if (garden) {
+    const B = [...new Set(lit.map((n) => profile(n, G.save.zero).biome))];
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + 0.3, b = B[i % B.length]!; at(`tr_${b}_${i % 3}`, 46 + Math.cos(a) * 5.4, 38 + Math.sin(a) * 4.6, 18, 10, { kind: 'tree' }); at(`pr_${b}_${2 + (i % 4)}`, 46 + Math.cos(a + 0.42) * 4.4, 38 + Math.sin(a + 0.42) * 3.8, 0, 0, { kind: 'deco' }); }
+    at('pr_crystal_14', 45, 36.6, 34, 12, { kind: 'deco' }); at('pr_meadow_14', 47.6, 39.4, 34, 12, { kind: 'deco' });
+  }
+  if (gallery) { at('lm_observatory', 14, 36.6, 84, 40, { kind: 'use', tag: 'lights', label: 'Count the lights', light: { r: 130, c: '#ffd98a', dy: -40 } }); for (const x of [10, 18]) at('pr_crystal_12', x, 40, 10, 8, { kind: 'light', light: { r: 90, c: '#ffd98a', dy: -44 } }); }
   m.spawn = { x: 30 * TILE, y: 42 * TILE + 36 };
   m.centre = { x: 30 * TILE, y: 23 * TILE };
   m.rebuildSolid();
@@ -137,7 +149,7 @@ function addCrew(): void {
   const c = s.crew.find((q) => `${q.seed}:${q.id}` === s.active);
   if (c && G.kind !== 'garage') { const q = G.map.nearestFree(p.x - 30, p.y + 10, 7); G.actors.push(makeCompanion(c, q.x, q.y)); }
   if (s.dog && (s.story.walkies || G.kind === 'garage')) { const q = G.kind === 'garage' && !s.story.walkies ? { x: 436, y: 330 } : G.map.nearestFree(p.x + 28, p.y + 12, 7); const d = makeDog('crumb', q.x, q.y); if (G.kind === 'garage') d.still = true; G.actors.push(d); }
-  addPet(p.x + 14, p.y + 22);
+  if (G.kind === 'garage') addPet(404, 344); else addPet(p.x - 20, p.y + 30);
 }
 export function refreshCrew(): void {
   if (G.kind === 'garage') { const { x, y } = G.player; enterGarage(x, y); return; }
@@ -152,6 +164,13 @@ const swap = () => {
 };
 setSwap(swap);
 const present = (p: Person) => { const m = G.d!.people[p.id]; return !m?.dead && !m?.away && !m?.moved; };
+/** Somebody comes over from each of the last few worlds you woke, to see who was holding the light. */
+function visitors(m: GameMap): Person[] {
+  return G.save.lit.slice(-7).flatMap((n, i) => {
+    const j = G.save.story['guest:' + n] as string | undefined; if (!j) return [];
+    try { const p = JSON.parse(j) as Person, big = G.save.lit.length >= 2, a = i * 0.9 + 0.5, f = m.nearestFree(big ? 46 * TILE + Math.cos(a) * 90 : m.centre.x + 150, big ? 38 * TILE + Math.sin(a) * 70 : m.centre.y + 120, 8); return [{ ...p, id: 'guest' + n, x: f.x, y: f.y, home: 0, ties: [], dispute: undefined, quest: undefined, canJoin: false, indoors: false, title: `Visiting from ${profile(n, G.save.zero).name}` } as Person]; } catch { return []; }
+  });
+}
 /** Anyone you talked into moving lives at the Citadel now, whatever number they came from. */
 export function movedHere(): Person[] {
   const out: Person[] = [];
@@ -184,8 +203,8 @@ export function enterCitadel(): void {
   const m = citadelMap();
   setScene('citadel', CITADEL, m, m.spawn.x, m.spawn.y);
   G.save.where = { kind: 'citadel', seed: CITADEL };
-  const moved = movedHere();
-  G.people = [...story.people(CITADEL, m), ...moved];
+  const moved = movedHere(), guests = visitors(m);
+  G.people = [...story.people(CITADEL, m), ...moved, ...guests];
   story.dress(CITADEL, m);
   for (const p of G.people) {
     if (!moved.includes(p) && !present(p)) continue;

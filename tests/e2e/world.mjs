@@ -80,6 +80,24 @@ const RUN = {
     await talk(page, [], 40000); const r = await page.evaluate(() => [MVX.G.save.lit.length, MVX.G.people.length, MVX.G.prof.state]); if (r[0] !== 1 || r[1] !== 6) throw new Error('nobody answered: ' + r);
     await travel(page, seed); const back = await page.evaluate(() => MVX.G.actors.filter((a) => a.person).length); if (back < 6) throw new Error('they left again: ' + back); log.push('six people came back');
   },
+  async company(page, log) {
+    // Make a friend, travel with them, hear what they want, take them there, and get something back.
+    const seed = await page.evaluate(() => MVX.find({ state: 'thriving', maxDanger: 4 }, 11)); await travel(page, seed);
+    const who = await page.evaluate(() => { const G = MVX.G, p = G.people.find((q) => q.canJoin && !q.story); MVX.S.mem(G.d, p.id).rel = 100; return p.id; });
+    await use(page, who, ['Come with me', 'Goodbye']);
+    const key = await page.evaluate(() => MVX.G.save.active); if (!key?.endsWith(who)) throw new Error('they did not join: ' + key);
+    for (const q of [{ biome: 'meadow', maxDanger: 3 }, { biome: 'verdant', maxDanger: 3 }]) await travel(page, await page.evaluate((k) => MVX.find(k, 3), q));
+    await travel(page, -1); await page.waitForTimeout(300);
+    const opener = await page.evaluate(() => MVX.favour(MVX.G.save.crew[0]).opener); await use(page, who, [opener, 'Tell me the number', 'Goodbye']);
+    const to = await page.evaluate(() => MVX.G.save.crew[0].favour); if (!to) throw new Error('they did not ask'); log.push(opener, 'seed ' + to);
+    await travel(page, to);
+    await page.evaluate(() => { const G = MVX.G, k = MVX.favour(G.save.crew[0]).want.poi, p = G.map.pois.find((q) => q.kind === k), f = G.map.nearestFree(p.x + 20, p.y + 60, 9); for (const a of G.actors) if (a.team === 'foe') a.gone = true; G.player.x = f.x; G.player.y = f.y; for (const a of G.actors) if (a.ally) { a.x = f.x - 26; a.y = f.y; } G.snapCam(); });
+    await page.waitForFunction(() => { const G = MVX.G; for (const a of G.actors) if (a.team === 'foe') a.gone = true; if (!G.busy) G.combatT = 0; return G.busy > 0; }, null, { timeout: 8000 }); await talk(page); await page.waitForTimeout(400);
+    const r = await page.evaluate(() => { const G = MVX.G, c = G.save.crew[0]; return { gift: c.gift, told: c.told, on: G.wears(c.gift) }; }); if (!r.gift || !r.on) throw new Error('nothing came of it: ' + JSON.stringify(r)); log.push(JSON.stringify(r));
+    // A Citadel with bells in it.
+    await page.evaluate(() => { const G = MVX.G; G.save.lit = [1020, 1023, 1034, 1010, 1003, 1008]; for (const n of G.save.lit) G.save.story['guest:' + n] = JSON.stringify(MVX.places.buildWorld(n).people.find((q) => q.job !== 'child')); });
+    await travel(page, -2); await use(page, 'bell:1020'); await use(page, 'lights'); const g = await page.evaluate(() => MVX.G.actors.filter((a) => a.person?.id.startsWith('guest')).map((a) => a.person.id)); if (g.length !== 6) throw new Error('visitors: ' + g); await use(page, g[0], ['Goodbye']); log.push('six visitors');
+  },
   async panels(page, log) {
     await page.evaluate(() => { const s = MVX.G.save; s.relics = ['tooth', 'boots', 'globe', 'coin']; s.worn = ['tooth']; s.codex.kills.boar = 30; s.codex.kills.shade = 2; s.codex.biomes = ['frost', 'reef']; s.codex.fish.fish = 3; s.codex.peoples = ['human', 'vulpin']; s.story.dead = 1; });
     for (let i = 0; i < 8; i++) { await page.evaluate((k) => void MVX.ui.open('menu', k), i); await page.waitForTimeout(150); const t = await page.evaluate(() => document.querySelector('.tab.on')?.innerText); await page.evaluate(() => { const b = [...document.querySelectorAll('.panel .body .btn')].find((q) => /Wear it|Take it off/.test(q.textContent)); b?.click(); }); await page.evaluate(() => document.querySelector('.panel .close').click()); log.push(t); }

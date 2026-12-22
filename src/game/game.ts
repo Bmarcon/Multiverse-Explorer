@@ -69,7 +69,7 @@ export class Game {
   /** Set by the renderer: is there a sprite with this name? */
   known: (sprite: string) => boolean = () => true;
   law(id: string): boolean { return this.prof?.law === id; }
-  wears(id: string): boolean { return this.save.worn.includes(id); }
+  wears(id: string): boolean { return S.wears(this.save, id); }
   get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
   get night(): boolean { const h = this.hour; return h < 6 || h >= 20; }
   get danger(): number { return (this.prof?.danger ?? 1) + (this.kind === 'under' && this.deep ? (this.deep.depth - 1) * 1.5 : 0); }

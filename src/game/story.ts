@@ -1,4 +1,5 @@
 // The driving story, assembled. Each act lives in src/story; this file decides which one is speaking.
+import { favourSpot } from './favours.ts';
 import { G } from './game.ts';
 import { CITADEL, GARAGE, story } from './places.ts';
 import { STORY } from './talk.ts';
@@ -67,6 +68,8 @@ function goal(): Goal {
   return A >= 6 ? { text: 'The dial still works. Go and see who is out there.' } : null;
 }
 export function objective(): { text: string; x?: number; y?: number; seed?: number } | null {
+  const e = favourSpot();
+  if (e) return { text: 'Go together', x: e.x, y: e.y };
   const g = goal();
   if (!g) return null;
   let at = g.at?.();
