@@ -493,7 +493,7 @@ async function endWalk(): Promise<void> {
   await g('There is a tin on the second shelf. It has all their names in it. It is just the one name. Would you...?', 45);
   await hero('I will read it out. Every one.', 'sad');
   await g('Twenty minutes. Put the kettle on first.');
-  await G.ui.picture('c_hold2', ['He goes through, and he turns round, and he puts his shoulder to it from the other side.', 'Through the gap, just before it closes, you see something large and dark come and sit on his feet.', 'He looks down at it. He looks as if he is about to say hello.']);
+  await G.ui.picture('c_hold', ['He goes through, and he turns round, and he puts his shoulder to it from the other side.', 'Through the gap, just before it closes, you see something large and dark come and sit on his feet.', 'He looks down at it. He looks as if he is about to say hello.']);
 }
 async function endStay(alive: boolean): Promise<void> {
   if (alive) await GREY(ally ?? undefined)('No. No, you have a street full of people. You cannot...', 47);

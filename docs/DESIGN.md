@@ -61,7 +61,8 @@ explore → investigate or fight → learn → return to the garage → craft an
 * A seed fixes: biome, landform, civilisation state, architecture, species mix, danger 1 to 10,
   weather, palette, wildlife, resource richness, points of interest, people and their ties, one
   **divergence** (what went differently) and one **echo** (who *you* are in that world).
-* **Biomes (9):** frost, ash, verdant, fungal, glass desert, drowned coast, meadow, crystal waste, ruined city.
+* **Biomes (15):** frost, ash, verdant, fungal, glass desert, drowned coast, meadow, crystal waste, ruined city,
+  autumn wood, bloom, neon district, sky islands, coral reef, bone waste. Two of them may share one world along a seam.
 * **Landforms (6):** island, valley, river, lake ring, archipelago, open plain.
 * **States (7):** thriving, village, outpost, cartel-held, at odds, hermit, lonely.
 * **Lonely worlds** have no people. They have belongings, logs, and a reason that can be pieced together.

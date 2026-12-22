@@ -4,6 +4,11 @@ An offline, top-down pixel-art RPG for Android and Windows. Every number is a wo
 
 Somebody stepped into your garage, killed your dog, and vanished. You build a portal gun and go after him. Finding him depends as much on the people you meet as on the weapons you make.
 
+| | |
+| --- | --- |
+| ![Seed 3, a snowbound village](docs/shots/snow.jpg) | ![Seed 1008, a town on a reef](docs/shots/reef.jpg) |
+| ![Seed 1003, honey and flowers](docs/shots/bloom.jpg) | ![Seed 7, a circus in the autumn woods](docs/shots/lantern.jpg) |
+
 ## Playing it
 
 | Where | How |

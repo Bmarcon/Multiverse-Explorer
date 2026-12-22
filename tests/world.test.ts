@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { ENEMIES } from '../src/content/enemies.ts';
 import { BIOMES, LAWS, profile, findSeed, matches, MAX_SEED } from '../src/world/profile.ts';
 import { generate } from '../src/world/gen.ts';
 import { FlowField, T_LIQUID, T_PATH } from '../src/world/map.ts';
@@ -67,4 +69,15 @@ test('people are deterministic, tied to each other, and stand on free ground', (
     }
   }
   assert.ok(disputes > 10 && quests > 30 && joiners > 20, `${disputes} ${quests} ${joiners}`);
+});
+test('everything a world puts on the ground has a picture', () => {
+  const atlas = JSON.parse(readFileSync(new URL('../web/assets/atlas.json', import.meta.url), 'utf8')) as { s: Record<string, unknown>; f: Record<string, unknown> };
+  const rooms = new Set(readdirSync(new URL('../web/assets/bg/', import.meta.url)).map((f) => f.replace('.png', ''))), bad = new Set<string>();
+  for (const s of SEEDS) {
+    const m = generate(profile(s));
+    for (const p of m.props) if (p.sprite && !atlas.s[p.sprite] && !atlas.f[p.sprite]) bad.add(`${s}: ${p.sprite}`);
+    for (const b of m.buildings) { if (!atlas.s[b.sprite]) bad.add(`${s}: ${b.sprite}`); if (b.interior && !rooms.has('in_' + b.interior)) bad.add(`${s}: in_${b.interior}`); }
+    for (const g of m.groups) if (!ENEMIES[g.enemy]) bad.add(`${s}: ${g.enemy}`);
+  }
+  assert.deepEqual([...bad].slice(0, 20), []);
 });

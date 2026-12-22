@@ -232,6 +232,8 @@ export function updateFoes(dt: number): void {
     } else if (!a.aggro) {
       // Unaware: potter about near home, or look into something thrown.
       a.modeT -= dt; a.lostT = Math.max(0, a.lostT - dt);
+      // A big one that has lost you gets its breath back on the way home, not all at once.
+      if (e.boss && !a.yielded && a.hp < a.maxHp && far > 200) { a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.08 * dt); if (a.hp > a.maxHp * 0.9) a.enraged = false; }
       if (a.guardX !== undefined && a.lostT > 0) { if (dist(a.x, a.y, a.guardX, a.guardY!) > 24) steer(a, a.guardX, a.guardY!, e.speed * 0.8 * slow, dt, true); else stop(a, dt); }
       else {
         a.guardX = undefined;
@@ -260,10 +262,10 @@ export function updateFoes(dt: number): void {
           else steer(a, t.x + (a.y - t.y) * a.strafe * 1.4, t.y - (a.x - t.x) * a.strafe * 1.4, e.speed * 0.5 * slow, dt, true);
         }
       }
-      // Leash: far from home or out of sight for a while, and they give up.
-      const lost = far > (e.boss ? 460 : 330) || dist(a.x, a.y, a.homeX, a.homeY) > (a.tag === 'hunt' || a.tag === 'siege' ? 9999 : e.boss ? 520 : 560);
+      // Leash: far from home or out of sight for a while, and they give up. Never while they are still being hit.
+      const lost = far > (e.boss ? 460 : 330) || (a.hurtT <= 0 && dist(a.x, a.y, a.homeX, a.homeY) > (a.tag === 'hunt' || a.tag === 'siege' ? 9999 : e.boss ? 820 : 560));
       a.lostT = lost ? a.lostT + dt : 0;
-      if (a.lostT > 2.2) { a.aggro = false; a.lostT = 2; a.act = 'idle'; a.queue.length = 0; if (e.boss) { a.hp = a.maxHp; a.enraged = false; } else a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.3); a.emote(48, 1); }
+      if (a.lostT > (e.boss ? 4 : 2.2)) { a.aggro = false; a.lostT = 2; a.act = 'idle'; a.queue.length = 0; if (!e.boss) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.3); a.emote(48, 1); }
       else if (!lost && far < 420) G.combatT = Math.max(G.combatT, 1.4);
     }
     move(G.map, a, (a.vx + a.kx) * dt, (a.vy + a.ky) * dt);

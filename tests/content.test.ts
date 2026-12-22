@@ -1,12 +1,17 @@
 // Everything written by hand must point at things that exist.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { FAVOURS } from '../src/content/favours.ts';
 import { RELIC } from '../src/content/relics.ts';
 import { DISPUTES, TRAITS } from '../src/content/voices.ts';
 import { BIOME_TALK, LAW_TALK } from '../src/content/talk.ts';
 import { BIOME_INFO, findSeed, matches, profile } from '../src/world/profile.ts';
 import { Rng } from '../src/engine/rng.ts';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 test('every temperament has a story, a real place for it, and a real gift', () => {
   for (const t of TRAITS) {
@@ -22,4 +27,18 @@ test('disagreements are unique and complete', () => {
 test('every country has something to say about itself', () => {
   for (const b of Object.keys(BIOME_INFO)) assert.ok((BIOME_TALK[b]?.length ?? 0) >= 3, b);
   assert.ok(Object.keys(LAW_TALK).length >= 10);
+});
+
+test('every picture and sprite that the code names is really there', () => {
+  const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : e.name.endsWith('.ts') ? [join(d, e.name)] : []));
+  const src = files(join(ROOT, 'src')).map((f) => [f, readFileSync(f, 'utf8')] as const), bg = new Set(readdirSync(join(ROOT, 'web/assets/bg')).map((f) => f.replace('.png', '')));
+  const atlas = JSON.stringify(JSON.parse(readFileSync(join(ROOT, 'web/assets/atlas.json'), 'utf8'))), bad: string[] = [];
+  let seen = 0;
+  for (const [f, s] of src) {
+    for (const m of s.matchAll(/'(c_[a-z0-9_]+|in_[a-z0-9]+)'/g)) { seen++; if (!bg.has(m[1]!)) bad.push(`${f}: ${m[1]}`); }
+    for (const m of s.matchAll(/interior: '([a-z0-9]+)'/g)) { seen++; if (!bg.has('in_' + m[1])) bad.push(`${f}: in_${m[1]}`); }
+    for (const m of s.matchAll(/'((?:bd|lm|cr|tr|fx|po|ch|wk|pr)_[a-z0-9_]*[a-z0-9])'/g)) { seen++; if (!atlas.includes(`"${m[1]}"`) && !atlas.includes(`"${m[1]}_`)) bad.push(`${f}: ${m[1]}`); }
+  }
+  assert.ok(seen > 150, `only ${seen} names found`);
+  assert.deepEqual([...new Set(bad)], []);
 });

@@ -12,6 +12,7 @@ export async function open(opt = {}) {
   await new Promise((ok) => srv.listen(0, ok));
   const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opt }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 700)));
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`missing file: ${r.status()} ${new URL(r.url()).pathname}`); });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
   await page.goto(`http://localhost:${srv.address().port}/`);
   await page.waitForFunction(() => window.MVX && document.querySelector('.title [data-f]'), null, { timeout: 20000 });
