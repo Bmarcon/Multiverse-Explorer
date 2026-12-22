@@ -4,7 +4,7 @@ import { image, loadAtlas, page, spriteUrl } from './engine/gfx.ts';
 import { input } from './engine/input.ts';
 import { setHaptics, store } from './engine/storage.ts';
 import { ITEMS } from './content/items.ts';
-import { setPlayerDeath, updatePlayer, updateShots, playerState, clearTimers } from './game/combat.ts';
+import { hurt, setPlayerDeath, updatePlayer, updateShots, playerState, clearTimers } from './game/combat.ts';
 import { updateFoes, updateGroups, groupCleared } from './game/foes.ts';
 import { updateFolk } from './game/folk.ts';
 import { G } from './game/game.ts';
@@ -164,7 +164,7 @@ async function boot(): Promise<void> {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (running && !G.busy) G.persist(); audio.suspend(); } else audio.unlock(); });
   window.addEventListener('pagehide', () => { if (running && !G.busy) G.persist(); });
   document.getElementById('boot')!.classList.add('gone');
-  Object.assign(globalThis, { MVX: { G, S, input, places, ui, step, dial, view: viewNow, spriteUrl, audio, GARAGE } });
+  Object.assign(globalThis, { MVX: { G, S, hurt, input, places, ui, step, dial, view: viewNow, spriteUrl, audio, GARAGE } });
   title();
   requestAnimationFrame(loop);
 }

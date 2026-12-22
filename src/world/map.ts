@@ -1,3 +1,4 @@
+import { noise2 } from '../engine/rng.ts';
 import type { Biome, PoiKind, WorldProfile } from './profile.ts';
 
 export const TILE = 32;
@@ -87,11 +88,42 @@ export class GameMap {
   }
   private liquidCell(x: number, y: number): boolean {
     if (this.slick) return false;
+    if (this.organic) return this.wet(x * CELL + 8, y * CELL + 8);
     return this.c(Math.round((x * CELL + 8) / TILE), Math.round((y * CELL + 8) / TILE)) === T_LIQUID;
+  }
+  // Shorelines and paths are smooth curves through the corner grid. The picture and the collision
+  // grid both ask these two functions, so what looks like water is water.
+  private soft: [Float32Array, Float32Array] | null = null;
+  get organic(): boolean { return this.kind === 'world'; }
+  field(t: number): Float32Array {
+    if (!this.soft) {
+      const W = this.w + 1, H = this.h + 1;
+      this.soft = [T_LIQUID, T_PATH].map((k) => {
+        const f = new Float32Array(W * H);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          let s = 0;
+          for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.c(x + i, y + j) === k) s += (i ? 1 : 2) * (j ? 1 : 2);
+          f[y * W + x] = s / 16;
+        }
+        return f;
+      }) as [Float32Array, Float32Array];
+    }
+    return this.soft[t === T_LIQUID ? 0 : 1];
+  }
+  wobble(px: number, py: number): number {
+    const s = (this.profile?.seed ?? 5) & 0xfff;
+    return (noise2(s, px / 34, py / 34) - 0.5) * 0.34 + (noise2(s + 9, px / 9, py / 9) - 0.5) * 0.12;
+  }
+  wet(px: number, py: number): boolean {
+    const f = this.field(T_LIQUID), W = this.w + 1, x = Math.max(0, Math.min(this.w - 0.01, px / TILE)), y = Math.max(0, Math.min(this.h - 0.01, py / TILE));
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, k = j * W + i;
+    const q = (f[k]! * (1 - u) + f[k + 1]! * u) * (1 - v) + (f[k + W]! * (1 - u) + f[k + W + 1]! * u) * v;
+    return q <= 0.2 ? false : q >= 0.8 ? true : q + this.wobble(px, py) > 0.5;
   }
   rebuildSolid(): void {
     const W = this.w * 2, H = this.h * 2;
     this.solid.fill(0);
+    this.soft = null;
     if (!this.bg) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (this.liquidCell(x, y)) this.solid[y * W + x] = 2;
     for (let x = 0; x < W; x++) this.solid[x] = this.solid[W + x] = this.solid[(H - 1) * W + x] = 1;
     for (let y = 0; y < H; y++) this.solid[y * W] = this.solid[y * W + 1] = this.solid[y * W + W - 1] = this.solid[y * W + W - 2] = 1;

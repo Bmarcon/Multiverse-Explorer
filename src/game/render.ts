@@ -11,7 +11,7 @@ import { G } from './game.ts';
 import { recallTime } from './places.ts';
 import * as S from './state.ts';
 
-const CH = 512;
+const CH = 512, UP = 8;
 let cv: HTMLCanvasElement, cx: CanvasRenderingContext2D, lightCv: HTMLCanvasElement, lx: CanvasRenderingContext2D;
 let view: View = { w: 480, h: 270, scale: 3, css: 3 }, zoom = 1, frameNo = 0;
 let atlasPage: (i: number) => HTMLImageElement;
@@ -50,7 +50,8 @@ function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
   const c = document.createElement('canvas'), x = c.getContext('2d')!, r = rect('tiles_' + m.tiles)!, pg = atlasPage(r[0]), n = CH / TILE, tint = m.profile?.tint ?? 0;
   c.width = c.height = CH;
   if (tint) x.filter = `hue-rotate(${tint}deg)`;
-  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+  if (m.organic) organic(m, i, j, x, pg, r[1], r[2]);
+  else for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
     const X = i * n + a, Y = j * n + b, q = [m.c(X, Y), m.c(X + 1, Y), m.c(X, Y + 1), m.c(X + 1, Y + 1)];
     if (X >= m.w || Y >= m.h || X < 0 || Y < 0) { x.fillStyle = '#000'; x.fillRect(a * TILE, b * TILE, TILE, TILE); continue; }
     const liq = q.includes(T_LIQUID), t = liq ? T_LIQUID : T_PATH, id = (q[0] === t ? 8 : 0) + (q[1] === t ? 4 : 0) + (q[2] === t ? 2 : 0) + (q[3] === t ? 1 : 0);
@@ -70,6 +71,65 @@ function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
   chunks.set(k, c);
   return c;
 }
+const scratch = () => { const c = document.createElement('canvas'); c.width = c.height = CH; return c; };
+let maskCv: HTMLCanvasElement | null = null, layCv: HTMLCanvasElement | null = null;
+const RIM: Record<string, { foam: string; bank: string }> = {
+  frost: { foam: '#ffffff', bank: '#7fa6dc' }, ash: { foam: '#ffe27a', bank: '#1c0a10' }, glass: { foam: '#d8ffe9', bank: '#7c5638' }, fungal: { foam: '#d9b8ff', bank: '#101a2c' },
+  drowned: { foam: '#e6fff6', bank: '#2b4038' }, crystal: { foam: '#ffe9ff', bank: '#2c1a44' }, zero: { foam: '#b9c4b4', bank: '#1c1a22' }, neon: { foam: '#7dfcff', bank: '#0c0a1c' },
+  bloom: { foam: '#fff2c4', bank: '#7a3d2c' }, sky: { foam: '#ffffff', bank: '#7f6a9c' }, bone: { foam: '#ffb0a0', bank: '#2a1418' }, reef: { foam: '#f2fffb', bank: '#1d4a5c' },
+};
+const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+/** Fills a chunk with ground, then lays paths and liquid over it along smooth, slightly ragged edges. */
+function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, pg: HTMLImageElement, sx: number, sy: number): void {
+  const n = CH / TILE, W = m.w + 1, X0 = i * CH, Y0 = j * CH;
+  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) x.drawImage(pg, sx, sy, TILE, TILE, a * TILE, b * TILE, TILE, TILE);
+  maskCv ??= scratch(); layCv ??= scratch();
+  const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = CH + UP * 2;
+  for (const t of [T_PATH, T_LIQUID]) {
+    const f = m.field(t), on = new Uint8Array(R * R);
+    let any = false;
+    for (let b = -1; b <= n; b++) for (let a = -1; a <= n; a++) {
+      const tx = i * n + a, ty = j * n + b;
+      if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
+      const k = ty * W + tx, q0 = f[k]!, q1 = f[k + 1]!, q2 = f[k + W]!, q3 = f[k + W + 1]!, lo = Math.min(q0, q1, q2, q3), hi = Math.max(q0, q1, q2, q3);
+      if (hi <= 0.2) continue;
+      any = true;
+      for (let v = 0; v < TILE; v++) {
+        const py = b * TILE + v + UP; if (py < 0 || py >= R) continue;
+        for (let u = 0; u < TILE; u++) {
+          const px = a * TILE + u + UP; if (px < 0 || px >= R) continue;
+          if (lo >= 0.8) { on[py * R + px] = 1; continue; }
+          const fu = u / TILE, fv = v / TILE, q = (q0 * (1 - fu) + q1 * fu) * (1 - fv) + (q2 * (1 - fu) + q3 * fu) * fv;
+          if (q >= 0.8 || q > 0.2 && q + m.wobble(tx * TILE + u, ty * TILE + v) > 0.5) on[py * R + px] = 1;
+        }
+      }
+    }
+    if (!any) continue;
+    const mask = mx.createImageData(CH, CH), rim = x.createImageData(CH, CH), md = mask.data, rd = rim.data, look = RIM[m.tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
+    for (let y = 0; y < CH; y++) for (let z = 0; z < CH; z++) {
+      const p = (y + UP) * R + z + UP, o = (y * CH + z) * 4, me = on[p]!;
+      if (me) md[o + 3] = 255;
+      let c: [number, number, number] | null = null, al = 0;
+      if (me) {
+        const up = !on[p - R] ? 1 : !on[p - R * 2] ? 2 : !on[p - R * 3] ? 3 : !on[p - R * 4] ? 4 : !on[p - R * 5] ? 5 : !on[p - R * 6] ? 6 : 0, near = !on[p - 1] || !on[p + 1] || !on[p + R], near2 = !on[p - 2] || !on[p + 2] || !on[p + R * 2];
+        if (liq) { if (up && up < 5) { c = bank; al = up < 4 ? 215 : 150; } else if (up || near) { c = foam; al = 165; } else if (near2) { c = foam; al = 60; } }
+        else if (up && up < 3 || near) { c = [22, 12, 30]; al = up ? 70 : 38; }
+      } else if (on[p - 1] || on[p + 1] || on[p - R] || on[p + R]) { c = liq ? bank : [22, 12, 30]; al = liq ? 120 : 46; }
+      else if (liq && on[p + R * 2]) { c = [255, 250, 230]; al = 70; }
+      if (c) { rd[o] = c[0]; rd[o + 1] = c[1]; rd[o + 2] = c[2]; rd[o + 3] = al; }
+    }
+    mx.putImageData(mask, 0, 0);
+    l.globalCompositeOperation = 'copy'; l.drawImage(maskCv, 0, 0); l.globalCompositeOperation = 'source-in';
+    if (!fillCv) { fillCv = scratch(); }
+    const g = fillCv.getContext('2d')!;
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) g.drawImage(pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), TILE, TILE, a * TILE, b * TILE, TILE, TILE);
+    l.drawImage(fillCv, 0, 0);
+    x.drawImage(layCv, 0, 0);
+    mx.putImageData(rim, 0, 0);
+    x.drawImage(maskCv, 0, 0);
+  }
+}
+let fillCv: HTMLCanvasElement | null = null;
 let ox = 0, oy = 0;
 function ground(m: GameMap): void {
   if (m.bg) {
@@ -80,11 +140,13 @@ function ground(m: GameMap): void {
   }
   const i0 = Math.floor(ox / CH), j0 = Math.floor(oy / CH), i1 = Math.floor((ox + cv.width) / CH), j1 = Math.floor((oy + cv.height) / CH);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cx.drawImage(chunk(m, i, j), i * CH - ox, j * CH - oy);
+  // Paint one neighbouring chunk ahead of the player per few frames, so walking never waits for ground.
+  if (frameNo % 4 === 0) scan: for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has(i + ',' + j)) { chunk(m, i, j); break scan; }
   // Glints on water, ice, lava, void.
   const t = G.time, col = ({ ash: '#ffcf75', frost: '#ffffff', glass: '#fff6d8', fungal: '#d8b8ff', citadel: '#8fd8ff', zero: '#c8d0c0' } as Record<string, string>)[m.tiles] ?? '#e8fbff';
   cx.fillStyle = col;
   for (let y = Math.floor(oy / TILE); y <= (oy + cv.height) / TILE; y++) for (let x = Math.floor(ox / TILE); x <= (ox + cv.width) / TILE; x++) {
-    if (m.c(x, y) !== T_LIQUID || m.c(x + 1, y + 1) !== T_LIQUID) continue;
+    if (m.c(x, y) !== T_LIQUID || m.c(x + 1, y + 1) !== T_LIQUID || m.c(x + 1, y) !== T_LIQUID || m.c(x, y + 1) !== T_LIQUID) continue;
     const h = noise2(77, x * 3.7, y * 5.3), p = (t * (0.24 + h * 0.2) + h * 9) % 1;
     if (h < 0.34 || p > 0.4) continue;
     const a = Math.sin((p / 0.4) * Math.PI);

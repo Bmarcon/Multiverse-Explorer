@@ -13,7 +13,8 @@ export async function make(dev = false) {
   mkdirSync(join(out, 'assets'), { recursive: true });
   await build({ entryPoints: [join(root, 'src/main.ts')], bundle: true, format: 'iife', target: ['chrome87'], outfile: join(out, 'game.js'), minify: !dev, sourcemap: dev, legalComments: 'none', charset: 'utf8', loader: { '.json': 'json' } });
   cpSync(join(root, 'web/assets'), join(out, 'assets'), { recursive: true, filter: (f) => !f.endsWith('atlas.json') });
-  const fonts = [['Pixelify Sans', 'pixelify-sans'], ['Silkscreen', 'silkscreen'], ['VT323', 'vt323'], ['Jersey 10', 'jersey-10']].map(([n, f]) => `@font-face{font-family:"${n}";src:url(assets/${f}-latin-400-normal.woff2) format("woff2");font-display:block}`).join('\n');
+  cpSync(join(root, 'web/fonts'), join(out, 'fonts'), { recursive: true });
+  const fonts = [['Pixelify Sans', 'pixelify-sans'], ['Silkscreen', 'silkscreen'], ['VT323', 'vt323'], ['Jersey 10', 'jersey-10']].map(([n, f]) => `@font-face{font-family:"${n}";src:url(fonts/${f}-latin-400-normal.woff2) format("woff2");font-display:block}`).join('\n');
   writeFileSync(join(out, 'style.css'), fonts + '\n' + readFileSync(join(root, 'web/style.css'), 'utf8').replace(/@font-face\s*{[^}]*}/g, ''));
   cpSync(join(root, 'web/index.html'), join(out, 'index.html'));
   const size = (d) => readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(join(d, e.name)) : statSync(join(d, e.name)).size), 0);
