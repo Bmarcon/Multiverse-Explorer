@@ -73,5 +73,8 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'bench3', name: 'Rift Bench', group: 'garage', desc: 'Unlock tier 3 work with null shards.', cost: { rift: 6, alloy: 4, ink: 2 }, credits: 350, bench: 2, needs: 'bench2', icon: 0 },
   { id: 'rod', name: 'Fishing Rod', group: 'garage', desc: 'Face water and use the fishing prompt. Watch the needle.', cost: { resin: 2, copper: 3, cloth: 1 }, credits: 20, bench: 0, icon: 115 },
   { id: 'locker', name: 'Second Locker', group: 'garage', desc: 'Double the space on the garage shelves.', cost: { scrap: 10, screws: 16 }, credits: 40, bench: 0, icon: 1 },
+  { id: 'tank', name: 'Aquarium', group: 'garage', desc: 'One of every fish you’ve caught. They bring their own water.', cost: { lens: 4, resin: 4, scrap: 4 }, credits: 40, bench: 0, needs: 'rod', icon: 116 },
+  { id: 'cabinet', name: 'Display Cabinet', group: 'garage', desc: 'Nine places, behind glass, for relics and keepsakes.', cost: { scrap: 8, lens: 2, screws: 12 }, credits: 80, bench: 0, icon: 88 },
+  { id: 'jukebox', name: 'Jukebox', group: 'garage', desc: 'Play the tune of any world you’ve been to.', cost: { circuit: 3, battery: 2, record: 1, lens: 1 }, credits: 120, bench: 1, icon: 29 },
 ];
 export const UPGRADE: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));

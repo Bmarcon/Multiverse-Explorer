@@ -8,6 +8,8 @@ import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts
 import type { Actor } from './actor.ts';
 import { playerState, setMouseWorld } from './combat.ts';
 import { panes } from './ambient.ts';
+import { indoors } from './home.ts';
+import { homeFlash, homeThing, homeWalls } from './homeart.ts';
 import { G } from './game.ts';
 import { recallTime } from './places.ts';
 import * as S from './state.ts';
@@ -197,6 +199,7 @@ function drawProp(p: Prop): void {
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
   draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { flip: p.flip, scale: p.scale, alpha: near ? 0.5 : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
   if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip });
+  if (p.tag && G.kind === 'garage') homeThing(cx, p, x, y);
 }
 const isChar = (s: string) => has(`ch_${s}_s`);
 function drawActor(a: Actor): void {
@@ -372,6 +375,7 @@ function glow(c: string): HTMLCanvasElement {
 }
 export function darkness(): { a: number; c: string } {
   const m = G.map;
+  if (G.kind === 'garage') return indoors();
   if (m.dark >= 0) return { a: m.dark, c: '18,10,34' };
   if (G.kind === 'citadel') return { a: 0.34, c: '14,14,48' };
   const h = G.hour, night = h < 5 || h > 21 ? 1 : h < 7.5 ? (7.5 - h) / 2.5 : h > 18 ? (h - 18) / 3 : 0;
@@ -511,6 +515,7 @@ export function render(dt: number): void {
   effects(false);
   weather(dt);
   lighting();
+  if (G.kind === 'garage') homeFlash(cx, W, H);
   if (G.kind === 'world' && (G.prof?.hush || G.d?.flags.quiet)) { cx.globalCompositeOperation = 'saturation'; cx.globalAlpha = G.d?.flags.quiet ? 0.75 : 0.5; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }
   labels();
   if (G.player.hp < G.player.maxHp * 0.28 && !G.dead) { cx.globalAlpha = 0.18 + Math.sin(G.time * 5) * 0.08; cx.strokeStyle = '#ff3a3a'; cx.lineWidth = 14; cx.strokeRect(0, 0, W, H); cx.globalAlpha = 1; }
@@ -518,6 +523,7 @@ export function render(dt: number): void {
 let iconOf: (id: string) => number = () => 0;
 export const setIconOf = (f: typeof iconOf) => { iconOf = f; };
 function garageExtras(): void {
+  homeWalls(cx, ox, oy);
   trophies();
   // The ring is painted lit. Before the gun works it should be a dark circle of stone.
   const x = 359 - ox, y = 87 - oy, on = !!G.save.story.gun || !!G.save.story.coil;

@@ -30,7 +30,7 @@ export interface WorldDelta {
   told?: string;                           // the last change somebody sent word of
   name?: string; note?: string; fav?: 1;   // yours: what you call it, what you wrote about it, whether you starred it
 }
-export const NOTED_MAX = 40, NAME_MAX = 24, NOTE_MAX = 240;
+export const SHOW_MAX = 9, NOTED_MAX = 40, NAME_MAX = 24, NOTE_MAX = 240;
 export interface Quest {
   id: string; seed: number; who: string; whoName: string; kind: QuestKind | 'bounty'; title: string; text: string; goal: string;
   item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
@@ -54,6 +54,8 @@ export interface Save {
   keys: Slot[]; relics: string[]; worn: string[];
   codex: { kills: Record<string, number>; bosses: Record<string, number>; fish: Record<string, number>; laws: string[]; biomes: string[]; peoples: string[]; sights: string[]; paid: string[] };
   deep: number; lit: number[];
+  /** What stands in the display cabinet, as kind.id. */
+  show?: string[];
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
 }
@@ -323,6 +325,7 @@ function mendSave(s: Save, slot?: number): Save {
   if (!s.crew.some((c) => `${c.seed}:${c.id}` === s.active)) s.active = null;
   s.dog = !!s.dog; s.evidence = texts(s.evidence); s.journal = (Array.isArray(s.journal) ? s.journal : []).filter((j) => isObj(j) && typeof j.text === 'string'); if (s.bounty && !Array.isArray(s.bounty.list)) delete s.bounty;
   s.relics = texts(s.relics); s.worn = texts(s.worn).filter((id) => s.relics.includes(id)); s.lit = (Array.isArray(s.lit) ? s.lit : []).filter((n) => Number.isInteger(n));
+  if (s.show !== undefined) s.show = [...new Set(texts(s.show))].slice(0, SHOW_MAX);
   const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid'] as const) s.codex[k] = texts(c[k]);
   // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
   if (s.story.ixi && !s.story.vial && s.evidence.includes(EV.bite) && !count(s, 'vial')) s.story.vial = 1;

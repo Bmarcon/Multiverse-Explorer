@@ -18,7 +18,9 @@ import type { StockLine } from '../game/talk.ts';
 import { favourOf, favourReady } from '../game/favours.ts';
 import { lastDoor, zeroNote } from '../game/interact.ts';
 import { evidenceText } from '../content/evidence.ts';
-import { button, h, icon, objectiveOf, panel, portrait, push, setOpener, sprite } from './core.ts';
+import { button, h, icon, objectiveOf, panel, portrait, push, redraw, setOpener, sprite } from './core.ts';
+import { cabinet, jukebox, keepsakes, photos, tank } from './home.ts';
+import { keeps } from '../game/home.ts';
 import { layoutTouch, refreshTouch } from './touch.ts';
 import { crewKey, sendHome, settle, tied } from '../game/crew.ts';
 
@@ -27,8 +29,6 @@ const itemBtn = (x: S.Slot | null, on: () => void, sel = false, cls = '') => h('
 const weaponStats = (id: string, mk: number) => { const w = WEAPONS[id]!; return h('dl', { class: 'stats' }, h('dt', {}, 'Damage'), h('dd', {}, String(Math.round(w.dmg * mkMul(mk)))), h('dt', {}, 'Speed'), h('dd', {}, w.rate < 0.2 ? 'Very fast' : w.rate < 0.3 ? 'Fast' : w.rate < 0.5 ? 'Steady' : 'Slow'), h('dt', {}, 'Heavy'), h('dd', {}, w.heavy), h('dt', {}, 'Special'), h('dd', {}, `${w.special.name}. ${w.special.desc}`)); };
 const pips = (mk: number) => h('span', { class: 'pips' }, ...Array.from({ length: MAX_MK }, (_, i) => h('i', { class: i < mk ? 'on' : '' })));
 const empty = (t: string) => h('p', { class: 'empty' }, t);
-/** Rebuilds a pane but keeps the player's place in it. */
-function redraw(box: HTMLElement, f: () => void): void { const i = [...box.querySelectorAll('[data-f]')].indexOf(document.activeElement as Element), y = [...box.querySelectorAll<HTMLElement>('.list,.scroll')].map((e) => e.scrollTop); f(); [...box.querySelectorAll<HTMLElement>('.list,.scroll')].forEach((e, k) => (e.scrollTop = y[k] ?? 0)); if (i >= 0 && input.source !== 'touch') (([...box.querySelectorAll<HTMLElement>('[data-f]')][i] ?? box.querySelector('[data-f]')) as HTMLElement | null)?.focus(); }
 
 // ---- bag -------------------------------------------------------------------------------------------------
 function bagPane(box: HTMLElement): void {
@@ -296,13 +296,16 @@ function board(a: { bounty: boolean }): Promise<unknown> {
 const waiting = () => { const l = Object.keys(G.save.story).filter((k) => k.startsWith('owed:') && ITEMS[k.slice(5)]).map((k) => `${ITEMS[k.slice(5)]!.name} × ${G.save.story[k]}`); return l.length ? h('p', { class: 'fine' }, `Waiting for room · ${l.join(', ')}`) : ''; };
 function locker(): Promise<unknown> {
   return panel('Shelves', (box) => {
+    let tab = 0;
     const show = (): void => redraw(box, () => {
+      if (tab) return keepsakes(box);
       const s = G.save, size = S.lockerSize(s);
       box.replaceChildren(h('h3', {}, 'Bag', h('small', {}, 'Select to store')), h('div', { class: 'grid ten' }, ...s.bag.map((x, i) => itemBtn(x, () => { if (!x) return; const left = S.stash(s, x.id, x.n); s.bag[i] = left ? { id: x.id, n: left } : null; S.fixQuick(s); show(); }))),
         h('div', { class: 'acts' }, button('Store all materials', () => { s.bag.forEach((x, i) => { if (x && ITEMS[x.id]!.kind === 'mat') { const l = S.stash(s, x.id, x.n); s.bag[i] = l ? { id: x.id, n: l } : null; } }); show(); })),
         h('h3', {}, 'Shelves', h('small', {}, `${s.locker.length}/${size} slots. The bench draws from here.`)), h('div', { class: 'grid ten' }, ...Array.from({ length: size }, (_, i) => s.locker[i] ?? null).map((x, i) => itemBtn(x, () => { if (!x) return; const k = Math.min(x.n, ITEMS[x.id]!.stack), left = S.give(s, x.id, k); x.n -= k - left; if (!x.n) s.locker.splice(i, 1); if (left) G.toast('Bag full', 47); show(); }))), waiting());
     });
-    show();
+    if (keeps(G.save).length) return { tabs: [{ label: 'Storage', icon: 1 }, { label: 'Keepsakes', icon: 44 }], onTab: (i) => { tab = i; show(); } };
+    show(); return undefined;
   }, { cls: 'wide' });
 }
 function weaponCase(): Promise<unknown> {
@@ -328,6 +331,10 @@ setOpener(async (p, a) => {
     case 'board': return board(a as { bounty: boolean });
     case 'locker': return locker();
     case 'case': return weaponCase();
+    case 'photos': return photos();
+    case 'jukebox': return jukebox();
+    case 'tank': return tank();
+    case 'cabinet': return cabinet();
     default: return null;
   }
 });

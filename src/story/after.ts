@@ -602,6 +602,7 @@ async function epilogue(end: string): Promise<void> {
     const n = Object.keys(P.worlds).filter((k) => Number(k) >= 0).length, k = S.friends(P);
     await G.ui.picture('title', ['MULTIVERSE EXPLORER', ENDS[end]!, `${n} world${n === 1 ? '' : 's'} visited · ${P.helped} helped · ${k} friend${k === 1 ? '' : 's'}`, 'For Biscuit, who always went first.']);
     s.dotHere = 1; message('after1'); message('after2'); s.relight = 1;
+    s.homeRain = S.day(P);
     enterGarage(280, 230); music('garage');
     deliverKit();
     G.persist();

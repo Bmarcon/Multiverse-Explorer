@@ -1,6 +1,7 @@
 // Home. The prologue happens here, and so does everything you come back to.
 import { G } from '../game/game.ts';
 import { call } from '../game/echoes.ts';
+import { enterAgain } from '../game/home.ts';
 import { makeDog, makeFolk } from '../game/folk.ts';
 import { story } from '../game/places.ts';
 import { dial, propHooks } from '../game/interact.ts';
@@ -113,7 +114,7 @@ propHooks.push(async (p: Prop) => {
   }
   switch (p.tag) {
     case 'ring': await dial(); return true;
-    case 'bench': await G.ui.open('bench'); return true;
+    case 'bench': { const had = Object.keys(sv.up).length; await G.ui.open('bench'); if (Object.keys(sv.up).length !== had) enterAgain(); return true; }
     case 'locker': await G.ui.open('locker'); return true;
     case 'case': if (!s.gun) await tell('A socket set from Dot’s husband. Each socket sits in its own outline, drawn in pen.'); else await G.ui.open('case'); return true;
     case 'machine': await machine(); return true;

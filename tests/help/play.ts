@@ -11,6 +11,7 @@ import { initRelight } from '../../src/game/relight.ts';
 import { initFavours } from '../../src/game/favours.ts';
 import { initEchoes } from '../../src/game/echoes.ts';
 import { initAmbient } from '../../src/game/ambient.ts';
+import { initHome } from '../../src/game/home.ts';
 import '../../src/story/echoes.ts';
 import type { Actor } from '../../src/game/actor.ts';
 
@@ -26,7 +27,7 @@ G.ui = {
   choose: async (o) => { menu = o.map((x) => x.t); const want = clicks.shift(); if (want === undefined) return o.length - 1; const i = o.findIndex((x) => x.t.includes(want) && !x.off); if (i < 0) throw new Error(`no choice "${want}" in ${JSON.stringify(o.map((x) => x.t + (x.off ? ' [off]' : '')))}`); return i; },
 };
 export const storyTick = initStory();
-initRelight(); initFavours(); initEchoes(); initAmbient();
+initRelight(); initFavours(); initEchoes(); initAmbient(); initHome();
 G.hooks.kill.push(recordClear, onKill);
 export const disk = new Map<string, string>();
 export let full = false;

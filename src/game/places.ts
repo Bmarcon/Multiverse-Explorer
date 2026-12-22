@@ -28,6 +28,8 @@ export const story = {
   mark: undefined as ((p: Person) => boolean) | undefined,
   /** A reason the gun will not open on this number yet. */
   block: (_seed: number): string | undefined => undefined,
+  /** Home again: whatever tune was left on, and the weather. */
+  settle: (): void => {},
 };
 
 type Box = [x0: number, y0: number, x1: number, y1: number];
@@ -134,7 +136,7 @@ function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: n
   G.inside = null; G.outside = null; G.deep = null; G.slow = 0;
   G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1; G.meter = null;
   if (kind === 'garage' || kind === 'citadel') G.gloom = 0;
-  clearTimers(); resetCombat();
+  clearTimers(); resetCombat(); audio.air({});
   G.d = S.delta(G.save, seed);
   G.prof = seed >= 0 ? G.profile(seed) : null;
   const p = new Actor('player', G.save.look, x, y);
@@ -199,7 +201,7 @@ export function enterGarage(x?: number, y?: number): void {
   dressEgg();
   addCrew();
   refreshFetch();
-  audio.play('garage');
+  story.settle();
 }
 export function enterCitadel(): void {
   G.save.story.visits = Number(G.save.story.visits ?? 0) + 1;

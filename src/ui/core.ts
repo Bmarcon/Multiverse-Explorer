@@ -235,3 +235,5 @@ export const resetHud = () => { hudKey = {}; ghost = 1; };
 let opener: (p: string, arg?: unknown) => Promise<unknown> = async () => null;
 export const setOpener = (f: typeof opener) => { opener = f; };
 export const ui: Ui = { say, choose, toast, banner, picture, fade, endTalk, open: (p, a) => opener(p, a), hud: resetHud, modal };
+/** Rebuilds a pane but keeps the player's place in it. */
+export function redraw(box: HTMLElement, f: () => void): void { const i = [...box.querySelectorAll('[data-f]')].indexOf(document.activeElement as Element), y = [...box.querySelectorAll<HTMLElement>('.list,.scroll')].map((e) => e.scrollTop); f(); [...box.querySelectorAll<HTMLElement>('.list,.scroll')].forEach((e, k) => (e.scrollTop = y[k] ?? 0)); if (i >= 0 && input.source !== 'touch') (([...box.querySelectorAll<HTMLElement>('[data-f]')][i] ?? box.querySelector('[data-f]')) as HTMLElement | null)?.focus(); }
