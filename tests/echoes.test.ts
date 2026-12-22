@@ -134,7 +134,7 @@ test('Cinder Key goes on without Vance, a little more each time', () => {
 
 test('Moss Choir, Halden and the archive each show how they were left', () => {
   for (const [st, want] of [[{ choir: 'oom' }, 'Tuning stand'], [{ choir: 'thessaly', mother: 1 }, 'Shifts'], [{ choir: 'thessaly', mother: 0 }, 'Podium'], [{ choir: 'third' }, 'Reserved cushion']] as const) { const s = start(112); noon(); Object.assign(s.story, { choirIn: 1, oom: 1, thessaly: 1, ...st }); milestones(s); back(112, 2.5); find(want); }
-  for (const walk of [0, 1]) { const s = start(808); noon(); Object.assign(s.story, { halden: 1, tape: 1, digit4: 1, ...(walk ? { walkies: 1 } : {}) }); s.dog = !!walk; milestones(s); back(808, 5.5); find(walk ? 'Bowl and lead' : 'Saucepan'); find('Something growing'); assert.ok(!G.people.length); }
+  for (const walk of [0, 1]) { const s = start(808); noon(); Object.assign(s.story, { halden: 1, tape: 1, digit4: 1, ...(walk ? { walkies: 1 } : {}) }); s.dog = !!walk; milestones(s); back(808, 5.5); find(walk ? 'Bowl and lead' : 'Saucepan'); find('Something growing'); { const l = G.map.props.filter((q) => q.sprite === 'tr_city_1' || q.sprite === 'pr_city_12'); assert.ok(l.length > 40 && l.every((q) => q.light), 'every lamp in Halden'); } assert.ok(!G.people.length); }
   const s = start(2600); noon(); Object.assign(s.story, { quietDone: 1, route: 1, wyrm: 1, juno: 1 }); milestones(s); back(2600, 5.5); find('Rifle on a hook'); find('Glass scales'); find('Visitors’ book');
   S.mem(G.d!, 'juno').dead = true; back(2600, 1); find('Flowers'); assert.ok(!labels().includes('Rifle on a hook'));
 });

@@ -234,6 +234,8 @@ const halden: Own = {
   show(l) {
     const m = G.map, L = lv(l, 'lamps'), g = m.buildings.find((q) => q.role === 'garage') ?? b(0), step = spot(g.doorX - 58, g.doorY + 16, 34, 140);
     m.buildings.forEach((q, i) => { if (i % 2 && L < 2) return; const k = spot(q.doorX + 74, q.doorY + 24, 40, 100); if (k) put('pr_city_12', k, { bw: 10, bh: 6, light: { r: 120, c: '#ffe2a6', dy: -50 } }); });
+    // The city's own posts, vines and all: the ones by a door first, then every street.
+    if (L) for (const q of m.props) if (!q.light && (q.sprite === 'tr_city_1' || q.sprite === 'pr_city_12') && (L > 1 || m.buildings.some((d) => Math.hypot(d.doorX - q.x, d.doorY - q.y) < 260))) q.light = { r: 104, c: '#ffe2a6', dy: q.sprite === 'tr_city_1' ? -108 : -44 };
     seen('lamps', L, { x: g.doorX, y: g.doorY }, ['The street lamps are on in Halden. Nobody’s under them.', 'All the street lamps are on in Halden. From the hill it looks like people.', 'I went back to Halden to see if the lamps were still on. They were.'][L - 1]!);
     if (step && lv(l, 'gone')) put('pr_tale_8', step, { bw: 18, bh: 8, label: 'Bowl and lead' }, lv(l, 'gone') < 3 ? 'Her bowl, turned over to keep the rain out. The dirt’s still got her fan swept in it. Nothing’s walked across it.' : 'The wind’s had most of the fan. You can still find the place where she sat. It’s warmer than the rest. It can’t be.');
     if (step && lv(l, 'kept')) put('pr_common_10', step, { bw: 16, bh: 8, label: 'Saucepan' }, ['The saucepan’s been licked so clean you can see the street in it.', 'The pan’s been pushed right to the edge of the step, where you couldn’t miss it.', 'Beside the pan, half a slipper. It’s the better half. She must have been saving it.'][lv(l, 'kept') - 1]!);

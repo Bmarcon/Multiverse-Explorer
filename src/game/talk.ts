@@ -59,14 +59,14 @@ type Say = (t: string, emote?: number) => Promise<void>;
 /** Somebody with something on their mind says that first. Then there may be something you overheard. */
 export const word = { f: async (_a: Actor, _say: Say): Promise<boolean> => false, topics: (_a: Actor, _say: Say): Topic[] => [] };
 /** What a place as a whole makes of you, which can colour a hello and a price. */
-export const regard = { hello: (_a: Actor): string | undefined => undefined, price: (): number => 1 };
+export const regard = { hello: (_a: Actor): [string, number?] | undefined => undefined, price: (): number => 1 };
 async function hello(a: Actor, say: Say, st?: StoryTalk): Promise<void> {
   const p = a.person!, m = a.mem!, t = S.tier(m), own = st?.greet?.(a);
   if (own) { await say(own); return; }
   if (a.yielded) { await say('I put my hands up. What more do you want?', 50); return; }
   if (m.saw && !m.silenced && !m.asked) { m.asked = true; await say(p.danger > 5 ? 'I saw the air open. Give me a reason to keep that to myself.' : 'One minute I could see the road. Next I was looking right into a different sky.', 47); return; }
   if (!m.met && G.prof && Math.random() < 0.55) { await say(pick(ECHO_LINES[G.prof.echo]!)); if (G.prof.echo === 'loved') S.addRel(m, 10); if (G.prof.echo === 'wanted') S.addRel(m, -8); return; }
-  const town = regard.hello(a); if (town) { await say(town, 44); return; }
+  const town = regard.hello(a); if (town) { await say(...town); return; }
   await say(!m.met ? pick(GREET_TRAIT[p.traits[0]]) : pick(GREET[t]), t === 'bound' ? 44 : t === 'hostile' ? 46 : undefined);
 }
 

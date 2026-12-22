@@ -1,6 +1,6 @@
 # Update 1 of 3: A Living Universe
 
-The plan, written before the code. What changed on the way is noted at the end.
+Version 1.2.0. The plan, written before the code. What changed on the way is noted at the end.
 
 ## The idea
 
@@ -65,3 +65,29 @@ All optional, all checked in `mendSave` and `mendWorld`, all capped.
 - **Should being feared cost more than looks?** Yes, a little: shutters, dearer prices, a watch. Nothing you need for the story is ever behind it.
 - **Who answers for a world whose friends are dead or gone?** Nobody rings from there. The pedlar can still have heard.
 - **New art.** The brief asked for reuse first. Three sheets were made with PixelLab because nothing existing would do: street dressing (boards, shutters, a laid table, bean rows, a snowman), garage furniture, and the keepsakes.
+
+## What changed on the way
+
+- **The garage window arrives after the prologue.** The first ring takes some bricks out of the wall, and a window is what goes in the hole. A new game opens on exactly the room it always did.
+- **Crumb's nose** gets better after three finds. The others improve after you’ve run an errand for them, and she doesn’t have one.
+- **Nothing goes for Crumb.** Foes used to be able to pick her as a target. In this story, of all stories, they no longer can.
+- **Sable's crab** also works on people who have not noticed you yet, so it can be used to slip past.
+- **Two more pairs** talk to each other than the brief asked for: Sable and Thessaly, Runa and Juno.
+- **Remarks about the ending** are only made by companions who were with you for it.
+- **Squalls** follow the world's clock, not yours, and leave the story worlds alone. Their weather belongs to their scenes.
+- **The signpost on screen** keeps a world's real name. The dial, the map and the journal use yours.
+- **Notes and stars** can go on a number you have never opened.
+- **Letters for a controller** were needed for names and notes. They also fix naming yourself in a new game, which could not be done from a controller before.
+- **Halden's street lamps** were scenery. The relay now lights them, those by the doors first.
+
+## Mended along the way
+
+- The argument in Hollowmere could start on top of another conversation, if you spoke to somebody just after the boiler lit, and leave the game stuck.
+- Things dropped at your feet could skid somewhere you could not reach.
+- On a narrow phone, messages were stretched down the screen instead of sitting together at the top.
+- "Worlds visited" counted worlds you had only looked up.
+- Long pages could not be read to the end without a mouse or a finger.
+
+## Left for later
+
+Seams for the next two updates: `OWN` in `echoes.ts` takes a hand-made set of changes for any seed, `Happening` in `company.ts` is the list of things companions can remark on, `SHOWN` in `home.ts` is what can go in the cabinet, and `tasks()` in `track.ts` is what can be followed.

@@ -128,3 +128,4 @@ body:has(.veil) #toasts{top:auto;bottom:calc(8px + var(--safe-b));left:50%;trans
 @media (max-width:760px) and (min-height:431px){.dial .right{max-height:none;min-height:180px}.dial .right .list{max-height:34vh}}
 @media (max-width:560px) and (min-height:560px){.mapcols{display:flex;flex-direction:column;flex:none}.mapcols .mapbox{width:min(100%,50vh);margin:0 auto}.mapside{overflow:visible}.dial .right{order:1;overflow:visible}.dial .mid{order:2}.dial .right .list{max-height:27vh}.obj .btn,.task .btn{padding:3px 9px}}
 body.touching .mapside .btn,body.touching .mine .btn,body.touching .obj .btn,body.touching .task .btn,body.touching .lensbar .btn,body.touching .asking .btn{min-height:36px}
+@media (min-width:561px) and (max-width:760px) and (min-height:431px){.dial{grid-template-rows:auto minmax(170px,1fr);overflow-y:auto;touch-action:pan-y}.dial .left{min-height:max-content}}
