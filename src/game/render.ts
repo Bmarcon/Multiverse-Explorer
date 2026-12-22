@@ -7,6 +7,7 @@ import { WEAPONS } from '../content/weapons.ts';
 import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
 import { playerState, setMouseWorld } from './combat.ts';
+import { panes } from './ambient.ts';
 import { G } from './game.ts';
 import { recallTime } from './places.ts';
 import * as S from './state.ts';
@@ -194,7 +195,8 @@ function drawProp(p: Prop): void {
   const x = p.x - ox, y = p.y - oy, near = p.kind === 'tree' && Math.abs(G.player.x - p.x) < 34 && G.player.y < p.y - 4 && G.player.y > p.y - 104;
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
-  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { flip: p.flip, scale: p.scale, alpha: near ? 0.5 : undefined, hue: p.wild ? castOf() : undefined });
+  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { flip: p.flip, scale: p.scale, alpha: near ? 0.5 : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
+  if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip });
 }
 const isChar = (s: string) => has(`ch_${s}_s`);
 function drawActor(a: Actor): void {
@@ -222,6 +224,7 @@ function drawActor(a: Actor): void {
   let rot = 0, sy = 1;
   if (a.downT > 0) rot = 1.45;
   if (me && a.act === 'dodge') { rot = (a.actT / a.actDur) * TAU * (a.fx < 0 ? -1 : 1); by = -14; }
+  if (a.hop > 0) by = -Math.abs(Math.round(Math.sin(a.hop * 13) * 4));
   if (a.act === 'wind') by = Math.floor(G.time * 24) % 2 ? 0 : -1;
   const wpn = me ? weaponArt(a) : null;
   if (wpn && wpn.behind) wpn.draw(x, y);
@@ -382,6 +385,7 @@ function lighting(): void {
   lx.globalCompositeOperation = 'copy'; lx.fillStyle = `rgba(${c},${a})`; lx.fillRect(0, 0, W, H);
   lx.globalCompositeOperation = 'destination-out';
   const list: [number, number, number, string][] = [], add = (x: number, y: number, r: number, col: string) => { const X = x - ox, Y = y - oy; if (X > -r && Y > -r && X < W + r && Y < H + r) list.push([X, Y, r, col]); };
+  for (const q of panes) add(q.x, q.y, q.r, '#ffcf75');
   for (const p of G.map.props) if (p.light && !p.gone) add(p.x, p.y + (p.light.dy ?? 0), p.light.r * (p.light.flicker ? 0.95 + Math.sin(G.time * 11 + p.x) * 0.04 + Math.sin(G.time * 23 + p.y) * 0.025 : 1), p.light.c);
   add(G.player.x, G.player.y - 16, 84, '#ffe2b0');
   for (const s of G.shots) add(s.x, s.y - s.z, 30, s.team === 'foe' ? '#ff9a7a' : '#9ff5e4');

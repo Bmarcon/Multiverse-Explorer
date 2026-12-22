@@ -188,7 +188,7 @@ function tickSiege(dt: number): void {
 }
 async function lostDoor(): Promise<void> {
   const s = st();
-  s.siege = 0;
+  s.siege = 0; s.doorLost = num('doorLost') + 1;
   await scene(async () => {
     await G.ui.fade(true);
     G.actors = G.actors.filter((a) => a.tag !== 'siege' && a.tag !== 'guest');

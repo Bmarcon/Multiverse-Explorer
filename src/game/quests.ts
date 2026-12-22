@@ -9,6 +9,7 @@ import { BIOME_INFO, findSeed, profile, type WorldProfile } from '../world/profi
 import type { Prop } from '../world/map.ts';
 import { generate } from '../world/gen.ts';
 import type { Actor } from './actor.ts';
+import { did } from './deeds.ts';
 import { G } from './game.ts';
 import * as S from './state.ts';
 
@@ -99,6 +100,7 @@ export function complete(q: S.Quest, a?: Actor): void {
   G.save.helped++;
   G.sfx('level');
   if (a?.mem) { S.addRel(a.mem, q.reward.rel); a.mem.quest = 'done'; a.emote(44, 1.6); for (const t of a.person!.ties) if (t.kind === 'family' || t.kind === 'friend') S.addRel(S.mem(S.delta(G.save, q.seed), t.to), 6); }
+  if (q.kind !== 'bounty') did(G.save, q.seed, 'task', q.who);
   if (q.kind !== 'bounty') S.log(G.save, `Helped ${q.whoName} in ${profile(q.seed, G.save.zero).name} with “${q.title}”.`);
 }
 export const doneLine = (q: S.Quest) => (q.kind === 'bounty' ? pick(THANKS) : (LOCAL_JOBS[questId(q.seed, q.who)]?.title === q.title ? LOCAL_JOBS[questId(q.seed, q.who)]! : QUEST_TEXT[q.kind]).done);

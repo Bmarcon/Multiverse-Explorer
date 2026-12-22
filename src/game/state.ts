@@ -5,6 +5,7 @@ import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
 import type { Tier } from '../content/voices.ts';
 import type { QuestKind } from '../world/people.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
+import { DEED_MAX, isDeed, type Deed } from './deeds.ts';
 
 export interface Slot { id: string; n: number }
 export interface WeaponInst { id: string; mk: number }
@@ -24,7 +25,12 @@ export interface WorldDelta {
   flags: Record<string, number | string | boolean>;
   seen: string;                            // explored cells, one hex digit per four
   found: string[];
+  deeds?: Deed[];                          // what you did here, and when. Missing only in saves from before anybody was counting
+  noted?: string[];                        // changes already in the journal
+  told?: string;                           // the last change somebody sent word of
+  name?: string; note?: string; fav?: 1;   // yours: what you call it, what you wrote about it, whether you starred it
 }
+export const NOTED_MAX = 40, NAME_MAX = 24, NOTE_MAX = 240;
 export interface Quest {
   id: string; seed: number; who: string; whoName: string; kind: QuestKind | 'bounty'; title: string; text: string; goal: string;
   item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
@@ -190,7 +196,7 @@ export const RENOWN_NAME = ['Unknown', 'A Whisper', 'Recognised', 'Familiar', 'T
 // ---- worlds and people --------------------------------------------------------
 export const day = (s: Save) => Math.floor(s.clock / DAY);
 export function delta(s: Save, seed: number): WorldDelta {
-  return (s.worlds[seed] ??= { seed, visits: 0, firstDay: day(s), lastDay: day(s), gone: {}, opened: {}, cleared: {}, people: {}, disputes: {}, clues: {}, flags: {}, seen: '', found: [] });
+  return (s.worlds[seed] ??= { seed, visits: 0, firstDay: day(s), lastDay: day(s), gone: {}, opened: {}, cleared: {}, people: {}, disputes: {}, clues: {}, flags: {}, seen: '', found: [], deeds: [] });
 }
 export const mem = (d: WorldDelta, id: string): PersonMem => (d.people[id] ??= { rel: 0, fear: 0 });
 export function tier(m: PersonMem): Tier {
@@ -279,6 +285,10 @@ function mendWorld(x: Raw, seed: number): WorldDelta {
   for (const k of ['disputes', 'clues', 'flags'] as const) if (!isObj(x[k])) w[k] = {} as never;
   w.people = Object.fromEntries(Object.entries(isObj(x.people) ? x.people : {}).filter(([, m]) => isObj(m)).map(([id, m]) => { const p = m as unknown as PersonMem; p.rel = num(p.rel, 0, -100, 100); p.fear = num(p.fear, 0, 0); if (p.card !== undefined && !parses(p.card)) delete p.card; if (p.moved !== undefined && !parses(p.moved)) delete p.moved; if (p.co !== undefined && !isObj(p.co)) delete p.co; return [id, p]; }));
   w.seen = typeof x.seen === 'string' && /^[0-9a-f]*$/.test(x.seen) ? x.seen : ''; w.found = texts(x.found);
+  if (x.deeds !== undefined) w.deeds = (Array.isArray(x.deeds) ? x.deeds : []).filter(isDeed).slice(-DEED_MAX);
+  const some = (k: 'name' | 'note' | 'told', max: number) => { const t = typeof x[k] === 'string' ? (x[k] as string).trim().slice(0, max) : ''; if (t) w[k] = t; else delete w[k]; };
+  some('name', NAME_MAX); some('note', NOTE_MAX); some('told', 60); if (x.fav) w.fav = 1; else delete w.fav;
+  if (x.noted !== undefined) w.noted = texts(x.noted).slice(-NOTED_MAX);
   return w;
 }
 /** The parts without which there is no game to go back to. Anything else can be mended. */

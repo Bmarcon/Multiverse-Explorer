@@ -5,6 +5,7 @@ import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
 import { hurt, statuses, shoot } from './combat.ts';
 import { folkDef } from './foes.ts';
+import { did } from './deeds.ts';
 import { G } from './game.ts';
 import { closeFor } from './quests.ts';
 import * as S from './state.ts';
@@ -51,6 +52,8 @@ const BREATHS = HUSHED.filter((t) => !t.startsWith('('));
 export function clearBubbles(): void { for (const a of [...G.actors, ...(G.outside?.actors ?? [])]) if (a.person) a.bubble = undefined; chats.clear(); }
 const bed = () => (G.hour >= 22 || G.hour < 6) && G.kind === 'world';
 
+/** How a whole place has come to feel about you can overrule what one person was going to do. Says true when it has. */
+export const manners = { f: (_a: Actor, _d: number, _dt: number): boolean => false, notice: (_a: Actor): string | undefined => undefined };
 /** What a person feels about you, after the world has had its say. */
 export function tierOf(a: Actor) { return S.tier(a.mem!); }
 
@@ -71,6 +74,7 @@ export function provoke(a: Actor): void {
 function folkDeath(a: Actor): void {
   const m = a.mem!, p = a.person!;
   m.dead = true;
+  did(G.save, G.seed, 'kill', p.id);
   G.save.heat += 2;
   G.fame(Math.round(p.danger * 0.8));
   S.log(G.save, `I killed ${p.name} in ${G.prof?.name ?? 'the Citadel'}.`);
@@ -83,6 +87,7 @@ export function flee(a: Actor, t: number): void { if (a.still || a.team !== 'fol
 /** You swung first. Everyone who can see it will have an opinion. */
 export function assault(a: Actor): void {
   const m = a.mem!, p = a.person!;
+  did(G.save, G.seed, 'attack', p.id);
   S.addRel(m, -30); m.grudge = true; m.fear = Math.min(100, m.fear + 12);
   if (m.rel < -20) m.locked = true;
   for (const w of witnesses(a.x, a.y, a)) {
@@ -100,6 +105,7 @@ export function spare(a: Actor): void {
   if (!a.yielded) return;
   a.yielded = false; a.team = 'folk'; a.def = undefined; a.onDeath = undefined; a.mode = 'idle'; a.modeT = 4; calm(a);
   a.hp = Math.max(a.hp, a.maxHp * 0.5); a.mem!.grudge = false; S.addRel(a.mem!, 6);
+  did(G.save, G.seed, 'spare', a.person!.id);
 }
 /** Beaten people yield once. Finishing them is a choice, and it is remembered as one. */
 export function checkYield(a: Actor): void {
@@ -133,6 +139,7 @@ export function updateFolk(dt: number): void {
     a.t += dt;
     a.flash = Math.max(0, a.flash - dt);
     a.hurtT = Math.max(0, a.hurtT - dt * 0.4);
+    a.hop = Math.max(0, a.hop - dt);
     if (a.bubble) { a.bubble.t += dt; if (a.bubble.t > a.bubble.dur) a.bubble = undefined; }
     if (a.dead) { a.modeT += dt; if (a.modeT > 0.6) a.gone = true; continue; }
     if (a.script) { const s = a.script; if (walk(a, s.x, s.y, s.speed, dt, 6) || a.line > 2.5) { a.moving = false; a.script = undefined; a.line = 0; s.done(); } continue; }
@@ -164,12 +171,13 @@ export function updateFolk(dt: number): void {
         if (!a.still) { a.mode = 'flee'; a.modeT = 1.4; continue; }
       }
     }
+    if (!G.busy && manners.f(a, d, dt)) continue;
     // Look up when somebody comes over.
     if (d < 92 && !G.busy) {
       const t = S.tier(m);
       if (a.noticed <= 0 && !G.inCombat()) {
         a.noticed = 14 + Math.random() * 14;
-        const line = hushed(a) ? pick(BREATHS) : a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : pick(NOTICE[t]);
+        const line = hushed(a) ? pick(BREATHS) : manners.notice(a) ?? (a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : pick(NOTICE[t]));
         a.say(fill(line), 2.2, t === 'bound' || t === 'trusted' ? 44 : t === 'hostile' ? 46 : m.met ? undefined : 48);
         const o = a.partner; if (o && a.mode === 'chat') { o.noticed = 6; }
       }

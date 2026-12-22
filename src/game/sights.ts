@@ -12,6 +12,7 @@ import { blast, later } from './combat.ts';
 import { crewOf } from './crew.ts';
 import { activeCompanion } from './folk.ts';
 import { deepKey, makeFoe } from './foes.ts';
+import { did } from './deeds.ts';
 import { G } from './game.ts';
 import { caravanStock, extraTargets, loot, propHooks, spill } from './interact.ts';
 import { enterUnder, leaveRoom, travel, wait } from './places.ts';
@@ -165,7 +166,7 @@ const SIGHT: Record<string, Sight> = {
     if (spent(p.tag!)) { await say('Just embers. Enough talk for tonight.'); return; }
     const c = await G.ui.choose([{ t: 'Take a seat', tag: 'heart' }, { t: 'Warm your hands and go', tag: 'bye' }], 'A circle of logs. The fire’s been built up for whoever comes next.');
     if (c !== 0) return;
-    await fireside(); G.d!.opened[p.tag!] = today() + 1;
+    await fireside(); G.d!.opened[p.tag!] = today() + 1; did(G.save, G.seed, 'camp');
   },
   async market(p) {
     const r = new Rng(hash32(G.seed, 0x3a7 + today())), rare = r.sample(SOUVENIRS.filter((x) => x !== 'sv_' + G.prof!.biome), 3), id = pickRelic(G.seed, 0x3a), cost = 380 + G.danger * 30;

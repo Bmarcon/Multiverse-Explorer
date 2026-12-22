@@ -10,6 +10,7 @@ import { Actor } from './actor.ts';
 import { blast, later } from './combat.ts';
 import { activeCompanion, dog, walkTo } from './folk.ts';
 import { makeFoe, strikeAt } from './foes.ts';
+import { did } from './deeds.ts';
 import { G } from './game.ts';
 import { caravanStock, extraTargets, loot, propHooks, spill } from './interact.ts';
 import * as S from './state.ts';
@@ -54,8 +55,8 @@ async function find(p: Prop, kind: Way): Promise<void> {
     }
     case 'robot': {
       const c = await G.ui.choose([{ t: 'Repair · 1 circuit, 1 battery', tag: 'heart', off: S.canPay(s, { circuit: 1, battery: 1 }) ? undefined : 'Missing parts' }, { t: 'Salvage the machine', tag: 'fear' }, { t: 'Leave it alone', tag: 'bye' }], r.pick(ROBOT));
-      if (c === 0) { S.pay(s, { circuit: 1, battery: 1 }); done(); G.sfx('upgrade'); p.light = { r: 70, c: '#4fe8d0', dy: -20 }; await say('“THANK YOU.” A dial turns itself down. “Thank you. Delivery delayed. Recipient very patient. Please accept.”'); spill([...loot(tag, 2), { id: 'sv_' + G.prof!.biome, n: 1 }], p.x, p.y + 10); G.fame(4); s.helped++; for (const q of G.people) S.addRel(S.mem(d, q.id), 3); }
-      if (c === 1) { done(); G.map.removeProp(p); G.sfx('break'); spill([{ id: 'circuit', n: 1 }, { id: 'copper', n: 3 }, { id: 'screws', n: 6 }], p.x, p.y); const a = activeCompanion(); if (a?.mem) { S.addRel(a.mem, -4); a.say('That light was still blinking.', 2.6, 45); } }
+      if (c === 0) { S.pay(s, { circuit: 1, battery: 1 }); done(); G.sfx('upgrade'); p.light = { r: 70, c: '#4fe8d0', dy: -20 }; did(s, G.seed, 'mend'); await say('“THANK YOU.” A dial turns itself down. “Thank you. Delivery delayed. Recipient very patient. Please accept.”'); spill([...loot(tag, 2), { id: 'sv_' + G.prof!.biome, n: 1 }], p.x, p.y + 10); G.fame(4); s.helped++; for (const q of G.people) S.addRel(S.mem(d, q.id), 3); }
+      if (c === 1) { done(); did(s, G.seed, 'scrap'); G.map.removeProp(p); G.sfx('break'); spill([{ id: 'circuit', n: 1 }, { id: 'copper', n: 3 }, { id: 'screws', n: 6 }], p.x, p.y); const a = activeCompanion(); if (a?.mem) { S.addRel(a.mem, -4); a.say('That light was still blinking.', 2.6, 45); } }
       return;
     }
     case 'cart': {
@@ -63,8 +64,8 @@ async function find(p: Prop, kind: Way): Promise<void> {
       const c = await G.ui.choose([{ t: 'Lift the cart', tag: 'heart' }, { t: 'Steal the spilled goods', tag: 'fear' }, { t: 'Keep walking', tag: 'bye' }]);
       if (c < 0 || c === 2) return;
       done();
-      if (c === 0) { for (let i = 0; i < 2 + (G.danger > 5 ? 1 : 0); i++) { const f = nearby(170), e = makeFoe('raider', f.x, f.y, { tag: 'cart' }); e.aggro = true; e.cd = 1; } G.toast('The raiders are coming back', 52); G.fame(3); s.helped++; later(0.2, () => { G.award('sv_' + G.prof!.biome, 1); G.gain('credits', 25 + Math.round(G.danger * 9)); }); await say('“Here, take this for your trouble. Behind you! I said BEHIND!”'); }
-      else { spill([...loot(tag, 2)], p.x, p.y + 12); s.heat++; G.toast('Someone will hear about this', 60); }
+      if (c === 0) { for (let i = 0; i < 2 + (G.danger > 5 ? 1 : 0); i++) { const f = nearby(170), e = makeFoe('raider', f.x, f.y, { tag: 'cart' }); e.aggro = true; e.cd = 1; } did(s, G.seed, 'cart'); G.toast('The raiders are coming back', 52); G.fame(3); s.helped++; later(0.2, () => { G.award('sv_' + G.prof!.biome, 1); G.gain('credits', 25 + Math.round(G.danger * 9)); }); await say('“Here, take this for your trouble. Behind you! I said BEHIND!”'); }
+      else { did(s, G.seed, 'rob'); spill([...loot(tag, 2)], p.x, p.y + 12); s.heat++; G.toast('Someone will hear about this', 60); }
     }
   }
 }
@@ -120,6 +121,8 @@ const EVENT: Record<string, { w: () => number; go: () => void }> = {
     later(46, () => { if (G.kind === 'world') { G.toast('Daylight returns', 53); G.drop('ink', 1, G.player.x, G.player.y - 30); G.fame(2); } });
   } },
 };
+/** Something the pedlar has heard about a place you know. */
+export const gossip = { f: (): string | undefined => undefined };
 async function meetSelf(a: Actor): Promise<void> {
   if (G.busy) return; G.busy++; G.talking = null;
   try {
@@ -144,8 +147,8 @@ function tickEvents(dt: number): void {
   if (peddler) { peddler.t -= dt; if (peddler.t <= 0) { const a = peddler.a; peddler = null; a.say('Time’s up! Mind the edge!', 1.6); later(1.4, () => { puff(a.x, a.y, 'fx_12'); G.sfx('portal', a.x, a.y); a.gone = true; }); } }
   if (raid) {
     raid.t -= dt; const left = raid.foes.filter((f) => !f.dead && !f.gone).length;
-    if (!left) { raid = null; G.fame(6); G.save.helped++; G.sfx('quest'); G.ui.banner('Town defended', 'Word travels fast'); for (const q of G.people) S.addRel(S.mem(G.d!, q.id), 9); const a = G.actors.find((q) => q.person && q.team === 'folk' && !q.hidden); a?.say(any(RAID_WIN), 4, 44); G.gain('credits', 20 + G.danger * 8); }
-    else if (raid.t <= 0) { for (const f of raid.foes) if (!f.dead && !f.aggro) f.gone = true; raid = null; for (const q of G.people) S.addRel(S.mem(G.d!, q.id), -3); G.toast('The raiders got away with the goods', 45); }
+    if (!left) { raid = null; did(G.save, G.seed, 'raid'); G.fame(6); G.save.helped++; G.sfx('quest'); G.ui.banner('Town defended', 'Word travels fast'); for (const q of G.people) S.addRel(S.mem(G.d!, q.id), 9); const a = G.actors.find((q) => q.person && q.team === 'folk' && !q.hidden); a?.say(any(RAID_WIN), 4, 44); G.gain('credits', 20 + G.danger * 8); }
+    else if (raid.t <= 0) { for (const f of raid.foes) if (!f.dead && !f.aggro) f.gone = true; raid = null; did(G.save, G.seed, 'raidlost'); for (const q of G.people) S.addRel(S.mem(G.d!, q.id), -3); G.toast('The raiders got away with the goods', 45); }
   }
   if (rift && !rift.foes.length && (rift.t += dt) > 20) rift = null;          // you left before anything came through
   if (self && dist(self.x, self.y, G.player.x, G.player.y) > 900) { self.gone = true; self = null; }
@@ -172,6 +175,6 @@ export function initEvents(): void {
   extraTargets.push((see) => {
     if (G.kind !== 'world') return;
     if (self && !self.gone) { const a = self; see(a.x, a.y, 54, () => (G.target = { label: 'Talk to your double', run: () => void meetSelf(a), actor: undefined }), -10); }
-    if (peddler) { const a = peddler.a; see(a.x, a.y, 54, () => (G.target = { label: 'Pedlar', run: () => void (async () => { G.busy++; try { const r = new Rng(hash32(G.seed, today() + 0x9ed)); await G.ui.open('shop', { stock: [...caravanStock(), ...r.sample(SOUVENIRS, 2).map((id) => ({ id, n: 2, price: 34 })), { id: 'rift', n: 2, price: 34 }], factor: 0.9, who: 'Pedlar', buys: true, portrait: 'corvid1', seed: G.seed, id: 'pedlar', line: 'Every few seconds he checks the shrinking gap behind his shoulder.' }); } finally { G.busy--; } })() }), -10); }
+    if (peddler) { const a = peddler.a; see(a.x, a.y, 54, () => (G.target = { label: 'Pedlar', run: () => void (async () => { G.busy++; try { const r = new Rng(hash32(G.seed, today() + 0x9ed)); await G.ui.open('shop', { stock: [...caravanStock(), ...r.sample(SOUVENIRS, 2).map((id) => ({ id, n: 2, price: 34 })), { id: 'rift', n: 2, price: 34 }], factor: 0.9, who: 'Pedlar', buys: true, portrait: 'corvid1', seed: G.seed, id: 'pedlar', line: gossip.f() ?? 'Every few seconds he checks the shrinking gap behind his shoulder.' }); } finally { G.busy--; } })() }), -10); }
   });
 }

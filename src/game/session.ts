@@ -1,5 +1,6 @@
 // Where one save stops and the next begins.
 import { clearTimers, playerState, resetCombat } from './combat.ts';
+import { backfill, milestones } from './deeds.ts';
 import { G } from './game.ts';
 import { mendQuests } from './quests.ts';
 import { roster } from './places.ts';
@@ -33,6 +34,9 @@ export function mend(s: S.Save): void {
   for (const id of Object.keys(there)) home(id);
   for (const w of Object.values(s.worlds)) for (const m of Object.values(w.people)) if (m.moved) m.away = false;
   mendQuests(s);
+  // Saves from before places kept a record of you: work out what they would have written down.
+  for (const w of Object.values(s.worlds)) backfill(s, w);
+  milestones(s);
 }
 /** A companion could once be asked to join again on every world they visited, and each time another of them moved in. */
 function oneEach(s: S.Save): void {

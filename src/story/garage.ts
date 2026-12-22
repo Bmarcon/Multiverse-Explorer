@@ -1,5 +1,6 @@
 // Home. The prologue happens here, and so does everything you come back to.
 import { G } from '../game/game.ts';
+import { call } from '../game/echoes.ts';
 import { makeDog, makeFolk } from '../game/folk.ts';
 import { story } from '../game/places.ts';
 import { dial, propHooks } from '../game/interact.ts';
@@ -163,13 +164,15 @@ async function machine(): Promise<void> {
   const s = st(), l = String(s.inbox ?? '').split(',').filter(Boolean);
   if (!l.length) {
     if (!s.gun) { await tell('No messages. You check the greeting. “Leave your name after the tone.” A bark. “That goes for you too.”'); return; }
-    const old = String(s.heard ?? '').split(',').filter((id) => MSG[id]);
+    const old = String(s.heard ?? '').split(',').filter((id) => msg(id));
     if (!old.length || !s.greeting) { s.greeting = 1; await tell('No new calls. At the end of your greeting a dog barks right over the tone. You let it play again.'); }
-    if (old.length) await pick([...old.map((id) => ({ t: MSG[id]!.from, tag: 'talk', run: () => play(id) })), { t: 'Put the receiver down', tag: 'bye' }], 'Saved calls');
+    if (old.length) await pick([...old.map((id) => ({ t: msg(id)!.from, tag: 'talk', run: () => play(id) })), { t: 'Put the receiver down', tag: 'bye' }], 'Saved calls');
     return;
   }
-  for (const id of l) if (MSG[id]) await play(id);
-  s.heard = [...new Set([...String(s.heard ?? '').split(',').filter(Boolean), ...l])].join(','); s.inbox = ''; s.message = 0;
+  for (const id of l) if (msg(id)) await play(id);
+  // The tape has room for the ones that matter and the last few that only said hello.
+  const kept = [...new Set([...String(s.heard ?? '').split(',').filter(Boolean), ...l])], news = kept.filter((id) => id.startsWith('w|')).slice(-5);
+  s.heard = kept.filter((id) => !id.startsWith('w|') || news.includes(id)).join(','); s.inbox = ''; s.message = 0;
   const q = G.map.byTag.get('machine'); if (q) q.light = undefined;
   if (l.includes('dot2') && !s.dotHere) { s.dotHere = 1; dotComesIn(); }
 }
@@ -180,7 +183,9 @@ function dotComesIn(): void {
   if (!G.people.some((q) => q.id === 'dot')) G.people.push(p);
   G.actors.push(makeFolk(p)); G.sfx('door');
 }
-const play = async (id: string) => { const m = MSG[id]!, v = as(m.from, m.p, m.pitch), t = id === 'after2' && S.owed(G.save, 'anchor') ? [KIT_WAITING, ...m.t.slice(1)] : m.t; G.sfx('dial'); for (const x of t) await v(x); };
+/** Some calls were written down in advance. The rest are from places that changed while you were out. */
+const msg = (id: string) => MSG[id] ?? call(id);
+const play = async (id: string) => { const m = msg(id)!, v = as(m.from, m.p, m.pitch), t = id === 'after2' && S.owed(G.save, 'anchor') ? [KIT_WAITING, ...m.t.slice(1)] : m.t; G.sfx('dial'); for (const x of t) await v(x); };
 
 // ---- Dot ---------------------------------------------------------------------------------------------
 STORY.dot = {

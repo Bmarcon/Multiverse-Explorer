@@ -11,6 +11,7 @@ import { HOLLOW, dressHollow, enterHollow, goalHollow, peopleHollow, tickHollow 
 import { enterCitadelScene, goalCitadel, peopleCitadel } from '../story/citadel.ts';
 import { CHOIR, CINDER, HALDEN, dressChoir, dressHalden, enterChoir, enterCinder, enterHalden, goalNames, peopleChoir, peopleCinder, roomChoir, roomCinder, roomHalden, tickNames } from '../story/names.ts';
 import { ARCHIVE, benchScene, enterQuietHollow, enterZero, goalAfter, peopleArchive, quietIlse, roomArchive, roomZero, tickAfter } from '../story/after.ts';
+import { furnish } from './echoes.ts';
 import { exit, message, prop, st, type Spot } from '../story/lib.ts';
 export { newGame };
 
@@ -19,7 +20,7 @@ STORY.ilse!.before = async (a) => (await quietIlse(a)) ?? ilse(a);
 
 story.people = (seed, m): Person[] => (seed === GARAGE ? peopleGarage() : seed === CITADEL ? peopleCitadel() : seed === HOLLOW ? peopleHollow(m) : seed === CINDER ? peopleCinder(m) : seed === CHOIR ? peopleChoir(m) : seed === ARCHIVE ? peopleArchive(m) : []);
 story.dress = (seed, m) => { if (seed === GARAGE) dressGarage(m); else if (seed === HOLLOW) dressHollow(m); else if (seed === CHOIR) dressChoir(m); else if (seed === HALDEN) dressHalden(m); };
-story.room = (b, m) => { if (G.seed === CINDER) roomCinder(b, m); else if (G.seed === CHOIR) roomChoir(b, m); else if (G.seed === HALDEN) roomHalden(b, m); else if (G.seed === ARCHIVE) roomArchive(b, m); else if (G.seed === G.save.zero) roomZero(b, m); };
+story.room = (b, m) => { if (G.seed === CINDER) roomCinder(b, m); else if (G.seed === CHOIR) roomChoir(b, m); else if (G.seed === HALDEN) roomHalden(b, m); else if (G.seed === ARCHIVE) roomArchive(b, m); else if (G.seed === G.save.zero) roomZero(b, m); furnish(b.role); };
 story.entered = async () => {
   const s = st(), A = G.save.act;
   if (G.kind === 'garage') { if (A === 3 && s.blood && !s.benchTalk) await benchScene(); else if (A >= 2 && s.nine && !s.ending) message('blank'); return; }
