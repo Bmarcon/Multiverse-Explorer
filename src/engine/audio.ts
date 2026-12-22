@@ -111,7 +111,7 @@ export class Audio {
   setVolumes(music: number, sfx: number): void {
     this.vol = { music, sfx };
     if (!this.ctx) return;
-    this.musicBus.gain.setTargetAtTime(music * 0.55, this.ctx.currentTime, 0.1);
+    this.musicBus.gain.setTargetAtTime(music * 2.4, this.ctx.currentTime, 0.1);
     this.sfxBus.gain.setTargetAtTime(sfx * 0.9, this.ctx.currentTime, 0.02);
   }
 

@@ -1,6 +1,6 @@
 // Enemies. Every attack is announced: wind-up first, damage second.
 import { angDiff, damp, dist, TAU } from '../engine/math.ts';
-import { BROOD, ENEMIES, dmgScale, hpScale, type EnemyDef } from '../content/enemies.ts';
+import { BOSS, BROOD, ENEMIES, dmgScale, hpScale, type EnemyDef } from '../content/enemies.ts';
 import type { SpawnGroup } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
@@ -19,7 +19,7 @@ export function makeFoe(id: string, x: number, y: number, o: { group?: number; t
   a.scale = o.elite ? 1.22 : 1;
   const law = G.kind === 'world' && !def.human && !o.tag ? G.prof?.law : undefined, big = law === 'giants' ? 1.6 : law === 'tiny' ? 0.62 : 1;
   a.scale *= big; a.r *= big;
-  a.maxHp = a.hp = Math.round(def.hp * hpScale(d) * (o.elite ? 1.9 : 1) * (law === 'giants' ? 2 : law === 'tiny' ? 0.45 : 1) * (G.set.difficulty === 'hard' ? 1.2 : G.set.difficulty === 'story' ? 0.8 : 1));
+  a.maxHp = a.hp = Math.round(def.hp * (def.boss ? BOSS.hp : 1) * hpScale(d) * (o.elite ? 1.9 : 1) * (law === 'giants' ? 2 : law === 'tiny' ? 0.45 : 1) * (G.set.difficulty === 'hard' ? 1.2 : G.set.difficulty === 'story' ? 0.8 : 1));
   a.group = o.group;
   a.tag = o.tag;
   a.cd = 0.5 + Math.random();
@@ -67,7 +67,7 @@ export function updateGroups(): void {
 }
 export function groupCleared(i: number): boolean { return !G.actors.some((a) => a.group === i && !a.dead && !a.gone); }
 
-const dmgOf = (a: Actor, k = 1) => (a.scale > 1.5 ? 1.3 : a.scale < 0.7 ? 0.6 : 1) * a.def!.dmg * dmgScale(a.level) * k * (a.elite ? 1.25 : 1) * (a.enraged ? 1.12 : 1);
+const dmgOf = (a: Actor, k = 1) => (a.scale > 1.5 ? 1.3 : a.scale < 0.7 ? 0.6 : 1) * a.def!.dmg * (a.def!.boss ? BOSS.dmg : 1) * dmgScale(a.level) * k * (a.elite ? 1.25 : 1) * (a.enraged ? 1.12 : 1);
 const tele = (t: Partial<Tele> & { shape: Tele['shape']; x: number; y: number; dur: number }): Tele => { const q: Tele = { r: 40, ang: 0, w: 24, t: 0, foe: true, ...t }; G.teles.push(q); return q; };
 
 /** Player first, but a companion in its face will do. */

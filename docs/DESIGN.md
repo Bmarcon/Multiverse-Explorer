@@ -164,3 +164,29 @@ tests        determinism, persistence, economy, a bot that finishes the story
 3. An automated player finishes the story, and the logic tests pass.
 4. Touch, keyboard, controller, folded and unfolded layouts are each checked on screen.
 5. The APK and the Windows build start with no network.
+
+## 13. What the finished game holds
+
+| | |
+| --- | --- |
+| Countries | 15, any two of which may be stitched together along a seam |
+| Local laws | 12: low gravity, endless night, giants, storms, worlds where everybody has a double, and so on |
+| Ways a world went differently | 34 |
+| Peoples | 16, in 13 trades, with 10 temperaments, ties to each other, and memories |
+| Disagreements | 16, each with two sides and a third answer that has to be found |
+| Creatures | 44, and 18 big ones |
+| Weapons | 27, each with a light, a heavy and a special of its own |
+| Relics | 36. Three can be worn |
+| Strange places | 16, from a tent with a circus in it to a carriage on no railway |
+
+**Under the ruins.** Old stairways lead down through generated floors with levers, braziers, a guardian on each, and a relic behind it. Floors keep going.
+
+**On the road.** Raids, meteor showers, wandering herds, rifts, eclipses, a peddler, and the ghost of a dog who knows where things are. Small finds are laid out afresh every few days.
+
+**Companions.** After a few trips together, a companion says what they have been carrying: ten stories, one for each temperament. You take them to the place it happened and help them choose. From then on their gift works for you while they walk beside you.
+
+**After the ending.** Silent worlds start to ring. Carry an anchor kit to the middle of town, plant it, and hold the light until somebody answers. Its people come out of their doors, the world stays lit, a bell goes up at the Citadel, and one of them comes to visit. The Citadel grows a garden, then a gallery. There is no last one.
+
+## 14. Balance
+
+`tests/e2e/fights.mjs` plays an ordinary player: reactions a quarter of a second late, one warning in five missed, and the gear a player would have by then. The aim for a big fight is that this player usually wins, drops below half health on the way, and needs 15 to 30 seconds of almost constant attack. People attack less constantly than that, so expect a real fight to take a minute or so. The numbers that set this are `BOSS`, `hpScale` and `dmgScale` in `src/content/enemies.ts`.

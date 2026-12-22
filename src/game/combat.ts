@@ -11,7 +11,7 @@ export const playerState = P;
 export const resetCombat = () => { Object.assign(P, { combo: 0, comboT: 0, regenWait: 0, shield: false, charge: 0, sprint: false, burst: 0, stun: 0, fireT: 0 }); G.recallT = -1; G.buffs.stim = G.buffs.cell = G.buffs.stew = G.buffs.dash = G.buffs.cover = 0; };
 const diffTaken = () => ({ story: 0.55, normal: 1, hard: 1.4 })[G.set.difficulty];
 const weapon = (): { def: WeaponDef; mul: number } | null => { const w = S.weaponOf(G.save); return w ? { def: WEAPONS[w.id]!, mul: mkMul(w.mk) * (G.buffs.stim > 0 ? 1.15 : 1) } : null; };
-export function spend(n: number): boolean { if (G.save.energy < n) return false; G.save.energy -= n; P.regenWait = 0.55; return true; }
+export function spend(n: number, wait = 0.55): boolean { if (G.save.energy < n) return false; G.save.energy -= n; P.regenWait = Math.max(P.regenWait, wait); return true; }
 
 // ---- hurting things -----------------------------------------------------------
 export function afflict(a: Actor, st: [Status, number] | undefined, force = false): void {
@@ -208,7 +208,8 @@ function light(def: WeaponDef, mul: number): void {
   const p = G.player;
   if (def.kind === 'ranged') {
     if (P.fireT > 0) return;
-    if (!spend(def.energy)) { if (input.pressed('light')) G.sfx('uiBad'); return; }
+    // An ordinary shot barely holds up the recharge, so a gun can keep going for as long as you can aim it.
+    if (!spend(def.energy, 0.1)) { if (input.pressed('light')) G.sfx('uiBad'); return; }
     aimAt(260);
     P.fireT = def.rate / (G.buffs.stim > 0 ? 1.25 : 1);
     p.start('shoot', 0.16);

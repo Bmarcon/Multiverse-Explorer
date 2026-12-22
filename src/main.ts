@@ -14,6 +14,7 @@ import { initEvents, startEvent } from './game/events.ts';
 import { findSeed, matches, profile } from './world/profile.ts';
 import { Rng } from './engine/rng.ts';
 import { initRelight } from './game/relight.ts';
+import { makeFoe } from './game/foes.ts';
 import { crewOf, favourOf, favourReady, initFavours } from './game/favours.ts';
 import { initPets } from './game/pets.ts';
 import { die, enterGarage, startRecall, updateRecall, story, GARAGE } from './game/places.ts';
@@ -22,7 +23,7 @@ import { onKill, refreshFetch, questOf } from './game/quests.ts';
 import { bgUrl, initRender, render, resize, setIconOf, setMarker, viewNow } from './game/render.ts';
 import * as S from './game/state.ts';
 import { initStory, objective, newGame } from './game/story.ts';
-import { button, buildHud, h, panel, push, setObjective, sprite, ui, updateHud, updateModals, modal, resetHud, portrait } from './ui/core.ts';
+import { backOut, button, buildHud, h, panel, push, setObjective, sprite, ui, updateHud, updateModals, modal, resetHud, portrait } from './ui/core.ts';
 import { optionsPane, setCrewChange, setToTitle } from './ui/panels.ts';
 import { buildTouch, layoutTouch, updateTouch } from './ui/touch.ts';
 
@@ -173,9 +174,16 @@ async function boot(): Promise<void> {
   for (const e of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(e, () => audio.unlock(), { capture: true });
   window.addEventListener('resize', onResize); window.visualViewport?.addEventListener('resize', onResize); window.addEventListener('orientationchange', onResize);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (running && !G.busy) G.persist(); audio.suspend(); } else audio.unlock(); });
+  // Android's Back button. True means the game dealt with it; false lets the phone leave the app.
+  (window as unknown as { mvxBack: () => boolean }).mvxBack = () => {
+    if (!running) return backOut();
+    if (modal()) { backOut(); return true; }
+    if (!G.busy && !G.dead) void ui.open('menu', 7).then(afterMenu);
+    return true;
+  };
   window.addEventListener('pagehide', () => { if (running && !G.busy) G.persist(); });
   document.getElementById('boot')!.classList.add('gone');
-  Object.assign(globalThis, { MVX: { G, S, hurt, input, places, ui, step, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile } });
+  Object.assign(globalThis, { MVX: { G, S, hurt, input, places, ui, step, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile } });
   title();
   requestAnimationFrame(loop);
 }

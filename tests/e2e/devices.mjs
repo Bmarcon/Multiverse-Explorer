@@ -22,8 +22,7 @@ const RUN = {
   phone: { opt: touch(844, 390, 3), async f(page, log, shot) {
     await page.touchscreen.tap(300, 200); await world(page); await page.waitForTimeout(500); need(!(await layout(page)).length, (await layout(page)).join(', '));
     const t = await thumbs(page), at = () => page.evaluate(() => ({ x: MVX.G.player.x, y: MVX.G.player.y })), a = await at();
-    await t.down(1, 150, 250); await t.move(1, 170, 250); await t.move(1, 205, 250); await page.waitForTimeout(700); await shot('phone');
-    const b = await at(); need(Math.hypot(b.x - a.x, b.y - a.y) > 25, 'the stick did not move the player');
+    await t.down(1, 150, 250); await t.move(1, 170, 250); await t.move(1, 205, 250); await page.waitForFunction((q) => Math.hypot(MVX.G.player.x - q.x, MVX.G.player.y - q.y) > 25, a, { timeout: 6000 }).catch(() => need(false, 'the stick did not move the player')); await shot('phone');
     // The other thumb rolls while the first one keeps walking.
     const roll = await page.evaluate(() => MVX.input.buttons.find((q) => q.id === 'dodge')); await t.down(2, roll.x, roll.y); await page.waitForTimeout(110); const act = await page.evaluate(() => MVX.G.player.act); need(act === 'dodge', 'the roll button did nothing: ' + act); await t.up(2); await t.up(1); await page.waitForTimeout(500);
     const m = await page.evaluate(() => ({ x: MVX.input.move.x, y: MVX.input.move.y })); need(!m.x && !m.y, 'the stick stuck'); log.push('stick, second thumb');

@@ -56,6 +56,8 @@ function landform(m: GameMap, p: WorldProfile, r: Rng): void {
 }
 
 /** Trail between two corner points. Crossing water lays ground first, so a trail is always walkable. */
+/** Countries whose things have writing on them. Mirrored, it would read backwards. */
+const LETTERED = new Set<Biome>(['neon', 'city']);
 export function carve(m: GameMap, a: Pt, b: Pt, r: Rng, wide = 1, gaps = 0): void {
   let x = a.x, y = a.y, n = 0;
   const wob = r.range(0, 10);
@@ -193,7 +195,7 @@ export function generate(p: WorldProfile): GameMap {
     pl.put(x, y);
     const box: Partial<Record<keyof typeof ROLE, [number, number, Prop['kind']]>> = { rock: [40, 22, 'rock'], rocks: [30, 14, 'rock'], bush: [28, 14, 'deco'], log: [44, 14, 'rock'], stump: [26, 16, 'rock'], herb: [0, 0, 'node'], crystal: [26, 14, 'node'], scrap: [36, 18, 'node'], fence: [54, 10, 'fence'], lamp: [10, 8, 'light'], barrels: [38, 18, 'deco'], bench: [44, 14, 'deco'], signature: [40, 20, 'deco'] };
     const [bw, bh, kind] = box[role] ?? [0, 0, 'deco'], b = at(x, y), wild = ROLE[role] < 9;
-    return m.add({ wild, sprite: pr(b, role), x, y, bw, bh, kind, flip: r.chance(0.5) && role !== 'fence', ...(role === 'lamp' ? { light: { r: 92, c: LAMP[b], dy: -44, flicker: true } } : {}), ...o });
+    return m.add({ wild, sprite: pr(b, role), x, y, bw, bh, kind, flip: r.chance(0.5) && role !== 'fence' && !LETTERED.has(b), ...(role === 'lamp' ? { light: { r: 92, c: LAMP[b], dy: -44, flicker: true } } : {}), ...o });
   };
 
   // Village dressing.
@@ -297,7 +299,7 @@ export function generate(p: WorldProfile): GameMap {
     if (hides) continue;
     if (edge < 5 || (f > dens && dc > 15 && !near && fr.chance(0.86))) {
       pl.put(x, y);
-      m.add({ wild: true, sprite: treeSprite(x, y), x, y, bw: 26, bh: 14, kind: 'tree', flip: fr.chance(0.5), scale: 1 });
+      { const sprite = treeSprite(x, y), turn = fr.chance(0.5); m.add({ wild: true, sprite, x, y, bw: 26, bh: 14, kind: 'tree', flip: turn && !sprite.includes('neon'), scale: 1 }); }
     } else if (fr.chance(0.42)) {
       const role = fr.weighted<keyof typeof ROLE>([['tuft', 9], ['flower', 6], ['bush', 4], ['rocks', 3], ['reeds', 3], ['rock', dc > 14 ? 2 : 0], ['log', 1], ['stump', 1]]);
       if (dc < 7 && role !== 'tuft' && role !== 'flower') continue;

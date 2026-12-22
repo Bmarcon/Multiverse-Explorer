@@ -74,6 +74,8 @@ export function updateModals(dt: number): void {
   if (m.tab) { if (input.pressed('tabL')) m.tab(-1); if (input.pressed('tabR')) m.tab(1); }
 }
 export const modal = () => stack.length > 0;
+/** The system Back button: close the top window. False when there is nothing left to close. */
+export function backOut(): boolean { const m = stack[stack.length - 1]; if (!m?.back) return false; audio.sfx('uiBack'); m.back(); return true; }
 
 /** A window with a title bar and a way out. Resolves when closed. */
 export function panel<T = void>(title: string, build: (body: HTMLElement, close: (v?: T) => void) => { tabs?: { label: string; icon: number }[]; onTab?: (i: number) => void; start?: number } | void, o: { cls?: string; noBack?: boolean } = {}): Promise<T | undefined> {
