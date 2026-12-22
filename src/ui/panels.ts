@@ -10,7 +10,7 @@ import { BIOMES, BIOME_INFO, LAWS, DIVERGENCES, MAX_SEED, type WorldProfile } fr
 import { TILE, T_LIQUID, T_PATH } from '../world/map.ts';
 import { RELICS, WORN } from '../content/relics.ts';
 import { giveRelic, pickRelic, wear } from '../game/relics.ts';
-import { useItem } from '../game/combat.ts';
+import { itemReady, tryUse } from '../game/combat.ts';
 import { G } from '../game/game.ts';
 import { bounties, huntable, quarry, swapBounty, takeBounty, complete, tracked } from '../game/quests.ts';
 import * as S from '../game/state.ts';
@@ -38,7 +38,7 @@ function bagPane(box: HTMLElement): void {
     box.replaceChildren(h('div', { class: 'cols' },
       h('div', { class: 'left' }, h('h3', {}, 'Bag', h('small', {}, `${s.bag.filter(Boolean).length}/10 slots`)), h('div', { class: 'grid five' }, ...s.bag.map((q, i) => itemBtn(q, () => { sel = i; show(); }, i === sel, q && q.id === s.quick ? 'quick' : ''))),
         h('h3', {}, 'Ready weapons', h('small', {}, 'Change these at the garage case')), h('div', { class: 'hands3' }, ...s.hands.map((id, i) => h('button', { class: 'cell wide ' + (i === s.hand ? 'sel' : ''), 'data-f': 1, disabled: !id, on: () => { s.hand = i; audio.sfx('ui'); show(); } }, id ? sprite(`weapons_${WEAPONS[id]!.icon}`, 0.7) : null, h('small', {}, id ? WEAPONS[id]!.name : 'Empty'))))),
-      h('div', { class: 'right' }, x && d ? h('div', { class: 'detail' }, h('div', { class: 'big' }, icon(d.icon, 2)), h('h4', {}, d.name), h('p', {}, d.desc), h('div', { class: 'acts' }, d.kind === 'use' ? button('Use', () => { if (useItem(x.id)) show(); }) : null, d.kind === 'use' ? button(s.quick === x.id ? 'Quick item' : 'Set as quick item', () => { s.quick = x.id; show(); }, { off: s.quick === x.id }) : null, d.kind !== 'key' && G.kind !== 'garage' ? button('Drop', () => { G.discard(sel); show(); }) : null)) : empty('Your next pickup goes here.'),
+      h('div', { class: 'right' }, x && d ? h('div', { class: 'detail' }, h('div', { class: 'big' }, icon(d.icon, 2)), h('h4', {}, d.name), h('p', {}, d.desc), h('div', { class: 'acts' }, d.kind === 'use' ? button('Use', () => { if (tryUse(x.id)) show(); }, { off: !itemReady() && 'One at a time in a fight' }) : null, d.kind === 'use' ? button(s.quick === x.id ? 'Quick item' : 'Set as quick item', () => { s.quick = x.id; show(); }, { off: s.quick === x.id }) : null, d.kind !== 'key' && G.kind !== 'garage' ? button('Drop', () => { G.discard(sel); show(); }) : null)) : empty('Your next pickup goes here.'),
         h('div', { class: 'you' }, portrait(s.look), h('div', {}, h('h4', {}, s.name), h('p', {}, `Renown ${r} · ${S.RENOWN_NAME[r - 1]}`), h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, ((s.fame - lo) / (hi - lo)) * 100)}%` })), h('p', { class: 'fine' }, `Health ${Math.ceil(G.player.hp)}/${S.maxHp(s)}   Energy ${S.maxEnergy(s)}`), h('p', { class: 'fine' }, s.heat >= 3 ? 'Hunters know your face.' : s.heat ? 'Word’s getting around.' : 'Nobody’s on your trail.')))))); });
   show();
 }
@@ -231,10 +231,11 @@ function dialPanel(away: boolean): Promise<number | 'citadel' | 'home' | undefin
     const marks = Object.entries(s.marks).filter(([n]) => !s.worlds[Number(n)]?.visits), seen = [...s.dialled].reverse();
     const obj = o?.seed !== undefined ? [ent(o.seed, s.worlds[o.seed]?.visits ? G.profile(o.seed).name : 'Next lead', 'own')] : [];
     box.replaceChildren(h('div', { class: 'cols dial' }, h('div', { class: 'left' }, disp, pad, home ? h('div', { class: 'ways' }, go, home) : go), h('div', { class: 'mid' }, read), h('div', { class: 'right list' }, s.story.citadel && G.kind !== 'citadel' ? button('The Citadel', () => close('citadel'), { icon: 62, cls: 'cit' }) : null, ...obj, marks.length ? h('h3', {}, 'Saved numbers') : null, ...marks.map(([n, t]) => ent(Number(n), t, 'can')), seen.length ? h('h3', {}, 'Visited worlds') : null, ...seen.map((n) => ent(n, G.profile(n).name)))));
-    const onKey = (e: KeyboardEvent) => { if (!box.isConnected) { window.removeEventListener('keydown', onKey); return; } if (/^\d$/.test(e.key)) { key(e.key); if (!go.disabled) go.focus(); } else if (e.key === 'Backspace') { e.stopPropagation(); key('<'); } };
+    const onKey = (e: KeyboardEvent) => { if (!box.isConnected) return; if (/^\d$/.test(e.key)) { key(e.key); if (!go.disabled) go.focus(); } else if (e.key === 'Backspace') { e.stopPropagation(); key('<'); } };
     window.addEventListener('keydown', onKey, true);
     if (o?.seed !== undefined && !s.worlds[o.seed]?.visits) { v = String(o.seed); offered = true; }
     upd();
+    return { onClose: () => window.removeEventListener('keydown', onKey, true) };
   }, { cls: 'wide teal' });
 }
 

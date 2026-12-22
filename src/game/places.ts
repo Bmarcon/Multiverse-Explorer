@@ -375,6 +375,8 @@ export function startRecall(to: number = GARAGE): void {
 }
 export function updateRecall(dt: number): void {
   if (G.recallT < 0) return;
+  // The door only opens where it could still have been started. A scene, a fall or a locked place closes it.
+  if (G.busy || G.dead || G.d?.flags.norecall || (G.kind !== 'world' && G.kind !== 'citadel')) { G.recallT = -1; G.recallTo = -1; return; }
   G.recallT += dt;
   if (Math.random() < 0.5) G.sparks(G.player.x, G.player.y - 10, 1, '#4fe8d0', 60, -90);
   if (G.recallT >= recallTime()) { G.recallT = -1; void travel(G.recallTo); }

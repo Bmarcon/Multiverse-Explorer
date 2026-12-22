@@ -35,7 +35,7 @@ test('E1 · a save that already has the double gets one of them back', async () 
 test('E1 · the double keeps the favour that was finished', async () => { await twice(); const [a, b] = G.save.crew as [S.Companion, S.Companion]; a.favour = 900; G.save.marks[900] = `x ${a.name}`; b.favour = 901; b.gift = 'knot'; const s = await reload(); assert.deepEqual([s.crew.length, s.crew[0]!.gift, s.crew[0]!.favour, s.marks[900]], [1, 'knot', 901, undefined]); });
 test('E1 · the first one was sent home, or settled, before anybody noticed', async () => {
   await twice(); sendHome(G.save, G.save.crew[0]!); let s = await reload(); assert.deepEqual(crew(s), ['42:p0']); assert.equal(s.worlds[42]!.people.p0!.away, true);
-  const { name } = await twice(); const j = G.save.crew[1]!; settle(G.save, j); s = await reload(); assert.equal(s.worlds[7]!.people.p0!.moved, undefined); assert.deepEqual(crew(s), ['42:p0']); P.enterCitadel(); assert.equal(inGarage(name), 1);
+  const { name } = await twice(); const j = G.save.crew[1]!; settle(G.save, j); s = await reload(); assert.equal(s.worlds[7]!.people.p0!.moved, undefined); assert.deepEqual(crew(s), ['42:p0']); P.enterCitadel(); assert.equal(inGarage(name), 0); P.enterGarage(); assert.equal(inGarage(name), 1);
 });
 test('E1 · people the repair cannot place are left alone', async () => { const s0 = start(42); await bring(42, 'p0'); s0.crew.push({ ...s0.crew[0]!, seed: 7, name: 'Nobody Known' }); const s = await reload(); assert.equal(s.crew.length, 2); });
 

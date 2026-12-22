@@ -67,7 +67,7 @@ function plan(p: WorldProfile, poi: number, depth: number, salt: number): Dungeo
   const fr = root.fork('fill'), taken: { x: number; y: number }[] = [], K = (q: DRoom) => ({ x: q.cx * TILE, y: q.cy * TILE });
   const add = (n: number, x: number, y: number, bw: number, bh: number, o: Partial<Prop> = {}) => { taken.push({ x, y }); return m.add({ sprite: `pr_deep_${n}`, x, y, bw, bh, kind: 'deco', ...o }); };
   const group = (enemy: string, n: number, x: number, y: number, rad: number, o: { tag?: string; elite?: boolean } = {}) => m.groups.push({ i: gi++, enemy, n, x, y, r: rad, ...o });
-  const wild = BIOME_INFO[p.biome].wild, pool = [...wild, ...wild, 'gearling', 'gearling', ...(p.hush || depth > 2 ? ['shade', 'shadeling'] : ['shadeling']), ...(depth > 3 ? ['hushhound'] : [])];
+  const wild = BIOME_INFO[p.biome].wild, pool = [...wild, ...wild, 'gearling', 'gearling', ...(p.hush || p.drawn || depth > 2 ? ['shade', 'shadeling'] : ['shadeling']), ...(depth > 3 ? ['hushhound'] : [])];
   const boss = bossOf(p, poi, depth), order = fr.shuffle([0, 1, 2]);
   const pack = (q: DRoom, n: number, elite = false) => { const c = K(q); group(fr.pick(pool), n, c.x + fr.range(-40, 40), c.y + fr.range(-20, 20), 70, { elite }); };
   let lv = 0;

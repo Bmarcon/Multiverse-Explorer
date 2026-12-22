@@ -78,11 +78,12 @@ export const modal = () => stack.length > 0;
 export function backOut(): boolean { const m = stack[stack.length - 1]; if (!m?.back) return false; audio.sfx('uiBack'); m.back(); return true; }
 
 /** A window with a title bar and a way out. Resolves when closed. */
-export function panel<T = void>(title: string, build: (body: HTMLElement, close: (v?: T) => void) => { tabs?: { label: string; icon: number }[]; onTab?: (i: number) => void; start?: number } | void, o: { cls?: string; noBack?: boolean } = {}): Promise<T | undefined> {
+export function panel<T = void>(title: string, build: (body: HTMLElement, close: (v?: T) => void) => { tabs?: { label: string; icon: number }[]; onTab?: (i: number) => void; start?: number; onClose?: () => void } | void, o: { cls?: string; noBack?: boolean } = {}): Promise<T | undefined> {
   return new Promise((ok) => {
     let off = () => {};
-    const close = (v?: T) => { off(); ok(v); }, body = h('div', { class: 'body' }), head = h('header', {}, h('h2', {}, title)), el = h('section', { class: 'panel ' + (o.cls ?? ''), role: 'dialog', 'aria-label': title }, head, body), wrap = h('div', { class: 'veil' }, el);
-    const spec = build(body, close);
+    let spec: ReturnType<typeof build>;
+    const close = (v?: T) => { off(); (spec as { onClose?: () => void } | undefined)?.onClose?.(); ok(v); }, body = h('div', { class: 'body' }), head = h('header', {}, h('h2', {}, title)), el = h('section', { class: 'panel ' + (o.cls ?? ''), role: 'dialog', 'aria-label': title }, head, body), wrap = h('div', { class: 'veil' }, el);
+    spec = build(body, close);
     let tab: Modal['tab'];
     if (spec?.tabs) {
       const bar = h('nav', { class: 'tabs' }); let cur = spec.start ?? 0;

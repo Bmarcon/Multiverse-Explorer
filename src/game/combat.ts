@@ -27,7 +27,7 @@ export interface Hit { from?: Actor; kx?: number; ky?: number; status?: [Status,
 export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (a.dead || a.gone || a.mode === 'inside') return;
   if (a === G.player) return hurtPlayer(dmg, h);
-  if (a.downT > 0) return;
+  if (a.downT > 0 || a.held) return;
   if (h.from === G.player) dmg *= edge(a);
   if (G.law('brittle')) dmg *= 1.4;
   if (G.law('lowgrav')) { h = { ...h, kx: (h.kx ?? 0) * 1.9, ky: (h.ky ?? 0) * 1.9 }; }
@@ -43,7 +43,8 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   G.float(a.x, a.y - 34 * a.scale - a.hover, String(n), crit ? '#ffd75e' : a.team === 'player' ? '#ff8a80' : '#fff', crit);
   if (h.from === G.player || h.from?.ally) { G.combatT = 5; a.aggro = true; a.lostT = 0; }
   // People give up before they die. What happens after that is a choice, made in words.
-  if (a.person && !a.yielded && a.hp <= 0) a.hp = 1;
+  if (a.person && !a.ally && !a.yielded && a.hp <= 0) a.hp = 1;
+  if (a.stop !== undefined && a.hp < a.maxHp * a.stop) return hold(a);
   if (a.hp <= 0) return kill(a, h.from);
 }
 
@@ -57,7 +58,11 @@ function edge(a: Actor): number {
   if (a.def && !a.def.boss && (G.save.codex.kills[a.def.id] ?? 0) >= 25) k *= 1.08;
   return k;
 }
+/** Some fights end in words. However hard the last blow was, they stop here, once, and nothing is counted as a death. */
+function hold(a: Actor): void { a.held = true; a.hp = Math.max(1, a.maxHp * a.stop! * 0.95); a.act = 'idle'; a.strike = undefined; a.queue = []; a.dashing = false; a.st = {}; a.kx = a.ky = 0; }
 export function kill(a: Actor, from?: Actor): void {
+  if (a.dead || a.held) return;
+  if (a.stop !== undefined) return hold(a);
   if (a.ally || a.pet) { a.hp = 0; a.downT = 14; a.act = 'idle'; G.float(a.x, a.y - 40, 'Down!', '#ff8a80', true); return; }
   a.dead = true;
   a.hp = 0;
@@ -372,6 +377,10 @@ export function useItem(id: string): boolean {
   return true;
 }
 
+/** In a fight, one thing at a time, whether it comes from the quick slot or out of the bag. */
+export const itemReady = (): boolean => G.cds.item <= 0 || !G.inCombat();
+export function tryUse(id: string): boolean { if (!itemReady() || !useItem(id)) return false; G.cds.item = 0.6; return true; }
+
 // ---- the player, every frame -------------------------------------------------------
 const rollCost = () => (G.wears('feather') ? 8 : 16);
 export function updatePlayer(dt: number, interact: () => boolean): void {
@@ -398,7 +407,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
       if (P.shield) { P.shieldT += dt; if (G.buffs.cell <= 0) s.energy -= (s.up.field1 ? 5.5 : 8.5) * (G.wears('halo') ? 0.67 : 1) * dt; P.regenWait = 0.4; }
       if (I.pressed('interact') && interact()) { /* handled */ }
       else if (I.pressed('swap')) cycle(1);
-      else if (I.pressed('item') && G.cds.item <= 0) { if (s.quick && useItem(s.quick)) G.cds.item = 0.6; else if (!s.quick) G.toast('Set a quick item first', 48); }
+      else if (I.pressed('item') && G.cds.item <= 0) { if (s.quick) tryUse(s.quick); else G.toast('Set a quick item first', 48); }
       else if (I.pressed('dodge') && spend(rollCost())) {
         P.shield = false; P.charge = 0;
         const m = Math.hypot(mx, my);
