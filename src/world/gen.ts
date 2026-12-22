@@ -4,41 +4,53 @@ import { APEX, PASSIVE } from '../content/enemies.ts';
 import { BIOME_INFO, type Biome, type PoiKind, type WorldProfile } from './profile.ts';
 import { GameMap, TILE, T_GROUND, T_LIQUID, T_PATH, type Prop } from './map.ts';
 
-const SIZE = 96;
 type Pt = { x: number; y: number };
 const d2 = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Prop roles share one order across every biome's sprite sheet. */
 export const ROLE = { rock: 0, rocks: 1, bush: 2, reeds: 3, tuft: 4, flower: 5, log: 6, stump: 7, herb: 8, crystal: 9, scrap: 10, fence: 11, lamp: 12, barrels: 13, bench: 14, signature: 15 } as const;
 export const pr = (b: Biome, role: keyof typeof ROLE) => `pr_${b}_${ROLE[role]}`;
-const CRYSTAL_OF: Record<Biome, string> = { frost: 'frost', ash: 'ember', verdant: 'resin', fungal: 'gel', glass: 'lens', drowned: 'chitin', meadow: 'resin', crystal: 'rift', city: 'circuit' };
-const LAMP: Record<Biome, string> = { frost: '#ffc36b', ash: '#ff6a4a', verdant: '#ffcf75', fungal: '#c69bff', glass: '#ffc36b', drowned: '#ffcf75', meadow: '#ffc36b', crystal: '#66ffe3', city: '#dfe9d0' };
-export const INTERIOR_OF: Record<Biome, string> = { frost: 'timber', ash: 'warehouse', verdant: 'timber', fungal: 'fungal', glass: 'stone', drowned: 'timber', meadow: 'timber', crystal: 'tech', city: 'ruin' };
+const CRYSTAL_OF: Record<Biome, string> = { frost: 'frost', ash: 'ember', verdant: 'resin', fungal: 'gel', glass: 'lens', drowned: 'chitin', meadow: 'resin', crystal: 'rift', city: 'circuit', neon: 'battery', reef: 'lens', autumn: 'ember', sky: 'rift', bloom: 'resin', bone: 'ember' };
+const LAMP: Record<Biome, string> = { frost: '#ffc36b', ash: '#ff6a4a', verdant: '#ffcf75', fungal: '#c69bff', glass: '#ffc36b', drowned: '#ffcf75', meadow: '#ffc36b', crystal: '#66ffe3', city: '#dfe9d0', neon: '#7df3ff', reef: '#ffc9a0', autumn: '#ffb45e', sky: '#ffe3a0', bloom: '#ffd36b', bone: '#ff8a5c' };
+export const INTERIOR_OF: Record<Biome, string> = { frost: 'timber', ash: 'warehouse', verdant: 'timber', fungal: 'fungal', glass: 'stone', drowned: 'timber', meadow: 'timber', crystal: 'tech', city: 'ruin', neon: 'neon', reef: 'reef', autumn: 'autumn', sky: 'sky', bloom: 'bloom', bone: 'bone' };
 
 function landform(m: GameMap, p: WorldProfile, r: Rng): void {
   const s = r.seed, W = m.w, H = m.h, cx = W / 2, cy = H / 2;
   const phase = r.range(0, 6), amp = r.range(7, 13), vertical = r.chance(0.5);
   const isles: { x: number; y: number; r: number }[] = [];
   if (p.landform === 'archipelago') {
+    const q = W / 96, rings = W > 110 ? 9 : 6;
     isles.push({ x: cx, y: cy, r: 21 });
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + r.range(-0.25, 0.25);
-      isles.push({ x: cx + Math.cos(a) * r.range(27, 34), y: cy + Math.sin(a) * r.range(27, 34), r: r.range(9, 14) });
+    for (let i = 0; i < rings; i++) {
+      const a = (i / rings) * Math.PI * 2 + r.range(-0.25, 0.25);
+      isles.push({ x: cx + Math.cos(a) * r.range(27, 34) * q, y: cy + Math.sin(a) * r.range(27, 34) * q, r: r.range(9, 14) * Math.sqrt(q) });
     }
   }
   for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
     const n = fbm(s, x / 13, y / 13) - 0.5, edge = Math.min(x, y, W - x, H - y);
     let land = true;
     const rad = Math.hypot(x - cx, y - cy);
-    if (p.landform === 'island') land = rad + n * 24 < 41;
+    if (p.landform === 'island') land = rad + n * 24 < W * 0.43;
     else if (p.landform === 'archipelago') land = isles.some((i) => Math.hypot(x - i.x, y - i.y) + n * 11 < i.r);
     else if (p.landform === 'ring') land = rad > 13 + n * 8 ? edge + n * 14 > 4 : rad + n * 3 < 7;
     else if (p.landform === 'river') {
       const t = vertical ? y : x, o = (vertical ? x - cx : y - cy) - Math.sin(t / 14 + phase) * amp - (vertical ? 15 : 14);
       land = Math.abs(o) > 3.2 + n * 3;
+    } else if (p.landform === 'spiral') {
+      const a = Math.atan2(y - cy, x - cx), arm = ((rad / 9.5 - a / (Math.PI * 2) + phase) % 1 + 1) % 1;
+      land = rad < 11 + n * 6 || (arm > 0.24 + n * 0.3 && edge + n * 12 > 4);
+    } else if (p.landform === 'delta') {
+      const t = vertical ? y : x, u = vertical ? x : y, span = vertical ? W : H;
+      land = true;
+      for (let k = 0; k < 3; k++) { const mid = span * (0.2 + k * 0.3) + Math.sin(t / 12 + phase + k * 2) * 6; if (Math.abs(u - mid) < 1.9 + n * 2.4 && Math.abs(u - (vertical ? cx : cy)) > 11) land = false; }
+    } else if (p.landform === 'lakes') {
+      land = fbm(s + 21, x / 17, y / 17) < 0.57;
+    } else if (p.landform === 'causeway') {
+      const q = 24, u = ((x + phase * 4) % q + q) % q - q / 2, v = ((y + amp) % q + q) % q - q / 2;
+      land = Math.hypot(u, v) + n * 9 < 9.6 || rad < 15;
     } else if (p.landform === 'valley') land = fbm(s + 9, x / 11, y / 11) < 0.67;
     else land = fbm(s + 5, x / 9, y / 9) < 0.71;
-    if (edge < 2) land = p.landform !== 'island' && p.landform !== 'archipelago';
+    if (edge < 2) land = !['island', 'archipelago', 'causeway', 'spiral'].includes(p.landform);
     m.setC(x, y, land ? T_GROUND : T_LIQUID);
   }
 }
@@ -97,10 +109,16 @@ function houses(p: WorldProfile): HouseSpec[] {
 
 export function generate(p: WorldProfile): GameMap {
   const root = new Rng(hash32(p.seed, 0x57a7e)), r = root.fork('layout');
-  const m = new GameMap('world', SIZE, SIZE, p.authored === 'zero' ? 'zero' : p.biome);
+  const SIZE = p.size, m = new GameMap('world', SIZE, SIZE, p.authored === 'zero' ? 'zero' : p.biome);
   m.profile = p;
-  m.slick = p.biome === 'frost' || p.biome === 'glass';
-  const b = p.biome, pl = new Placer();
+  const SLICK = (q: Biome) => q === 'frost' || q === 'glass';
+  m.slick = SLICK(p.biome);
+  if (p.second) {
+    const sr = root.fork('seam');
+    m.tiles2 = p.second; m.slick2 = SLICK(p.second);
+    m.seam = { a: sr.range(0, 6.28), off: sr.range(-0.7, 0.7), patchy: sr.chance(0.35), s: sr.int(1, 60000) };
+  }
+  const home = p.biome, pl = new Placer(), at = (x: number, y: number): Biome => (m.other(x, y) ? p.second! : home);
   landform(m, p, root.fork('land'));
 
   // Settlement: near the middle, on whatever side of the water has room.
@@ -172,8 +190,8 @@ export function generate(p: WorldProfile): GameMap {
   const put = (role: keyof typeof ROLE, x: number, y: number, o: Partial<Prop> = {}): Prop => {
     pl.put(x, y);
     const box: Partial<Record<keyof typeof ROLE, [number, number, Prop['kind']]>> = { rock: [40, 22, 'rock'], rocks: [30, 14, 'rock'], bush: [28, 14, 'deco'], log: [44, 14, 'rock'], stump: [26, 16, 'rock'], herb: [0, 0, 'node'], crystal: [26, 14, 'node'], scrap: [36, 18, 'node'], fence: [54, 10, 'fence'], lamp: [10, 8, 'light'], barrels: [38, 18, 'deco'], bench: [44, 14, 'deco'], signature: [40, 20, 'deco'] };
-    const [bw, bh, kind] = box[role] ?? [0, 0, 'deco'];
-    return m.add({ sprite: pr(b, role), x, y, bw, bh, kind, flip: r.chance(0.5) && role !== 'fence', ...(role === 'lamp' ? { light: { r: 92, c: LAMP[b], dy: -44, flicker: true } } : {}), ...o });
+    const [bw, bh, kind] = box[role] ?? [0, 0, 'deco'], b = at(x, y), wild = ROLE[role] < 9;
+    return m.add({ wild, sprite: pr(b, role), x, y, bw, bh, kind, flip: r.chance(0.5) && role !== 'fence', ...(role === 'lamp' ? { light: { r: 92, c: LAMP[b], dy: -44, flicker: true } } : {}), ...o });
   };
 
   // Village dressing.
@@ -196,14 +214,14 @@ export function generate(p: WorldProfile): GameMap {
   }
 
   // Points of interest get their furniture and their trouble.
-  const wild = BIOME_INFO[b].wild;
+  const wildAt = (x: number, y: number) => BIOME_INFO[at(x, y)].wild;
   let gi = 0;
   const group = (enemy: string, n: number, x: number, y: number, rad: number, o: { tag?: string; elite?: boolean } = {}) => m.groups.push({ i: gi++, enemy, n, x, y, r: rad, ...o });
   const lm = (sprite: string, x: number, y: number, bw: number, bh: number, o: Partial<Prop> = {}) => { pl.put(x, y); pl.put(x - 40, y - 20); pl.put(x + 40, y - 20); return m.add({ sprite, x, y, bw, bh, kind: 'landmark', ...o }); };
   const chest = (x: number, y: number, tag: string, tier: number, o: Partial<Prop> = {}) => { pl.put(x, y); return m.add({ sprite: tier > 1 ? 'pr_common_2' : 'pr_common_0', x, y, bw: 34, bh: 16, kind: 'chest', tag, label: 'Open', n: tier, ...o }); };
   for (const q of m.pois) {
     const rr = r.fork('fill' + q.i), { x, y } = q, t = q.tag;
-    const foe = p.hush && rr.chance(0.5) ? rr.pick(['shade', 'shadeling', 'hushhound']) : rr.pick(wild);
+    const foe = p.hush && rr.chance(0.5) ? rr.pick(['shade', 'shadeling', 'hushhound']) : rr.pick(wildAt(q.x, q.y)), b = at(q.x, q.y);
     switch (q.kind as PoiKind) {
       case 'crash': lm('lm_crash', x, y, 118, 44, { tag: t, label: 'Search the wreck', kind: 'use', light: { r: 80, c: '#66ffe3', dy: -40, flicker: true } }); chest(x + 84, y + 30, t + 'c', 1); group(foe, 2, x, y + 60, 70); break;
       case 'grotto':
@@ -238,19 +256,19 @@ export function generate(p: WorldProfile): GameMap {
   }
 
   // Resources scale with richness.
-  const nr = r.fork('nodes'), want = Math.round(30 * p.richness);
-  for (let i = 0, t = 0; i < want && t < 1500; t++) {
+  const nr = r.fork('nodes'), area = (SIZE / 96) ** 2, want = Math.round(30 * p.richness * area * (p.law === 'garden' || p.law === 'bounty' ? 1.5 : 1));
+  for (let i = 0, t = 0; i < want && t < 1500 * area; t++) {
     const x = nr.range(4, SIZE - 4) * TILE, y = nr.range(4, SIZE - 4) * TILE;
     if (!open(x, y, 14) || !pl.free(x, y, 70) || Math.hypot(x - m.centre.x, y - m.centre.y) < 260) continue;
-    const k = nr.weighted<'herb' | 'crystal' | 'scrap'>([['herb', p.res.includes('herb') ? 5 : 3], ['crystal', p.res.includes('rift') ? 4 : 3], ['scrap', b === 'city' || b === 'ash' ? 5 : 3]]);
+    const b = at(x, y), k = nr.weighted<'herb' | 'crystal' | 'scrap'>([['herb', p.law === 'garden' ? 14 : p.res.includes('herb') ? 5 : 3], ['crystal', p.res.includes('rift') ? 4 : 3], ['scrap', b === 'city' || b === 'ash' || b === 'neon' ? 5 : 3]]);
     const res = k === 'herb' ? 'herb' : k === 'crystal' ? (p.res.includes('rift') && nr.chance(0.35) ? 'rift' : CRYSTAL_OF[b]) : nr.pick(['scrap', 'screws', 'copper', 'scrap']);
     put(k, x, y, { res, n: k === 'scrap' && res === 'screws' ? 5 : nr.int(1, 3), label: k === 'herb' ? 'Pick' : k === 'crystal' ? 'Harvest' : 'Salvage', tag: 'n' + i, ...(k === 'crystal' ? { light: { r: 34, c: LAMP[b], dy: -14 } } : {}) });
     i++;
   }
 
   // Wild cover: thick forest, thin meadow, and tight borders so the edge of the map feels natural.
-  const fr = r.fork('wild'), dens = { valley: 0.5, plain: 0.6, island: 0.56, river: 0.55, ring: 0.55, archipelago: 0.52 }[p.landform];
-  const treeSprite = () => `tr_${b}_${fr.weighted([[0, 5], [1, 4], [2, 2]] as const)}`;
+  const fr = r.fork('wild'), dens = { valley: 0.5, plain: 0.6, island: 0.56, river: 0.55, ring: 0.55, archipelago: 0.52, spiral: 0.55, delta: 0.52, lakes: 0.55, causeway: 0.56 }[p.landform] - (p.law === 'garden' ? 0.07 : 0);
+  const treeSprite = (x: number, y: number) => `tr_${at(x, y)}_${fr.weighted([[0, 5], [1, 4], [2, 2]] as const)}`;
   for (let gy = 1; gy < SIZE / 2; gy++) for (let gx = 1; gx < SIZE / 2; gx++) {
     const x = (gx * 2 + fr.range(-0.8, 0.8)) * TILE, y = (gy * 2 + fr.range(-0.8, 0.8)) * TILE;
     const edge = Math.min(x, y, m.pw - x, m.ph - y) / TILE, dc = Math.hypot(x - m.centre.x, y - m.centre.y) / TILE;
@@ -259,7 +277,7 @@ export function generate(p: WorldProfile): GameMap {
     const f = fbm(root.seed + 77, x / 420, y / 420);
     if (edge < 5 || (f > dens && dc > 15 && !near && fr.chance(0.86))) {
       pl.put(x, y);
-      m.add({ sprite: treeSprite(), x, y, bw: 26, bh: 14, kind: 'tree', flip: fr.chance(0.5), scale: 1 });
+      m.add({ wild: true, sprite: treeSprite(x, y), x, y, bw: 26, bh: 14, kind: 'tree', flip: fr.chance(0.5), scale: 1 });
     } else if (fr.chance(0.42)) {
       const role = fr.weighted<keyof typeof ROLE>([['tuft', 9], ['flower', 6], ['bush', 4], ['rocks', 3], ['reeds', 3], ['rock', dc > 14 ? 2 : 0], ['log', 1], ['stump', 1]]);
       if (dc < 7 && role !== 'tuft' && role !== 'flower') continue;
@@ -273,18 +291,18 @@ export function generate(p: WorldProfile): GameMap {
   }
 
   // Wildlife packs away from town, and harmless animals anywhere.
-  const er = r.fork('foes'), packs = p.state === 'lonely' ? 9 : 7 + Math.round(p.danger / 3);
+  const er = r.fork('foes'), packs = Math.round((p.state === 'lonely' ? 9 : 7 + p.danger / 3) * area);
   for (let i = 0, t = 0; i < packs && t < 600; t++) {
     const x = er.range(8, SIZE - 8) * TILE, y = er.range(8, SIZE - 8) * TILE;
     if (!open(x, y, 20) || Math.hypot(x - m.centre.x, y - m.centre.y) < 640 || Math.hypot(x - m.spawn.x, y - m.spawn.y) < 420) continue;
     if (m.groups.some((g) => Math.hypot(g.x - x, g.y - y) < 330)) continue;
-    const kind = p.hush && er.chance(0.5) ? er.pick(['shade', 'shadeling', 'hushhound']) : er.pick(wild);
+    const kind = p.hush && er.chance(0.5) ? er.pick(['shade', 'shadeling', 'hushhound']) : er.pick(wildAt(x, y));
     group(kind, er.int(2, p.danger > 5 ? 4 : 3), x, y, 90, { elite: p.danger > 3 && er.chance(0.12) });
     i++;
   }
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 12 * area; i++) {
     const x = er.range(8, SIZE - 8) * TILE, y = er.range(8, SIZE - 8) * TILE;
-    if (open(x, y, 10) && !p.hush) m.passive.push({ sprite: er.pick(PASSIVE[b]!), x, y });
+    if (open(x, y, 10) && !p.hush) m.passive.push({ sprite: er.pick(PASSIVE[at(x, y)]!), x, y });
   }
   m.rebuildSolid();
   // Nothing important may start inside something else.

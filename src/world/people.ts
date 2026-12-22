@@ -20,8 +20,10 @@ const SPRITES: Record<Species, string[]> = {
   human: ['farmerw', 'farmerm', 'hunter', 'miner', 'guard', 'priest', 'mechanic', 'nomad', 'sailor', 'punk', 'scholar', 'oldman', 'granny', 'astronaut'],
   oculi: ['oculi1', 'oculi2'], verdan: ['goblin', 'goblin2'], blip: ['imp', 'imp2'], saurian: ['saurian1', 'saurian2'], mothkin: ['moth2'], myconid: ['myco2', 'myco3'],
   automaton: ['auto1', 'auto2', 'robot'], tidefolk: ['tide1', 'tide2'], corvid: ['corvid1', 'corvid2'], lithic: ['lithic1', 'lithic2'],
+  reefkin: ['axol1', 'axol2', 'axol3'], vulpin: ['vulp1', 'vulp2', 'vulp3'], skyfolk: ['avi1', 'avi2', 'avi3'], floran: ['flor1', 'flor2'], ossian: ['oss1', 'oss2'],
 };
-const JOB_OF: Record<string, string> = { farmerw: 'farmer', farmerm: 'farmer', hunter: 'hunter', miner: 'smith', guard: 'guard', priest: 'priest', mechanic: 'tinker', nomad: 'drifter', sailor: 'fisher', punk: 'drifter', scholar: 'scholar', oldman: 'elder', granny: 'elder', astronaut: 'drifter', myco3: 'child', saurian1: 'guard', auto2: 'farmer', corvid2: 'trader', oculi1: 'trader', tide1: 'fisher', tide2: 'elder', saurian2: 'priest' };
+const CITY_SLICK = ['neona', 'cyber', 'idol', 'punk', 'mechanic', 'guard', 'scholar', 'oldman'];
+const JOB_OF: Record<string, string> = { farmerw: 'farmer', farmerm: 'farmer', hunter: 'hunter', miner: 'smith', guard: 'guard', priest: 'priest', mechanic: 'tinker', nomad: 'drifter', sailor: 'fisher', punk: 'drifter', scholar: 'scholar', oldman: 'elder', granny: 'elder', astronaut: 'drifter', myco3: 'child', saurian1: 'guard', auto2: 'farmer', corvid2: 'trader', oculi1: 'trader', tide1: 'fisher', tide2: 'elder', saurian2: 'priest', neona: 'drifter', cyber: 'guard', idol: 'trader', axol1: 'healer', axol2: 'smith', axol3: 'child', vulp1: 'trader', vulp2: 'drifter', vulp3: 'elder', avi1: 'guard', avi2: 'farmer', avi3: 'hunter', flor1: 'healer', flor2: 'guard', oss1: 'elder', oss2: 'scholar' };
 
 export function makePeople(p: WorldProfile, m: GameMap): Person[] {
   if (!p.people || !m.buildings.length || p.authored) return [];
@@ -30,7 +32,7 @@ export function makePeople(p: WorldProfile, m: GameMap): Person[] {
   const draw = (mem: Map<string, string[]>, key: string, pool: string[]) => { let l = mem.get(key); if (!l || !l.length) mem.set(key, (l = r.shuffle(pool))); return l.pop()!; };
   const homes = m.buildings.filter((b) => b.role !== 'garage');
   for (let i = 0; i < p.people; i++) {
-    const species = r.weighted(p.species), sprite = draw(sprites, species, SPRITES[species]);
+    const species = r.weighted(p.species), sprite = draw(sprites, species, species === 'human' && p.biome === 'neon' ? CITY_SLICK : SPRITES[species]);
     const job = JOB_OF[sprite] ?? r.pick(['farmer', 'smith', 'healer', 'trader', 'tinker', 'scholar', 'fisher', 'drifter']);
     const t = r.sample(TRAITS, 2) as [Trait, Trait], home = homes[i % homes.length]!;
     let danger = Math.max(1, Math.min(10, Math.round(p.danger * 0.55 + r.range(-1.5, 3.5))));

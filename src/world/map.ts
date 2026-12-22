@@ -15,6 +15,7 @@ export interface Prop {
   tag?: string;                                           // stable key for scripts and saves
   label?: string;                                         // shown when in reach
   light?: { r: number; c: string; dy?: number; flicker?: boolean };
+  wild?: boolean;                                         // grows here: takes the world's colour cast
   floor?: boolean;                                        // drawn under everyone
   gone?: boolean;
   building?: number;
@@ -39,6 +40,9 @@ export class GameMap {
   bg?: string;                                            // painted background instead of tiles
   kind: 'world' | 'garage' | 'citadel' | 'interior';
   slick = false;                                          // liquid can be walked on (ice, fused glass)
+  slick2 = false;
+  tiles2?: string;                                        // the other half of a stitched world
+  seam?: { a: number; off: number; patchy: boolean; s: number };
   dark = 0;                                               // indoor darkness 0..1, -1 follows the clock
   profile?: WorldProfile;
   byTag = new Map<string, Prop>();
@@ -87,7 +91,7 @@ export class GameMap {
     }
   }
   private liquidCell(x: number, y: number): boolean {
-    if (this.slick) return false;
+    if (this.slickAt(x * CELL + 8, y * CELL + 8)) return false;
     if (this.organic) return this.wet(x * CELL + 8, y * CELL + 8);
     return this.c(Math.round((x * CELL + 8) / TILE), Math.round((y * CELL + 8) / TILE)) === T_LIQUID;
   }
@@ -110,6 +114,16 @@ export class GameMap {
     }
     return this.soft[t === T_LIQUID ? 0 : 1];
   }
+  /** Which side of the seam a point is on. Positive is the second world. */
+  side(px: number, py: number): number {
+    const q = this.seam;
+    if (!q) return -1;
+    if (q.patchy) return (noise2(q.s, px / 620, py / 620) * 0.7 + noise2(q.s + 1, px / 230, py / 230) * 0.3 - 0.52) * 3 + (noise2(q.s + 2, px / 12, py / 12) - 0.5) * 0.09;
+    const d = ((px - this.pw / 2) * Math.cos(q.a) + (py - this.ph / 2) * Math.sin(q.a)) / 420 - q.off;
+    return d + (noise2(q.s, px / 260, py / 260) - 0.5) * 0.9 + (noise2(q.s + 1, px / 46, py / 46) - 0.5) * 0.22 + (noise2(q.s + 2, px / 12, py / 12) - 0.5) * 0.06;
+  }
+  other(px: number, py: number): boolean { return !!this.seam && this.side(px, py) > 0; }
+  slickAt(px: number, py: number): boolean { return this.seam ? (this.other(px, py) ? this.slick2 : this.slick) : this.slick; }
   wobble(px: number, py: number): number {
     const s = (this.profile?.seed ?? 5) & 0xfff;
     return (noise2(s, px / 34, py / 34) - 0.5) * 0.34 + (noise2(s + 9, px / 9, py / 9) - 0.5) * 0.12;

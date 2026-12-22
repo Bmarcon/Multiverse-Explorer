@@ -11,8 +11,13 @@ export const NAMES: Record<string, string[]> = {
   mothkin: ['Lum', 'Ashwing', 'Velure', 'Papery Joan', 'Fennel', 'Dusk-on-Wool', 'Imago', 'Cassia'], myconid: ['Stipe', 'Morel', 'Damp Edric', 'Puffin', 'Gill', 'Chanter', 'Veil', 'Loamy Ann'],
   automaton: ['Unit Tuesday', 'Bolt', 'Kettle', 'Nine', 'Copperline', 'Please-Wait', 'Rivet', 'Old Model'], tidefolk: ['Brine', 'Oolith', 'Marrin', 'Sprat', 'Undine', 'Kelp', 'Low Tide', 'Nacre'],
   corvid: ['Caw-of-Morning', 'Rook', 'Jackdaw Pell', 'Inkfeather', 'Magpie Sue', 'Corbin', 'Black Jenny', 'Stoop'], lithic: ['Scree', 'Tuff', 'Marl', 'Gneiss', 'Old Shale', 'Basalt', 'Cobble', 'Onyx'],
+  reefkin: ['Frill', 'Mister Suckers', 'Coralie', 'Puff', 'Anemone Jo', 'Eddy', 'Limpet', 'Bubbles the Elder', 'Seventh Arm', 'Mudpuppy'],
+  vulpin: ['Akane', 'Russet', 'Tamamo', 'Old Tanu', 'Ginkgo', 'Shiro', 'Nine-Tails-Minus-Two', 'Hazel', 'Inari Ben', 'Maple'],
+  skyfolk: ['Captain Gust', 'Hoot', 'Nimbus', 'Woolsey', 'Alta', 'Tailwind Tess', 'Brother Thermals', 'Zephyrine', 'Plumb', 'Feather'],
+  floran: ['Peony', 'Sir Bumble', 'Dahlia', 'Clover', 'Pollen Ann', 'Marigold', 'Nectar', 'Buzz-in-Waiting', 'Thistledown', 'Sorrel'],
+  ossian: ['Mister Femur', 'Lady Quietus', 'Knuckles', 'The Late Harold', 'Marrowby', 'Calcia', 'Grim Tidings', 'Patella', 'Dearly Departed', 'Wisp of Anne'],
 };
-export const PITCH: Record<string, number> = { human: 1, oculi: 1.25, verdan: 1.1, blip: 1.7, saurian: 0.7, mothkin: 1.35, myconid: 0.85, automaton: 1.5, tidefolk: 0.9, corvid: 1.15, lithic: 0.55 };
+export const PITCH: Record<string, number> = { human: 1, oculi: 1.25, verdan: 1.1, blip: 1.7, saurian: 0.7, mothkin: 1.35, myconid: 0.85, automaton: 1.5, tidefolk: 0.9, corvid: 1.15, lithic: 0.55, reefkin: 1.4, vulpin: 1.2, skyfolk: 0.95, floran: 1.55, ossian: 0.62 };
 
 export const JOBS: Record<string, { label: string; likes: string[]; sells: string[]; small: string[] }> = {
   farmer: { label: 'Farmer', likes: ['tea', 'whisky'], sells: ['herb', 'bread', 'cloth', 'stew'], small: ['Soil remembers what you did to it. So do I.', 'Third planting this year. The first two were stolen by weather.', 'I talk to the seedlings. They are better company than the council.'] },
@@ -113,7 +118,8 @@ export const QUEST_TEXT = {
   courier: { title: 'Out of This World', ask: ['You can cross over. I know you can. My sister went through one of those holes. Seed {seed}. Would you take her a letter?', 'There is somebody I should have written to. They live at {seed}, if "at" is the word.'], done: 'She is alive? She laughed? What did it sound like? Never mind. I remember.' },
   thief: { title: 'Light Fingers', ask: ['Somebody took the winter money. Three people had the key. Look around, ask around, and tell me who.', 'I do not want a hanging. I just want to know which of them it was.'], done: 'I thought so. I hoped not, but I thought so.' },
 } as const;
-export const POI_NAME: Record<string, string> = { crash: 'crashed pod', grotto: 'glowing grotto', camp: 'camp', den: 'den', shrine: 'shrine', vault: 'vault', monolith: 'black stone', mast: 'radio mast', coldcamp: 'cold camp', grave: 'graves', caravan: 'caravan', well: 'old well', garage: 'garage', relay: 'relay tower' };
+export const POI_NAME: Record<string, string> = { crash: 'crashed pod', grotto: 'glowing grotto', camp: 'camp', den: 'den', shrine: 'shrine', vault: 'vault', monolith: 'black stone', mast: 'radio mast', coldcamp: 'cold camp', grave: 'graves', caravan: 'caravan', well: 'old well', garage: 'garage', relay: 'relay tower',
+  ruins: 'old stairway', arena: 'arena', balloon: 'balloon', statue: 'statue', skull: 'giant skull', wreck: 'shipwreck', train: 'lost train carriage', circus: 'circus', observatory: 'observatory', clock: 'clock tower', treehouse: 'hollow tree', dish: 'fallen dish', arch: 'crystal arch', fireside: 'travellers\' fire', market: 'market tent', hand: 'stone hand' };
 
 /** Rumours about the man in grey, used by strangers in ordinary worlds. */
 export const GREY_RUMOURS = [

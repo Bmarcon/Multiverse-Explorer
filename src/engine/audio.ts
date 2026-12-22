@@ -33,6 +33,15 @@ export const SONGS: Record<string, Song> = {
   meadow: { root: 57, scale: MAJOR, chords: C(0, 4, 5, 3), bpm: 92, lead: 'triangle', pad: 0.5, arp: 0.65, drums: 0.35, sparse: 0.3 },
   crystal: { root: 59, scale: LYDIAN, chords: C(0, 4, 1, 5), bpm: 82, lead: 'sine', pad: 0.8, arp: 0.9, drums: 0.15, sparse: 0.4 },
   city: { root: 48, scale: MINOR, chords: C(0, 3, 5, 6), bpm: 66, lead: 'triangle', pad: 0.8, arp: 0.2, drums: 0.15, sparse: 0.65, wind: 0.4 },
+  neon: { root: 50, scale: MINOR, chords: C(0, 5, 2, 6), bpm: 104, lead: 'square', pad: 0.8, arp: 0.9, drums: 0.8, sparse: 0.4 },
+  reef: { root: 53, scale: LYDIAN, chords: C(0, 4, 1, 3), bpm: 68, lead: 'sine', pad: 1, arp: 0.8, drums: 0.08, sparse: 0.45, wind: 0.25 },
+  autumn: { root: 57, scale: [0, 2, 3, 7, 8, 12, 14], chords: C(0, 3, 1, 4), bpm: 76, lead: 'triangle', pad: 0.6, arp: 0.5, drums: 0.25, sparse: 0.42, wind: 0.2 },
+  sky: { root: 60, scale: LYDIAN, chords: C(0, 1, 4, 3), bpm: 90, lead: 'triangle', pad: 0.8, arp: 0.8, drums: 0.25, sparse: 0.35, wind: 0.5 },
+  bloom: { root: 58, scale: MAJOR, chords: C(0, 3, 1, 4), bpm: 100, lead: 'triangle', pad: 0.5, arp: 0.8, drums: 0.45, sparse: 0.28 },
+  bone: { root: 50, scale: [0, 2, 3, 5, 7, 8, 11], chords: C(0, 3, 4, 0), bpm: 112, lead: 'triangle', pad: 0.5, arp: 0.6, drums: 0.5, sparse: 0.32 },
+  deep: { root: 46, scale: PHRYG, chords: C(0, 1, 3, 0), bpm: 62, lead: 'sine', pad: 1, arp: 0.35, drums: 0.12, sparse: 0.6, wind: 0.5 },
+  arena: { root: 52, scale: DORIAN, chords: C(0, 3, 4, 6), bpm: 128, lead: 'square', pad: 0.5, arp: 0.8, drums: 0.9, sparse: 0.3 },
+  circus: { root: 55, scale: MAJOR, chords: C(0, 4, 0, 3), bpm: 126, lead: 'square', pad: 0.4, arp: 0.8, drums: 0.5, sparse: 0.15 },
   lonely: { root: 52, scale: MINOR, chords: C(0, 0, 5, 3), bpm: 56, lead: 'sine', pad: 0.7, arp: 0, drums: 0, sparse: 0.8, wind: 0.6 },
   quiet: { root: 45, scale: PHRYG, chords: C(0, 1, 0, 1), bpm: 52, lead: 'sine', pad: 0.9, arp: 0, drums: 0, sparse: 0.85, wind: 0.8 },
   boss: { root: 50, scale: PHRYG, chords: C(0, 5, 1, 4), bpm: 138, lead: 'sawtooth', pad: 0.6, arp: 0.9, drums: 1, sparse: 0.25 },
@@ -50,6 +59,8 @@ export class Audio {
   private echo!: DelayNode;
   private vol = { music: 0.6, sfx: 0.8 };
   private song = '';
+  private now: Song | null = null;
+  private isBoss = false;
   private nextStep = 0;
   private step = 0;
   private melody: (number | null)[] = [];
@@ -105,13 +116,16 @@ export class Audio {
   }
 
   // ---- music -------------------------------------------------------------
-  play(name: string): void {
-    if (this.song === name) return;
-    this.song = name;
+  /** Every number has its own tune: the seed picks the key, the pace and the melody. */
+  play(name: string, seed = 0): void {
+    const id = name + ':' + seed;
+    if (this.song === id) return;
+    this.song = id;
     this.step = 0;
-    const s = SONGS[name];
-    if (!s) return;
-    const r = new Rng(hashStr(name));
+    const base = SONGS[name];
+    if (!base) return;
+    const r = new Rng((hashStr(name) + seed) >>> 0), s: Song = seed ? { ...base, root: base.root + r.int(-3, 3), bpm: Math.round(base.bpm * r.range(0.92, 1.09)) } : base;
+    this.now = s; this.isBoss = name === 'boss';
     // A phrase plus an answer: bars 1-2 repeat with a changed ending, so it feels written.
     const phrase: (number | null)[] = [];
     let deg = 4;
@@ -152,7 +166,7 @@ export class Audio {
   }
   /** Schedules a little ahead of time. Call every frame. */
   update(until?: number): void {
-    const c = this.ctx, s = SONGS[this.song];
+    const c = this.ctx, s = this.now;
     if (!c || !s) return;
     if (!this.wind && s.wind) this.setWind(s.wind);
     const horizon = until ?? c.currentTime + 0.16;
@@ -179,7 +193,7 @@ export class Audio {
       if (beat === 4) this.burst(t, 0.1, 1700, 0.13 * dr, 'bandpass', this.musicBus);
       if (dr > 0.25 && st % 2 === 1) this.burst(t, 0.03, 7000, 0.035 * dr, 'highpass', this.musicBus);
     }
-    if (this.combat > 0.4 && s !== SONGS.boss) this.tone(mtof(note(chord[0]!, -1)), t, len * 0.8, 'sawtooth', 0.03 * this.combat, { a: 0.004, bus: this.musicBus, lp: 900 });
+    if (this.combat > 0.4 && !this.isBoss) this.tone(mtof(note(chord[0]!, -1)), t, len * 0.8, 'sawtooth', 0.03 * this.combat, { a: 0.004, bus: this.musicBus, lp: 900 });
   }
 
   // ---- voices ------------------------------------------------------------

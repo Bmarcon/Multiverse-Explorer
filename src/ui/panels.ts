@@ -6,7 +6,7 @@ import { GIFTS, ITEMS, RECIPES, type Cost } from '../content/items.ts';
 import { ENEMIES, APEX } from '../content/enemies.ts';
 import { POI_NAME } from '../content/voices.ts';
 import { UPGRADES, WEAPONS, WEAPON_LIST, MAX_MK, mkCost, mkMul } from '../content/weapons.ts';
-import { BIOME_INFO, DIVERGENCES, MAX_SEED, type WorldProfile } from '../world/profile.ts';
+import { BIOME_INFO, LAWS, DIVERGENCES, MAX_SEED, type WorldProfile } from '../world/profile.ts';
 import { TILE, T_LIQUID, T_PATH } from '../world/map.ts';
 import { useItem } from '../game/combat.ts';
 import { G } from '../game/game.ts';
@@ -130,7 +130,8 @@ function bench(): Promise<unknown> {
 export function scanLines(p: WorldProfile, lv: number, known: boolean): [string, string][] {
   const L: [string, string][] = [], info = BIOME_INFO[p.biome];
   if (known) L.push(['Name', p.name]);
-  if (lv >= 1 || known) L.push(['Terrain', `${info.label}, ${{ island: 'one island', valley: 'broken valley', river: 'river country', ring: 'ring lake', archipelago: 'islands', plain: 'open plain' }[p.landform]}`], ['Sky', { clear: 'clear', snow: 'snow', ashfall: 'ashfall', rain: 'rain', spores: 'spores', dust: 'dust', fog: 'fog', motes: 'light motes' }[p.weather]]);
+  if (lv >= 1 || known) L.push(['Terrain', `${info.label}, ${{ island: 'one island', valley: 'broken valley', river: 'river country', ring: 'ring lake', archipelago: 'islands', plain: 'open plain', spiral: 'spiral water', delta: 'river delta', lakes: 'lake country', causeway: 'stepping islands' }[p.landform]}${p.second ? `, stitched to ${BIOME_INFO[p.second].label.toLowerCase()}` : ''}`], ['Sky', { clear: 'clear', snow: 'snow', ashfall: 'ashfall', rain: 'rain', spores: 'spores', dust: 'dust', fog: 'fog', motes: 'light motes', petals: 'falling petals', leaves: 'falling leaves', bubbles: 'rising bubbles', neonrain: 'lit rain', embers: 'embers' }[p.weather]]);
+  if (p.law && (lv >= 1 || known)) L.push(['Local law', known ? LAWS[p.law].label : LAWS[p.law].scan]);
   if (lv >= 2 || known) L.push(['People', p.people ? `about ${p.people}, ${p.species.map(([s]) => s).join(' and ')}` : 'none answering'], ['Settlement', { thriving: 'thriving', village: 'village', outpost: 'outpost', cartel: 'held by a cartel', feud: 'divided', hermit: 'one household', lonely: 'empty' }[p.state]]);
   if (lv >= 3) L.push(['Danger', `${p.danger} of 10`], ['Hunting there', [...info.wild.map((e) => ENEMIES[e]!.name), ...(p.pois.includes('den') ? [ENEMIES[APEX[p.biome]!]!.name] : [])].join(', ') + (p.hush ? ', and something quiet' : '')]);
   if (lv >= 4) L.push(['Richness', p.richness > 1.5 ? 'very rich' : p.richness > 1.1 ? 'good' : p.richness > 0.8 ? 'fair' : 'thin'], ['Look for', [...new Set(p.res)].map((r) => ITEMS[r]!.name.toLowerCase()).join(', ') + (p.pois.includes('vault') ? ', a vault' : '') + (p.pois.includes('monolith') ? ', a black stone' : '')]);

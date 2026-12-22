@@ -372,7 +372,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
   if (G.recallT >= 0) sp *= 0.35;
   let vx = mx * sp, vy = my * sp;
   if (p.act === 'dodge') { const k = 300 * (1 - (p.actT / p.actDur) * 0.6); vx = p.fx * k; vy = p.fy * k; }
-  const slick = G.map.slick && G.map.terrainAt(p.x, p.y) === 1;
+  const slick = (G.map.slick || G.map.slick2) && G.map.slickAt(p.x, p.y) && G.map.wet(p.x, p.y);
   p.vx = damp(p.vx, vx, slick ? 2.6 : 16, dt);
   p.vy = damp(p.vy, vy, slick ? 2.6 : 16, dt);
   if (dash && G.buffs.dash > 0) {

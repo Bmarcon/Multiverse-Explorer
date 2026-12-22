@@ -50,7 +50,7 @@ function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
   const c = document.createElement('canvas'), x = c.getContext('2d')!, r = rect('tiles_' + m.tiles)!, pg = atlasPage(r[0]), n = CH / TILE, tint = m.profile?.tint ?? 0;
   c.width = c.height = CH;
   if (tint) x.filter = `hue-rotate(${tint}deg)`;
-  if (m.organic) organic(m, i, j, x, pg, r[1], r[2]);
+  if (m.organic) stitched(m, i, j, x);
   else for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
     const X = i * n + a, Y = j * n + b, q = [m.c(X, Y), m.c(X + 1, Y), m.c(X, Y + 1), m.c(X + 1, Y + 1)];
     if (X >= m.w || Y >= m.h || X < 0 || Y < 0) { x.fillStyle = '#000'; x.fillRect(a * TILE, b * TILE, TILE, TILE); continue; }
@@ -79,9 +79,35 @@ const RIM: Record<string, { foam: string; bank: string }> = {
   bloom: { foam: '#fff2c4', bank: '#7a3d2c' }, sky: { foam: '#ffffff', bank: '#7f6a9c' }, bone: { foam: '#ffb0a0', bank: '#2a1418' }, reef: { foam: '#f2fffb', bank: '#1d4a5c' },
 };
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+/** Worlds with a seam are painted twice, once per side, and joined along a thin bright thread. */
+function stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D): void {
+  if (!m.tiles2) { organic(m, i, j, x, m.tiles); return; }
+  const X0 = i * CH, Y0 = j * CH; let lo = 1e9, hi = -1e9;
+  for (let b = 0; b <= CH; b += 32) for (let a = 0; a <= CH; a += 32) { const v = m.side(X0 + a, Y0 + b); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (hi < -0.25) { organic(m, i, j, x, m.tiles); return; }
+  if (lo > 0.25) { organic(m, i, j, x, m.tiles2); return; }
+  organic(m, i, j, x, m.tiles);
+  secCv ??= scratch(); seamCv ??= scratch();
+  const q = secCv.getContext('2d')!, z = seamCv.getContext('2d')!, mask = z.createImageData(CH, CH), line = z.createImageData(CH, CH), on = new Uint8Array(CH * CH);
+  q.globalCompositeOperation = 'copy'; q.fillStyle = '#000'; q.fillRect(0, 0, CH, CH); q.globalCompositeOperation = 'source-over';
+  organic(m, i, j, q, m.tiles2);
+  for (let y = 0; y < CH; y += 2) for (let a = 0; a < CH; a += 2) if (m.side(X0 + a, Y0 + y) > 0) { const k = y * CH + a; on[k] = on[k + 1] = on[k + CH] = on[k + CH + 1] = 1; }
+  for (let k = 0; k < CH * CH; k++) {
+    if (on[k]) mask.data[k * 4 + 3] = 255;
+    const edge = on[k] !== on[k + 2] || on[k] !== on[k + CH * 2], near = on[k] !== on[k + 6] || on[k] !== on[k + CH * 6] || on[k] !== on[k - 6] || on[k] !== on[k - CH * 6];
+    if (k % CH > CH - 8 || k > CH * (CH - 8) || k % CH < 8 || k < CH * 8) { if (!edge || k % CH > CH - 3 || k > CH * (CH - 3)) continue; }
+    if (edge || near) { const o = k * 4; line.data[o] = edge ? 190 : 79; line.data[o + 1] = edge ? 255 : 232; line.data[o + 2] = edge ? 244 : 208; line.data[o + 3] = edge ? 200 : 46; }
+  }
+  z.putImageData(mask, 0, 0);
+  q.globalCompositeOperation = 'destination-in'; q.drawImage(seamCv, 0, 0); q.globalCompositeOperation = 'source-over';
+  x.drawImage(secCv, 0, 0);
+  z.putImageData(line, 0, 0);
+  x.drawImage(seamCv, 0, 0);
+}
+let secCv: HTMLCanvasElement | null = null, seamCv: HTMLCanvasElement | null = null;
 /** Fills a chunk with ground, then lays paths and liquid over it along smooth, slightly ragged edges. */
-function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, pg: HTMLImageElement, sx: number, sy: number): void {
-  const n = CH / TILE, W = m.w + 1, X0 = i * CH, Y0 = j * CH;
+function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, tiles: string): void {
+  const r = rect('tiles_' + tiles)!, pg = atlasPage(r[0]), sx = r[1], sy = r[2], n = CH / TILE, W = m.w + 1;
   for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) x.drawImage(pg, sx, sy, TILE, TILE, a * TILE, b * TILE, TILE, TILE);
   maskCv ??= scratch(); layCv ??= scratch();
   const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = CH + UP * 2;
@@ -105,7 +131,7 @@ function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, 
       }
     }
     if (!any) continue;
-    const mask = mx.createImageData(CH, CH), rim = x.createImageData(CH, CH), md = mask.data, rd = rim.data, look = RIM[m.tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
+    const mask = mx.createImageData(CH, CH), rim = x.createImageData(CH, CH), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
     for (let y = 0; y < CH; y++) for (let z = 0; z < CH; z++) {
       const p = (y + UP) * R + z + UP, o = (y * CH + z) * 4, me = on[p]!;
       if (me) md[o + 3] = 255;
@@ -143,7 +169,7 @@ function ground(m: GameMap): void {
   // Paint one neighbouring chunk ahead of the player per few frames, so walking never waits for ground.
   if (frameNo % 4 === 0) scan: for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has(i + ',' + j)) { chunk(m, i, j); break scan; }
   // Glints on water, ice, lava, void.
-  const t = G.time, col = ({ ash: '#ffcf75', frost: '#ffffff', glass: '#fff6d8', fungal: '#d8b8ff', citadel: '#8fd8ff', zero: '#c8d0c0' } as Record<string, string>)[m.tiles] ?? '#e8fbff';
+  const t = G.time, col = ({ ash: '#ffcf75', frost: '#ffffff', glass: '#fff6d8', fungal: '#d8b8ff', citadel: '#8fd8ff', zero: '#c8d0c0', neon: '#ff8fe0', reef: '#d6fff6', bloom: '#fff2b0', bone: '#ff9a9a', sky: '#ffffff' } as Record<string, string>)[m.tiles] ?? '#e8fbff';
   cx.fillStyle = col;
   for (let y = Math.floor(oy / TILE); y <= (oy + cv.height) / TILE; y++) for (let x = Math.floor(ox / TILE); x <= (ox + cv.width) / TILE; x++) {
     if (m.c(x, y) !== T_LIQUID || m.c(x + 1, y + 1) !== T_LIQUID || m.c(x + 1, y) !== T_LIQUID || m.c(x, y + 1) !== T_LIQUID) continue;
@@ -160,12 +186,13 @@ export const bgUrl = (n: string) => `${(globalThis as { MVX_BASE?: string }).MVX
 
 // ---- things --------------------------------------------------------------------------------------------
 function shadow(x: number, y: number, rx: number, ry: number, a = 0.26): void { cx.globalAlpha = a; cx.fillStyle = '#140c1e'; cx.beginPath(); cx.ellipse(Math.round(x), Math.round(y), rx, ry, 0, 0, TAU); cx.fill(); cx.globalAlpha = 1; }
+const castOf = () => { const t = G.map.profile?.tint ?? 0; return Math.abs(t) > 16 ? t : undefined; };
 function drawProp(p: Prop): void {
   if (!p.sprite) return;
   const x = p.x - ox, y = p.y - oy, near = p.kind === 'tree' && Math.abs(G.player.x - p.x) < 34 && G.player.y < p.y - 4 && G.player.y > p.y - 104;
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
-  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { flip: p.flip, scale: p.scale, alpha: near ? 0.5 : undefined });
+  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { flip: p.flip, scale: p.scale, alpha: near ? 0.5 : undefined, hue: p.wild ? castOf() : undefined });
 }
 const isChar = (s: string) => has(`ch_${s}_s`);
 function drawActor(a: Actor): void {
@@ -303,7 +330,7 @@ interface Bit { x: number; y: number; v: number; s: number; p: number }
 let bits: Bit[] = [], bitKind = '';
 function weather(dt: number): void {
   const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : G.prof!.weather) : G.kind === 'citadel' ? 'motes' : 'clear', W = cv.width, H = cv.height;
-  if (w !== bitKind) { bitKind = w; bits = []; const n = { clear: 0, snow: 90, ashfall: 70, rain: 110, spores: 46, dust: 50, fog: 14, motes: 34 }[w]; for (let i = 0; i < n; i++) bits.push({ x: Math.random() * W, y: Math.random() * H, v: 0.6 + Math.random() * 0.8, s: 1 + Math.floor(Math.random() * 2), p: Math.random() * 9 }); }
+  if (w !== bitKind) { bitKind = w; bits = []; const n = { clear: 0, snow: 90, ashfall: 70, rain: 110, spores: 46, dust: 50, fog: 14, motes: 34, petals: 44, leaves: 40, bubbles: 46, neonrain: 90, embers: 40 }[w]; for (let i = 0; i < n; i++) bits.push({ x: Math.random() * W, y: Math.random() * H, v: 0.6 + Math.random() * 0.8, s: 1 + Math.floor(Math.random() * 2), p: Math.random() * 9 }); }
   const cxm = G.cam.x, cym = G.cam.y;
   for (const b of bits) {
     const t = G.time + b.p;
@@ -312,11 +339,16 @@ function weather(dt: number): void {
     else if (w === 'rain') { vx = -46; vy = 330 * b.v; c = '#a9d3ee'; a = 0.42; } else if (w === 'spores') { vx = Math.sin(t) * 12; vy = -9 * b.v; c = b.s > 1 ? '#e0b8ff' : '#9dffe0'; a = 0.5 + Math.sin(t * 2) * 0.3; }
     else if (w === 'dust') { vx = 130 * b.v; vy = Math.sin(t) * 8; c = '#f0d29a'; a = 0.4; } else if (w === 'motes') { vx = Math.sin(t * 0.7) * 9; vy = Math.cos(t * 0.6) * 9; c = '#8ff5e2'; a = 0.35 + Math.sin(t * 2.2) * 0.3; }
     else if (w === 'fog') { vx = 9 * b.v; }
+    else if (w === 'petals') { vx = 26 + Math.sin(t * 1.1) * 26; vy = 18 * b.v + Math.sin(t * 2) * 8; c = b.p > 5 ? '#ffb7d2' : b.p > 2 ? '#fff0f5' : '#ff8fb4'; a = 0.85; }
+    else if (w === 'leaves') { vx = 20 + Math.sin(t * 1.3) * 34; vy = 26 * b.v + Math.cos(t * 1.7) * 14; c = b.p > 6 ? '#ffb23e' : b.p > 3 ? '#e8542c' : '#c9331f'; a = 0.9; }
+    else if (w === 'bubbles') { vx = Math.sin(t * 1.6) * 14; vy = -24 * b.v; c = '#d8fff8'; a = 0.45 + Math.sin(t) * 0.2; }
+    else if (w === 'neonrain') { vx = -30; vy = 300 * b.v; c = b.p > 6 ? '#ff7ad9' : b.p > 3 ? '#7df3ff' : '#b9c6ff'; a = 0.42; }
+    else if (w === 'embers') { vx = Math.sin(t) * 16; vy = -16 * b.v; c = b.s > 1 ? '#ff7a4a' : '#ffd08a'; a = 0.45 + Math.sin(t * 3) * 0.3; }
     b.x += vx * dt; b.y += vy * dt;
     const X = (((b.x - cxm * 1) % W) + W) % W, Y = (((b.y - cym * 1) % H) + H) % H;
     if (w === 'fog') { cx.globalAlpha = 0.055; cx.fillStyle = '#dfe6ee'; cx.beginPath(); cx.ellipse((((b.x - cxm * 1.1) % (W + 240)) + W + 240) % (W + 240) - 120, Y, 110 * b.v, 30 * b.v, 0, 0, TAU); cx.fill(); continue; }
     cx.globalAlpha = clamp(a, 0, 1); cx.fillStyle = c;
-    if (w === 'rain') cx.fillRect(Math.round(X), Math.round(Y), 1, 7); else if (w === 'dust') cx.fillRect(Math.round(X), Math.round(Y), 5, 1); else cx.fillRect(Math.round(X), Math.round(Y), b.s, b.s);
+    if (w === 'rain' || w === 'neonrain') cx.fillRect(Math.round(X), Math.round(Y), 1, 7); else if (w === 'petals' || w === 'leaves') cx.fillRect(Math.round(X), Math.round(Y), Math.sin(t * 5) > 0 ? 3 : 2, 2); else if (w === 'bubbles') { cx.fillRect(Math.round(X) + 1, Math.round(Y), b.s + 1, 1); cx.fillRect(Math.round(X), Math.round(Y) + 1, 1, b.s + 1); cx.fillRect(Math.round(X) + b.s + 2, Math.round(Y) + 1, 1, b.s + 1); cx.fillRect(Math.round(X) + 1, Math.round(Y) + b.s + 2, b.s + 1, 1); } else if (w === 'dust') cx.fillRect(Math.round(X), Math.round(Y), 5, 1); else cx.fillRect(Math.round(X), Math.round(Y), b.s, b.s);
   }
   cx.globalAlpha = 1;
 }

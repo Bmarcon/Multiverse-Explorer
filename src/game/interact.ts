@@ -50,7 +50,7 @@ async function pat(a: Actor): Promise<void> {
   if (!G.inCombat()) { G.player.hp = Math.min(G.player.maxHp, G.player.hp + 4); if (Math.random() < 0.2) G.toast('Good dog', 63); }
 }
 
-const RARE: Record<string, string[]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'venom'], fungal: ['gel', 'ichor'], glass: ['lens', 'venom'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'] };
+const RARE: Record<string, string[]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'venom'], fungal: ['gel', 'ichor'], glass: ['lens', 'venom'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'], neon: ['circuit', 'battery'], reef: ['lens', 'gel'], autumn: ['ember', 'resin'], sky: ['rift', 'cloth'], bloom: ['resin', 'herb'], bone: ['bone', 'ichor'] };
 export function loot(tag: string, tier: number): S.Slot[] {
   const r = new Rng(hash32(G.seed, hash32(tag.length * 31, tag.charCodeAt(tag.length - 1) + tag.charCodeAt(3) * 7))), b = G.prof?.biome ?? 'meadow', d = G.danger, out: S.Slot[] = [];
   const add = (id: string, n: number) => { const x = out.find((o) => o.id === id); if (x) x.n += n; else out.push({ id, n }); };
