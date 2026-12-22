@@ -31,6 +31,7 @@ export class Actor {
   guardX?: number; guardY?: number;
   // people
   person?: Person; mem?: PersonMem;
+  from?: { seed: number; id: string };  // where they are from, and who they are there, wherever they are now
   mode: 'idle' | 'wander' | 'chat' | 'flee' | 'fight' | 'follow' | 'inside' | 'script' = 'idle';
   modeT = 0; goal?: { x: number; y: number }; partner?: Actor; noticed = 0; line = 0; downT = 0;
   bubble?: { text: string; t: number; dur: number; emote?: number };

@@ -9,6 +9,7 @@ import { BIOME_INFO, LAWS, findSeed, type TipQuery } from '../world/profile.ts';
 import { TILE, type Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
 import { blast, later } from './combat.ts';
+import { crewOf } from './crew.ts';
 import { activeCompanion } from './folk.ts';
 import { deepKey, makeFoe } from './foes.ts';
 import { G } from './game.ts';
@@ -189,7 +190,7 @@ export async function fireside(): Promise<void> {
   const a = activeCompanion(), s = G.save;
   await blackout(() => { healUp(); if (!G.law('night') && !G.law('noon') && !G.night) s.clock += (((20 - G.hour + 24) % 24) || 0.5) * 60; });
   if (!a?.person || !a.mem) { await say(TRAVELLERS[(G.seed + today()) % TRAVELLERS.length]!); return; }
-  const c = s.crew.find((q) => q.id === a.person!.id), told = JSON.parse((s.story['fire:' + (c ? `${c.seed}:${c.id}` : a.person.id)] as string) ?? '[]') as number[];
+  const c = crewOf(a), told = JSON.parse((s.story['fire:' + (c ? `${c.seed}:${c.id}` : a.person.id)] as string) ?? '[]') as number[];
   const L = FIRESIDE.map((t, i) => ({ t, i })).filter(({ t, i }) => !told.includes(i) && (!t.trait || a.person!.traits.includes(t.trait as never)));
   const q = L.find(({ t }) => t.trait) ?? L[0], who = { name: a.person.name, portrait: a.person.portrait, pitch: a.person.pitch, actor: a };
   if (!q) { await G.ui.say(who, 'I think you know all my stories. Sit anyway?'); S.addRel(a.mem, 3); return; }

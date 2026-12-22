@@ -14,7 +14,7 @@ import { clearTimers, later, resetCombat } from './combat.ts';
 import { makeCompanion, makeDog, makeFolk, dog } from './folk.ts';
 import { makeFoe } from './foes.ts';
 import { G } from './game.ts';
-import { placeQuestProps, refreshFetch } from './quests.ts';
+import { checkClears, setRoster, placeQuestProps, refreshFetch } from './quests.ts';
 import * as S from './state.ts';
 import { setSwap } from './talk.ts';
 
@@ -165,7 +165,7 @@ const swap = () => {
   const has = !!dog(); if (s.dog && s.story.walkies && !has) { const q = G.map.nearestFree(G.player.x + 26, G.player.y + 8, 7); G.actors.push(makeDog('crumb', q.x, q.y)); } else if (!s.story.walkies) G.actors = G.actors.filter((a) => !a.pet || a.tag === 'critter');
 };
 setSwap(swap);
-const present = (p: Person) => { const m = G.d!.people[p.id]; return !m?.dead && !m?.away && !m?.moved; };
+const present = (p: Person) => { const o = S.origin(G.save, G.seed, p.id), m = G.save.worlds[o.seed]?.people[o.id]; return !m?.dead && !m?.away && !m?.moved; };
 /** Somebody comes over from each of the last few worlds you woke, to see who was holding the light. */
 function visitors(m: GameMap): Person[] {
   return G.save.lit.slice(-7).flatMap((n, i) => {
@@ -188,9 +188,10 @@ export function enterGarage(x?: number, y?: number): void {
   G.save.where = { kind: 'garage', seed: GARAGE };
   G.people = story.people(GARAGE, m);
   story.dress(GARAGE, m);
-  const spots: [number, number][] = [[214, 330], [110, 330], [300, 300], [330, 250], [240, 220], [400, 280]];
+  // Six who came along, and the four friends who always have a place. Nobody stands on Dot, or on the sofa.
+  const spots: [number, number][] = [[214, 330], [110, 330], [262, 300], [330, 250], [240, 220], [400, 280], [285, 250], [350, 300], [370, 205], [200, 212]];
   G.save.crew.forEach((c, i) => {
-    const [sx, sy] = spots[i % spots.length]!, a = makeCompanion(c, sx, sy);
+    const k = Math.floor(i / spots.length) * 14, [x0, y0] = spots[i % spots.length]!, { x: sx, y: sy } = k ? m.nearestFree(x0 + k, y0 + k, 8) : { x: x0, y: y0 }, a = makeCompanion(c, sx, sy);
     a.ally = false; a.team = 'folk'; a.mode = 'idle'; a.still = true; a.tag = 'crew';
     G.actors.push(a);
   });
@@ -210,7 +211,7 @@ export function enterCitadel(): void {
   G.people = [...story.people(CITADEL, m), ...moved, ...guests];
   story.dress(CITADEL, m);
   for (const p of G.people) {
-    if (moved.includes(p) ? G.d!.people[p.id]?.dead : !present(p)) continue;
+    if (!moved.includes(p) && !present(p)) continue;
     const i = moved.indexOf(p), a = makeFolk(p, ...(i >= 0 ? ([m.centre.x + Math.cos(i * 1.7 + 0.6) * 230, m.centre.y + Math.sin(i * 1.7 + 0.6) * 170] as const) : ([p.x, p.y] as const)));
     if (i >= 0) { const f = m.nearestFree(a.x, a.y, 8); a.x = p.x = f.x; a.y = p.y = f.y; }
     G.actors.push(a);
@@ -223,6 +224,15 @@ export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
   const prof = G.profile(seed), map = generate(profile(seed, G.save.zero));
   return { map, people: prof.authored ? story.people(seed, map) : makePeople(prof, map) };
 }
+const rosters = new Map<string, Person[]>();
+/** Everyone who comes from a world, whether or not they are there now. */
+export function roster(seed: number): Person[] {
+  if (seed < 0) return [];
+  const k = `${seed}:${G.save.zero}:${G.save.lit.includes(seed)}`; let l = G.profile(seed).authored ? undefined : rosters.get(k);
+  if (!l) { l = buildWorld(seed).people; if (rosters.size > 40) rosters.clear(); rosters.set(k, l); }
+  return l;
+}
+setRoster(roster);
 /** `back` when a save is picked up again where it was left: that is the same visit, not a new one. */
 export function enterWorld(seed: number, at?: { x: number; y: number }, back = false): void {
   if (G.save.where.kind === 'world' && G.save.where.seed !== seed) leaving();
@@ -255,7 +265,7 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
   }
   for (const q of map.passive) { const a = new Actor('wild', q.sprite, q.x, q.y); a.passive = true; a.human = false; a.r = 8; a.maxHp = a.hp = 8; a.onDeath = () => G.drop('bone', 1, a.x, a.y); G.actors.push(a); }
   addCrew();
-  refreshFetch();
+  refreshFetch(); checkClears();
   G.explore();
   G.hooks.enter.forEach((f) => f());
   songOf();
@@ -303,6 +313,7 @@ export function leaveRoom(): void {
   G.inside = null; G.outside = null;
   // What lay in the square is still there, and what lay on the floor inside comes out onto the step.
   G.pickups = [...(o.pickups ?? []), ...floor.map((k, n) => ({ ...k, x: i.back.x + ((n % 5) - 2) * 9, y: i.back.y + 6, vx: 0, vy: 0, z: 0, vz: 0 }))];
+  placeQuestProps();
   G.player.fy = 1;
   addCrew();
   songOf();

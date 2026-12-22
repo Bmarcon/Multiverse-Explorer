@@ -6,13 +6,13 @@ import { RELIC } from '../content/relics.ts';
 import type { Trait } from '../content/voices.ts';
 import { findSeed } from '../world/profile.ts';
 import type { Actor } from './actor.ts';
+import { crewOf } from './crew.ts';
 import { activeCompanion } from './folk.ts';
 import { G } from './game.ts';
 import * as S from './state.ts';
 
 /** Four friends have their own story. A favour that was already promised, or done, keeps the words it was promised in. */
 export const favourOf = (c: S.Companion): Favour => ((!c.favour && !c.gift || c.named) && NAMED_FAVOURS[c.story ?? '']) || (FAVOURS[c.traits[0] as Trait] ?? FAVOURS.warm);
-export const crewOf = (a: Actor): S.Companion | undefined => G.save.crew.find((c) => c.id === a.person?.id && c.name === a.person?.name);
 /** They will talk about it once you have been a few places together, and they have reason to like you. */
 export const favourReady = (c: S.Companion): boolean => !c.favour && !c.gift && (c.trips ?? 0) >= 2 && S.mem(S.delta(G.save, c.seed), c.id).rel >= 45;
 
@@ -76,4 +76,4 @@ export function initFavours(): void {
   });
 }
 /** Where the active companion's own errand is, for the arrow and the map. */
-export const favourSpot = (): { x: number; y: number; spot: string } | undefined => { const c = G.save.crew.find((q) => q.favour === G.seed && !q.gift), f = c && favourOf(c), q = f && G.kind === 'world' ? G.map.pois.find((o) => o.kind === f.want.poi) : undefined; return q && { x: q.x, y: q.y, spot: f!.spot }; };
+export const favourSpot = (): { x: number; y: number; spot: string } | undefined => { const c = G.save.crew.find((q) => q.favour === G.seed && !q.gift && `${q.seed}:${q.id}` === G.save.active), f = c && favourOf(c), q = f && G.kind === 'world' ? G.map.pois.find((o) => o.kind === f.want.poi) : undefined; return q && { x: q.x, y: q.y, spot: f!.spot }; };

@@ -12,7 +12,7 @@ import { RELICS, WORN } from '../content/relics.ts';
 import { giveRelic, pickRelic, wear } from '../game/relics.ts';
 import { useItem } from '../game/combat.ts';
 import { G } from '../game/game.ts';
-import { bounties, complete, tracked } from '../game/quests.ts';
+import { bounties, huntable, quarry, swapBounty, takeBounty, complete, tracked } from '../game/quests.ts';
 import * as S from '../game/state.ts';
 import type { StockLine } from '../game/talk.ts';
 import { favourOf, favourReady } from '../game/favours.ts';
@@ -20,6 +20,7 @@ import { lastDoor, zeroNote } from '../game/interact.ts';
 import { evidenceText } from '../content/evidence.ts';
 import { button, h, icon, objectiveOf, panel, portrait, push, setOpener, sprite } from './core.ts';
 import { layoutTouch, refreshTouch } from './touch.ts';
+import { crewKey, sendHome, settle, tied } from '../game/crew.ts';
 
 const costRow = (c: Cost) => h('div', { class: 'cost' }, ...Object.entries(c).map(([id, n]) => { const have = S.countAll(G.save, id); return h('span', { class: have >= n ? 'ok' : 'no', title: ITEMS[id]!.name }, icon(ITEMS[id]!.icon, 0.6), h('em', {}, `${have}/${n}`), h('small', {}, ITEMS[id]!.name)); }));
 const itemBtn = (x: S.Slot | null, on: () => void, sel = false, cls = '') => h('button', { class: `cell ${cls} ${sel ? 'sel' : ''} ${x ? ITEMS[x.id]!.kind : 'empty'}`, 'data-f': 1, title: x ? ITEMS[x.id]!.name : 'Empty', on: () => { audio.sfx('ui'); on(); } }, x ? icon(ITEMS[x.id]!.icon, 1) : null, x && x.n > 1 ? h('b', {}, String(x.n)) : null);
@@ -83,13 +84,12 @@ function journalPane(box: HTMLElement): void {
   (box.querySelector('.scroll') as HTMLElement).tabIndex = 0; (box.querySelector('.scroll') as HTMLElement).dataset.f = '1';
 }
 // ---- crew ----------------------------------------------------------------------------------------------------------
-export const crewKey = (c: S.Companion) => `${c.seed}:${c.id}`;
 let onCrew: () => void = () => {};
 export const setCrewChange = (f: () => void) => { onCrew = f; };
 function crewPane(box: HTMLElement): void {
   const show = () => redraw(box, () => {
     const s = G.save;
-    box.replaceChildren(s.crew.length ? h('div', { class: 'list people' }, ...s.crew.map((c) => { const on = s.active === crewKey(c), m = S.mem(S.delta(s, c.seed), c.id); return h('div', { class: 'person' + (on ? ' on' : '') }, portrait(c.portrait, 'sm'), h('div', {}, h('h4', {}, c.name, h('span', { class: 'tier ' + S.tier(m) }, S.TIER_LABEL[S.tier(m)])), h('p', {}, `${c.job[0]!.toUpperCase() + c.job.slice(1)} · ${G.profile(c.seed).name} · Danger ${c.danger}`), c.gift ? h('p', { class: 'gift' }, icon(44, 0.6), `${favourOf(c).why}`) : c.favour ? h('p', { class: 'gift' }, icon(49, 0.6), `Meet at ${favourOf(c).spot} on ${c.favour}`) : favourReady(c) ? h('p', { class: 'gift' }, icon(49, 0.6), 'Wants a word') : null, h('div', { class: 'acts' }, button(on ? 'Wait at the garage' : 'Travel with me', () => { s.active = on ? null : crewKey(c); onCrew(); show(); }, { off: G.kind === 'interior' }), c.story ? null : button('Send home', () => { s.crew = s.crew.filter((q) => q !== c); if (on) s.active = null; m.away = false; onCrew(); show(); }), c.story || G.kind === 'interior' ? null : button('Settle at the Citadel', () => { m.moved = JSON.stringify({ id: `m${c.seed}_${c.id}`, name: c.name, species: c.species, sprite: c.sprite, portrait: c.portrait, job: c.job, traits: c.traits, danger: c.danger, home: 0, x: 960, y: 800, ties: [], likes: ['tea'], pitch: c.pitch, tip: { kind: 'lore', text: '', need: 0, price: 0 }, trades: true, canJoin: false, hue: c.hue }); s.crew = s.crew.filter((q) => q !== c); if (on) s.active = null; G.toast(`${c.name} is moving to the Citadel`, 44); onCrew(); show(); })))); })) : empty('Earn someone’s trust, then ask them to travel.'), s.dog ? h('div', { class: 'person dogrow' }, portrait('crumb', 'sm'), h('div', {}, h('h4', {}, 'Crumb'), h('p', {}, 'Crumb noses out hidden finds.'), h('div', { class: 'acts' }, button(s.story.walkies ? 'Stay home, girl' : 'Come for a walk', () => { s.story.walkies = !s.story.walkies; onCrew(); show(); })))) : '');
+    box.replaceChildren(s.crew.length ? h('div', { class: 'list people' }, ...s.crew.map((c) => { const on = s.active === crewKey(c), m = S.mem(S.delta(s, c.seed), c.id); return h('div', { class: 'person' + (on ? ' on' : '') }, portrait(c.portrait, 'sm'), h('div', {}, h('h4', {}, c.name, h('span', { class: 'tier ' + S.tier(m) }, S.TIER_LABEL[S.tier(m)])), h('p', {}, `${c.job[0]!.toUpperCase() + c.job.slice(1)} · ${G.profile(c.seed).name} · Danger ${c.danger}`), c.gift ? h('p', { class: 'gift' }, icon(44, 0.6), `${favourOf(c).why}`) : c.favour ? h('p', { class: 'gift' }, icon(49, 0.6), `Meet at ${favourOf(c).spot} on ${c.favour}`) : favourReady(c) ? h('p', { class: 'gift' }, icon(49, 0.6), 'Wants a word') : null, h('div', { class: 'acts' }, button(on ? 'Wait at the garage' : 'Travel with me', () => { s.active = on ? null : crewKey(c); onCrew(); show(); }, { off: G.kind === 'interior' }), c.story ? null : button('Send home', () => { sendHome(s, c); onCrew(); show(); }), c.story || G.kind === 'interior' ? null : button('Settle at the Citadel', () => { if (!settle(s, c)) return; G.toast(`${c.name} is moving to the Citadel`, 44); onCrew(); show(); }, { off: tied(s, c) ? 'Solve the theft first' : undefined })))); })) : empty('Earn someone’s trust, then ask them to travel.'), s.dog ? h('div', { class: 'person dogrow' }, portrait('crumb', 'sm'), h('div', {}, h('h4', {}, 'Crumb'), h('p', {}, 'Crumb noses out hidden finds.'), h('div', { class: 'acts' }, button(s.story.walkies ? 'Stay home, girl' : 'Come for a walk', () => { s.story.walkies = !s.story.walkies; onCrew(); show(); })))) : '');
   });
   show();
 }
@@ -268,6 +268,13 @@ const fits = (id: string, n: number) => { let room = 0; for (const x of G.save.b
 function gift(a: { who: string }): Promise<unknown> {
   return panel<string>(`Gift for ${a.who}`, (box, close) => { const l = G.save.bag.filter((x): x is S.Slot => !!x && ITEMS[x.id]!.kind !== 'key'); l.sort((x, y) => (GIFTS.includes(y.id) ? 1 : 0) - (GIFTS.includes(x.id) ? 1 : 0)); box.replaceChildren(h('p', { class: 'fine' }, 'One gift a day per person. They remember favourites.'), l.length ? h('div', { class: 'list' }, ...l.map((x) => h('button', { class: 'rowb', 'data-f': 1, on: () => close(x.id) }, icon(ITEMS[x.id]!.icon, 0.8), h('span', {}, ITEMS[x.id]!.name), h('small', {}, ITEMS[x.id]!.kind === 'gift' ? 'Gift' : 'Useful')))) : empty('Nothing in your bag.')); }, { cls: 'slim' });
 }
+const stuck = (q?: S.Quest) => q?.kind === 'bounty' && q.state === 'active' && !huntable(q);
+/** What the board knows about the herd, when it is worth knowing before you go. */
+function herdNote(q: S.Quest): HTMLElement | null {
+  if (q.state !== 'active') return null; if (!huntable(q)) return h('p', { class: 'fine' }, 'The quarry is gone for good. This one can be swapped.');
+  const k = quarry(q), left = q.need - q.have; if (k.now >= left) return null;
+  return h('p', { class: 'fine' }, k.day > S.day(G.save) ? `${k.now ? `Only ${k.now} there today.` : 'None there today.'} More return on day ${k.day + 1}.` : `About ${k.now} there at a time. A herd returns two days after it’s cleared.`);
+}
 function board(a: { bounty: boolean }): Promise<unknown> {
   return panel(a.bounty ? 'Bounty board' : 'Notice board', (box) => {
     const show = (): void => redraw(box, () => {
@@ -277,7 +284,7 @@ function board(a: { bounty: boolean }): Promise<unknown> {
         box.replaceChildren(h('div', { class: 'scroll notices' }, h('p', { class: 'note' }, `${G.prof!.name} · ${{ thriving: 'Visitors welcome. Please bring your own chair.', village: 'Kindly stop teaching the well new words.', outpost: 'Drinking water only. Wash boots elsewhere.', cartel: 'Keep your receipt where we can see it.', feud: 'Public meeting adjourned until we agree where to sit.', hermit: 'Knock once if you’ve brought tea. Otherwise don’t.', lonely: 'We’ll be back before the paste dries.' }[G.prof!.state]}`), ...ask.map((p) => h('p', { class: 'note' }, h('b', {}, 'Help wanted'), `Ask ${p.name}.`)), ...dis.map((p) => h('p', { class: 'note' }, h('b', {}, 'Taking sides'), `${p.name} and ${G.people.find((q) => q.id === p.dispute!.other)?.name ?? 'someone'} are asking for a hearing.`)), G.save.heat >= 2 ? h('p', { class: 'note' }, h('b', {}, 'Wanted'), 'A familiar face in a white coat. They’ve got the hair right.') : null, G.prof!.authored || G.prof!.danger < 4 ? null : h('p', { class: 'note' }, h('b', {}, 'Warning'), `Danger ${G.prof!.danger}/10. Take care beyond town.`)));
         return;
       }
-      box.replaceChildren(h('p', { class: 'fine' }, 'Three new bounties each day. Return here for payment.'), h('div', { class: 'list' }, ...bounties().map((b) => { const mine = s.quests.find((q) => q.id === b.id), st = mine?.state; return h('div', { class: 'good' }, icon(52, 1), h('div', {}, h('h4', {}, b.title), h('p', {}, `${b.goal}. ${b.text}`), h('p', { class: 'fine' }, `Pays ${b.reward.credits} credits plus ${b.reward.items.map((i) => `${i.n} ${ITEMS[i.id]!.name.toLowerCase()}`).join(', ')}`)), h('div', { class: 'acts' }, st === 'ready' ? button('Collect', () => { complete(mine!); show(); }, { cls: 'lit' }) : button(st === 'active' ? `${mine!.have}/${mine!.need}` : st === 'done' ? 'Paid' : 'Accept', () => { s.quests.push({ ...b, reward: { ...b.reward } }); s.marks[b.toSeed!] ??= `Bounty · ${b.title}`; audio.sfx('quest'); show(); }, { off: !!st }))); })));
+      box.replaceChildren(h('p', { class: 'fine' }, 'Three new bounties each day. Return here for payment.'), h('div', { class: 'list' }, ...bounties().map((b) => { const mine = s.quests.find((q) => q.id === b.id), st = mine?.state; return h('div', { class: 'good' }, icon(52, 1), h('div', {}, h('h4', {}, b.title), h('p', {}, `${b.goal}. ${b.text}`), h('p', { class: 'fine' }, `Pays ${b.reward.credits} credits plus ${b.reward.items.map((i) => `${i.n} ${ITEMS[i.id]!.name.toLowerCase()}`).join(', ')}`), herdNote(mine ?? b)), h('div', { class: 'acts' }, st === 'ready' ? button('Collect', () => { complete(mine!); show(); }, { cls: 'lit' }) : stuck(mine) ? button('Replace', () => { if (!swapBounty(mine!)) G.toast('Contract handed back', 53); show(); }) : button(st === 'active' ? `${mine!.have}/${mine!.need}` : st === 'done' ? 'Paid' : 'Accept', () => { takeBounty(b); show(); }, { off: !!st || !huntable(b) && 'Already dealt with' }))); })));
       for (const q of s.quests) if (q.kind === 'bounty' && q.state === 'ready' && !bounties().some((b) => b.id === q.id)) box.append(h('div', { class: 'good' }, icon(52, 1), h('div', {}, h('h4', {}, q.title), h('p', {}, 'Earlier bounty complete')), h('div', { class: 'acts' }, button('Collect', () => { complete(q); show(); }, { cls: 'lit' }))));
     });
     show();

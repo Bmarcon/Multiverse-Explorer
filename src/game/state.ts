@@ -11,6 +11,7 @@ export interface WeaponInst { id: string; mk: number }
 export interface PersonMem {
   rel: number; fear: number; met?: boolean; talkDay?: number; giftDay?: number; saw?: number; silenced?: boolean; grudge?: boolean; locked?: boolean;
   dead?: boolean; away?: boolean; tip?: boolean; sided?: 'with' | 'against' | 'both'; quest?: 'active' | 'ready' | 'done' | 'failed'; asked?: boolean; stole?: boolean; truth?: boolean; moved?: string; card?: string; anchor?: boolean;
+  co?: Pick<Companion, 'trips' | 'lastTrip' | 'favour' | 'gift' | 'told' | 'named'> & { mark?: string };   // travelling together, kept while they are elsewhere
 }
 export interface WorldDelta {
   seed: number; visits: number; firstDay: number; lastDay: number;
@@ -213,6 +214,15 @@ export const priceFactor = (m: PersonMem) => ({ hostile: 2, cold: 1.5, wary: 1.2
 export function friends(s: Save, min = 40): number { let n = 0; for (const w of Object.values(s.worlds)) for (const m of Object.values(w.people)) if (!m.dead && m.rel >= min) n++; return n; }
 export function friendWorlds(s: Save, min = 40): number { return Object.values(s.worlds).filter((w) => Object.values(w.people).some((m) => !m.dead && m.rel >= min)).length; }
 
+export interface Origin { seed: number; id: string }
+/** Settled friends and visitors go by another id at the Citadel. This is who they are at home, where they are remembered. */
+export function origin(s: Save, seed: number, id: string): Origin {
+  const q = seed === -2 ? /^(?:m(-?\d+)_(.+)|guest(\d+))$/.exec(id) : null; if (!q) return { seed, id };
+  if (q[1] !== undefined) return { seed: Number(q[1]), id: q[2]! };
+  try { const g = JSON.parse(String(s.story['guest:' + q[3]])) as { id?: unknown }; if (typeof g.id === 'string') return { seed: Number(q[3]), id: g.id }; } catch { /* nobody we know */ }
+  return { seed, id };
+}
+export const crewAt = (s: Save, o: Origin): Companion | undefined => s.crew.find((c) => c.seed === o.seed && c.id === o.id);
 /** Settled friends and visitors are remembered at the Citadel under a second id. This is the world they come from. */
 const homeOf = (seed: number, id: string): number => { const q = seed === -2 ? /^(?:m(-?\d+)_|guest(\d+)$)/.exec(id) : null; return q ? Number(q[1] ?? q[2]) : seed; };
 /** Different worlds where somebody living has promised to hold a line. The best ending counts these, not people. */
@@ -267,7 +277,7 @@ function mendWorld(x: Raw, seed: number): WorldDelta {
   w.seed = seed; w.visits = num(x.visits, 0, 0); w.firstDay = num(x.firstDay, 0); w.lastDay = num(x.lastDay, w.firstDay);
   w.gone = days(x.gone); w.opened = days(x.opened); w.cleared = days(x.cleared);
   for (const k of ['disputes', 'clues', 'flags'] as const) if (!isObj(x[k])) w[k] = {} as never;
-  w.people = Object.fromEntries(Object.entries(isObj(x.people) ? x.people : {}).filter(([, m]) => isObj(m)).map(([id, m]) => { const p = m as unknown as PersonMem; p.rel = num(p.rel, 0, -100, 100); p.fear = num(p.fear, 0, 0); if (p.card !== undefined && !parses(p.card)) delete p.card; if (p.moved !== undefined && !parses(p.moved)) delete p.moved; return [id, p]; }));
+  w.people = Object.fromEntries(Object.entries(isObj(x.people) ? x.people : {}).filter(([, m]) => isObj(m)).map(([id, m]) => { const p = m as unknown as PersonMem; p.rel = num(p.rel, 0, -100, 100); p.fear = num(p.fear, 0, 0); if (p.card !== undefined && !parses(p.card)) delete p.card; if (p.moved !== undefined && !parses(p.moved)) delete p.moved; if (p.co !== undefined && !isObj(p.co)) delete p.co; return [id, p]; }));
   w.seen = typeof x.seen === 'string' && /^[0-9a-f]*$/.test(x.seen) ? x.seen : ''; w.found = texts(x.found);
   return w;
 }

@@ -16,7 +16,8 @@ import { Rng } from './engine/rng.ts';
 import { initRelight } from './game/relight.ts';
 import { makeFoe } from './game/foes.ts';
 import { talkTo } from './game/talk.ts';
-import { crewOf, favourOf, favourReady, initFavours } from './game/favours.ts';
+import { crewOf } from './game/crew.ts';
+import { favourOf, favourReady, initFavours } from './game/favours.ts';
 import { initPets } from './game/pets.ts';
 import { die, enterGarage, updateRecall, story, GARAGE } from './game/places.ts';
 import * as places from './game/places.ts';
@@ -187,7 +188,7 @@ async function boot(): Promise<void> {
   await Promise.all([loadAtlas(atlas as never, base, (a, b) => (bar.style.width = `${(a / b) * 80}%`)), ...['8px Silkscreen', '16px "Pixelify Sans"'].map((f) => document.fonts.load(f, 'Ag 0123').catch(() => [])), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);
-  setMarker((a) => { const p = a.person!, q = local(a) ? questOf(p) : undefined; if (a.tag === 'crew') { const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
+  setMarker((a) => { const p = a.person!, q = a.from && questOf(a.from); if (a.tag === 'crew') { const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (local(a) && canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
   G.hooks.kill.push(recordClear, onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`${a.def.name} studied · +8% damage`, 60); } if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
   initSights(); initEvents(); initRelight(); initPets(); initFavours();

@@ -8,9 +8,10 @@ import { BIOME_TALK, LAW_TALK, SPECIES_TALK } from '../content/talk.ts';
 import { favourTopic } from './favours.ts';
 import type { Actor } from './actor.ts';
 import { kill } from './combat.ts';
-import { assault, fill, hushed, provoke, speaker } from './folk.ts';
+import { crewFull, crewOf, enlist } from './crew.ts';
+import { assault, fill, hushed, provoke, spare, speaker } from './folk.ts';
 import { G, type Choice } from './game.ts';
-import { accept, canOffer, complete, doneLine, local, offer, questOf, receiver, refreshFetch, setReady } from './quests.ts';
+import { accept, canOffer, complete, doneLine, local, offer, questOf, receives, refreshFetch, setReady } from './quests.ts';
 import * as S from './state.ts';
 
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
@@ -64,11 +65,11 @@ async function hello(a: Actor, say: Say, st?: StoryTalk): Promise<void> {
 }
 
 function topics(a: Actor, say: Say): Topic[] {
-  const p = a.person!, m = a.mem!, s = G.save, tier = S.tier(m), out: Topic[] = [], home = local(a), q = home ? questOf(p) : undefined, J = JOBS[p.job];
+  const p = a.person!, m = a.mem!, s = G.save, tier = S.tier(m), out: Topic[] = [], home = local(a), from = a.from ?? { seed: G.seed, id: p.id }, q = questOf(from), with_ = a.ally || a.tag === 'crew', J = JOBS[p.job];
   const hostile = tier === 'hostile';
   // --- work
   if (q?.state === 'ready') out.push({ t: `“${q.title}” is done`, tag: 'quest', run: async () => { await say(doneLine(q), 44); complete(q, a); } });
-  else if (q?.kind === 'thief' && q.state === 'active') out.push({ t: 'I can name the thief', tag: 'quest', run: () => accuse(a, q, say) });
+  else if (home && q?.kind === 'thief' && q.state === 'active') out.push({ t: 'I can name the thief', tag: 'quest', run: () => accuse(a, q, say) });
   else if (q?.state === 'active') out.push({ t: `Go over “${q.title}” again`, tag: 'quest', run: async () => { await say(q.text); } });
   else if (home && canOffer(p) && !hostile && !m.locked) out.push({ t: 'Could you use a hand?', tag: 'quest', run: async () => {
     if (m.rel < -10) { await say('I’ll manage without yours.'); return; }
@@ -81,11 +82,11 @@ function topics(a: Actor, say: Say): Topic[] {
     await say(p.traits.includes('joker') ? 'If you’re late I’ll tell people you went the scenic way.' : 'Mind yourself out there. I can wait.');
   } });
   // --- things carried for other people
-  if (home) for (const d of s.quests) {
+  for (const d of s.quests) {
     if (d.state !== 'active') continue;
-    if (d.kind === 'deliver' && d.seed === G.seed && d.to === p.id && S.count(s, 'parcel')) out.push({ t: `A parcel from ${d.whoName}`, tag: 'gift', run: async () => { S.take(s, 'parcel', 1); await say(p.ties.find((t) => t.to === d.who)?.kind === 'rival' ? `${d.whoName} tied that knot? Tell them I had to fetch a knife. They’ll like that.` : `From ${d.whoName}? I know what this is by the weight. Tell them yes.`, 51); S.addRel(m, 8); setReady(d); } });
-    if (d.kind === 'courier' && d.toSeed === G.seed && S.count(s, 'letter') && receiver() === p.id) out.push({ t: 'A letter came through the ring for you', tag: 'gift', run: async () => { S.take(s, 'letter', 1); await say(`I’d know ${d.whoName}’s hand anywhere. We buried someone with that hand. Give me a minute.`, 45); await say('Tell them I got it. Tell them I laughed at the bit about the stairs.', 44); S.addRel(m, 30); setReady(d); } });
-    if (d.kind === 'thief' && d.seed === G.seed && d.suspects?.includes(p.id)) out.push({ t: 'Where were you when the fund went missing?', tag: 'ask', run: () => alibi(a, d, say) });
+    if (d.kind === 'deliver' && d.seed === from.seed && d.to === from.id && S.count(s, 'parcel')) out.push({ t: `A parcel from ${d.whoName}`, tag: 'gift', run: async () => { S.take(s, 'parcel', 1); await say(p.ties.find((t) => t.to === d.who)?.kind === 'rival' ? `${d.whoName} tied that knot? Tell them I had to fetch a knife. They’ll like that.` : `From ${d.whoName}? I know what this is by the weight. Tell them yes.`, 51); S.addRel(m, 8); setReady(d); } });
+    if (d.kind === 'courier' && S.count(s, 'letter') && receives(from, d.toSeed!)) out.push({ t: 'A letter came through the ring for you', tag: 'gift', run: async () => { S.take(s, 'letter', 1); await say(`I’d know ${d.whoName}’s hand anywhere. We buried someone with that hand. Give me a minute.`, 45); await say('Tell them I got it. Tell them I laughed at the bit about the stairs.', 44); S.addRel(m, 30); setReady(d); } });
+    if (home && d.kind === 'thief' && d.seed === G.seed && d.suspects?.includes(p.id)) out.push({ t: 'Where were you when the fund went missing?', tag: 'ask', run: () => alibi(a, d, say) });
   }
   // --- a disagreement
   if (p.dispute && !hostile) out.push(...dispute(a, say));
@@ -96,9 +97,9 @@ function topics(a: Actor, say: Say): Topic[] {
   if (m.saw && !m.silenced) out.push(...silence(a, say));
   if (p.trades && !hostile) out.push({ t: 'Let’s trade', tag: 'coin', run: async () => { await G.ui.open('shop', { stock: stockOf(p), factor: S.priceFactor(m), who: p.name, buys: true, portrait: p.portrait, seed: G.seed, id: p.id }); } });
   if (!hostile || a.yielded) out.push({ t: 'I’ve brought a gift', tag: 'gift', off: S.tier(m) === 'hostile' && !a.yielded ? 'Not now' : undefined, run: () => gift(a, say) });
-  if (a.ally || a.tag === 'crew') out.unshift(...favourTopic(a, say));
-  if (J && !hostile) out.push({ t: a.ally || a.tag === 'crew' ? 'How’s the road treating you?' : 'Tell me about life here', tag: 'talk', run: async () => { await say(lifeLine(a, J.small)); if (m.rel < 20 && Math.random() < 0.4) S.addRel(m, 1); } });
-  if (p.canJoin && !p.story && G.kind !== 'garage') out.push({ t: 'Come with me', tag: 'join', off: m.rel < 25 ? 'Get to know them first' : undefined, run: () => recruit(a, say) });
+  if (with_) out.unshift(...favourTopic(a, say));
+  if (J && !hostile) out.push({ t: with_ ? 'How’s the road treating you?' : 'Tell me about life here', tag: 'talk', run: async () => { await say(lifeLine(a, J.small)); if (m.rel < 20 && Math.random() < 0.4) S.addRel(m, 1); } });
+  if (p.canJoin && !p.story && !with_ && home && !S.crewAt(s, from) && G.kind !== 'garage') out.push({ t: 'Come with me', tag: 'join', off: m.rel < 25 ? 'Get to know them first' : undefined, run: () => recruit(a, say) });
   if (tier === 'cold' || tier === 'hostile' || m.grudge) out.push({ t: 'I owe you an apology', tag: 'gift', run: () => amends(a, say) });
   if (s.story.anchors && m.rel >= 40 && !m.anchor && !m.dead) out.push({ t: s.story.ending ? 'Will you hold a line for the silent towns?' : 'Will you hold a line for me?', tag: 'heart', run: () => anchor(a, say) });
   else if (s.story.ending && m.anchor && !m.dead) out.push({ t: 'How’s your end of the line?', tag: 'talk', run: async () => { await say('Still here. Ring me sometime when it’s just news.'); } });
@@ -110,7 +111,7 @@ function topics(a: Actor, say: Say): Topic[] {
 /** One thing about life here: the work, the place, the sky, the family next door. Never the same twice running. */
 let lastLife = '';
 const lifeLine = (a: Actor, work: string[]): string => {
-  const p = a.person!, c = a.ally || a.tag === 'crew' ? G.save.crew.find((q) => q.id === p.id && q.name === p.name) : undefined;
+  const p = a.person!, c = crewOf(a);
   // Far from home, people talk about home. Citadel folk come from too many places to say.
   const f = c ? (c.seed >= 0 ? profile(c.seed, G.save.zero) : null) : G.prof, L: string[][] = [work, work];
   if (f) L.push([DIVERGENCES[f.divergence]!.local], BIOME_TALK[f.biome] ?? work, ...(c ? [] : [[tieLine(p)]]));
@@ -194,7 +195,7 @@ async function frighten(a: Actor, say: Say): Promise<'end' | void> {
 }
 async function finish(a: Actor, say: Say): Promise<'end' | void> {
   const c = await G.ui.choose([{ t: 'Spare them', tag: 'heart' }, { t: 'Kill them permanently', tag: 'fight' }]);
-  if (c !== 1) { a.yielded = true; a.mem!.grudge = false; S.addRel(a.mem!, 6); await say('I’ll remember that you stopped.', 45); return 'end'; }
+  if (c !== 1) { spare(a); await say('I’ll remember that you stopped.', 45); return 'end'; }
   a.team = 'foe'; a.hp = 1;
   provoke(a);
   a.yielded = true;
@@ -234,7 +235,7 @@ function dispute(a: Actor, say: Say): Topic[] {
   const p = a.person!, m = a.mem!, D = DISPUTES.find((x) => x.id === p.dispute!.id)!, d = G.d!, o = G.people.find((q) => q.id === p.dispute!.other), om = o && S.mem(d, o.id), done = d.disputes[D.id];
   if (!o || !om) return [];
   if (done) return [{ t: `How did “${D.title}” turn out?`, tag: 'talk', run: async () => { await say(done === 'third' ? D.after3 : done === 'a' ? D.afterA : D.afterB); await say(done === 'third' ? 'Neither of us had seen it that way.' : done === p.dispute!.side ? 'You backed me. I remember.' : `You backed ${o.name}. I remember.`); } }];
-  if (om.dead) return [];
+  if (om.dead || (om.away || om.moved) && !(d.flags['heard:' + D.id + 'a'] && d.flags['heard:' + D.id + 'b'])) return [];
   const A = p.dispute!.side === 'a' ? p : o, B = p.dispute!.side === 'a' ? o : p, f = (t: string) => t.replaceAll('{A}', A.name).replaceAll('{B}', B.name);
   return [{ t: `What happened with ${o.name}?`, tag: 'side', run: async () => {
     await say(f(p.dispute!.side === 'a' ? D.a : D.b), 46);
@@ -276,10 +277,9 @@ async function accuse(a: Actor, q: S.Quest, say: Say): Promise<void> {
 
 // ---- company -------------------------------------------------------------------------------------------
 export function join(a: Actor): void {
-  const p = a.person!, s = G.save;
-  if (!s.crew.some((c) => c.id === p.id && c.seed === G.seed)) s.crew.push({ seed: G.seed, id: p.id, name: p.name, sprite: p.sprite, portrait: p.portrait, danger: p.danger, species: p.species, traits: p.traits, job: p.job, mood: 60, story: p.story, pitch: p.pitch, hue: p.hue });
-  a.mem!.away = true;
-  s.active = `${G.seed}:${p.id}`;
+  const p = a.person!, s = G.save, from = a.from ?? { seed: G.seed, id: p.id };
+  if (a.ally || a.tag === 'crew' || S.crewAt(s, from)) return;               // they are already with you
+  enlist(s, from, p);
   S.log(s, `${p.name} agreed to travel with me.`);
   G.sfx('level');
   G.toast(`${p.name} joined the crew`, 44);
@@ -287,7 +287,7 @@ export function join(a: Actor): void {
 async function recruit(a: Actor, say: Say): Promise<'end' | void> {
   const m = a.mem!, need = 45 - (a.person!.traits.includes('curious') ? 12 : 0) + (a.person!.traits.includes('timid') ? 15 : 0);
   if (m.rel < need) { await say(pick(JOIN_NO)); G.toast(`Trust ${Math.round(m.rel)}/${need} to travel together`, 44); return; }
-  if (G.save.crew.length >= 6) { G.toast('Six in the garage. Send someone home first.', 47); return; }
+  if (crewFull(G.save)) { G.toast('Six in the garage. Send someone home first.', 47); return; }
   await say(pick(JOIN_YES), 44);
   join(a);
   swapCompanion();
