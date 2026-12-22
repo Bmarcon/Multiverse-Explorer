@@ -54,8 +54,10 @@ export function tierOf(a: Actor) { return S.tier(a.mem!); }
 
 // ---- harm ----------------------------------------------------------------------------------
 export function witnesses(x: number, y: number, not?: Actor): Actor[] { return G.actors.filter((a) => a !== not && a.person && a.team === 'folk' && !a.dead && !a.hidden && a.mode !== 'inside' && dist(a.x, a.y, x, y) < 270 && G.map.clear(a.x, a.y, x, y)); }
+/** Somebody the story still cannot do without. They will not be drawn into a fight, whoever starts it. */
+export const guarded = { f: (_p: Person): boolean => false };
 export function provoke(a: Actor): void {
-  if (a.team === 'foe' || !a.person) return;
+  if (a.team === 'foe' || !a.person || guarded.f(a.person)) return;
   a.team = 'foe';
   a.def = folkDef(a.person);
   a.level = 5;

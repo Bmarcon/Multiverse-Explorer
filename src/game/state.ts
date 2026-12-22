@@ -291,6 +291,8 @@ function mendSave(s: Save, slot?: number): Save {
   const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid'] as const) s.codex[k] = texts(c[k]);
   // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
   if (s.story.ixi && !s.story.vial && s.evidence.includes(EV.bite) && !count(s, 'vial')) s.story.vial = 1;
+  // What a finished step has already told you. Juno reads the whole address aloud.
+  for (const [i, k] of ['', 'digit2', 'digit3', 'digit4', 'route'].entries()) if (s.story.route || (k && s.story[k])) learnDigit(s, i);
   // Something a newer version made, back in a version that knows it.
   for (const x of was) if (isObj(x) && typeof x.id === 'string' && num(x.n, 0) >= 1) { if (ITEMS[x.id]) deliver(s, x.id, x.n); else odd.push({ id: x.id, n: x.n }); }
   if (odd.length) s.unknown = odd; else delete s.unknown;

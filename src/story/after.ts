@@ -3,7 +3,7 @@ import { TAU, dist } from '../engine/math.ts';
 import { G } from '../game/game.ts';
 import { alert, makeFoe } from '../game/foes.ts';
 import { kill, later } from '../game/combat.ts';
-import { clearBubbles, makeCompanion } from '../game/folk.ts';
+import { clearBubbles, guarded, makeCompanion } from '../game/folk.ts';
 import { propHooks } from '../game/interact.ts';
 import { GARAGE, enterGarage, leaveRoom, refreshCrew, wait } from '../game/places.ts';
 import { STORY, join, type Topic } from '../game/talk.ts';
@@ -239,6 +239,8 @@ export function peopleArchive(m: GameMap): Person[] {
     cast('tamsin', 'Tamsin', 'nomad', 'trader', ['joker', 'greedy'], 5, near(m, m.centre.x - 90, m.centre.y + 70), 1, { likes: ['whisky', 'watch'], trades: true, ties: [{ to: 'index', kind: 'friend' }], tip: { kind: 'poi', poi: 'poi3', text: 'poi:vault', need: 12, price: 26 }, quest: { kind: 'hunt', enemy: 'scorpion', n: 4 } }),
   ];
 }
+// Her tapes hold the last digit, so she stays out of every fight until she has played them.
+guarded.f = (p) => p.story === 'juno' && !st().route;
 /** An old save can have lost her before she showed anybody the reels. Her desk still knows. */
 export const junoLost = () => !!st().quietDone && !st().route && !lives(ARCHIVE, 'juno');
 export function roomArchive(b: Building, m: GameMap): void {
