@@ -1,0 +1,527 @@
+// Draws the world. Reads game state, never changes it.
+import { clamp, damp, dir8, TAU } from '../engine/math.ts';
+import { noise2 } from '../engine/rng.ts';
+import { draw, frames, has, image, imageNow, rect, spriteUrl, text, textImg, viewFor, type View } from '../engine/gfx.ts';
+import { input } from '../engine/input.ts';
+import { WEAPONS } from '../content/weapons.ts';
+import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
+import type { Actor } from './actor.ts';
+import { playerState, setMouseWorld } from './combat.ts';
+import { G } from './game.ts';
+import { recallTime } from './places.ts';
+import * as S from './state.ts';
+
+const CH = 512, UP = 8;
+let cv: HTMLCanvasElement, cx: CanvasRenderingContext2D, lightCv: HTMLCanvasElement, lx: CanvasRenderingContext2D;
+let fitted: unknown = null, wasRoom = false;
+let view: View = { w: 480, h: 270, scale: 3, css: 3 }, zoom = 1, frameNo = 0;
+let atlasPage: (i: number) => HTMLImageElement;
+const chunks = new Map<string, HTMLCanvasElement>();
+let chunkMap: GameMap | null = null;
+export const PAL = { ink: '#1a1420', paper: '#f4e3c1', teal: '#4fe8d0', amber: '#ffb45e' };
+
+export function initRender(canvas: HTMLCanvasElement, page: (i: number) => HTMLImageElement): void {
+  cv = canvas;
+  cx = cv.getContext('2d', { alpha: false })!;
+  lightCv = document.createElement('canvas');
+  lx = lightCv.getContext('2d')!;
+  atlasPage = page;
+  resize(true);
+  setMouseWorld(() => ({ x: input.mouse.x / view.css + G.cam.x - view.w / 2, y: input.mouse.y / view.css + G.cam.y - view.h / 2 }));
+}
+/** Folding or unfolding changes the window: ease from the old framing to the new one. */
+export function resize(now = false): void {
+  const v = viewFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, G.kind === 'interior' && G.map ? { w: G.map.pw, h: G.map.ph } : undefined), old = view.css * zoom;
+  fitted = G.map;
+  view = v;
+  cv.width = v.w + 2; cv.height = v.h + 2;
+  cv.style.width = (v.w + 2) * v.css + 'px'; cv.style.height = (v.h + 2) * v.css + 'px';
+  lightCv.width = v.w + 2; lightCv.height = v.h + 2;
+  G.view = { w: v.w, h: v.h };
+  zoom = now ? 1 : clamp(old / v.css, 0.72, 1.6);
+  if (G.map) G.clampCam();
+}
+export const viewNow = () => view;
+
+// ---- ground ------------------------------------------------------------------------------------
+function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
+  if (chunkMap !== m) { chunks.clear(); chunkMap = m; }
+  const k = i + ',' + j, hit = chunks.get(k);
+  if (hit) return hit;
+  if (chunks.size > 26) chunks.delete(chunks.keys().next().value!);
+  const c = document.createElement('canvas'), x = c.getContext('2d')!, r = rect('tiles_' + m.tiles)!, pg = atlasPage(r[0]), n = CH / TILE, tint = m.profile?.tint ?? 0;
+  c.width = c.height = CH;
+  if (tint) x.filter = `hue-rotate(${tint}deg)`;
+  if (m.organic) stitched(m, i, j, x);
+  else for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+    const X = i * n + a, Y = j * n + b, q = [m.c(X, Y), m.c(X + 1, Y), m.c(X, Y + 1), m.c(X + 1, Y + 1)];
+    if (X >= m.w || Y >= m.h || X < 0 || Y < 0) { x.fillStyle = '#000'; x.fillRect(a * TILE, b * TILE, TILE, TILE); continue; }
+    const liq = q.includes(T_LIQUID), t = liq ? T_LIQUID : T_PATH, id = (q[0] === t ? 8 : 0) + (q[1] === t ? 4 : 0) + (q[2] === t ? 2 : 0) + (q[3] === t ? 1 : 0);
+    x.drawImage(pg, r[1] + id * TILE, r[2] + (liq || id === 0 ? 0 : TILE), TILE, TILE, a * TILE, b * TILE, TILE, TILE);
+  }
+  x.filter = 'none';
+  // Broad light and dark patches stop the ground from reading as a grid.
+  const s = (m.profile?.seed ?? 7) & 0xffff;
+  for (let b = 0; b < CH; b += 8) for (let a = 0; a < CH; a += 8) {
+    const v = noise2(s, (i * CH + a) / 150, (j * CH + b) / 130) * 0.65 + noise2(s + 5, (i * CH + a) / 46, (j * CH + b) / 40) * 0.35 - 0.5;
+    if (Math.abs(v) < 0.09) continue;
+    x.fillStyle = v < 0 ? '#1c1233' : '#fff3d0';
+    x.globalAlpha = Math.min(0.13, Math.abs(v) * 0.24);
+    x.fillRect(a, b, 8, 8);
+  }
+  x.globalAlpha = 1;
+  chunks.set(k, c);
+  return c;
+}
+const scratch = () => { const c = document.createElement('canvas'); c.width = c.height = CH; return c; };
+let maskCv: HTMLCanvasElement | null = null, layCv: HTMLCanvasElement | null = null;
+const RIM: Record<string, { foam: string; bank: string }> = {
+  frost: { foam: '#ffffff', bank: '#7fa6dc' }, ash: { foam: '#ffe27a', bank: '#1c0a10' }, glass: { foam: '#d8ffe9', bank: '#7c5638' }, fungal: { foam: '#d9b8ff', bank: '#101a2c' },
+  drowned: { foam: '#e6fff6', bank: '#2b4038' }, crystal: { foam: '#ffe9ff', bank: '#2c1a44' }, zero: { foam: '#b9c4b4', bank: '#1c1a22' }, neon: { foam: '#7dfcff', bank: '#0c0a1c' },
+  bloom: { foam: '#fff2c4', bank: '#7a3d2c' }, sky: { foam: '#ffffff', bank: '#7f6a9c' }, bone: { foam: '#ffb0a0', bank: '#2a1418' }, reef: { foam: '#f2fffb', bank: '#1d4a5c' },
+};
+const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+/** Worlds with a seam are painted twice, once per side, and joined along a thin bright thread. */
+function stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D): void {
+  if (!m.tiles2) { organic(m, i, j, x, m.tiles); return; }
+  const X0 = i * CH, Y0 = j * CH; let lo = 1e9, hi = -1e9;
+  for (let b = 0; b <= CH; b += 32) for (let a = 0; a <= CH; a += 32) { const v = m.side(X0 + a, Y0 + b); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (hi < -0.25) { organic(m, i, j, x, m.tiles); return; }
+  if (lo > 0.25) { organic(m, i, j, x, m.tiles2); return; }
+  organic(m, i, j, x, m.tiles);
+  secCv ??= scratch(); seamCv ??= scratch();
+  const q = secCv.getContext('2d')!, z = seamCv.getContext('2d')!, mask = z.createImageData(CH, CH), line = z.createImageData(CH, CH), on = new Uint8Array(CH * CH);
+  q.globalCompositeOperation = 'copy'; q.fillStyle = '#000'; q.fillRect(0, 0, CH, CH); q.globalCompositeOperation = 'source-over';
+  organic(m, i, j, q, m.tiles2);
+  for (let y = 0; y < CH; y += 2) for (let a = 0; a < CH; a += 2) if (m.side(X0 + a, Y0 + y) > 0) { const k = y * CH + a; on[k] = on[k + 1] = on[k + CH] = on[k + CH + 1] = 1; }
+  for (let k = 0; k < CH * CH; k++) {
+    if (on[k]) mask.data[k * 4 + 3] = 255;
+    const edge = on[k] !== on[k + 2] || on[k] !== on[k + CH * 2], near = on[k] !== on[k + 6] || on[k] !== on[k + CH * 6] || on[k] !== on[k - 6] || on[k] !== on[k - CH * 6];
+    if (k % CH > CH - 8 || k > CH * (CH - 8) || k % CH < 8 || k < CH * 8) { if (!edge || k % CH > CH - 3 || k > CH * (CH - 3)) continue; }
+    if (edge || near) { const o = k * 4; line.data[o] = edge ? 190 : 79; line.data[o + 1] = edge ? 255 : 232; line.data[o + 2] = edge ? 244 : 208; line.data[o + 3] = edge ? 200 : 46; }
+  }
+  z.putImageData(mask, 0, 0);
+  q.globalCompositeOperation = 'destination-in'; q.drawImage(seamCv, 0, 0); q.globalCompositeOperation = 'source-over';
+  x.drawImage(secCv, 0, 0);
+  z.putImageData(line, 0, 0);
+  x.drawImage(seamCv, 0, 0);
+}
+let secCv: HTMLCanvasElement | null = null, seamCv: HTMLCanvasElement | null = null;
+/** Fills a chunk with ground, then lays paths and liquid over it along smooth, slightly ragged edges. */
+function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, tiles: string): void {
+  const r = rect('tiles_' + tiles)!, pg = atlasPage(r[0]), sx = r[1], sy = r[2], n = CH / TILE, W = m.w + 1;
+  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) x.drawImage(pg, sx, sy, TILE, TILE, a * TILE, b * TILE, TILE, TILE);
+  maskCv ??= scratch(); layCv ??= scratch();
+  const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = CH + UP * 2;
+  for (const t of [T_PATH, T_LIQUID]) {
+    const f = m.field(t), on = new Uint8Array(R * R);
+    let any = false;
+    for (let b = -1; b <= n; b++) for (let a = -1; a <= n; a++) {
+      const tx = i * n + a, ty = j * n + b;
+      if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
+      const k = ty * W + tx, q0 = f[k]!, q1 = f[k + 1]!, q2 = f[k + W]!, q3 = f[k + W + 1]!, lo = Math.min(q0, q1, q2, q3), hi = Math.max(q0, q1, q2, q3);
+      if (hi <= 0.2) continue;
+      any = true;
+      for (let v = 0; v < TILE; v++) {
+        const py = b * TILE + v + UP; if (py < 0 || py >= R) continue;
+        for (let u = 0; u < TILE; u++) {
+          const px = a * TILE + u + UP; if (px < 0 || px >= R) continue;
+          if (lo >= 0.8) { on[py * R + px] = 1; continue; }
+          const fu = u / TILE, fv = v / TILE, q = (q0 * (1 - fu) + q1 * fu) * (1 - fv) + (q2 * (1 - fu) + q3 * fu) * fv;
+          if (q >= 0.8 || q > 0.2 && q + m.wobble(tx * TILE + u, ty * TILE + v) > 0.5) on[py * R + px] = 1;
+        }
+      }
+    }
+    if (!any) continue;
+    const mask = mx.createImageData(CH, CH), rim = x.createImageData(CH, CH), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
+    for (let y = 0; y < CH; y++) for (let z = 0; z < CH; z++) {
+      const p = (y + UP) * R + z + UP, o = (y * CH + z) * 4, me = on[p]!;
+      if (me) md[o + 3] = 255;
+      let c: [number, number, number] | null = null, al = 0;
+      if (me) {
+        const up = !on[p - R] ? 1 : !on[p - R * 2] ? 2 : !on[p - R * 3] ? 3 : !on[p - R * 4] ? 4 : !on[p - R * 5] ? 5 : !on[p - R * 6] ? 6 : 0, near = !on[p - 1] || !on[p + 1] || !on[p + R], near2 = !on[p - 2] || !on[p + 2] || !on[p + R * 2];
+        if (liq) { if (up && up < 5) { c = bank; al = up < 4 ? 215 : 150; } else if (up || near) { c = foam; al = 165; } else if (near2) { c = foam; al = 60; } }
+        else if (up && up < 3 || near) { c = [22, 12, 30]; al = up ? 70 : 38; }
+      } else if (on[p - 1] || on[p + 1] || on[p - R] || on[p + R]) { c = liq ? bank : [22, 12, 30]; al = liq ? 120 : 46; }
+      else if (liq && on[p + R * 2]) { c = [255, 250, 230]; al = 70; }
+      if (c) { rd[o] = c[0]; rd[o + 1] = c[1]; rd[o + 2] = c[2]; rd[o + 3] = al; }
+    }
+    mx.putImageData(mask, 0, 0);
+    l.globalCompositeOperation = 'copy'; l.drawImage(maskCv, 0, 0); l.globalCompositeOperation = 'source-in';
+    if (!fillCv) { fillCv = scratch(); }
+    const g = fillCv.getContext('2d')!;
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) g.drawImage(pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), TILE, TILE, a * TILE, b * TILE, TILE, TILE);
+    l.drawImage(fillCv, 0, 0);
+    x.drawImage(layCv, 0, 0);
+    mx.putImageData(rim, 0, 0);
+    x.drawImage(maskCv, 0, 0);
+  }
+}
+let fillCv: HTMLCanvasElement | null = null;
+let ox = 0, oy = 0;
+function ground(m: GameMap): void {
+  if (m.bg) {
+    cx.fillStyle = '#07060b'; cx.fillRect(0, 0, cv.width, cv.height);
+    const im = imageNow(bgUrl(m.bg));
+    if (im) cx.drawImage(im, -ox, -oy); else void image(bgUrl(m.bg)).catch(() => {});
+    return;
+  }
+  const i0 = Math.floor(ox / CH), j0 = Math.floor(oy / CH), i1 = Math.floor((ox + cv.width) / CH), j1 = Math.floor((oy + cv.height) / CH);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cx.drawImage(chunk(m, i, j), i * CH - ox, j * CH - oy);
+  // Paint one neighbouring chunk ahead of the player per few frames, so walking never waits for ground.
+  if (frameNo % 4 === 0) scan: for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has(i + ',' + j)) { chunk(m, i, j); break scan; }
+  // Glints on water, ice, lava, void.
+  const t = G.time, col = ({ ash: '#ffcf75', frost: '#ffffff', glass: '#fff6d8', fungal: '#d8b8ff', citadel: '#8fd8ff', zero: '#c8d0c0', neon: '#ff8fe0', reef: '#d6fff6', bloom: '#fff2b0', bone: '#ff9a9a', sky: '#ffffff' } as Record<string, string>)[m.tiles] ?? '#e8fbff';
+  cx.fillStyle = col;
+  for (let y = Math.floor(oy / TILE); y <= (oy + cv.height) / TILE; y++) for (let x = Math.floor(ox / TILE); x <= (ox + cv.width) / TILE; x++) {
+    if (m.c(x, y) !== T_LIQUID || m.c(x + 1, y + 1) !== T_LIQUID || m.c(x + 1, y) !== T_LIQUID || m.c(x, y + 1) !== T_LIQUID) continue;
+    const h = noise2(77, x * 3.7, y * 5.3), p = (t * (0.24 + h * 0.2) + h * 9) % 1;
+    if (h < 0.34 || p > 0.4) continue;
+    const a = Math.sin((p / 0.4) * Math.PI);
+    cx.globalAlpha = a * 0.6;
+    const X = x * TILE + ((h * 97) % 24) - ox + 4, Y = y * TILE + ((h * 53) % 24) - oy + 4, w = m.slick ? 1 : 3 + Math.round(a * 4);
+    if (m.slick) { cx.fillRect(X, Y - 2, 1, 5); cx.fillRect(X - 2, Y, 5, 1); } else cx.fillRect(X + Math.round(p * 6), Y, w, 1);
+  }
+  cx.globalAlpha = 1;
+}
+export const bgUrl = (n: string) => `${(globalThis as { MVX_BASE?: string }).MVX_BASE ?? 'assets/'}bg/${n}.png`;
+
+// ---- things --------------------------------------------------------------------------------------------
+function shadow(x: number, y: number, rx: number, ry: number, a = 0.26): void { cx.globalAlpha = a; cx.fillStyle = '#140c1e'; cx.beginPath(); cx.ellipse(Math.round(x), Math.round(y), rx, ry, 0, 0, TAU); cx.fill(); cx.globalAlpha = 1; }
+const castOf = () => { const t = G.map.profile?.tint ?? 0; return Math.abs(t) > 16 ? t : undefined; };
+function drawProp(p: Prop): void {
+  if (!p.sprite) return;
+  const x = p.x - ox, y = p.y - oy, near = p.kind === 'tree' && Math.abs(G.player.x - p.x) < 34 && G.player.y < p.y - 4 && G.player.y > p.y - 104;
+  if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
+  const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
+  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { flip: p.flip, scale: p.scale, alpha: near ? 0.5 : undefined, hue: p.wild ? castOf() : undefined });
+}
+const isChar = (s: string) => has(`ch_${s}_s`);
+function drawActor(a: Actor): void {
+  if (a.gone || a.hidden) return;
+  const x = Math.round(a.x - ox), y = Math.round(a.y - oy), S0 = a.scale * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
+  let alpha = a.alpha;
+  if (a.dead) alpha *= Math.max(0, 1 - a.modeT * 2.2);
+  if (me && a.hurtT > 0 && Math.floor(G.time * 18) % 2) alpha *= 0.55;
+  if (a.downT > 0) alpha *= 0.65;
+  shadow(x, y - 1, (isChar(a.sprite) ? 11 : a.r * 1.05) * S0, (isChar(a.sprite) ? 4.5 : a.r * 0.4) * S0, 0.28 * alpha);
+  const flash = a.flash > 0 ? '#ffffff' : a.st.chill ? '#8fdcff' : a.st.burn ? '#ff9a4a' : a.st.poison ? '#a5e65a' : a.st.hush && !a.def?.hush ? '#6a6a88' : undefined, flashA = a.flash > 0 ? 0.85 : 0.28;
+  if (!isChar(a.sprite)) { creature(a, x, y, S0, alpha, flash, flashA); return; }
+  const n = a.sprite, up = Math.abs(a.fy) > Math.abs(a.fx) * 1.05, d = a.pet || Math.abs(a.fx) < 0.01 && Math.abs(a.fy) < 0.01 ? dir8(a.fx, a.fy) : dir8(a.fx, a.fy);
+  let name = `ch_${n}_${d}`, flip = false, by = 0;
+  const side = up ? (a.fy < 0 ? 'n' : 's') : 'e', left = side === 'e' && a.fx < 0;
+  if (a.pet && !a.moving && a.act === 'idle' && frames(`sit_${n}`) && G.kind === 'garage') { name = `sit_${n}#${Math.floor(G.time * 5) % frames(`sit_${n}`)}`; }
+  else if (me && (a.act === 'light' || a.act === 'heavy' || a.act === 'special' || a.act === 'shoot')) {
+    const w = S.weaponOf(G.save), k = w && WEAPONS[w.id]!.kind === 'ranged' ? 'aim' : 'atk', c = frames(`${k}_${n}_${side}`);
+    if (c) { name = `${k}_${n}_${side}#${Math.min(c - 1, Math.floor((a.actT / a.actDur) * c))}`; flip = left; }
+  } else if (a.moving || (me && a.act === 'dodge')) {
+    const dd = me && frames(`wk_${n}_${d.replace('w', 'e')}`) ? d.replace('w', 'e') : side, c = frames(`wk_${n}_${dd}`);
+    if (c) { name = `wk_${n}_${dd}#${Math.floor(a.moveT * 11) % c}`; flip = (me && dd === d.replace('w', 'e') ? d.includes('w') : left); }
+    else by = -Math.abs(Math.round(Math.sin(a.moveT * 9) * 2));
+  }
+  let rot = 0, sy = 1;
+  if (a.downT > 0) rot = 1.45;
+  if (me && a.act === 'dodge') { rot = (a.actT / a.actDur) * TAU * (a.fx < 0 ? -1 : 1); by = -14; }
+  if (a.act === 'wind') by = Math.floor(G.time * 24) % 2 ? 0 : -1;
+  const wpn = me ? weaponArt(a) : null;
+  if (wpn && wpn.behind) wpn.draw(x, y);
+  if (rot && me) { cx.save(); cx.translate(x, y - 20); cx.rotate(rot); draw(cx, name, 0, 20, { flip, scale: S0 * 0.92, alpha, hue: a.hue }); cx.restore(); }
+  else if (!a.moving && a.act === 'idle' && !rot && S0 === 1 && !a.pet) breathe(name, x, y + by, flip, alpha, a.hue, (G.time * 1.1 + a.t) % 2 > 1.35, flash, flashA);
+  else draw(cx, name, x, y + by, { flip, scale: S0, sy, alpha, rot, hue: a.hue, flash, flashA });
+  if (wpn && !wpn.behind) wpn.draw(x, y);
+  if (a.pet && a.act === 'light') draw(cx, 'fx_14', x + a.fx * 16, y - 8, { scale: 0.3 });
+}
+/** Chest rises a pixel, feet stay put. */
+function breathe(name: string, x: number, y: number, flip: boolean, alpha: number, hue: number, low: boolean, flash?: string, flashA?: number): void {
+  if (!low || hue || flash) { draw(cx, name, x, y, { flip, alpha, hue, flash, flashA }); return; }
+  const r = rect(name); if (!r) return;
+  const [pg, sx, sy, w, h, ax, ay] = r, cut = Math.round(h * 0.62);
+  cx.globalAlpha = alpha;
+  if (flip) { cx.save(); cx.translate(x, 0); cx.scale(-1, 1); cx.translate(-x, 0); }
+  cx.drawImage(atlasPage(pg), sx, sy + cut, w, h - cut, x - ax, y - ay + cut, w, h - cut);
+  cx.drawImage(atlasPage(pg), sx, sy, w, cut, x - ax, y - ay + 1, w, cut);
+  if (flip) cx.restore();
+  cx.globalAlpha = 1;
+}
+/** Some weapons were drawn on the diagonal. This turns them level before they are swung. */
+const TILT: Record<string, number> = { spear: 0.78, katana: 0.74, scythe: 0.8, tesla: 0.8, parasol: 0.75, scatter: 0.5, paint: 0.85, xbow: 0.1, horn: 0.1, mooring: 0.7 };
+function weaponArt(a: Actor): { behind: boolean; draw: (x: number, y: number) => void } | null {
+  if (G.kind === 'garage') return null;
+  const w = S.weaponOf(G.save);
+  if (!w || a.act === 'dodge' || playerState.shield) return null;
+  const def = WEAPONS[w.id]!, busy = a.act !== 'idle' || G.inCombat() || playerState.charge > 0, art = `weapons_${def.icon}`;
+  if (!busy) return null;
+  let an = Math.atan2(a.fy, a.fx), r = 13;
+  const t = a.actDur ? a.actT / a.actDur : 1;
+  if (def.kind === 'melee') {
+    const dirn = playerState.combo % 2 ? -1 : 1;
+    if (a.act === 'light') an += (Math.min(1, t * 1.8) * 2.4 - 1.2) * dirn;
+    else if (a.act === 'heavy') an += t < 0.4 ? -1.9 : -1.9 + Math.min(1, (t - 0.4) * 5) * 2.6;
+    else if (a.act === 'charge') { an -= 1.9; r = 11; if (playerState.charge > 0.98) an += (Math.random() - 0.5) * 0.12; }
+    else if (a.act === 'special') an += t * 6;
+    else { an = a.fx < 0 ? Math.PI - 0.7 : 0.7; r = 9; }
+  } else if (a.act === 'idle') { r = 10; }
+  const flip = Math.cos(an) < 0;
+  return { behind: Math.sin(an) < -0.35, draw: (x, y) => { cx.save(); cx.translate(Math.round(x + Math.cos(an) * r), Math.round(y - 16 + Math.sin(an) * r * 0.8)); cx.rotate(an); if (flip) cx.scale(1, -1); cx.rotate(TILT[w.id] ?? 0); draw(cx, art, 8, TILT[w.id] ? -5 : 0, { scale: 0.52 }); cx.restore(); } };
+}
+function creature(a: Actor, x: number, y: number, s: number, alpha: number, flash?: string, flashA?: number): void {
+  const b = `cr_${a.sprite}`, flip = a.fx < 0, boss = !!a.def?.boss;
+  let n = b, by = 0, sx = 1, sy = 1;
+  if (a.hover) by = -a.hover - Math.round(Math.sin(G.time * 3 + a.t * 5) * 2);
+  if (a.act === 'wind' || a.act === 'strike') {
+    const c = frames(b + '_at'), k = a.act === 'wind' ? (a.actT / Math.max(0.01, a.actDur)) * 0.55 : 0.55 + (a.actT / Math.max(0.01, a.actDur)) * 0.45;
+    if (c) n = `${b}_at#${Math.min(c - 1, Math.floor(k * c))}`;
+    else if (a.act === 'wind') { sy = 1 - 0.14 * k * 1.8; sx = 1 + 0.12 * k * 1.8; } else { sy = 1.08; sx = 0.95; }
+    if (a.act === 'wind' && !boss) x += Math.floor(G.time * 30) % 2;
+  } else {
+    const c = frames(b + '_mv');
+    if (c) n = `${b}_mv#${Math.floor((a.moving ? a.moveT * 11 : G.time * 5 + a.t * 3)) % c}`;
+    else if (a.moving) by -= Math.abs(Math.round(Math.sin(a.moveT * 10) * 2.4)); else sy = 1 + Math.sin(G.time * 2.4 + a.t) * 0.02;
+  }
+  if (boss && a.enraged && !flash) { flash = a.def!.hush ? '#ffffff' : '#ff5a3a'; flashA = 0.1 + Math.sin(G.time * 8) * 0.08; }
+  draw(cx, n, x, y + by, { flip, scale: s * (a.passive ? 0.8 : 1), sx, sy, alpha, flash, flashA });
+}
+
+const SHOT_ANG = new Set([8, 9, 10, 11, 0]);
+function shots(): void {
+  for (const s of G.shots) {
+    const x = Math.round(s.x - ox), y = Math.round(s.y - s.z - oy), an = Math.atan2(s.vy, s.vx);
+    shadow(x, y + s.z, 4, 2, 0.2);
+    if (s.sprite === 16) { const r = s.r > 12 ? 11 : 6 + Math.sin(G.time * 9 + s.vx) * 1; cx.globalAlpha = 0.35; cx.fillStyle = '#a9e9ff'; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); cx.globalAlpha = 0.95; cx.strokeStyle = '#e8fbff'; cx.lineWidth = 1; cx.stroke(); cx.fillStyle = '#ffffff'; cx.fillRect(Math.round(x - r * 0.45), Math.round(y - r * 0.5), 2, 2); cx.globalAlpha = 1; }
+    else if (s.sprite < 0) draw(cx, `icons_${-s.sprite}`, x, s.back ? y : y - Math.sin(Math.min(1, s.t * 2) * Math.PI) * 18, { rot: s.t * 9, scale: 0.7 });
+    else if (s.sprite === 14) { cx.save(); cx.translate(x, y); cx.rotate(an); cx.fillStyle = PAL.ink; cx.fillRect(-6, -2, 13, 4); cx.fillStyle = s.tint ?? '#ffe9b8'; cx.fillRect(-5, -1, 11, 2); cx.restore(); }
+    else if (s.sprite === 15) draw(cx, 'weapons_15', x, y + Math.round(Math.sin(s.t * 30) * 2), { scale: 0.32, flip: s.vx < 0 });
+    else draw(cx, `fx_${s.sprite}`, x, y, { rot: s.sprite === 3 || s.sprite === 7 ? s.t * 12 : SHOT_ANG.has(s.sprite) ? an : 0, scale: s.sprite === 0 ? 0.8 : s.sprite === 3 ? 0.42 : s.r > 8 ? 0.62 : 0.42, flash: s.team === 'foe' && s.tint ? s.tint : undefined, flashA: 0.4 });
+  }
+}
+function groundMarks(): void {
+  for (const z of G.zones) {
+    const x = Math.round(z.x - ox), y = Math.round(z.y - oy), a = Math.min(1, z.life * 1.5) * 0.36, c = { fire: '#ff7a2a', acid: '#8ed83a', frost: '#9fe4ff', hush: '#20182e' }[z.kind];
+    cx.globalAlpha = a; cx.fillStyle = c; cx.beginPath(); cx.ellipse(x, y, z.r, z.r * 0.72, 0, 0, TAU); cx.fill();
+    cx.globalAlpha = a * 1.5; cx.beginPath(); cx.ellipse(x, y, z.r * 0.66, z.r * 0.46, 0, 0, TAU); cx.fill(); cx.globalAlpha = 1;
+    if (z.kind === 'fire') for (let i = 0; i < 3; i++) { const q = (G.time * 1.6 + i * 0.37 + z.x) % 1, an = i * 2.1 + z.x; draw(cx, 'icons_57', x + Math.cos(an) * z.r * 0.5, y + Math.sin(an) * z.r * 0.3 - q * 10, { scale: 0.5, alpha: (1 - q) * a * 2.4 }); }
+    else if (Math.random() < 0.2) G.addFx({ x: z.x + (Math.random() - 0.5) * z.r * 1.4, y: z.y + (Math.random() - 0.5) * z.r, vy: -18, dur: 0.5, size: 2, color: c });
+  }
+  for (const t of G.teles) {
+    const x = t.x - ox, y = t.y - oy, k = t.t / t.dur, col = t.foe ? '255,70,60' : '79,232,208';
+    cx.fillStyle = `rgba(${col},0.16)`; cx.strokeStyle = `rgba(${col},${0.5 + k * 0.4})`; cx.lineWidth = 1.5;
+    const shape = (f: number) => { cx.beginPath(); if (t.shape === 'circle') cx.ellipse(x, y, t.r * f, t.r * 0.82 * f, 0, 0, TAU); else if (t.shape === 'cone') { cx.moveTo(x, y); cx.arc(x, y, t.r * f, t.ang - t.w / 2, t.ang + t.w / 2); cx.closePath(); } else { cx.save(); cx.translate(x, y); cx.rotate(t.ang); cx.rect(0, -t.w / 2, t.r * f, t.w); cx.restore(); } };
+    shape(1); cx.fill(); cx.stroke(); cx.fillStyle = `rgba(${col},0.24)`; shape(k); cx.fill();
+  }
+  for (const w of G.waves) { const x = w.x - ox, y = w.y - oy; cx.globalAlpha = 0.85 * (1 - w.r / w.max * 0.6); cx.strokeStyle = w.color; cx.lineWidth = 7; cx.beginPath(); cx.ellipse(x, y, w.r, w.r * 0.86, 0, 0, TAU); cx.stroke(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.beginPath(); cx.ellipse(x, y, w.r + 2, w.r * 0.86 + 2, 0, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
+}
+function effects(groundOnly: boolean): void {
+  for (const f of G.fx) {
+    if (!!f.ground !== groundOnly) continue;
+    const k = f.t / f.dur, x = f.x - ox, y = f.y - oy;
+    if (f.sprite) draw(cx, f.sprite, x, y, { rot: f.rot, flip: f.flip, scale: Math.max(0.05, (f.scale ?? 1) + (f.grow ?? 0) * k), alpha: k < 0.5 ? 1 : (1 - k) * 2, flash: f.tint, flashA: 0.45 });
+    else { const s = Math.max(1, Math.round(f.size * (1 - k * 0.6))); cx.globalAlpha = 1 - k * k; cx.fillStyle = f.color; cx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); cx.globalAlpha = 1; }
+  }
+}
+function portalArt(x: number, y: number, k: number): void {
+  const c = frames('portal'); if (!c || k <= 0.02) return;
+  draw(cx, `portal#${Math.floor(G.time * 11) % c}`, x - ox, y - 44 - oy, { sx: k, sy: Math.min(1, k * 1.25), scale: 0.98 });
+}
+let bubbleImg: HTMLCanvasElement | null = null;
+function shield(): void {
+  const p = G.player; if (!playerState.shield) return;
+  bubbleImg ??= document.createElement('canvas');
+  const k = Math.min(1, playerState.shieldT * 9), fresh = playerState.shieldT < 0.18;
+  draw(cx, 'fx_12', p.x - ox, p.y - 20 - oy, { scale: 0.98 * (0.7 + 0.3 * k), alpha: fresh ? 0.95 : 0.55 + Math.sin(G.time * 9) * 0.08, flash: fresh ? '#ffffff' : G.buffs.cell > 0 ? '#ffd75e' : undefined, flashA: 0.35 });
+}
+
+// ---- weather --------------------------------------------------------------------------------------------------
+interface Bit { x: number; y: number; v: number; s: number; p: number }
+let bits: Bit[] = [], bitKind = '';
+function weather(dt: number): void {
+  const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : G.prof!.weather) : G.kind === 'citadel' ? 'motes' : 'clear', W = cv.width, H = cv.height;
+  if (w !== bitKind) { bitKind = w; bits = []; const n = { clear: 0, snow: 90, ashfall: 70, rain: 110, spores: 46, dust: 50, fog: 14, motes: 34, petals: 44, leaves: 40, bubbles: 46, neonrain: 90, embers: 40 }[w]; for (let i = 0; i < n; i++) bits.push({ x: Math.random() * W, y: Math.random() * H, v: 0.6 + Math.random() * 0.8, s: 1 + Math.floor(Math.random() * 2), p: Math.random() * 9 }); }
+  const cxm = G.cam.x, cym = G.cam.y;
+  for (const b of bits) {
+    const t = G.time + b.p;
+    let vx = 0, vy = 0, c = '#fff', a = 0.8;
+    if (w === 'snow') { vx = 14 + Math.sin(t) * 16; vy = 34 * b.v; } else if (w === 'ashfall') { vx = -12 + Math.sin(t * 0.8) * 14; vy = 22 * b.v; c = b.s > 1 ? '#5a5058' : '#ff9a5a'; a = 0.7; }
+    else if (w === 'rain') { vx = -46; vy = 330 * b.v; c = '#a9d3ee'; a = 0.42; } else if (w === 'spores') { vx = Math.sin(t) * 12; vy = -9 * b.v; c = b.s > 1 ? '#e0b8ff' : '#9dffe0'; a = 0.5 + Math.sin(t * 2) * 0.3; }
+    else if (w === 'dust') { vx = 130 * b.v; vy = Math.sin(t) * 8; c = '#f0d29a'; a = 0.4; } else if (w === 'motes') { vx = Math.sin(t * 0.7) * 9; vy = Math.cos(t * 0.6) * 9; c = '#8ff5e2'; a = 0.35 + Math.sin(t * 2.2) * 0.3; }
+    else if (w === 'fog') { vx = 9 * b.v; }
+    else if (w === 'petals') { vx = 26 + Math.sin(t * 1.1) * 26; vy = 18 * b.v + Math.sin(t * 2) * 8; c = b.p > 5 ? '#ffb7d2' : b.p > 2 ? '#fff0f5' : '#ff8fb4'; a = 0.85; }
+    else if (w === 'leaves') { vx = 20 + Math.sin(t * 1.3) * 34; vy = 26 * b.v + Math.cos(t * 1.7) * 14; c = b.p > 6 ? '#ffb23e' : b.p > 3 ? '#e8542c' : '#c9331f'; a = 0.9; }
+    else if (w === 'bubbles') { vx = Math.sin(t * 1.6) * 14; vy = -24 * b.v; c = '#d8fff8'; a = 0.45 + Math.sin(t) * 0.2; }
+    else if (w === 'neonrain') { vx = -30; vy = 300 * b.v; c = b.p > 6 ? '#ff7ad9' : b.p > 3 ? '#7df3ff' : '#b9c6ff'; a = 0.42; }
+    else if (w === 'embers') { vx = Math.sin(t) * 16; vy = -16 * b.v; c = b.s > 1 ? '#ff7a4a' : '#ffd08a'; a = 0.45 + Math.sin(t * 3) * 0.3; }
+    b.x += vx * dt; b.y += vy * dt;
+    const X = (((b.x - cxm * 1) % W) + W) % W, Y = (((b.y - cym * 1) % H) + H) % H;
+    if (w === 'fog') { cx.globalAlpha = 0.055; cx.fillStyle = '#dfe6ee'; cx.beginPath(); cx.ellipse((((b.x - cxm * 1.1) % (W + 240)) + W + 240) % (W + 240) - 120, Y, 110 * b.v, 30 * b.v, 0, 0, TAU); cx.fill(); continue; }
+    cx.globalAlpha = clamp(a, 0, 1); cx.fillStyle = c;
+    if (w === 'rain' || w === 'neonrain') cx.fillRect(Math.round(X), Math.round(Y), 1, 7); else if (w === 'petals' || w === 'leaves') cx.fillRect(Math.round(X), Math.round(Y), Math.sin(t * 5) > 0 ? 3 : 2, 2); else if (w === 'bubbles') { cx.fillRect(Math.round(X) + 1, Math.round(Y), b.s + 1, 1); cx.fillRect(Math.round(X), Math.round(Y) + 1, 1, b.s + 1); cx.fillRect(Math.round(X) + b.s + 2, Math.round(Y) + 1, 1, b.s + 1); cx.fillRect(Math.round(X) + 1, Math.round(Y) + b.s + 2, b.s + 1, 1); } else if (w === 'dust') cx.fillRect(Math.round(X), Math.round(Y), 5, 1); else cx.fillRect(Math.round(X), Math.round(Y), b.s, b.s);
+  }
+  cx.globalAlpha = 1;
+}
+
+// ---- light -----------------------------------------------------------------------------------------------------
+const glows = new Map<string, HTMLCanvasElement>();
+function glow(c: string): HTMLCanvasElement {
+  const hit = glows.get(c); if (hit) return hit;
+  const g = document.createElement('canvas'), x = g.getContext('2d')!; g.width = g.height = 128;
+  // Stepped rings: light that belongs to pixels.
+  for (let i = 0; i < 9; i++) { x.globalAlpha = 0.16; x.fillStyle = c; x.beginPath(); x.arc(64, 64, 63 * (1 - i / 9), 0, TAU); x.fill(); }
+  glows.set(c, g); return g;
+}
+export function darkness(): { a: number; c: string } {
+  const m = G.map;
+  if (m.dark >= 0) return { a: m.dark, c: '18,10,34' };
+  if (G.kind === 'citadel') return { a: 0.34, c: '14,14,48' };
+  const h = G.hour, night = h < 5 || h > 21 ? 1 : h < 7.5 ? (7.5 - h) / 2.5 : h > 18 ? (h - 18) / 3 : 0;
+  const dusk = Math.max(0, 1 - Math.abs(h - 18.6) / 1.6), base = G.prof?.hush || G.d?.flags.quiet ? 0.24 : G.prof?.weather === 'fog' || G.prof?.weather === 'rain' ? 0.1 : 0;
+  return { a: Math.min(0.66, base + night * 0.56 + (G.gloom > 0 ? Math.min(1, G.gloom / 3, 1) * 0.5 : 0)), c: dusk > 0.2 && night < 0.7 ? '58,22,46' : '14,16,52' };
+}
+function lighting(): void {
+  const { a, c } = darkness();
+  if (a < 0.03) return;
+  const W = cv.width, H = cv.height;
+  lx.globalCompositeOperation = 'copy'; lx.fillStyle = `rgba(${c},${a})`; lx.fillRect(0, 0, W, H);
+  lx.globalCompositeOperation = 'destination-out';
+  const list: [number, number, number, string][] = [], add = (x: number, y: number, r: number, col: string) => { const X = x - ox, Y = y - oy; if (X > -r && Y > -r && X < W + r && Y < H + r) list.push([X, Y, r, col]); };
+  for (const p of G.map.props) if (p.light && !p.gone) add(p.x, p.y + (p.light.dy ?? 0), p.light.r * (p.light.flicker ? 0.95 + Math.sin(G.time * 11 + p.x) * 0.04 + Math.sin(G.time * 23 + p.y) * 0.025 : 1), p.light.c);
+  add(G.player.x, G.player.y - 16, 84, '#ffe2b0');
+  for (const s of G.shots) add(s.x, s.y - s.z, 30, s.team === 'foe' ? '#ff9a7a' : '#9ff5e4');
+  for (const z of G.zones) if (z.kind === 'fire') add(z.x, z.y, z.r * 2, '#ff8a3a');
+  if (G.portal) add(G.portal.x, G.portal.y - 40, 130, '#4fe8d0');
+  if (playerState.shield) add(G.player.x, G.player.y - 18, 70, '#4fe8d0');
+  const w = glow('#ffffff');
+  for (const [x, y, r] of list) lx.drawImage(w, x - r, y - r, r * 2, r * 2);
+  cx.drawImage(lightCv, 0, 0);
+  cx.globalCompositeOperation = 'lighter';
+  for (const [x, y, r, col] of list) { cx.globalAlpha = 0.13 * Math.min(1, a * 2.4); cx.drawImage(glow(col), x - r * 0.8, y - r * 0.8, r * 1.6, r * 1.6); }
+  cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+}
+
+// ---- words over heads ---------------------------------------------------------------------------------------------
+const wraps = new Map<string, string[]>();
+function wrap(t: string, max: number): string[] {
+  const k = max + t, hit = wraps.get(k); if (hit) return hit;
+  const out: string[] = []; let l = '';
+  for (const w of t.split(' ')) { const q = l ? l + ' ' + w : w; if (l && textImg(q, '#2a1c28', 'body', '').width > max) { out.push(l); l = w; } else l = q; }
+  if (l) out.push(l);
+  if (wraps.size > 300) wraps.clear();
+  wraps.set(k, out); return out;
+}
+function bubble(a: Actor): void {
+  const b = a.bubble!; if (a.hidden || G.busy && a === G.talking) return;
+  const k = Math.min(1, b.t * 8, (b.dur - b.t) * 6), top = a.y - oy - (isChar(a.sprite) ? 54 * a.scale : a.def?.boss ? 118 : 44) - a.hover, x = Math.round(a.x - ox);
+  if (k <= 0) return;
+  if (!b.text) { draw(cx, `icons_${b.emote}`, x, top - 6 - Math.sin(Math.min(1, b.t * 5) * Math.PI) * 5, { scale: 0.62, alpha: k }); return; }
+  const ls = wrap(b.text, 128), w = Math.max(...ls.map((l) => textImg(l, '#2a1c28', 'body', '').width)) + 10, h = ls.length * 12 + 9, X = Math.round(clamp(x - w / 2, 3, cv.width - w - 3)), Y = Math.round(Math.max(3, top - h - 4 + (1 - k) * 4));
+  cx.globalAlpha = k;
+  cx.fillStyle = PAL.ink; cx.fillRect(X + 1, Y - 1, w - 2, h + 2); cx.fillRect(X - 1, Y + 1, w + 2, h - 2); cx.fillRect(x - 4, Y + h, 8, 2); cx.fillRect(x - 2, Y + h + 2, 4, 2);
+  cx.fillStyle = a.team === 'foe' ? '#ffd9cf' : PAL.paper; cx.fillRect(X + 1, Y, w - 2, h); cx.fillRect(X, Y + 1, w, h - 2); cx.fillRect(x - 3, Y + h - 1, 6, 2); cx.fillRect(x - 1, Y + h + 1, 2, 1);
+  ls.forEach((l, i) => cx.drawImage(textImg(l, '#2a1c28', 'body', ''), X + 5, Y + 2 + i * 12));
+  if (b.emote) draw(cx, `icons_${b.emote}`, X + w - 1, Y + 1, { scale: 0.5 });
+  cx.globalAlpha = 1;
+}
+function labels(): void {
+  for (const a of G.actors) {
+    if (a.gone || a.dead || a.hidden) continue;
+    if (a.bubble) bubble(a);
+    if (a.team === 'foe' && !a.def?.boss && (a.hp < a.maxHp || a.aggro)) { const w = a.elite ? 34 : 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - (isChar(a.sprite) ? 52 : 40) * a.scale - a.hover); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = '#5a2a34'; cx.fillRect(x, y, w, 3); cx.fillStyle = a.elite ? '#ffb45e' : '#ef5b5b'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 3); }
+    if (a.ally && G.inCombat()) { const w = 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - 52); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = '#7de08a'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 2); }
+    if (a.person && a.team === 'folk' && !a.bubble && !G.inCombat() && a !== G.talking) { const q = marker(a); if (q) draw(cx, `icons_${q}`, a.x - ox, a.y - oy - 58 + Math.round(Math.sin(G.time * 3) * 2), { scale: 0.6 }); }
+  }
+  needle();
+  const t = G.target;
+  if (t && !G.busy) {
+    const x = t.actor?.x ?? t.prop?.x ?? t.building?.doorX ?? G.player.x, y = t.actor ? t.actor.y - (t.actor.pet ? 34 : 56) : t.prop ? t.prop.y - Math.min(64, (rect(t.prop.sprite)?.[4] ?? 34) + 6) : t.building ? t.building.doorY - 46 : G.player.y - 58;
+    if (!(t.actor?.bubble)) {
+      const k = input.source === 'pad' ? 'A' : input.source === 'touch' ? '' : 'E', l = textImg(t.label, '#fff3d8', 'body'), kw = k ? 13 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)), Y = Math.round(Math.max(4, y - oy - 14));
+      if (k) { cx.fillStyle = PAL.ink; cx.fillRect(X - 1, Y, 12, 13); cx.fillStyle = PAL.amber; cx.fillRect(X, Y + 1, 10, 10); text(cx, k, X + 6, Y + 10, '#2a1c28', { align: 'c', outline: '' }); }
+      cx.drawImage(l, X + kw, Y - 2);
+    }
+  }
+  for (const f of G.texts) text(cx, f.text, f.x - ox, f.y - oy - f.t * 26 - (f.big ? 4 : 0), f.color, { align: 'c', font: f.big ? 'body' : 'small', alpha: clamp(2.2 - f.t * 2.4, 0, 1) });
+  if (G.recallT >= 0) { const w = 44, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
+  if (playerState.charge > 0.12) { const w = 26, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 6); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = playerState.charge >= 1 ? '#ffd75e' : PAL.amber; cx.fillRect(x, y, w * playerState.charge, 2); }
+}
+/** Little Compass: a needle that circles you and points at the nearest landmark nobody has shown you. */
+function needle(): void {
+  if (G.kind !== 'world' || G.busy || !G.wears('compass')) return;
+  const p = G.player; let q: { x: number; y: number } | undefined, d = Infinity;
+  for (const o of G.map.pois) if (!G.d!.found.includes(o.tag)) { const k = Math.hypot(o.x - p.x, o.y - p.y); if (k < d) { d = k; q = o; } }
+  if (!q || d < 170) return;
+  const a = Math.atan2(q.y - p.y, q.x - p.x), r = 32 + Math.sin(G.time * 4) * 1.5, x = p.x - ox + Math.cos(a) * r, y = p.y - oy - 16 + Math.sin(a) * r * 0.8;
+  cx.save(); cx.translate(x, y); cx.rotate(a);
+  cx.fillStyle = PAL.ink; cx.beginPath(); cx.moveTo(10, 0); cx.lineTo(-6, 6); cx.lineTo(-3, 0); cx.lineTo(-6, -6); cx.fill();
+  cx.fillStyle = '#ffd75e'; cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-4, 4); cx.lineTo(-2, 0); cx.fill();
+  cx.fillStyle = '#ef5b5b'; cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-4, -4); cx.lineTo(-2, 0); cx.fill();
+  cx.restore();
+}
+/** Everything big you have put down hangs from the string lights at home, cut out of cardboard. */
+const cuts = new Map<string, HTMLCanvasElement>();
+function cutout(id: string): HTMLCanvasElement | null {
+  const hit = cuts.get(id); if (hit) return hit;
+  const n = has('cr_' + id) ? 'cr_' + id : has(`ch_${id}_s`) ? `ch_${id}_s` : id === 'greyboss' ? 'ch_grey_s' : '', r = n && rect(n);
+  if (!r) return null;
+  const big = document.createElement('canvas'), b = big.getContext('2d')!; big.width = r[3]; big.height = r[4]; draw(b, n, r[3] / 2, r[4]);
+  const k = 24 / Math.max(r[3], r[4]), c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = Math.ceil(r[3] * k) + 4; c.height = Math.ceil(r[4] * k) + 4;
+  const put = (dx: number, dy: number) => x.drawImage(big, 2 + dx, 2 + dy, c.width - 4, c.height - 4);
+  x.imageSmoothingQuality = 'high';
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]] as const) put(dx, dy);
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = '#f4e3c1'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'source-over'; put(0, 0);
+  cuts.set(id, c); return c;
+}
+function trophies(): void {
+  const L = Object.keys(G.save.codex.bosses).filter((id) => cutout(id)).slice(0, 18);
+  L.forEach((id, i) => {
+    const c = cutout(id)!, x = Math.round(20 + ((i * 7) % 18) * 27.5 - ox), y = 14 + ((i * 5) % 3) * 4 - oy, sw = Math.sin(G.time * 1.1 + i * 1.9) * 0.09;
+    cx.save(); cx.translate(x, y); cx.rotate(sw); cx.fillStyle = 'rgba(244,227,193,.7)'; cx.fillRect(0, -6, 1, 10); cx.drawImage(c, -Math.round(c.width / 2), 3); cx.restore();
+  });
+}
+let marker: (a: Actor) => number = () => 0;
+export const setMarker = (f: typeof marker) => { marker = f; };
+
+// ---- one frame ---------------------------------------------------------------------------------------------------------
+export function render(dt: number): void {
+  if (!G.map) return;
+  frameNo++;
+  if (fitted !== G.map && (wasRoom || G.kind === 'interior')) { resize(true); G.snapCam(); } wasRoom = G.kind === 'interior';
+  zoom = damp(zoom, 1, 5, dt); if (Math.abs(zoom - 1) < 0.003) zoom = 1;
+  const sh = G.cam.shake, qx = G.cam.x - view.w / 2 + (sh ? (Math.random() - 0.5) * sh : 0), qy = G.cam.y - view.h / 2 + (sh ? (Math.random() - 0.5) * sh : 0);
+  ox = Math.floor(qx); oy = Math.floor(qy);
+  const px = (qx - ox) * view.css, py = (qy - oy) * view.css;
+  cv.style.transform = `translate(${-px}px,${-py}px)${zoom !== 1 ? ` scale(${zoom})` : ''}`;
+  cv.style.transformOrigin = `${(view.w / 2) * view.css}px ${(view.h / 2) * view.css}px`;
+  cx.imageSmoothingEnabled = false;
+  ground(G.map);
+  if (G.kind === 'garage') garageExtras();
+  groundMarks();
+  effects(true);
+  const W = cv.width, H = cv.height, list: { y: number; f: () => void }[] = [];
+  for (const p of G.map.props) { if (p.gone || !p.sprite || p.x < ox - 130 || p.x > ox + W + 130 || p.y < oy - 20 || p.y > oy + H + 250) continue; if (p.floor) drawProp(p); else list.push({ y: p.y - (p.bw === 0 ? 3 : 0), f: () => drawProp(p) }); }
+  for (const a of G.actors) if (a.x > ox - 90 && a.x < ox + W + 90 && a.y > oy - 40 && a.y < oy + H + 130) list.push({ y: a.y, f: () => drawActor(a) });
+  for (const k of G.pickups) list.push({ y: k.y, f: () => { shadow(k.x - ox, k.y - oy, 5, 2, 0.25); draw(cx, `icons_${k.id === 'credits' ? 36 : iconOf(k.id)}`, k.x - ox, k.y - oy - 9 - k.z + (k.z ? 0 : Math.round(Math.sin(G.time * 4 + k.x) * 1.4)), { scale: 0.62, alpha: k.t > 230 ? 0.5 : undefined }); } });
+  if (G.portal) { const q = G.portal; list.push({ y: q.y - 6, f: () => portalArt(q.x, q.y, q.closing ? 1 - clamp((q.t - 0.6) * 1.6, 0, 1) : clamp(q.t * 2.6, 0, 1)) }); }
+  if (G.recallT >= 0) { const q = G.player; list.push({ y: q.y - 8, f: () => portalArt(q.x, q.y - 4, clamp(G.recallT / recallTime(), 0, 1)) }); }
+  list.sort((a, b) => a.y - b.y);
+  for (const l of list) l.f();
+  shots();
+  shield();
+  effects(false);
+  weather(dt);
+  lighting();
+  if (G.kind === 'world' && (G.prof?.hush || G.d?.flags.quiet)) { cx.globalCompositeOperation = 'saturation'; cx.globalAlpha = G.d?.flags.quiet ? 0.75 : 0.5; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }
+  labels();
+  if (G.player.hp < G.player.maxHp * 0.28 && !G.dead) { cx.globalAlpha = 0.18 + Math.sin(G.time * 5) * 0.08; cx.strokeStyle = '#ff3a3a'; cx.lineWidth = 14; cx.strokeRect(0, 0, W, H); cx.globalAlpha = 1; }
+}
+let iconOf: (id: string) => number = () => 0;
+export const setIconOf = (f: typeof iconOf) => { iconOf = f; };
+function garageExtras(): void {
+  trophies();
+  // The ring is painted lit. Before the gun works it should be a dark circle of stone.
+  const x = 359 - ox, y = 87 - oy, on = !!G.save.story.gun || !!G.save.story.coil;
+  if (!on) { cx.fillStyle = 'rgba(12,14,22,0.94)'; cx.beginPath(); cx.ellipse(x, y, 34, 36, 0, 0, TAU); cx.fill(); return; }
+  const open = G.busy > 0 && G.ringOpen;
+  cx.save(); cx.beginPath(); cx.ellipse(x, y, 33, 35, 0, 0, TAU); cx.clip();
+  for (let i = 0; i < 26; i++) { const t = G.time * (open ? 2.4 : 0.35) + i * 2.4, r = 33 * (1 - ((t * 0.21 + i * 0.13) % 1)), a = t * 1.1 + i; cx.globalAlpha = 0.75 * (r / 33); cx.fillStyle = i % 3 ? '#4fe8d0' : '#d9fff7'; const s = i % 4 === 0 ? 2 : 1; cx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 1.05), s, s); }
+  if (open) { cx.globalAlpha = 0.5 + Math.sin(G.time * 20) * 0.2; cx.fillStyle = '#d9fff7'; cx.fillRect(x - 40, y - 40, 80, 80); }
+  cx.restore(); cx.globalAlpha = 1;
+}
+export { spriteUrl };

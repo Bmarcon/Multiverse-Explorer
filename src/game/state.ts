@@ -1,0 +1,233 @@
+// Saved state and the rules that change it. No drawing, no DOM: everything here runs in tests.
+import { ITEMS, type Cost } from '../content/items.ts';
+import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
+import type { Tier } from '../content/voices.ts';
+import type { QuestKind } from '../world/people.ts';
+import { Rng, hash32 } from '../engine/rng.ts';
+
+export interface Slot { id: string; n: number }
+export interface WeaponInst { id: string; mk: number }
+export interface PersonMem {
+  rel: number; fear: number; met?: boolean; talkDay?: number; giftDay?: number; saw?: number; silenced?: boolean; grudge?: boolean; locked?: boolean;
+  dead?: boolean; away?: boolean; tip?: boolean; sided?: 'with' | 'against' | 'both'; quest?: 'active' | 'ready' | 'done' | 'failed'; asked?: boolean; stole?: boolean; truth?: boolean; moved?: string; card?: string; anchor?: boolean;
+}
+export interface WorldDelta {
+  seed: number; visits: number; firstDay: number; lastDay: number;
+  gone: Record<number, number>;            // prop id -> day it returns, -1 for never
+  opened: Record<string, number>;
+  cleared: Record<number, number>;         // enemy group -> day it returns, -1 for never
+  people: Record<string, PersonMem>;
+  disputes: Record<string, 'a' | 'b' | 'third'>;
+  clues: Record<string, 1>;
+  flags: Record<string, number | string | boolean>;
+  seen: string;                            // explored cells, one hex digit per four
+  found: string[];
+}
+export interface Quest {
+  id: string; seed: number; who: string; whoName: string; kind: QuestKind | 'bounty'; title: string; text: string; goal: string;
+  item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
+  state: 'active' | 'ready' | 'done' | 'failed'; reward: { credits: number; items: Slot[]; rel: number; fame: number };
+}
+export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; story?: string; pitch: number; hue?: number }
+export interface Settings { music: number; sfx: number; shake: number; textSpeed: number; difficulty: 'story' | 'normal' | 'hard'; buttons: number; left: boolean; haptics: boolean; hints: boolean }
+export interface Save {
+  v: 1; slot: number; name: string; look: 'hero' | 'herof'; born: number; playtime: number; clock: number;
+  hp: number; energy: number; credits: number; fame: number;
+  bag: (Slot | null)[]; locker: Slot[]; weapons: WeaponInst[]; hands: (string | null)[]; hand: number; quick: string | null;
+  up: Record<string, true>;
+  where: { kind: 'garage' | 'citadel' | 'world'; seed: number };
+  worlds: Record<number, WorldDelta>;
+  dialled: number[]; marks: Record<number, string>;
+  quests: Quest[];
+  crew: Companion[]; active: string | null; dog: boolean;
+  act: number; story: Record<string, number | string | boolean>; zero: number; digits: (number | null)[]; evidence: string[];
+  heat: number; kills: number; helped: number; journal: { day: number; text: string }[];
+  bounty?: { day: number; list: Quest[] };
+  keys: Slot[]; relics: string[]; worn: string[];
+  codex: { kills: Record<string, number>; bosses: Record<string, number>; fish: Record<string, number>; laws: string[]; biomes: string[]; peoples: string[]; sights: string[]; paid: string[] };
+  deep: number; lit: number[];
+}
+const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [], biomes: [], peoples: [], sights: [], paid: [] });
+/** Worn by you, or lent by the friend who is walking beside you. */
+export const wears = (s: Save, id: string) => s.worn.includes(id) || (!!s.active && s.crew.some((c) => c.gift === id && `${c.seed}:${c.id}` === s.active));
+/** Adds to a codex list once. True when it is new. */
+export function note(s: Save, list: 'laws' | 'biomes' | 'peoples' | 'sights', id: string): boolean { if (s.codex[list].includes(id)) return false; s.codex[list].push(id); return true; }
+export const BAG = 10, CASE = 32;
+export const DAY = 1440;
+
+const slots = (n: number): (Slot | null)[] => Array.from({ length: n }, () => null);
+
+export function newSave(slot: number, name: string, look: Save['look'], born: number): Save {
+  // His home seed is different in every save, five digits, never starting with zero.
+  const r = new Rng(hash32(born, 0x5ee0));
+  const digits = [r.int(1, 9), r.int(0, 9), r.int(0, 9), r.int(0, 9), r.int(0, 9)];
+  const zero = Number(digits.join(''));
+  return {
+    v: 1, slot, name, look, born, playtime: 0, clock: 19 * 60, hp: 100, energy: 100, credits: 0, fame: 0,
+    bag: slots(BAG), locker: [], weapons: [], hands: [null, null, null], hand: 0, quick: null, up: {},
+    where: { kind: 'garage', seed: -1 }, worlds: {}, dialled: [], marks: {}, quests: [], crew: [], active: null, dog: false,
+    act: 0, story: {}, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [],
+  };
+}
+export const zeroDigit = (s: Save, i: number) => Number(String(s.zero)[i]);
+export function learnDigit(s: Save, i: number): void { s.digits[i] = zeroDigit(s, i); }
+export const knownDigits = (s: Save) => s.digits.filter((d) => d !== null).length;
+
+// ---- inventory -----------------------------------------------------------
+/** Letters, keys and the collar live in a coat pocket, not in the ten slots. */
+export const count = (s: Save, id: string) => (ITEMS[id]?.kind === 'key' ? s.keys : s.bag).reduce((n, x) => n + (x?.id === id ? x.n : 0), 0);
+export const countAll = (s: Save, id: string) => count(s, id) + s.locker.reduce((n, x) => n + (x.id === id ? x.n : 0), 0);
+/** Returns how many did not fit. */
+export function give(s: Save, id: string, n: number): number {
+  if (ITEMS[id]!.kind === 'key') { const k = s.keys.find((x) => x.id === id); if (k) k.n += n; else s.keys.push({ id, n }); return 0; }
+  const max = ITEMS[id]!.stack;
+  for (const x of s.bag) if (x && x.id === id && x.n < max) { const k = Math.min(max - x.n, n); x.n += k; n -= k; if (!n) return 0; }
+  for (let i = 0; i < s.bag.length && n > 0; i++) if (!s.bag[i]) { const k = Math.min(max, n); s.bag[i] = { id, n: k }; n -= k; }
+  if (ITEMS[id]!.kind === 'use' && !s.quick) s.quick = id;
+  return n;
+}
+export const lockerSize = (s: Save) => (s.up.locker ? 48 : 24);
+export function stash(s: Save, id: string, n: number): number {
+  const max = ITEMS[id]!.stack * 4;
+  for (const x of s.locker) if (x.id === id && x.n < max) { const k = Math.min(max - x.n, n); x.n += k; n -= k; if (!n) return 0; }
+  while (n > 0 && s.locker.length < lockerSize(s)) { const k = Math.min(max, n); s.locker.push({ id, n: k }); n -= k; }
+  return n;
+}
+function pull(list: (Slot | null)[], id: string, n: number): number {
+  for (let i = list.length - 1; i >= 0 && n > 0; i--) { const x = list[i]; if (x && x.id === id) { const k = Math.min(x.n, n); x.n -= k; n -= k; if (!x.n) list[i] = null; } }
+  return n;
+}
+export function take(s: Save, id: string, n: number, locker = false): boolean {
+  if ((locker ? countAll(s, id) : count(s, id)) < n) return false;
+  if (ITEMS[id]!.kind === 'key') { const l: (Slot | null)[] = s.keys; pull(l, id, n); s.keys = l.filter((x): x is Slot => !!x); return true; }
+  n = pull(s.bag, id, n);
+  if (n && locker) { const l: (Slot | null)[] = s.locker; pull(l, id, n); s.locker = l.filter((x): x is Slot => !!x); }
+  if (s.quick === id && !count(s, id)) s.quick = s.bag.find((x) => x && ITEMS[x.id]!.kind === 'use')?.id ?? null;
+  return true;
+}
+export const canPay = (s: Save, c: Cost, locker = true) => Object.entries(c).every(([id, n]) => (locker ? countAll(s, id) : count(s, id)) >= n);
+export function pay(s: Save, c: Cost, locker = true): boolean {
+  if (!canPay(s, c, locker)) return false;
+  for (const [id, n] of Object.entries(c)) take(s, id, n, locker);
+  return true;
+}
+
+// ---- weapons and upgrades --------------------------------------------------
+export const benchTier = (s: Save) => (s.up.bench3 ? 3 : s.up.bench2 ? 2 : s.up.bench1 ? 1 : 0);
+export function addWeapon(s: Save, id: string, mk = 1): boolean {
+  if (s.weapons.some((w) => w.id === id) || s.weapons.length >= CASE) return false;
+  s.weapons.push({ id, mk });
+  const i = s.hands.indexOf(null);
+  if (i >= 0) s.hands[i] = id;
+  return true;
+}
+export const weaponOf = (s: Save): WeaponInst | null => s.weapons.find((w) => w.id === s.hands[s.hand]) ?? null;
+export function craftWeapon(s: Save, id: string): string | null {
+  const w = WEAPONS[id]!;
+  if (s.weapons.some((x) => x.id === id)) return 'Already in the case.';
+  if (benchTier(s) < w.bench) return 'Needs a better bench.';
+  if (!canPay(s, w.cost)) return 'Missing parts.';
+  pay(s, w.cost);
+  addWeapon(s, id);
+  return null;
+}
+export function upgradeWeapon(s: Save, id: string): string | null {
+  const w = s.weapons.find((x) => x.id === id);
+  if (!w) return 'You do not have that.';
+  if (w.mk >= MAX_MK) return 'As good as it gets.';
+  if (w.mk >= 2 + benchTier(s)) return 'Needs a better bench.';
+  const c = mkCost(id, w.mk);
+  if (!canPay(s, c)) return 'Missing parts.';
+  pay(s, c);
+  w.mk++;
+  return null;
+}
+export function buyUpgrade(s: Save, id: string): string | null {
+  const u = UPGRADE[id]!;
+  if (s.up[id]) return 'Already installed.';
+  if (u.needs && !s.up[u.needs]) return `Needs ${UPGRADE[u.needs]!.name} first.`;
+  if (u.story && !s.story[u.story]) return 'You do not know how to build this yet.';
+  if (benchTier(s) < u.bench) return 'Needs a better bench.';
+  if (s.credits < u.credits) return 'Not enough Rift Credits.';
+  if (!canPay(s, u.cost)) return 'Missing parts.';
+  pay(s, u.cost);
+  s.credits -= u.credits;
+  s.up[id] = true;
+  return null;
+}
+export const scanLevel = (s: Save) => (s.up.scan5 ? 5 : s.up.scan4 ? 4 : s.up.scan3 ? 3 : s.up.scan2 ? 2 : s.up.scan1 ? 1 : 0);
+export const maxHp = (s: Save) => 100 + (s.up.suit1 ? 25 : 0) + (s.up.suit2 ? 35 : 0) + (s.up.suit3 ? 45 : 0) + (renown(s) - 1) * 5 + (wears(s, 'globe') ? 30 : 0);
+export const maxEnergy = (s: Save) => 100 + (s.up.cap1 ? 30 : 0) + (s.up.cap2 ? 40 : 0) + (wears(s, 'fuse') ? 25 : 0);
+export const armour = (s: Save) => 1 - (s.up.suit2 ? 0.1 : 0) - (s.up.suit3 ? 0.12 : 0);
+
+/** Damage over time grows gently with danger. */
+export const dmgSelf = (danger: number) => 0.8 + danger * 0.08;
+
+// ---- renown ----------------------------------------------------------------
+export const FAME_AT = [0, 25, 70, 140, 240, 370, 530, 720, 940, 1200];
+export function renown(s: Save): number { let l = 1; for (let i = 1; i < 10; i++) if (s.fame >= FAME_AT[i]!) l = i + 1; return l; }
+export const RENOWN_NAME = ['Nobody', 'A Rumour', 'Somebody', 'Known', 'Talked About', 'Respected', 'Notorious', 'A Name', 'A Warning', 'A Legend'];
+
+// ---- worlds and people --------------------------------------------------------
+export const day = (s: Save) => Math.floor(s.clock / DAY);
+export function delta(s: Save, seed: number): WorldDelta {
+  return (s.worlds[seed] ??= { seed, visits: 0, firstDay: day(s), lastDay: day(s), gone: {}, opened: {}, cleared: {}, people: {}, disputes: {}, clues: {}, flags: {}, seen: '', found: [] });
+}
+export const mem = (d: WorldDelta, id: string): PersonMem => (d.people[id] ??= { rel: 0, fear: 0 });
+export function tier(m: PersonMem): Tier {
+  if (m.grudge && m.rel < 20) return 'hostile';
+  return m.rel <= -50 ? 'hostile' : m.rel <= -15 ? 'cold' : m.rel < 15 ? 'wary' : m.rel < 40 ? 'friendly' : m.rel < 70 ? 'trusted' : 'bound';
+}
+export const TIER_LABEL: Record<Tier, string> = { hostile: 'Hostile', cold: 'Cold', wary: 'Wary', friendly: 'Friendly', trusted: 'Trusted', bound: 'Bound' };
+/** What the relics you wear do to every deal and every kindness. */
+export const tune = { rel: 1, price: 1 };
+export function retune(s: Save): void { const c = wears(s, 'coin'); tune.rel = c ? 1.25 : 1; tune.price = c ? 0.88 : 1; }
+export function addRel(m: PersonMem, n: number): void {
+  if (n > 0) n = Math.round(n * tune.rel);
+  // A grudge halves kindness until it is repaired.
+  m.rel = Math.max(-100, Math.min(100, m.rel + (n > 0 && m.grudge ? Math.ceil(n / 2) : n)));
+  if (m.grudge && m.rel >= 25) m.grudge = false;
+}
+/** Fear works only if your name has reached them. */
+export const canFrighten = (s: Save, danger: number) => renown(s) + (wears(s, 'mask') ? 1 : 0) >= danger;
+export const priceFactor = (m: PersonMem) => ({ hostile: 2, cold: 1.5, wary: 1.2, friendly: 1, trusted: 0.88, bound: 0.75 })[tier(m)] * tune.price;
+/** People who like you, or owe you, anywhere. The best ending counts these. */
+export function friends(s: Save, min = 40): number { let n = 0; for (const w of Object.values(s.worlds)) for (const m of Object.values(w.people)) if (!m.dead && m.rel >= min) n++; return n; }
+export function friendWorlds(s: Save, min = 40): number { return Object.values(s.worlds).filter((w) => Object.values(w.people).some((m) => !m.dead && m.rel >= min)).length; }
+
+export function log(s: Save, text: string): void { s.journal.push({ day: day(s), text }); if (s.journal.length > 160) s.journal.shift(); }
+
+// ---- exploration -------------------------------------------------------------
+export const SEEN_W = 32;
+export function markSeen(d: WorldDelta, cx: number, cy: number, rad = 3): boolean {
+  if (d.seen.length !== (SEEN_W * SEEN_W) / 4) d.seen = '0'.repeat((SEEN_W * SEEN_W) / 4);
+  let changed = false;
+  const a = d.seen.split('');
+  for (let y = cy - rad; y <= cy + rad; y++) for (let x = cx - rad; x <= cx + rad; x++) {
+    if (x < 0 || y < 0 || x >= SEEN_W || y >= SEEN_W || (x - cx) ** 2 + (y - cy) ** 2 > rad * rad + 1) continue;
+    const i = y * SEEN_W + x, k = i >> 2, v = parseInt(a[k]!, 16), b = 1 << (i & 3);
+    if (!(v & b)) { a[k] = (v | b).toString(16); changed = true; }
+  }
+  if (changed) d.seen = a.join('');
+  return changed;
+}
+export function isSeen(d: WorldDelta, x: number, y: number): boolean {
+  if (!d.seen) return false;
+  const i = y * SEEN_W + x;
+  return !!(parseInt(d.seen[i >> 2] ?? '0', 16) & (1 << (i & 3)));
+}
+
+// ---- persistence ----------------------------------------------------------------
+export const DEFAULTS: Settings = { music: 0.6, sfx: 0.8, shake: 1, textSpeed: 1, difficulty: 'normal', buttons: 1, left: false, haptics: true, hints: true };
+export function encode(s: Save): string { return JSON.stringify(s); }
+export function decode(t: string | null): Save | null {
+  if (!t) return null;
+  try {
+    const s = JSON.parse(t) as Save;
+    if (s.v !== 1 || !Array.isArray(s.bag) || !s.worlds) return null;
+    while (s.bag.length < BAG) s.bag.push(null);
+    s.keys ??= []; s.bag.forEach((x, i) => { if (x && ITEMS[x.id]?.kind === 'key') { s.keys.push(x); s.bag[i] = null; } });
+    s.relics ??= []; s.worn ??= []; s.deep ??= 0; s.lit ??= []; s.codex = { ...CODEX(), ...(s.codex ?? {}) };
+    return s;
+  } catch { return null; }
+}

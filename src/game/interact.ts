@@ -1,0 +1,197 @@
+// What the action button does, depending on what is in front of you.
+import { dist } from '../engine/math.ts';
+import { Rng, hash32 } from '../engine/rng.ts';
+import { ITEMS } from '../content/items.ts';
+import { LONELY_LOGS, MONOLITH, POI_NAME } from '../content/voices.ts';
+import type { Prop } from '../world/map.ts';
+import type { Actor } from './actor.ts';
+import { witnesses, activeCompanion } from './folk.ts';
+import { deepKey } from './foes.ts';
+import { G } from './game.ts';
+import { enterRoom, leaveRoom, story, travel, GARAGE, CITADEL } from './places.ts';
+import { useClue } from './quests.ts';
+import * as S from './state.ts';
+import { compass, talkTo } from './talk.ts';
+import { pet } from './pets.ts';
+
+/** Story props answer first. Return true when handled. */
+export const propHooks: ((p: Prop) => Promise<boolean>)[] = [];
+const say = (t: string) => G.ui.say(null, t);
+const me = (t: string, emote?: number) => G.ui.say({ name: G.save.name, portrait: G.save.look, pitch: 1.05 }, t, { emote });
+
+type See = (x: number, y: number, reach: number, set: () => void, bias?: number) => void;
+/** Things that are not props but can still be used, such as the edge of a lake. */
+export const extraTargets: ((see: See) => void)[] = [];
+export function findTarget(): void {
+  G.target = null;
+  if (G.busy || G.dead) return;
+  const p = G.player;
+  let best = 1e9;
+  const see = (x: number, y: number, reach: number, set: () => void, bias = 0) => {
+    const d = dist(p.x, p.y, x, y);
+    if (d > reach) return;
+    const front = ((x - p.x) * p.fx + (y - p.y) * p.fy) / (d || 1), sc = d - front * 14 + bias;
+    if (sc < best) { best = sc; set(); }
+  };
+  for (const a of G.actors) {
+    if (a === p || a.gone || a.dead || a.hidden || a.team === 'foe' || a.passive || a.mode === 'flee') continue;
+    if (a.pet) { if (!G.inCombat()) see(a.x, a.y, 30, () => (G.target = { actor: a, label: a.tag === 'critter' ? `Pat ${pet()?.name}` : a.sprite === 'biscuit' ? 'Pat Biscuit' : 'Pat Crumb' }), 16); continue; }
+    if (a.ally && p.moving) continue;
+    if (a.person) see(a.x, a.y, 50, () => (G.target = { actor: a, label: a.person!.name }), G.inCombat() ? 60 : a.ally ? 18 : -8);
+  }
+  for (const q of G.map.props) if (q.label && !q.gone) see(q.x, q.y, 44 + q.bw / 2, () => (G.target = { prop: q, label: q.label! }));
+  for (const f of extraTargets) f(see);
+  // Nobody goes in for a sit-down while they are holding the door.
+  if (G.kind === 'world' && !G.d?.flags.siege && !(G.seed === 3 && G.save.story.siege)) for (const b of G.map.buildings) see(b.doorX, b.doorY, 30, () => (G.target = { building: b, label: G.hour >= 22 || G.hour < 6 ? 'Knock and enter' : 'Enter' }));
+}
+export function interact(): boolean {
+  const t = G.target;
+  if (!t) return false;
+  if (t.actor) { if (t.actor.pet) void pat(t.actor); else void talkTo(t.actor); return true; }
+  if (t.run) { t.run(); return true; }
+  if (t.building) { enterRoom(t.building); return true; }
+  void useProp(t.prop!);
+  return true;
+}
+async function pat(a: Actor): Promise<void> {
+  a.emote(44, 1.6); G.sfx(a.tag === 'critter' ? 'heal' : 'bark'); a.face(G.player.x, G.player.y);
+  G.addFx({ sprite: 'icons_44', x: a.x, y: a.y - 26, vy: -14, dur: 1, scale: 0.6 });
+  if (!G.inCombat()) { G.player.hp = Math.min(G.player.maxHp, G.player.hp + 4); if (Math.random() < 0.2 && a.tag !== 'critter') G.toast('Good dog', 63); }
+}
+
+const RARE: Record<string, string[]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'venom'], fungal: ['gel', 'ichor'], glass: ['lens', 'venom'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'], neon: ['circuit', 'battery'], reef: ['lens', 'gel'], autumn: ['ember', 'resin'], sky: ['rift', 'cloth'], bloom: ['resin', 'herb'], bone: ['bone', 'ichor'] };
+export function loot(tag: string, tier: number): S.Slot[] {
+  const r = new Rng(hash32(G.seed, hash32(tag.length * 31, tag.charCodeAt(tag.length - 1) + tag.charCodeAt(3) * 7))), b = G.prof?.biome ?? 'meadow', d = G.danger, out: S.Slot[] = [];
+  const add = (id: string, n: number) => { const x = out.find((o) => o.id === id); if (x) x.n += n; else out.push({ id, n }); };
+  add('credits', Math.round((8 + d * 5) * (tier + 0.6) * r.range(0.7, 1.3)));
+  if (tier === 0) { add(r.pick(['cloth', 'screws', 'herb', 'copper', 'scrap']), r.int(1, 3)); if (r.chance(0.35)) add(r.pick(['tea', 'book', 'record', 'toy', 'bread', 'watch', 'scarf', 'whisky']), 1); return out; }
+  add('screws', r.int(3, 8));
+  add(r.pick(RARE[b]!), r.int(1, 2 + tier));
+  add(r.pick(['circuit', 'battery', 'copper', 'lens', 'cloth']), r.int(1, 2 + tier));
+  if (r.chance(0.5)) add(r.pick(['medgel', 'stim', 'smoke', 'bang', 'antitoxin', 'cell']), r.int(1, 2));
+  if (tier > 1) { add(r.pick(['alloy', 'rift', 'alloy']), r.int(1, 2)); if (r.chance(0.5)) add(r.pick(['tea', 'record', 'toy', 'book', 'whisky', 'scarf', 'watch']), 1); }
+  if (tier > 2) { add('rift', r.int(2, 3)); add('alloy', r.int(1, 3)); if (d >= 6) add('null', 1); }
+  return out;
+}
+export const spill = (l: S.Slot[], x: number, y: number) => l.forEach((q) => G.drop(q.id, q.n, x, y + 4));
+
+export async function useProp(p: Prop): Promise<void> {
+  if (G.busy || p.gone) return;
+  G.busy++;
+  try {
+    for (const h of propHooks) if (await h(p)) return;
+    const d = G.d!, s = G.save, tag = p.tag ?? '', today = S.day(s);
+    if (p.kind === 'node') return harvest(p);
+    if (p.kind === 'clue') { const t = useClue(p); if (t) await say(t); return; }
+    if (tag === 'exit') { G.busy--; leaveRoom(); G.busy++; return; }
+    if (tag === 'home') { const i = await G.ui.choose([{ t: 'Go home to the garage', tag: 'bye' }, { t: 'Dial a seed from here', tag: 'ask' }, { t: 'Stay', tag: 'bye' }]); if (i === 0) void travel(GARAGE); if (i === 1) void dial(); return; }
+    if (tag === 'board' || tag === 'bounty') { await G.ui.open('board', { bounty: tag === 'bounty' }); return; }
+    if (tag === 'satchel') { try { const q = JSON.parse(d.flags.satchel as string) as { items: S.Slot[] }; const left: S.Slot[] = []; for (const i of q.items) { const n = G.gain(i.id, i.n); if (n) left.push({ id: i.id, n }); } if (left.length) d.flags.satchel = JSON.stringify({ x: p.x, y: p.y, items: left }); else { delete d.flags.satchel; G.map.removeProp(p); } } catch { delete d.flags.satchel; G.map.removeProp(p); } return; }
+    if (tag.startsWith('search:')) return void (await search(p));
+    if (p.kind === 'chest') { d.opened[tag] = 1; p.sprite = p.sprite === 'pr_common_2' || p.sprite === 'pr_deep_14' ? 'pr_common_3' : 'pr_common_1'; p.label = undefined; G.sfx('open'); spill(loot(tag, p.n ?? 1), p.x, p.y + 8); return; }
+    const poi = G.map.pois.find((q) => q.tag === tag);
+    if (/^poi\d+p\d$/.test(tag)) return void (await pylon(p));
+    if (poi) await landmark(p, poi.kind, today);
+  } finally { G.ui.endTalk(); G.busy--; }
+}
+function harvest(p: Prop): void {
+  const n = p.n ?? 1, id = p.res!;
+  G.map.removeProp(p);
+  if (G.kind === 'under') G.d!.opened[deepKey(p.tag!)] = S.day(G.save) + 3; else G.d!.gone[p.id] = S.day(G.save) + 3;
+  G.sfx(id === 'herb' ? 'pickup' : 'break', p.x, p.y);
+  G.sparks(p.x, p.y - 10, 10, id === 'herb' ? '#8df59a' : p.light?.c ?? '#d8c8a8', 80);
+  for (let i = 0; i < n; i++) G.drop(id, id === 'screws' && i === 0 ? n : 1, p.x, p.y);
+  if (Math.random() < 0.12 * (G.prof?.richness ?? 1)) G.drop(id === 'herb' ? 'venom' : 'rift', 1, p.x, p.y);
+}
+/** Going through someone's cupboards is fine if nobody lives there. */
+async function search(p: Prop): Promise<void> {
+  const d = G.d!, tag = p.tag!, owner = G.people.find((q) => q.home === G.inside?.building.i && !d.people[q.id]?.dead && !d.people[q.id]?.away);
+  if (d.opened[tag] && d.opened[tag]! > S.day(G.save)) { await say('Nothing else worth taking.'); return; }
+  if (owner) {
+    const seen = witnesses(p.x, p.y);
+    const c = await G.ui.choose([{ t: `Take what is in there (it belongs to ${owner.name})`, tag: 'fear' }, { t: 'Leave it alone', tag: 'bye' }]);
+    if (c !== 0) return;
+    if (seen.length) for (const w of seen) { S.addRel(w.mem!, -14); w.mem!.saw = (w.mem!.saw ?? 0) + 1; w.mem!.silenced = false; w.face(G.player.x, G.player.y); w.say(w.person!.id === owner.id ? 'That is mine. Put it back.' : 'I saw that.', 2.4, 46); }
+    else if (Math.random() < 0.35) { S.addRel(S.mem(d, owner.id), -6); G.toast(`${owner.name} will notice that is gone`, 60); }
+  } else if (G.prof?.state === 'lonely') { const r = new Rng(hash32(G.seed, tag.charCodeAt(7) * 13 + tag.length)); await say(LONELY_LOGS[(G.inside!.building.i * 3 + r.int(0, 1)) % LONELY_LOGS.length]!); d.flags.logs = ((d.flags.logs as number) ?? 0) + 1; if (d.flags.logs === 3) { G.fame(2); S.log(G.save, `Pieced together what happened in ${G.prof.name}. The voices went first.`); G.toast('You understand a little more about this place', 60); } }
+  d.opened[tag] = S.day(G.save) + 6;
+  G.sfx('open');
+  for (const q of loot(tag, 0)) { const left = G.gain(q.id, q.n); if (left) G.drop(q.id, left, G.player.x, G.player.y); }
+}
+async function pylon(p: Prop): Promise<void> {
+  const d = G.d!, base = p.tag!.replace(/p\d$/, '');
+  if (d.opened[p.tag!]) { await say('Awake, and humming.'); return; }
+  d.opened[p.tag!] = 1; p.sprite = 'lm_pylon1'; p.light = { r: 80, c: '#4fe8d0', dy: -50 };
+  G.sfx('upgrade'); G.sparks(p.x, p.y - 50, 16, '#4fe8d0', 80, -30);
+  const n = [0, 1, 2].filter((i) => d.opened[`${base}p${i}`]).length;
+  G.toast(n === 3 ? 'Somewhere, a heavy door gives up' : `Pylon ${n} of 3`, 56);
+  if (n === 3) { G.shake(5); G.sfx('door'); }
+}
+const FROM = () => ({ x: G.map.centre.x, y: G.map.centre.y });
+async function landmark(p: Prop, kind: string, today: number): Promise<void> {
+  const d = G.d!, tag = p.tag!, s = G.save, first = !d.opened[tag];
+  switch (kind) {
+    case 'crash': if (!first) { await say('Stripped. Somebody left a neat row of screws. That was you.'); return; } d.opened[tag] = 1; await say(['A one-seat pod, open from the inside. The seat is still warm, or the sun is.', 'The flight log has a single entry. "They look just like us. I am going to say hello."'][G.seed % 2]!); spill([{ id: 'circuit', n: 1 + (G.danger > 4 ? 1 : 0) }, { id: 'battery', n: 2 }, { id: 'copper', n: 3 }, { id: 'scrap', n: 3 }], p.x, p.y); G.fame(2); return;
+    case 'shrine': {
+      if (d.opened[tag] && d.opened[tag]! > today) { await say('It is resting.'); return; }
+      const i = await G.ui.choose([{ t: 'Rest your hand on it', tag: 'heart' }, { t: 'Leave a rift crystal', tag: 'gift', off: S.count(s, 'rift') ? undefined : 'You have none' }, { t: 'Leave it', tag: 'bye' }], 'Older than the village, and warmer than it should be.');
+      if (i === 2 || i < 0) return;
+      d.opened[tag] = today + 1; G.sfx('heal'); G.player.hp = G.player.maxHp; s.energy = S.maxEnergy(s); G.addFx({ sprite: 'fx_15', x: G.player.x, y: G.player.y - 18, dur: 0.7, scale: 1.3, grow: 0.5 });
+      if (i === 1) { S.take(s, 'rift', 1); G.buffs.stim = 90; G.buffs.stew = 30; for (const q of G.people) S.addRel(S.mem(d, q.id), 3); G.toast('You feel quick, and rather well liked', 53); } else G.toast('Rested', 44);
+      return;
+    }
+    case 'vault': {
+      if (!first) { await say('Open, and empty. The hinges still sing.'); return; }
+      const n = [0, 1, 2].filter((i) => d.opened[`${tag}p${i}`]).length;
+      if (n < 3) { await say(`Three dark sockets above the wheel. ${n ? `${n} of them ${n === 1 ? 'is' : 'are'} lit.` : 'Something nearby should be feeding them.'}`); return; }
+      d.opened[tag] = 1; G.sfx('door'); G.shake(6); await say('The wheel turns like it has been waiting for you.'); spill(loot(tag, 3), p.x, p.y); G.fame(8); S.log(s, `Opened the vault in ${G.prof!.name}.`); return;
+    }
+    case 'monolith': await say(`"${MONOLITH[G.seed % MONOLITH.length]}"`); if (first) { d.opened[tag] = 1; G.fame(3); G.player.st.hush = 3; spill([{ id: 'ink', n: 1 + (G.danger > 5 ? 1 : 0) }, ...(G.danger >= 7 ? [{ id: 'null', n: 1 }] : [])], p.x, p.y); G.sfx('quiet'); S.log(s, `A black stone in ${G.prof!.name}: "${MONOLITH[G.seed % MONOLITH.length]}"`); } return;
+    case 'mast': if (!first) { await say('Static, and under it, somebody counting very slowly.'); return; } d.opened[tag] = 1; G.sfx('dial'); await say('You turn the dish. The whole valley answers.'); for (const q of G.map.pois) if (!d.found.includes(q.tag)) d.found.push(q.tag); G.toast('Every landmark is on your map', 43); G.fame(1); return;
+    case 'relay': if (!first) { await say('The tower ticks as it cools.'); return; } if (G.hostiles().some((a) => a.tag === 'relay')) { await say('Not while that thing is still watching.'); return; } d.opened[tag] = 1; await say('The relay wakes, says one word in a language of clicks, and prints a receipt.'); spill([{ id: 'circuit', n: 3 }, { id: 'battery', n: 3 }, { id: 'copper', n: 4 }], p.x, p.y); G.fame(4); return;
+    case 'coldcamp': {
+      await say(first ? ['A fire, dead for days. One cup. One bedroll. A dog\'s biscuit placed on a flat stone, as if for someone.', 'He sat here with his back to the village. The ash is cold but the stone he sat on has been worn smooth. He has been here more than once.', 'Two sets of prints lead in. One is a man\'s. The other is a dog\'s, and it stops halfway.'][G.seed % 3]! : 'Cold.');
+      if (first) { d.opened[tag] = 1; s.story.traces = ((s.story.traces as number) ?? 0) + 1; S.log(s, `He camped in ${G.prof!.name}. Seed ${G.seed}.`); G.toast('A trace of him', 60); G.gain('stew', 1); if (activeCompanion()) activeCompanion()!.say('He was here. Recently.', 2.6); }
+      return;
+    }
+    case 'grave': await say(G.prof!.echo === 'buried' ? `${s.name.toUpperCase()}. "Fixed everything but the one thing." You read it twice.` : ['Two stones. The names have been worn away by somebody\'s hand, not by weather.', 'A row of small stones. The last one is blank and the soil in front of it is freshly turned.'][G.seed % 2]!); if (first) { d.opened[tag] = 1; if (G.prof!.echo === 'buried') { await me('Well. That is my handwriting on the kerb. I must have planned ahead.'); G.fame(2); } } return;
+    case 'caravan': await G.ui.open('shop', { stock: caravanStock(), factor: 1.1, who: 'Caravan', buys: true, portrait: 'corvid2', seed: G.seed, id: 'caravan' }); return;
+    case 'well': {
+      const i = await G.ui.choose([{ t: 'Drop 5 credits', tag: 'coin', off: s.credits < 5 ? 'Not enough credits' : undefined }, { t: 'Shout into it', tag: 'talk' }, { t: 'Leave it', tag: 'bye' }]);
+      if (i === 0) { s.credits -= 5; G.sfx('coin'); const r = Math.random(); if (r < 0.25) { G.award(['tea', 'toy', 'watch', 'lens'][Math.floor(Math.random() * 4)]!, 1); await say('Something comes back up instead.'); } else if (r < 0.5) { G.player.hp = G.player.maxHp; await say('You feel better, and slightly silly.'); } else await say('You never hear it land.'); }
+      if (i === 1) await say(G.prof?.hush ? 'Nothing. Not even an echo.' : 'Your own voice comes back, a little happier than it went in.');
+      return;
+    }
+    default: await say(`A ${POI_NAME[kind] ?? 'place'}, ${compass(p.x - FROM().x, p.y - FROM().y)} of town.`);
+  }
+}
+export function caravanStock() {
+  const r = new Rng(hash32(G.seed, 0xca + S.day(G.save))), ids = r.sample(['circuit', 'battery', 'lens', 'alloy', 'rift', 'copper', 'screws', 'medgel', 'cell', 'bang', 'smoke', 'antitoxin', 'record', 'watch', 'tea', 'whisky', 'book'], 8);
+  return ids.map((id) => ({ id, n: r.int(1, ITEMS[id]!.price > 20 ? 3 : 8), price: ITEMS[id]!.price }));
+}
+export async function dial(): Promise<void> {
+  if (G.busy > 1) return;
+  const to = (await G.ui.open('dial')) as number | 'citadel' | null;
+  if (to === null || to === undefined) return;
+  const no = to === 'citadel' ? undefined : story.block(to);
+  if (no) { G.sfx('uiBad'); await G.ui.say(null, no); G.ui.endTalk(); return; }
+  await travel(to === 'citadel' ? CITADEL : to);
+}
+/** Walking near a landmark is enough to put it on the map. */
+export function discover(): void {
+  if (G.kind !== 'world' || !G.d) return;
+  for (const q of G.map.pois) if (!G.d.found.includes(q.tag) && dist(q.x, q.y, G.player.x, G.player.y) < 170) { G.d.found.push(q.tag); G.toast(`Found: ${POI_NAME[q.kind]}`, 43); G.sfx('quest'); }
+}
+export function updatePickups(dt: number): void {
+  const p = G.player;
+  for (const k of G.pickups) {
+    k.t += dt; k.z += k.vz * dt; k.vz -= 380 * dt;
+    if (k.z < 0) { k.z = 0; k.vz = Math.abs(k.vz) > 40 ? -k.vz * 0.4 : 0; k.vx *= 0.5; k.vy *= 0.5; }
+    if (k.z > 0 || Math.abs(k.vx) > 4) { const nx = k.x + k.vx * dt, ny = k.y + k.vy * dt; if (!G.map.solidAt(nx, ny)) { k.x = nx; k.y = ny; } k.vx *= 1 - dt * 3; k.vy *= 1 - dt * 3; }
+    const d = dist(k.x, k.y, p.x, p.y);
+    const pull = G.wears('magnet') ? 170 : 64;
+    if (k.t > 0.45 && d < pull && (k.id === 'credits' || room(k.id))) { const v = 190 + Math.max(0, 64 - d) * 4; k.x += ((p.x - k.x) / (d + 0.1)) * v * dt; k.y += ((p.y - k.y) / (d + 0.1)) * v * dt; if (d < 13) { const left = G.gain(k.id, k.n); if (left > 0) { k.n = left; k.t = -1; } else { k.n = 0; if (k.id !== 'credits') G.sfx('pickup'); } } }
+  }
+  G.pickups = G.pickups.filter((k) => k.n > 0 && k.t < 240);
+}
+const room = (id: string) => G.save.bag.some((b) => !b || (b.id === id && b.n < ITEMS[id]!.stack));

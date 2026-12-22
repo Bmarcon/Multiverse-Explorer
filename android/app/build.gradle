@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.multiverse.explorer'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.multiverse.explorer'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '1.0.1'
+        resourceConfigurations += ['en']
+    }
+    signingConfigs {
+        // A key made for this project only, so that every build can update the one before it.
+        // Use your own private key before putting the game in a store.
+        sideload {
+            storeFile file('../sideload.jks')
+            storePassword 'multiverse'
+            keyAlias 'sideload'
+            keyPassword 'multiverse'
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.sideload
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError true; warningsAsErrors false; checkReleaseBuilds false }
+}

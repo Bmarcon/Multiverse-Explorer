@@ -1,0 +1,1 @@
+-keepclassmembers class com.multiverse.explorer.** { @android.webkit.JavascriptInterface <methods>; }

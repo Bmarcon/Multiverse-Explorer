@@ -1,1 +1,82 @@
-# Ryan
+# Multiverse Explorer
+
+An offline, top-down pixel-art RPG for Android and Windows. Every number is a world.
+
+Somebody stepped into your garage, killed your dog, and vanished. You build a portal gun and go after him. Finding him depends as much on the people you meet as on the weapons you make.
+
+| | |
+| --- | --- |
+| ![Seed 3, a snowbound village](docs/shots/snow.jpg) | ![Seed 1008, a town on a reef](docs/shots/reef.jpg) |
+| ![Seed 1003, honey and flowers](docs/shots/bloom.jpg) | ![Seed 7, a circus in the autumn woods](docs/shots/lantern.jpg) |
+
+## Playing it
+
+| Where | How |
+| --- | --- |
+| Android 8 or newer | Copy `MultiverseExplorer-1.0.1.apk` to the phone, open it, and allow installing from that source when Android asks. |
+| Windows 10 or 11 | Unzip `MultiverseExplorer-1.0.1-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
+
+Neither version uses the internet. The Android app does not even hold the permission for it.
+
+## Controls
+
+| | Keyboard and mouse | Controller | Touch |
+| --- | --- | --- | --- |
+| Move | WASD or arrows | Left stick | Left thumb, anywhere on that side |
+| Light attack | J or left click | X | Hit |
+| Heavy attack (hold to charge) | K or right click | Y | Heavy |
+| Weapon special | L, Q or middle click | RB | Special |
+| Roll, or hold to sprint | Space | B | Roll |
+| Forcefield | Shift | LT | Field |
+| Use item | F | RT | Item |
+| Swap weapon | X | LB | Swap |
+| Talk, open, use | E | A | Amber button |
+| Portal home | R | L3 | Portal button |
+| Notebook, map | Tab, M | Start, Back | Buttons at the top |
+
+Raise the forcefield just before a blow lands and it costs almost nothing, and staggers whoever swung.
+
+## Building it
+
+Needs Node 22 or newer.
+
+```
+npm install
+npm run build        # dist/, the game as a web page
+npm run dev          # the same, on a local server
+npm run android      # release/*.apk (needs a JDK, Gradle and the Android SDK, platform 35)
+node tools/page.mjs   # release/page, a copy to put on a website
+npm run windows      # release/*.zip (works from any system; downloads Electron once)
+```
+
+Tests:
+
+```
+npm run check        # types
+npm test             # world generation, saves, dungeons, written content
+npm run e2e          # plays it in a browser: all three endings, every strange place, phones, a folding phone
+node tests/e2e/touch.mjs             # presses everything with a finger on six screens, and looks for spills and loops
+node tests/e2e/real.mjs              # the garage fight, tasks and lights, using only real buttons
+node tests/e2e/fights.mjs            # fights every boss fairly and reports how it went
+node tests/e2e/apk.mjs               # plays the files inside the finished Android package
+node tests/e2e/frame.mjs             # plays the web copy inside an ordinary frame and a strict one
+xvfb-run -a node tests/e2e/desktop.mjs   # runs the desktop shell, saves, quits, and comes back
+```
+
+`android/sideload.jks` signs the Android build so that a new version can be installed over an old one. It is in this repository, so it proves nothing about who made a build. Use your own private key before publishing to a store.
+
+## Where things are
+
+| | |
+| --- | --- |
+| `src/engine` | Drawing, input, sound (all of it synthesised), saving, seeded random numbers |
+| `src/world` | A number goes in; a map, its people, and their quarrels come out. The same number always gives the same world |
+| `src/content` | What there is and what people say: items, weapons, enemies, relics, voices, events, companions' stories |
+| `src/game` | Fighting, talking, quests, dungeons, events, relighting |
+| `src/story` | The main story, from the garage to the three endings |
+| `src/ui` | Menus, conversation, touch controls |
+| `art/raw`, `tools/pack.py` | The original pictures and the script that packs them |
+| `android`, `desktop` | The two shells around the game |
+| `docs/DESIGN.md` | The design, including the whole story. It gives everything away |
+
+Pictures were made with PixelLab. Fonts are Pixelify Sans, VT323, Silkscreen and Jersey 10, under the SIL Open Font License (`web/fonts`).

@@ -1,0 +1,404 @@
+// Every place you can stand: garage, Citadel, numbered worlds, and the rooms inside their buildings.
+import { audio } from '../engine/audio.ts';
+import { TAU } from '../engine/math.ts';
+import { Rng, hash32 } from '../engine/rng.ts';
+import { FlowField, GameMap, TILE, T_GROUND, T_LIQUID, T_PATH, type Building, type Prop } from '../world/map.ts';
+import { generate, carve } from '../world/gen.ts';
+import { dungeon } from '../world/dungeon.ts';
+import { profile } from '../world/profile.ts';
+import { addPet, dressEgg } from './pets.ts';
+import { makePeople, type Person } from '../world/people.ts';
+import { ITEMS } from '../content/items.ts';
+import { Actor } from './actor.ts';
+import { clearTimers, later, resetCombat } from './combat.ts';
+import { makeCompanion, makeDog, makeFolk, dog } from './folk.ts';
+import { makeFoe } from './foes.ts';
+import { G } from './game.ts';
+import { placeQuestProps, refreshFetch } from './quests.ts';
+import * as S from './state.ts';
+import { setSwap } from './talk.ts';
+
+export const GARAGE = -1, CITADEL = -2;
+/** The story module fills these in, so that places do not depend on the plot. */
+export const story = {
+  people: (_seed: number, _m: GameMap): Person[] => [],
+  dress: (_seed: number, _m: GameMap): void => {},
+  entered: async (): Promise<void> => {},
+  room: (_b: Building, _m: GameMap): void => {},
+  mark: undefined as ((p: Person) => boolean) | undefined,
+  /** A reason the gun will not open on this number yet. */
+  block: (_seed: number): string | undefined => undefined,
+};
+
+type Box = [x0: number, y0: number, x1: number, y1: number];
+interface Room { w: number; h: number; solid: Box[]; exit: { x: number; y: number }; spots: [number, number][]; search: [number, number, string][]; dark: number; lights: [number, number, number, string][] }
+const room = (door: [number, number], exitY: number, top: number, solid: Box[], search: Room['search'], spots: Room['spots'], lights: Room['lights'], dark = 0.3): Room => ({ w: 300, h: 224, solid: [[0, 0, 300, top], [0, 0, 18, 224], [284, 0, 300, 224], [0, 206, door[0], 224], [door[1], 206, 300, 224], ...solid], exit: { x: (door[0] + door[1]) / 2, y: exitY }, spots, search, dark, lights });
+export const ROOMS: Record<string, Room> = {
+  timber: room([126, 182], 196, 98, [[18, 90, 128, 154], [212, 118, 290, 162], [16, 160, 60, 210], [58, 186, 98, 210], [246, 176, 290, 210]], [[66, 166, 'Shelf'], [142, 104, 'Trunk']], [[164, 142], [198, 126], [112, 178], [214, 180]], [[216, 76, 120, '#ff9a4a'], [80, 40, 60, '#ffb45e']]),
+  clinic: room([128, 176], 206, 96, [[18, 100, 100, 158], [100, 128, 122, 146], [18, 160, 48, 194], [208, 60, 290, 200]], [[52, 104, 'Medicine cabinet']], [[142, 132], [182, 150], [96, 180], [166, 172]], [[150, 40, 130, '#ffd9a0'], [118, 76, 60, '#ff9a4a']]),
+  warehouse: room([134, 170], 206, 98, [[16, 60, 110, 112], [16, 118, 92, 214], [188, 78, 274, 134], [246, 132, 290, 214], [198, 188, 250, 214]], [[124, 106, 'Crate'], [104, 160, 'Crate']], [[230, 150], [150, 132], [120, 172], [182, 176]], [[70, 24, 80, '#ff6a4a'], [162, 24, 80, '#ffb45e'], [232, 24, 80, '#ff6a4a']], 0.42),
+  fungal: room([126, 168], 206, 76, [[0, 0, 32, 224], [268, 0, 300, 224], [48, 56, 120, 106], [42, 134, 100, 176], [16, 178, 100, 224], [192, 182, 300, 224], [228, 112, 270, 160]], [[178, 84, 'Shelf']], [[152, 124], [196, 132], [128, 160], [174, 168]], [[132, 50, 90, '#7fdfff'], [40, 160, 70, '#58b0ff'], [262, 180, 60, '#ffcf75']]),
+  stone: room([128, 174], 204, 88, [[188, 60, 262, 108], [16, 116, 80, 162], [250, 80, 300, 142], [30, 184, 118, 212], [256, 160, 300, 208]], [[130, 96, 'Archive drawer'], [58, 96, 'Archive drawer']], [[150, 130], [204, 140], [112, 160], [186, 172]], [[222, 50, 110, '#ffc36b'], [90, 20, 90, '#ffc36b']]),
+  ruin: room([130, 172], 206, 86, [[16, 76, 80, 176], [208, 50, 272, 112], [168, 118, 270, 170], [226, 160, 262, 202], [58, 170, 100, 204]], [[196, 108, 'Old television'], [96, 150, 'Under the sofa']], [[124, 132], [148, 172], [112, 186], [140, 108]], [[150, 50, 120, '#ffe9b8']], 0.46),
+  tech: room([134, 168], 206, 92, [[84, 60, 124, 114], [18, 90, 54, 202], [154, 60, 230, 100], [256, 90, 300, 214], [18, 180, 120, 214], [186, 176, 258, 214]], [[68, 100, 'Locker']], [[150, 132], [204, 142], [92, 150], [160, 172]], [[106, 80, 90, '#66ffe3'], [190, 50, 100, '#66ffe3']], 0.18),
+  neon: room([124, 176], 204, 96, [[18, 40, 122, 166], [188, 60, 290, 178], [196, 178, 300, 214], [16, 178, 60, 214]], [[180, 112, 'Crate'], [70, 172, 'Behind the bar']], [[150, 124], [158, 148], [86, 180], [106, 192]], [[105, 44, 100, '#ff5fd0'], [190, 30, 110, '#5ff0ff'], [200, 80, 80, '#5ff0ff'], [280, 146, 70, '#ffcf75']], 0.34),
+  reef: room([134, 172], 204, 100, [[18, 60, 88, 104], [18, 114, 126, 160], [200, 38, 286, 136], [190, 174, 300, 214], [18, 154, 72, 214], [172, 174, 184, 214], [120, 174, 132, 214]], [[54, 110, 'Shell shelf'], [156, 106, 'Cabinet']], [[152, 130], [184, 124], [142, 160], [226, 158]], [[98, 80, 80, '#7ff0ff'], [190, 72, 70, '#ffcf90'], [270, 130, 70, '#ffcf90'], [30, 165, 60, '#7ff0ff'], [272, 170, 60, '#7fffb0']], 0.14),
+  autumn: room([127, 174], 200, 98, [[18, 98, 62, 130], [18, 130, 36, 204], [72, 120, 116, 152], [184, 122, 236, 158], [264, 98, 298, 172], [116, 146, 127, 214], [174, 146, 186, 214], [18, 160, 80, 196], [248, 168, 300, 200], [0, 196, 116, 214], [186, 196, 300, 214]], [[62, 134, 'Cupboard'], [176, 130, 'Tea box']], [[150, 122], [140, 136], [208, 176], [248, 146]], [[35, 38, 60, '#ff7a4a'], [107, 38, 60, '#ff7a4a'], [192, 38, 60, '#ff7a4a'], [264, 38, 60, '#ff7a4a'], [210, 140, 110, '#ff9a4a']], 0.28),
+  sky: room([128, 170], 206, 98, [[18, 98, 60, 126], [18, 100, 90, 162], [98, 90, 186, 124], [188, 70, 214, 122], [212, 100, 250, 160], [262, 130, 300, 214], [14, 176, 98, 214], [190, 176, 262, 214], [102, 142, 112, 214]], [[106, 130, 'Map case'], [200, 128, 'Bookshelf']], [[122, 142], [150, 136], [190, 150], [170, 162]], [[152, 48, 110, '#dff2ff'], [192, 28, 60, '#ffd98a'], [262, 80, 90, '#dff2ff']], 0.08),
+  bloom: room([139, 178], 206, 96, [[84, 60, 146, 114], [146, 90, 170, 110], [186, 84, 250, 118], [30, 98, 122, 164], [18, 164, 80, 214], [262, 118, 300, 168], [245, 166, 276, 206], [110, 162, 137, 214], [180, 166, 190, 214]], [[116, 120, 'Shelf'], [84, 172, 'Crate']], [[150, 130], [168, 150], [212, 152], [134, 150]], [[72, 88, 60, '#ffcf75'], [230, 48, 70, '#ffcf75'], [250, 64, 70, '#ffcf75'], [205, 180, 60, '#ffb45e'], [98, 190, 60, '#ffb45e'], [262, 104, 50, '#ffcf75']], 0.28),
+  bone: room([130, 168], 204, 138, [[0, 0, 46, 224], [18, 138, 58, 170], [262, 90, 300, 214], [206, 130, 268, 172], [30, 176, 116, 214], [206, 186, 272, 214]], [[66, 150, 'Wardrobe'], [100, 146, 'Candle table']], [[150, 160], [182, 166], [122, 164], [190, 186]], [[100, 112, 90, '#ffb45e'], [212, 112, 90, '#ffb45e'], [74, 192, 70, '#ffb45e'], [224, 196, 70, '#ffb45e'], [118, 62, 60, '#6f9cff'], [198, 62, 60, '#6f9cff']], 0.3),
+  garage0: room([130, 182], 206, 86, [[104, 60, 212, 122], [208, 30, 296, 132], [16, 120, 74, 214], [16, 84, 102, 112]], [[88, 126, 'Broken crates']], [[150, 160], [122, 152], [222, 160], [100, 184]], [[156, 190, 90, '#dfe9ff'], [150, 20, 80, '#aebfd8']], 0.55),
+};
+
+function boxes(m: GameMap, list: Box[]): void { for (const [x0, y0, x1, y1] of list) for (let y = Math.floor(y0 / 16); y < Math.ceil(y1 / 16); y++) for (let x = Math.floor(x0 / 16); x < Math.ceil(x1 / 16); x++) { const cx = x * 16 + 8, cy = y * 16 + 8; if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1 && x < m.w * 2 && y < m.h * 2) m.solid[y * m.w * 2 + x] = 1; } }
+const hot = (m: GameMap, tag: string, x: number, y: number, label: string, o: Partial<Prop> = {}) => m.add({ sprite: '', x, y, bw: 0, bh: 0, kind: 'use', tag, label, ...o });
+
+function garageMap(): GameMap {
+  const m = new GameMap('garage', 16, 12, ''), s = G.save;
+  m.bg = 'garage';
+  m.dark = 0.16;
+  m.solid.fill(0);
+  boxes(m, [[0, 0, 512, 104], [106, 60, 284, 120], [160, 104, 186, 140], [308, 30, 410, 138], [296, 116, 320, 142], [420, 60, 512, 128], [0, 104, 50, 240], [46, 170, 82, 212], [0, 224, 74, 286], [70, 228, 196, 284], [0, 272, 40, 352], [434, 150, 512, 244], [416, 186, 450, 234], [464, 230, 512, 296], [478, 296, 512, 344], [404, 316, 470, 350], [0, 366, 512, 384], [0, 0, 10, 384], [502, 0, 512, 384]]);
+  m.spawn = { x: 359, y: 164 };
+  hot(m, 'bench', 230, 130, 'Workbench', { light: { r: 90, c: '#ffc36b', dy: -60 } });
+  hot(m, 'ring', 359, 146, 'Portal ring', { light: s.story.gun ? { r: 120, c: '#4fe8d0', dy: -58 } : undefined });
+  hot(m, 'locker', 62, 118, 'Shelves');
+  hot(m, 'case', 434, 138, 'Weapon case');
+  hot(m, 'sofa', 132, 296, 'Sofa');
+  hot(m, 'bed', 396, 334, s.dog ? 'Crumb\'s bed' : s.story.dead ? 'Empty bed' : 'Biscuit\'s bed');
+  hot(m, 'machine', 52, 304, 'Answering machine', { light: s.story.message ? { r: 26, c: '#ff5a4a', dy: -20, flicker: true } : undefined });
+  hot(m, 'door', 252, 356, 'Side door');
+  m.add({ sprite: '', x: 26, y: 124, bw: 0, bh: 0, kind: 'light', light: { r: 86, c: '#ffc36b' } });
+  m.add({ sprite: '', x: 256, y: 26, bw: 0, bh: 0, kind: 'light', light: { r: 210, c: '#ffb45e' } });
+  return m;
+}
+
+function citadelMap(): GameMap {
+  const m = new GameMap('citadel', 60, 50, 'citadel'), r = new Rng(0xc17ade1);
+  m.terr.fill(T_LIQUID);
+  const disc = (cx: number, cy: number, rad: number, v: number) => { for (let y = 0; y <= m.h; y++) for (let x = 0; x <= m.w; x++) if (Math.hypot(x - cx, (y - cy) * 1.08) <= rad) m.setC(x, y, v); };
+  disc(30, 23, 14.5, T_GROUND); disc(13, 24, 8, T_GROUND); disc(47, 24, 8, T_GROUND); disc(30, 41, 6.4, T_GROUND); disc(30, 9, 7, T_GROUND);
+  for (const [a, b] of [[[30, 38], [30, 28]], [[16, 24], [26, 23]], [[44, 24], [34, 23]], [[30, 12], [30, 20]]] as const) carve(m, { x: a[0], y: a[1] }, { x: b[0], y: b[1] }, r, 1);
+  // The Citadel grows as worlds start to answer: first a garden, then a gallery to see the lights from.
+  const lit = G.save.lit, garden = lit.length >= 2, gallery = lit.length >= 6;
+  if (garden) { disc(46, 38, 6.6, T_GROUND); carve(m, { x: 34, y: 31 }, { x: 44, y: 37 }, r, 1); }
+  if (gallery) { disc(14, 38, 6.6, T_GROUND); carve(m, { x: 26, y: 31 }, { x: 16, y: 37 }, r, 1); }
+  disc(30, 23, 6.2, T_PATH);
+  for (let k = 0; k < 2; k++) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const cs = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]] as const, ts = cs.map(([i, j]) => m.c(i, j)); if (ts.includes(T_LIQUID) && ts.includes(T_PATH)) for (const [i, j] of cs) if (m.c(i, j) === T_PATH) m.setC(i, j, T_GROUND); }
+  const at = (sprite: string, tx: number, ty: number, bw: number, bh: number, o: Partial<Prop> = {}) => m.add({ sprite, x: tx * TILE, y: ty * TILE, bw, bh, kind: 'stall', ...o });
+  at('lm_fountain', 30, 24, 100, 44, { light: { r: 150, c: '#4fe8d0', dy: -30 }, kind: 'landmark' });
+  at('lm_stall_parts', 10, 21, 100, 34, { light: { r: 90, c: '#ffc36b', dy: -40 } });
+  at('lm_stall_food', 12, 28, 118, 40, { light: { r: 100, c: '#ff9a4a', dy: -50 } });
+  at('lm_stall_arms', 49, 21, 104, 36, { light: { r: 90, c: '#ffc36b', dy: -40 } });
+  at('lm_stall_curio', 47, 28.4, 118, 36, { light: { r: 90, c: '#c69bff', dy: -40 } });
+  at('lm_stall_lab', 30, 7.4, 108, 40, { light: { r: 120, c: '#66ffe3', dy: -50 } });
+  at('lm_registry', 22.4, 15.4, 108, 26, { light: { r: 70, c: '#ffc36b', dy: -70 } });
+  at('lm_notice', 37.6, 15.6, 60, 12, { kind: 'use', tag: 'bounty', label: 'Bounty board', light: { r: 60, c: '#ffc36b', dy: -40 } });
+  at('lm_ring', 30, 42, 110, 24, { kind: 'use', tag: 'home', label: 'Go home', light: { r: 150, c: '#4fe8d0', dy: -60 } });
+  for (const [x, y] of [[24, 34], [36, 34], [19, 19], [41, 19], [19, 29], [41, 29], [8, 27], [52, 27], [26, 13], [34, 13], [26, 38], [34, 38]] as const) at('pr_crystal_12', x, y, 10, 8, { kind: 'light', light: { r: 100, c: '#dfe9ff', dy: -44 } });
+  for (const [x, y, s] of [[17, 15.6, 'crystal_13'], [43, 15.6, 'meadow_2'], [18, 33, 'crystal_14'], [42, 33, 'crystal_14'], [6.8, 24, 'crystal_13'], [53.4, 24, 'crystal_13'], [34.6, 40.6, 'verdant_2'], [25.4, 40.6, 'verdant_2'], [24, 9, 'crystal_13'], [36, 9, 'verdant_2']] as const) at('pr_' + s, x, y, 34, 14, { kind: 'deco' });
+  // One bell for every world that rang back.
+  lit.slice(0, 36).forEach((n, i) => { const a = -Math.PI / 2 + ((i % 18) / 18) * TAU + 0.17, k = i < 18 ? 1 : 0.86; at('pr_extra_2', 30 + Math.cos(a) * 12.6 * k, 23.6 + Math.sin(a) * 11.6 * k, 14, 8, { kind: 'use', tag: 'bell:' + n, label: `Bell of ${profile(n, G.save.zero).name}`, light: { r: 84, c: '#ffd98a', dy: -26 } }); });
+  if (garden) {
+    const B = [...new Set(lit.map((n) => profile(n, G.save.zero).biome))];
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + 0.3, b = B[i % B.length]!; at(`tr_${b}_${i % 3}`, 46 + Math.cos(a) * 5.4, 38 + Math.sin(a) * 4.6, 18, 10, { kind: 'tree' }); at(`pr_${b}_${2 + (i % 4)}`, 46 + Math.cos(a + 0.42) * 4.4, 38 + Math.sin(a + 0.42) * 3.8, 0, 0, { kind: 'deco' }); }
+    at('pr_crystal_14', 45, 36.6, 34, 12, { kind: 'deco' }); at('pr_meadow_14', 47.6, 39.4, 34, 12, { kind: 'deco' });
+  }
+  if (gallery) { at('lm_observatory', 14, 36.6, 84, 40, { kind: 'use', tag: 'lights', label: 'Count the lights', light: { r: 130, c: '#ffd98a', dy: -40 } }); for (const x of [10, 18]) at('pr_crystal_12', x, 40, 10, 8, { kind: 'light', light: { r: 90, c: '#ffd98a', dy: -44 } }); }
+  m.spawn = { x: 30 * TILE, y: 42 * TILE + 36 };
+  m.centre = { x: 30 * TILE, y: 23 * TILE };
+  m.rebuildSolid();
+  return m;
+}
+
+function roomMap(b: Building): GameMap {
+  const R = ROOMS[b.interior] ?? ROOMS.timber!, m = new GameMap('interior', Math.ceil(R.w / TILE), Math.ceil(R.h / TILE), '');
+  m.bg = 'in_' + b.interior;
+  m.dark = R.dark;
+  m.solid.fill(0);
+  boxes(m, R.solid);
+  // Room pictures are not a whole number of tiles wide: wall off what lies beyond the picture.
+  for (let y = 0; y < m.h * 2; y++) for (let x = 0; x < m.w * 2; x++) if (x * 16 + 8 > R.w || y * 16 + 8 > R.h) m.solid[y * m.w * 2 + x] = 1;
+  m.spawn = { x: R.exit.x, y: R.exit.y - 14 };
+  hot(m, 'exit', R.exit.x, R.exit.y, 'Leave');
+  R.search.forEach(([x, y, label], i) => hot(m, `search:${b.i}:${i}`, x, y, label, { kind: 'chest', n: 0 }));
+  for (const [x, y, r, c] of R.lights) m.add({ sprite: '', x, y, bw: 0, bh: 0, kind: 'light', light: { r, c } });
+  return m;
+}
+
+// ---- putting a place on screen -------------------------------------------------------------------
+function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: number): void {
+  const hp = G.player?.hp ?? G.save.hp;
+  G.kind = kind; G.seed = seed; G.map = m;
+  G.actors = []; G.shots = []; G.zones = []; G.teles = []; G.waves = []; G.fx = []; G.pickups = []; G.texts = []; G.spawned.clear();
+  G.inside = null; G.outside = null; G.deep = null; G.slow = 0;
+  G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1; G.meter = null;
+  if (kind === 'garage' || kind === 'citadel') G.gloom = 0;
+  clearTimers(); resetCombat();
+  G.d = S.delta(G.save, seed);
+  G.prof = seed >= 0 ? G.profile(seed) : null;
+  const p = new Actor('player', G.save.look, x, y);
+  p.r = 8; p.maxHp = S.maxHp(G.save); p.hp = Math.min(p.maxHp, Math.max(1, hp));
+  G.player = p;
+  G.actors.push(p);
+  G.flow = new FlowField(m);
+  G.flowT = 0;
+  G.snapCam();
+}
+function addCrew(): void {
+  const s = G.save, p = G.player;
+  const c = s.crew.find((q) => `${q.seed}:${q.id}` === s.active);
+  if (c && G.kind !== 'garage') { const q = G.map.nearestFree(p.x - 30, p.y + 10, 7); G.actors.push(makeCompanion(c, q.x, q.y)); }
+  if (s.dog && (s.story.walkies || G.kind === 'garage')) { const q = G.kind === 'garage' && !s.story.walkies ? { x: 436, y: 330 } : G.map.nearestFree(p.x + 28, p.y + 12, 7); const d = makeDog('crumb', q.x, q.y); if (G.kind === 'garage') d.still = true; G.actors.push(d); }
+  if (G.kind === 'garage') addPet(404, 344); else addPet(p.x - 20, p.y + 30);
+}
+export function refreshCrew(): void {
+  if (G.kind === 'garage' && G.save.story.greyFight) return;                // rebuilding the room now would lose him
+  if (G.kind === 'garage') { const { x, y } = G.player; enterGarage(x, y); return; }
+  swap();
+}
+const swap = () => {
+  // Someone just joined or left: refresh who is standing here.
+  G.actors = G.actors.filter((a) => (!a.ally || a.tag === 'guest' || a.tag === 'greyally') && !(a.person && a.team === 'folk' && a.mem?.away));
+  const s = G.save, c = s.crew.find((q) => `${q.seed}:${q.id}` === s.active);
+  if (c && G.kind !== 'garage') { const q = G.map.nearestFree(G.player.x - 26, G.player.y + 8, 7); G.actors.push(makeCompanion(c, q.x, q.y)); }
+  const has = !!dog(); if (s.dog && s.story.walkies && !has) { const q = G.map.nearestFree(G.player.x + 26, G.player.y + 8, 7); G.actors.push(makeDog('crumb', q.x, q.y)); } else if (!s.story.walkies) G.actors = G.actors.filter((a) => !a.pet || a.tag === 'critter');
+};
+setSwap(swap);
+const present = (p: Person) => { const m = G.d!.people[p.id]; return !m?.dead && !m?.away && !m?.moved; };
+/** Somebody comes over from each of the last few worlds you woke, to see who was holding the light. */
+function visitors(m: GameMap): Person[] {
+  return G.save.lit.slice(-7).flatMap((n, i) => {
+    const j = G.save.story['guest:' + n] as string | undefined; if (!j) return [];
+    try { const p = JSON.parse(j) as Person, big = G.save.lit.length >= 2, a = i * 0.9 + 0.5, f = m.nearestFree(big ? 46 * TILE + Math.cos(a) * 90 : m.centre.x + 150, big ? 38 * TILE + Math.sin(a) * 70 : m.centre.y + 120, 8); return [{ ...p, id: 'guest' + n, x: f.x, y: f.y, home: 0, ties: [], dispute: undefined, quest: undefined, canJoin: false, indoors: false, title: `Visiting from ${profile(n, G.save.zero).name}` } as Person]; } catch { return []; }
+  });
+}
+/** Anyone you talked into moving lives at the Citadel now, whatever number they came from. */
+export function movedHere(): Person[] {
+  const out: Person[] = [];
+  for (const w of Object.values(G.save.worlds)) for (const [id, m] of Object.entries(w.people)) if (m.moved && !m.dead) { try { out.push(JSON.parse(m.moved) as Person); } catch { /* older save */ } void id; }
+  return out;
+}
+
+export function enterGarage(x?: number, y?: number): void {
+  G.save.story.walk = 0;
+  if (G.save.where.kind === 'world') leaving();
+  const m = garageMap();
+  setScene('garage', GARAGE, m, x ?? m.spawn.x, y ?? m.spawn.y);
+  G.save.where = { kind: 'garage', seed: GARAGE };
+  G.people = story.people(GARAGE, m);
+  story.dress(GARAGE, m);
+  const spots: [number, number][] = [[214, 330], [110, 330], [300, 300], [330, 250], [240, 220], [400, 280]];
+  G.save.crew.forEach((c, i) => {
+    const [sx, sy] = spots[i % spots.length]!, a = makeCompanion(c, sx, sy);
+    a.ally = false; a.team = 'folk'; a.mode = 'idle'; a.still = true; a.tag = 'crew';
+    G.actors.push(a);
+  });
+  for (const p of G.people) if (present(p)) G.actors.push(makeFolk(p));
+  dressEgg();
+  addCrew();
+  refreshFetch();
+  audio.play('garage');
+}
+export function enterCitadel(): void {
+  G.save.story.visits = Number(G.save.story.visits ?? 0) + 1;
+  if (G.save.where.kind === 'world') leaving();
+  const m = citadelMap();
+  setScene('citadel', CITADEL, m, m.spawn.x, m.spawn.y);
+  G.save.where = { kind: 'citadel', seed: CITADEL };
+  const moved = movedHere(), guests = visitors(m);
+  G.people = [...story.people(CITADEL, m), ...moved, ...guests];
+  story.dress(CITADEL, m);
+  for (const p of G.people) {
+    if (!moved.includes(p) && !present(p)) continue;
+    const i = moved.indexOf(p), a = makeFolk(p, ...(i >= 0 ? ([m.centre.x + Math.cos(i * 1.7 + 0.6) * 230, m.centre.y + Math.sin(i * 1.7 + 0.6) * 170] as const) : ([p.x, p.y] as const)));
+    if (i >= 0) { const f = m.nearestFree(a.x, a.y, 8); a.x = p.x = f.x; a.y = p.y = f.y; }
+    G.actors.push(a);
+  }
+  addCrew();
+  audio.play('citadel');
+}
+
+export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
+  const prof = G.profile(seed), map = generate(profile(seed, G.save.zero));
+  return { map, people: prof.authored ? story.people(seed, map) : makePeople(prof, map) };
+}
+export function enterWorld(seed: number, at?: { x: number; y: number }): void {
+  if (G.save.where.kind === 'world' && G.save.where.seed !== seed) leaving();
+  const { map, people } = buildWorld(seed), s = G.save, prof = G.profile(seed), d = S.delta(s, seed), today = S.day(s), first = d.visits === 0;
+  setScene('world', seed, map, at?.x ?? map.spawn.x, at?.y ?? map.spawn.y);
+  s.where = { kind: 'world', seed };
+  d.visits++; d.lastDay = today;
+  if (!s.dialled.includes(seed)) s.dialled.push(seed);
+  G.people = people;
+  // What you changed last time.
+  for (const [id, until] of Object.entries(d.gone)) { const q = map.props[Number(id)]; if (!q) continue; if (until !== -1 && until <= today) delete d.gone[Number(id)]; else map.removeProp(q); }
+  for (const q of map.props) if (q.kind === 'chest' && q.tag && d.opened[q.tag]) { q.sprite = q.sprite === 'pr_common_2' ? 'pr_common_3' : 'pr_common_1'; q.label = undefined; }
+  for (const q of map.props) if (q.tag && /p\d$/.test(q.tag) && d.opened[q.tag]) q.sprite = 'lm_pylon1';
+  story.dress(seed, map);
+  placeQuestProps();
+  if (d.flags.satchel) dropSatchel();
+  map.rebuildSolid();
+  const r = new Rng(hash32(seed, 0xa7));
+  for (const p of people) if (present(p)) {
+    const a = makeFolk(p);
+    if (p.indoors) { a.mode = 'inside'; a.hidden = true; a.tag = 'in'; }
+    G.actors.push(a);
+  }
+  // On some arrivals somebody happens to be looking.
+  if (first && !prof.authored && people.length > 1 && r.chance(0.42)) {
+    const w = G.actors.find((a) => a.person && !a.hidden && a.person.job !== 'child');
+    if (w) { const q = map.nearestFree(map.spawn.x + 96, map.spawn.y - 70, 8); w.x = q.x; w.y = q.y; w.mem!.saw = 1; w.noticed = 30; w.face(map.spawn.x, map.spawn.y); w.mode = 'idle'; w.modeT = 14; later(1.6, () => { w.say('You came out of... nothing.', 3, 47); G.toast('Somebody saw you arrive', 60); }); }
+  }
+  for (const q of map.passive) { const a = new Actor('wild', q.sprite, q.x, q.y); a.passive = true; a.human = false; a.r = 8; a.maxHp = a.hp = 8; a.onDeath = () => G.drop('bone', 1, a.x, a.y); G.actors.push(a); }
+  addCrew();
+  refreshFetch();
+  G.explore();
+  G.hooks.enter.forEach((f) => f());
+  songOf();
+  // People you did not pay off talk. People who listen to them come looking.
+  if (s.heat >= 3 && !prof.authored && s.act >= 1) later(16 + Math.random() * 18, () => { if (G.kind === 'world' && G.seed === seed && !G.busy) hunters(); });
+}
+/** Every seed plays its biome's song in its own key. */
+export function songOf(): void { const p = G.prof!, d = G.d!; audio.play(d.flags.quiet ? 'quiet' : p.state === 'lonely' && !d.flags.lit ? (p.hush ? 'quiet' : 'lonely') : p.biome, p.seed); }
+function hunters(): void {
+  G.save.heat = Math.max(0, G.save.heat - 3);
+  const p = G.player, n = 1 + (G.danger > 3 ? 1 : 0);
+  for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = G.map.nearestFree(p.x + Math.cos(a) * 250, p.y + Math.sin(a) * 200, 9), f = makeFoe('hunter', q.x, q.y, { tag: 'hunt' }); f.aggro = true; f.cd = 2; if (i === 0) f.say('Somebody talked. Somebody always talks.', 3, 60); G.addFx({ sprite: 'fx_6', x: q.x, y: q.y - 18, dur: 0.6, scale: 1.2, grow: 0.5 }); }
+  G.sfx('portalOpen'); G.toast('Bounty hunters. Fight, or run.', 52);
+}
+/** Loose ends from the world you are leaving. */
+function leaving(): void {
+  const d = G.save.worlds[G.save.where.seed];
+  if (!d) return;
+  for (const m of Object.values(d.people)) if (m.saw && !m.silenced && !m.dead && !d.flags['talked']) { G.save.heat = Math.min(6, G.save.heat + 1); d.flags.talked = 1; }
+}
+
+// ---- rooms -------------------------------------------------------------------------------------------
+export function enterRoom(b: Building): void {
+  const back = { x: b.doorX, y: b.doorY + 8 }, seed = G.seed, out = { map: G.map, actors: G.actors, people: G.people }, spawned = new Set(G.spawned), people = G.people;
+  out.actors = out.actors.filter((a) => a !== G.player && !a.ally && !a.pet);
+  const m = roomMap(b), R = ROOMS[b.interior] ?? ROOMS.timber!;
+  setScene('interior', seed, m, m.spawn.x, m.spawn.y);
+  G.outside = out; G.people = people; G.spawnedOut = spawned;
+  G.inside = { seed, building: b, back };
+  G.player.fy = -1;
+  const here = out.actors.filter((a) => a.person && a.mode === 'inside' && a.person.home === b.i && !a.dead);
+  here.forEach((o, i) => { const [x, y] = R.spots[i % R.spots.length]!, a = makeFolk(o.person!, x, y); a.still = true; a.mode = 'idle'; G.actors.push(a); });
+  story.room(b, m);
+  addCrew();
+  G.sfx('door');
+}
+export function leaveRoom(): void {
+  const i = G.inside, o = G.outside;
+  if (!i || !o) return;
+  const seed = G.seed, spawned = G.spawnedOut;
+  setScene('world', seed, o.map, i.back.x, i.back.y);
+  G.people = o.people;
+  G.actors.push(...o.actors.filter((a) => !a.person || (!a.mem?.dead && !a.mem?.away && !a.mem?.moved)));
+  G.spawned = spawned ?? new Set();
+  G.inside = null; G.outside = null;
+  G.player.fy = 1;
+  addCrew();
+  songOf();
+  G.sfx('door');
+}
+
+// ---- below ------------------------------------------------------------------------------------------------
+const UNDER: Building = { i: -9, sprite: '', x: 0, y: 0, w: 0, doorX: 0, doorY: 0, role: 'under', interior: '', prop: -1 };
+export function enterUnder(poi: string, pi: number, depth: number): void {
+  const seed = G.seed, prof = G.prof!, up = G.kind === 'world';
+  const out = up ? { map: G.map, actors: G.actors.filter((a) => a !== G.player && !a.ally && !a.pet), people: G.people } : G.outside, back = up ? { x: G.player.x, y: G.player.y + 6 } : G.inside!.back, spawned = up ? new Set(G.spawned) : G.spawnedOut;
+  const D = dungeon(prof, pi, depth), m = D.map;
+  setScene('under', seed, m, m.spawn.x, m.spawn.y);
+  G.deep = { poi, pi, depth, order: D.order, levers: D.levers, lit: [], boss: D.boss, seen: new Set() };
+  G.outside = out; G.spawnedOut = spawned; G.people = [];
+  G.inside = { seed, building: UNDER, back };
+  addCrew();
+  audio.play('deep', seed + depth);
+  G.hooks.under.forEach((f) => f());
+}
+
+// ---- crossing over ---------------------------------------------------------------------------------------
+export async function travel(to: number): Promise<void> {
+  G.busy++;
+  G.save.clock += 20;
+  try {
+    const p = G.player;
+    const px = G.kind === 'garage' ? 359 : p.x, py = G.kind === 'garage' ? 112 : p.y;
+    if (G.kind !== 'garage') { G.portal = { x: px, y: py, t: 0, closing: false }; }
+    G.ringOpen = true;
+    G.sfx('portalOpen');
+    await wait(0.55);
+    G.sfx('portal');
+    await G.ui.fade(true, '#c9fff4');
+    if (to === GARAGE) enterGarage(); else if (to === CITADEL) enterCitadel(); else enterWorld(to);
+    G.persist();
+    if (G.kind !== 'garage') G.portal = { x: G.player.x, y: G.player.y, t: 0.5, closing: true };
+    await G.ui.fade(false);
+    if (to >= 0) { const q = G.prof!; G.ui.banner(q.name, `Seed ${q.seed}`); }
+    else G.ui.banner(to === GARAGE ? 'The Garage' : 'The Citadel', to === GARAGE ? 'Home, more or less' : 'Between numbers');
+  } finally { G.busy--; G.ringOpen = false; }
+  await story.entered();
+}
+export const wait = (t: number): Promise<void> => new Promise((ok) => G.waits.push({ t, ok }));
+
+export const recallTime = () => (G.save.up.recall1 ? 1.6 : 3.2);
+export function startRecall(): void {
+  if (G.kind === 'garage' || G.busy || G.dead || G.recallT >= 0) return;
+  if (G.d?.flags.norecall) { G.toast('The gun will not open here. Not yet.', 47); return; }
+  if (G.kind === 'interior') { G.toast('Not enough room. Step outside.', 47); return; }
+  if (G.kind === 'under') { G.toast('Too much stone overhead. Find the stairs.', 47); return; }
+  G.recallT = 0; G.sfx('portalOpen');
+}
+export function updateRecall(dt: number): void {
+  if (G.recallT < 0) return;
+  G.recallT += dt;
+  if (Math.random() < 0.5) G.sparks(G.player.x, G.player.y - 10, 1, '#4fe8d0', 60, -90);
+  if (G.recallT >= recallTime()) { G.recallT = -1; void travel(GARAGE); }
+}
+
+// ---- losing a fight ------------------------------------------------------------------------------------------
+export async function die(): Promise<void> {
+  if (G.dead) return;
+  G.dead = true; G.busy++;
+  const s = G.save, seed = G.seed, p = G.player;
+  G.sfx('quiet'); G.shake(8);
+  await wait(1.1);
+  await G.ui.fade(true, '#0b0710');
+  if (G.d?.flags.retry) {
+    // Clear the floor before the scene sets it again, or there would be two of whoever won.
+    G.actors = G.actors.filter((a) => a.team !== 'foe'); G.shots = []; G.zones = []; G.teles = []; G.waves = []; G.boss = null; clearTimers(); resetCombat(); p.st = {};
+    p.hp = p.maxHp; s.hp = p.maxHp; G.dead = false; G.busy--; await G.ui.fade(false); await story.entered(); return; }
+  // Half of the loose materials stay where you fell. Everything else comes home with you.
+  const lost: S.Slot[] = [];
+  const fell = G.kind === 'under' ? G.inside!.back : p;
+  if (seed >= 0 && (G.kind === 'world' || G.kind === 'under')) {
+    s.bag.forEach((x) => { if (x && ITEMS[x.id]!.kind === 'mat' && x.n > 1) { const n = Math.floor(x.n / 2); lost.push({ id: x.id, n }); } });
+    for (const l of lost) S.take(s, l.id, l.n);
+    // An older satchel nobody went back for is gathered up with the new one.
+    if (lost.length) {
+      let old: S.Slot[] = []; try { old = (JSON.parse(String(G.d!.flags.satchel ?? '{}')) as { items?: S.Slot[] }).items ?? []; } catch { /* unreadable: start again */ }
+      const items = old.map((x) => ({ ...x })); for (const l of lost) { const q = items.find((x) => x.id === l.id); if (q) q.n += l.n; else items.push({ ...l }); }
+      G.d!.flags.satchel = JSON.stringify({ x: Math.round(fell.x), y: Math.round(fell.y), items });
+    }
+  }
+  const fee = Math.floor(s.credits * 0.1);
+  s.credits -= fee;
+  p.hp = s.hp = S.maxHp(s); s.energy = S.maxEnergy(s);
+  s.clock += 300;
+  enterGarage();
+  G.dead = false; G.busy--;
+  G.persist();
+  await G.ui.fade(false);
+  await G.ui.say(null, 'The gun has a safety. It opened under you and dropped you on the garage floor.');
+  if (lost.length) await G.ui.say(null, `You left a satchel of parts behind in seed ${seed}. It will still be there.`);
+  G.ui.endTalk();
+  await story.entered();
+}
+function dropSatchel(): void {
+  try {
+    const q = JSON.parse(G.d!.flags.satchel as string) as { x: number; y: number };
+    G.map.add({ sprite: 'pr_common_5', x: q.x, y: q.y, bw: 0, bh: 0, kind: 'use', tag: 'satchel', label: 'Your satchel', light: { r: 50, c: '#ffe9b8', dy: -8 } });
+  } catch { delete G.d!.flags.satchel; }
+}
