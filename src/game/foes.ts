@@ -4,7 +4,7 @@ import { BOSS, BROOD, ENEMIES, dmgScale, hpScale, type EnemyDef } from '../conte
 import type { SpawnGroup } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
-import { blast, hurt, later, shoot, statuses } from './combat.ts';
+import { blast, fair, hurt, later, shoot, statuses } from './combat.ts';
 import { G, type Tele } from './game.ts';
 import * as S from './state.ts';
 
@@ -70,10 +70,11 @@ export function groupCleared(i: number): boolean { return !G.actors.some((a) => 
 const dmgOf = (a: Actor, k = 1) => (a.scale > 1.5 ? 1.3 : a.scale < 0.7 ? 0.6 : 1) * a.def!.dmg * (a.def!.boss ? BOSS.dmg : 1) * dmgScale(a.level) * k * (a.elite ? 1.25 : 1) * (a.enraged ? 1.12 : 1);
 const tele = (t: Partial<Tele> & { shape: Tele['shape']; x: number; y: number; dur: number }): Tele => { const q: Tele = { r: 40, ang: 0, w: 24, t: 0, foe: true, ...t }; G.teles.push(q); return q; };
 
-/** Player first, but a companion in its face will do. */
+/** Player first, but a companion in its face will do. Somebody asking for trouble comes before either. */
 function target(a: Actor): Actor {
+  const l = a.lure; if (l && l.t > 0 && !l.at.downT && !l.at.gone) return l.at;
   let best = G.player, bd = dist(a.x, a.y, G.player.x, G.player.y) * 0.85;
-  for (const q of G.actors) if ((q.ally || q.pet) && !q.downT && !q.gone && !q.hidden) { const d = dist(a.x, a.y, q.x, q.y); if (d < bd) { best = q; bd = d; } }
+  for (const q of G.actors) if (fair(q) && !q.gone && !q.hidden) { const d = dist(a.x, a.y, q.x, q.y); if (d < bd) { best = q; bd = d; } }
   return best;
 }
 function steer(a: Actor, tx: number, ty: number, sp: number, dt: number, direct = false): void {
@@ -91,14 +92,21 @@ function steer(a: Actor, tx: number, ty: number, sp: number, dt: number, direct 
 }
 const stop = (a: Actor, dt: number) => { a.vx = damp(a.vx, 0, 10, dt); a.vy = damp(a.vy, 0, 10, dt); a.moving = false; };
 
+/** Cuts off whatever they were about to do, and takes its mark off the ground. Big ones can only be caught early, and some things cannot be called back at all. */
+export function interrupt(a: Actor, secs: number): boolean {
+  if (a.act !== 'wind' && !a.dashing || a.def?.boss && (a.act !== 'wind' || a.steady || a.actT > a.actDur * 0.5)) return false;
+  a.dashing = false; a.tick = 0; a.strike = undefined; a.start('stun', a.def?.boss ? Math.min(secs, 0.6) : secs);
+  G.teles = G.teles.filter((t) => t.by !== a);
+  return true;
+}
 function wind(a: Actor, t: number, strike: () => void, recover = 0.35): void {
   a.start('wind', a.enraged ? t * 0.85 : t);
-  a.strike = strike;
+  a.strike = strike; a.steady = false;
   a.cd = a.def!.cd * (0.8 + Math.random() * 0.5) * (a.enraged ? 0.75 : 1) + recover;
 }
 function hitCone(a: Actor, reach: number, half: number, k = 1, push = 150): void {
   const an = Math.atan2(a.fy, a.fx);
-  for (const q of [G.player, ...G.actors.filter((o) => (o.ally || o.pet) && !o.downT)]) {
+  for (const q of [G.player, ...G.actors.filter(fair)]) {
     const d = dist(a.x, a.y, q.x, q.y) - q.r;
     if (d < reach && (Math.abs(angDiff(an, Math.atan2(q.y - a.y, q.x - a.x))) < half || d < a.r * 0.7)) hurt(q, dmgOf(a, k), { from: a, kx: Math.cos(an) * push, ky: Math.sin(an) * push, status: a.def!.status });
   }
@@ -110,7 +118,7 @@ function fireAt(a: Actor, ang: number, k = 0.85, o: { speed?: number; sprite?: n
 function dashAt(a: Actor, t: Actor, windT: number, speed: number, len: number, k = 1.1): void {
   a.face(t.x, t.y);
   const an = Math.atan2(t.y - a.y, t.x - a.x);
-  tele({ shape: 'line', x: a.x, y: a.y, ang: an, r: len, w: a.r * 1.6, dur: windT });
+  tele({ shape: 'line', x: a.x, y: a.y, ang: an, r: len, w: a.r * 1.6, dur: windT, by: a });
   wind(a, windT, () => { a.dashing = true; a.dashX = Math.cos(an) * speed; a.dashY = Math.sin(an) * speed; a.start('strike', len / speed); a.tick = k; G.sfx('dodge', a.x, a.y, 0.7); }, 0.5);
 }
 
@@ -124,13 +132,13 @@ function attack(a: Actor, t: Actor, d: number): void {
     return;
   }
   if (e.ai === 'lobber') {
-    if (d < 56) { tele({ shape: 'circle', x: a.x, y: a.y, r: 50, dur: e.wind }); wind(a, e.wind, () => { blast(a.x, a.y, 50, dmgOf(a), { team: 'foe', from: a, status: e.status }); G.addFx({ sprite: 'fx_5', x: a.x, y: a.y - 8, dur: 0.35, scale: 1.2, grow: 0.4 }); a.start('strike', 0.2); }); return; }
+    if (d < 56) { tele({ shape: 'circle', x: a.x, y: a.y, r: 50, dur: e.wind, by: a }); wind(a, e.wind, () => { blast(a.x, a.y, 50, dmgOf(a), { team: 'foe', from: a, status: e.status }); G.addFx({ sprite: 'fx_5', x: a.x, y: a.y - 8, dur: 0.35, scale: 1.2, grow: 0.4 }); a.start('strike', 0.2); }); return; }
     const x = t.x + t.vx * 0.35, y = t.y + t.vy * 0.35;
-    tele({ shape: 'circle', x, y, r: 34, dur: e.wind + 0.45 });
-    wind(a, e.wind, () => { lob(a, x, y, 34, 0.45); a.start('strike', 0.2); });
+    const c = tele({ shape: 'circle', x, y, r: 34, dur: e.wind + 0.45, by: a });
+    wind(a, e.wind, () => { c.by = undefined; lob(a, x, y, 34, 0.45); a.start('strike', 0.2); });
     return;
   }
-  tele({ shape: 'cone', x: a.x, y: a.y, ang: Math.atan2(t.y - a.y, t.x - a.x), r: e.range + a.r + 6, w: 1.5, dur: e.wind });
+  tele({ shape: 'cone', x: a.x, y: a.y, ang: Math.atan2(t.y - a.y, t.x - a.x), r: e.range + a.r + 6, w: 1.5, dur: e.wind, by: a });
   wind(a, e.wind, () => { a.kx += a.fx * 130; a.ky += a.fy * 130; hitCone(a, e.range + 12, 0.95); G.sfx('swing', a.x, a.y, 0.75); G.addFx({ sprite: 'fx_0', x: a.x + a.fx * a.r, y: a.y - 12 + a.fy * a.r, dur: 0.16, scale: e.range / 44, rot: Math.atan2(a.fy, a.fx), tint: '#ffb4a8' }); a.start('strike', 0.22); });
 }
 /** Something thrown in an arc: it lands where the circle is. */
@@ -143,23 +151,23 @@ function lob(a: Actor, x: number, y: number, r: number, time: number, pool = tru
 // ---- bosses: a deck of moves each, and a harder deck when hurt -----------------------------
 type Move = (a: Actor, t: Actor, d: number) => void;
 const M: Record<string, Move> = {
-  slam: (a) => { const r = a.r + 62; tele({ shape: 'circle', x: a.x, y: a.y, r, dur: a.def!.wind }); wind(a, a.def!.wind, () => { blast(a.x, a.y, r, dmgOf(a, 1.15), { team: 'foe', from: a, push: 240, status: a.def!.status }); G.addFx({ sprite: 'fx_13', x: a.x, y: a.y, dur: 0.4, scale: r / 40, grow: 0.4, ground: true }); G.shake(8); G.sfx('boom', a.x, a.y); a.start('strike', 0.3); }); },
-  wave: (a) => { tele({ shape: 'circle', x: a.x, y: a.y, r: a.r + 16, dur: a.def!.wind }); wind(a, a.def!.wind, () => { const n = a.enraged ? 2 : 1; for (let i = 0; i < n; i++) later(i * 0.55, () => { G.waves.push({ x: a.x, y: a.y, r: 14, speed: 175, max: 270, dmg: dmgOf(a, 0.85), hit: false, status: a.def!.status, color: a.def!.hush ? '#d7d7ff' : a.def!.id === 'slagking' ? '#ff9a4a' : '#bfefff' }); G.sfx('hitHeavy', a.x, a.y); G.shake(5); }); a.start('strike', 0.4); }, 0.7); },
+  slam: (a) => { const r = a.r + 62; tele({ shape: 'circle', x: a.x, y: a.y, r, dur: a.def!.wind, by: a }); wind(a, a.def!.wind, () => { blast(a.x, a.y, r, dmgOf(a, 1.15), { team: 'foe', from: a, push: 240, status: a.def!.status }); G.addFx({ sprite: 'fx_13', x: a.x, y: a.y, dur: 0.4, scale: r / 40, grow: 0.4, ground: true }); G.shake(8); G.sfx('boom', a.x, a.y); a.start('strike', 0.3); }); },
+  wave: (a) => { tele({ shape: 'circle', x: a.x, y: a.y, r: a.r + 16, dur: a.def!.wind, by: a }); wind(a, a.def!.wind, () => { const n = a.enraged ? 2 : 1; for (let i = 0; i < n; i++) later(i * 0.55, () => { G.waves.push({ x: a.x, y: a.y, r: 14, speed: 175, max: 270, dmg: dmgOf(a, 0.85), hit: false, status: a.def!.status, color: a.def!.hush ? '#d7d7ff' : a.def!.id === 'slagking' ? '#ff9a4a' : '#bfefff' }); G.sfx('hitHeavy', a.x, a.y); G.shake(5); }); a.start('strike', 0.4); }, 0.7); },
   charge: (a, t, d) => { dashAt(a, t, a.def!.wind, 360, Math.min(330, d + 110), 1.25); if (a.enraged) a.queue.push(() => dashAt(a, target(a), 0.45, 390, 280, 1.1)); },
   volley: (a, t) => { wind(a, a.def!.wind * 0.8, () => { const an = Math.atan2(t.y - a.y, t.x - a.x), n = a.enraged ? 7 : 5; for (let i = 0; i < n; i++) fireAt(a, an + (i - (n - 1) / 2) * 0.2, 0.75); G.sfx('shoot', a.x, a.y, 0.7); a.start('strike', 0.25); }); },
   ring: (a) => { wind(a, a.def!.wind, () => { const n = a.enraged ? 18 : 12; for (let w = 0; w < (a.enraged ? 2 : 1); w++) later(w * 0.4, () => { for (let i = 0; i < n; i++) fireAt(a, ((i + w * 0.5) / n) * TAU, 0.7); G.sfx('zap', a.x, a.y, 0.6); }); a.start('strike', 0.4); }); },
   rain: (a, t) => { wind(a, 0.4, () => { const n = a.enraged ? 7 : 5; for (let i = 0; i < n; i++) later(i * 0.26, () => { const x = t.x + t.vx * 0.3 + (Math.random() - 0.5) * (i ? 90 : 10), y = t.y + t.vy * 0.3 + (Math.random() - 0.5) * (i ? 80 : 10); tele({ shape: 'circle', x, y, r: 36, dur: 0.75 }); later(0.3, () => lob(a, x, y, 36, 0.45, i % 2 === 0, (a.def!.hush ? 'hush' : a.def!.id === 'rimeback' ? 'frost' : a.def!.id === 'slagking' ? 'fire' : 'acid'))); }); a.start('strike', 0.9); }, 1); },
   burst: (a, t) => { wind(a, a.def!.wind * 0.7, () => { for (let i = 0; i < (a.enraged ? 9 : 6); i++) later(i * 0.085, () => { if (a.dead) return; a.face(t.x, t.y); fireAt(a, Math.atan2(t.y - a.y, t.x - a.x) + (Math.random() - 0.5) * 0.18, 0.55); G.sfx('shoot', a.x, a.y, 0.9); }); a.start('strike', 0.8); }); },
-  beam: (a, t) => { a.face(t.x, t.y); const an = Math.atan2(t.y - a.y, t.x - a.x), w = a.def!.wind + 0.2; tele({ shape: 'line', x: a.x, y: a.y, ang: an, r: 380, w: 26, dur: w }); wind(a, w, () => { for (const q of [G.player, ...G.actors.filter((o) => o.ally)]) { const ax = (q.x - a.x) * Math.cos(an) + (q.y - a.y) * Math.sin(an), off = Math.abs(-(q.x - a.x) * Math.sin(an) + (q.y - a.y) * Math.cos(an)); if (ax > 0 && ax < 380 && off < 18) hurt(q, dmgOf(a, 1.35), { from: a, kx: Math.cos(an) * 200, ky: Math.sin(an) * 200, status: a.def!.status }); } for (let i = 0; i < 380; i += 6) G.addFx({ x: a.x + Math.cos(an) * i, y: a.y - 12 + Math.sin(an) * i, vx: (Math.random() - 0.5) * 24, vy: (Math.random() - 0.5) * 24, dur: 0.25 + Math.random() * 0.2, size: 6, color: a.def!.hush ? '#e8e8ff' : '#ffd36b' }); G.sfx('rail', a.x, a.y, 0.7); G.shake(6); a.start('strike', 0.35); }); },
+  beam: (a, t) => { a.face(t.x, t.y); const an = Math.atan2(t.y - a.y, t.x - a.x), w = a.def!.wind + 0.2; tele({ shape: 'line', x: a.x, y: a.y, ang: an, r: 380, w: 26, dur: w, by: a }); wind(a, w, () => { for (const q of [G.player, ...G.actors.filter((o) => o.ally)]) { const ax = (q.x - a.x) * Math.cos(an) + (q.y - a.y) * Math.sin(an), off = Math.abs(-(q.x - a.x) * Math.sin(an) + (q.y - a.y) * Math.cos(an)); if (ax > 0 && ax < 380 && off < 18) hurt(q, dmgOf(a, 1.35), { from: a, kx: Math.cos(an) * 200, ky: Math.sin(an) * 200, status: a.def!.status }); } for (let i = 0; i < 380; i += 6) G.addFx({ x: a.x + Math.cos(an) * i, y: a.y - 12 + Math.sin(an) * i, vx: (Math.random() - 0.5) * 24, vy: (Math.random() - 0.5) * 24, dur: 0.25 + Math.random() * 0.2, size: 6, color: a.def!.hush ? '#e8e8ff' : '#ffd36b' }); G.sfx('rail', a.x, a.y, 0.7); G.shake(6); a.start('strike', 0.35); }); },
   blink: (a, t) => { G.addFx({ sprite: 'fx_6', x: a.x, y: a.y - 18, dur: 0.35, scale: 1, grow: -0.6 }); G.sfx('portal', a.x, a.y, 1.5); const an = Math.random() * TAU, q = G.map.nearestFree(t.x + Math.cos(an) * 54, t.y + Math.sin(an) * 46, 9); a.x = q.x; a.y = q.y; a.face(t.x, t.y); G.addFx({ sprite: 'fx_6', x: a.x, y: a.y - 18, dur: 0.35, scale: 1.1, grow: 0.4 }); a.cd = 0.16; a.queue.push(() => M.combo!(a, t, dist(a.x, a.y, t.x, t.y))); },
-  combo: (a, t) => { a.face(t.x, t.y); const hit = (k: number, wd: number, next?: () => void) => { const an = Math.atan2(t.y - a.y, t.x - a.x); a.face(t.x, t.y); tele({ shape: 'cone', x: a.x, y: a.y, ang: an, r: 58, w: 1.5, dur: wd }); wind(a, wd, () => { a.kx += a.fx * 200; a.ky += a.fy * 200; hitCone(a, 50, 0.95, k); G.sfx('swing', a.x, a.y); G.addFx({ sprite: 'fx_0', x: a.x + a.fx * 18, y: a.y - 14 + a.fy * 16, dur: 0.17, scale: 1.15, rot: Math.atan2(a.fy, a.fx), tint: a.def!.id === 'grey' ? '#c8d4ff' : '#ffb4a8' }); a.start('strike', 0.16); if (next) { a.queue.push(next); a.cd = 0.05; } }); }; hit(0.8, 0.36, () => hit(0.8, 0.26, a.enraged ? () => hit(1.2, 0.34) : undefined)); },
+  combo: (a, t) => { a.face(t.x, t.y); const hit = (k: number, wd: number, next?: () => void) => { const an = Math.atan2(t.y - a.y, t.x - a.x); a.face(t.x, t.y); tele({ shape: 'cone', x: a.x, y: a.y, ang: an, r: 58, w: 1.5, dur: wd, by: a }); wind(a, wd, () => { a.kx += a.fx * 200; a.ky += a.fy * 200; hitCone(a, 50, 0.95, k); G.sfx('swing', a.x, a.y); G.addFx({ sprite: 'fx_0', x: a.x + a.fx * 18, y: a.y - 14 + a.fy * 16, dur: 0.17, scale: 1.15, rot: Math.atan2(a.fy, a.fx), tint: a.def!.id === 'grey' ? '#c8d4ff' : '#ffb4a8' }); a.start('strike', 0.16); if (next) { a.queue.push(next); a.cd = 0.05; } }); }; hit(0.8, 0.36, () => hit(0.8, 0.26, a.enraged ? () => hit(1.2, 0.34) : undefined)); },
   roll: (a, t) => { const an = Math.atan2(t.y - a.y, t.x - a.x) + (Math.random() < 0.5 ? 1.4 : -1.4); a.dashing = false; a.kx = Math.cos(an) * 420; a.ky = Math.sin(an) * 420; G.sfx('dodge', a.x, a.y); a.cd = 0.4; a.start('recover', 0.25); },
   bombs: (a, t) => { wind(a, 0.45, () => { for (let i = 0; i < 3; i++) { const x = t.x + (i - 1) * 56, y = t.y + (Math.random() - 0.5) * 50; tele({ shape: 'circle', x, y, r: 44, dur: 0.95 }); later(0.35, () => lob(a, x, y, 44, 0.6, a.enraged, 'fire')); } a.start('strike', 0.3); }); },
   summon: (a) => { wind(a, 0.9, () => { const id = BROOD[a.def!.id] ?? 'shadeling', have = G.actors.filter((q) => q.tag === 'add' && !q.dead).length; for (let i = have; i < Math.min(4, have + (a.enraged ? 3 : 2)); i++) { const an = Math.random() * TAU, q = G.map.nearestFree(a.x + Math.cos(an) * 90, a.y + Math.sin(an) * 80, 9), f = makeFoe(id, q.x, q.y, { tag: 'add', danger: Math.max(1, a.level - 2) }); f.aggro = true; G.addFx({ sprite: 'fx_13', x: q.x, y: q.y - 8, dur: 0.4, scale: 0.8, grow: 0.5 }); } G.sfx('alert', a.x, a.y, 0.6); a.start('strike', 0.3); }); },
   pools: (a, t) => { wind(a, 0.5, () => { for (let i = 0; i < 6; i++) { const an = (i / 6) * TAU, x = t.x + Math.cos(an) * 78, y = t.y + Math.sin(an) * 66; tele({ shape: 'circle', x, y, r: 30, dur: 0.8 }); later(0.8, () => G.zones.push({ x, y, r: 30, life: 5, max: 5, kind: 'hush', team: 'foe', dmg: dmgOf(a, 0.3), tick: 0 })); } G.sfx('quiet', a.x, a.y); a.start('strike', 0.3); }); },
   spiral: (a) => { wind(a, a.def!.wind * 0.8, () => { const n = a.enraged ? 30 : 20, s = Math.random() * TAU, w = Math.random() < 0.5 ? 1 : -1; for (let i = 0; i < n; i++) later(i * 0.055, () => { if (a.dead) return; for (let k = 0; k < 2; k++) fireAt(a, s + w * i * 0.42 + k * Math.PI, 0.6); if (i % 3 === 0) G.sfx('zap', a.x, a.y, 0.9); }); a.start('strike', n * 0.055 + 0.25); }, 0.6); },
   thunder: (a, t) => { wind(a, 0.45, () => { const n = a.enraged ? 8 : 5; for (let i = 0; i < n; i++) later(i * 0.34, () => { if (a.dead) return; strikeAt(t.x + t.vx * 0.4, t.y + t.vy * 0.4, 34, 0.62, dmgOf(a, 0.95), a); }); a.start('strike', 0.6); }, 1.1); },
-  cross: (a) => { const w = a.def!.wind + 0.15, go = (off: number, d: number) => { for (let i = 0; i < 4; i++) { const an = off + (i / 4) * TAU; tele({ shape: 'line', x: a.x, y: a.y, ang: an, r: 260, w: 24, dur: d }); } const x = a.x, y = a.y; later(d, () => { if (a.dead) return; for (let i = 0; i < 4; i++) { const an = off + (i / 4) * TAU; for (let k = 1; k < 7; k++) G.addFx({ sprite: 'fx_3', x: x + Math.cos(an) * k * 40, y: y + Math.sin(an) * k * 40, dur: 0.22, scale: 0.7 }); for (const q of [G.player, ...G.actors.filter((o) => o.ally)]) { const ax = (q.x - x) * Math.cos(an) + (q.y - y) * Math.sin(an), o = Math.abs(-(q.x - x) * Math.sin(an) + (q.y - y) * Math.cos(an)); if (ax > 0 && ax < 260 && o < 17) hurt(q, dmgOf(a, 1.05), { from: a, kx: Math.cos(an) * 160, ky: Math.sin(an) * 160, status: a.def!.status }); } } G.sfx('rail', x, y); G.shake(5); }); }; go(0, w); if (a.enraged) later(w * 0.75, () => go(Math.PI / 4, w)); wind(a, w, () => a.start('strike', 0.35), 0.5); },
+  cross: (a) => { const w = a.def!.wind + 0.15, go = (off: number, d: number) => { for (let i = 0; i < 4; i++) { const an = off + (i / 4) * TAU; tele({ shape: 'line', x: a.x, y: a.y, ang: an, r: 260, w: 24, dur: d }); } const x = a.x, y = a.y; later(d, () => { if (a.dead) return; for (let i = 0; i < 4; i++) { const an = off + (i / 4) * TAU; for (let k = 1; k < 7; k++) G.addFx({ sprite: 'fx_3', x: x + Math.cos(an) * k * 40, y: y + Math.sin(an) * k * 40, dur: 0.22, scale: 0.7 }); for (const q of [G.player, ...G.actors.filter((o) => o.ally)]) { const ax = (q.x - x) * Math.cos(an) + (q.y - y) * Math.sin(an), o = Math.abs(-(q.x - x) * Math.sin(an) + (q.y - y) * Math.cos(an)); if (ax > 0 && ax < 260 && o < 17) hurt(q, dmgOf(a, 1.05), { from: a, kx: Math.cos(an) * 160, ky: Math.sin(an) * 160, status: a.def!.status }); } } G.sfx('rail', x, y); G.shake(5); }); }; go(0, w); if (a.enraged) later(w * 0.75, () => go(Math.PI / 4, w)); wind(a, w, () => a.start('strike', 0.35), 0.5); a.steady = true; },
 };
 /** Lightning: a circle on the ground, a breath, then the sky. */
 export function strikeAt(x: number, y: number, r: number, wait: number, dmg: number, from?: Actor): void {
@@ -211,12 +219,14 @@ export function updateFoes(dt: number): void {
     const e = a.def!;
     statuses(a, dt);
     if (a.dead) continue;
+    a.pin = Math.max(0, a.pin - dt); a.expose = Math.max(0, a.expose - dt); if (a.lure && ((a.lure.t -= dt) <= 0 || a.lure.at.gone || a.lure.at.downT > 0)) a.lure = undefined;
     if (e.boss && a.aggro) { G.boss = a; if (!a.enraged && a.hp < a.maxHp * 0.5) { a.enraged = true; G.shake(7); G.sfx(e.hush ? 'quiet' : 'alert', a.x, a.y, 0.5); G.addFx({ sprite: 'fx_3', x: a.x, y: a.y - 20, dur: 0.5, scale: 1.6, grow: 1 }); a.queue.length = 0; a.cd = 0.5; } }
     if (a.hidden) continue;
     const t = target(a), d = dist(a.x, a.y, t.x, t.y) - a.r * 0.6;
-    const slow = (G.law('swift') ? 1.2 : 1) * (a.st.chill ? 0.55 : 1) * (a.enraged ? 1.18 : 1);
+    const slow = (G.law('swift') ? 1.2 : 1) * (a.st.chill ? 0.55 : 1) * (a.enraged ? 1.18 : 1) * (a.pin > 0 ? (e.boss ? 0.6 : 0) : 1);
     if (a.st.shock || a.act === 'stun') {
       if (a.act === 'stun') { a.actT += dt; if (a.actT >= a.actDur) a.act = 'idle'; }
+      if (G.teles.some((q) => q.by === a)) G.teles = G.teles.filter((q) => q.by !== a);
       stop(a, dt);
     } else if (a.act === 'wind') {
       a.actT += dt; stop(a, dt);
@@ -225,7 +235,7 @@ export function updateFoes(dt: number): void {
       a.actT += dt;
       if (a.dashing) {
         a.vx = a.dashX; a.vy = a.dashY;
-        if (!a.hitDone) for (const q of [p, ...G.actors.filter((o) => (o.ally || o.pet) && !o.downT)]) if (dist(a.x, a.y, q.x, q.y) < a.r + q.r + 5) { a.hitDone = true; const m = Math.hypot(a.dashX, a.dashY); hurt(q, dmgOf(a, a.tick), { from: a, kx: (a.dashX / m) * 260, ky: (a.dashY / m) * 260, status: e.status }); break; }
+        if (!a.hitDone) for (const q of [p, ...G.actors.filter(fair)]) if (dist(a.x, a.y, q.x, q.y) < a.r + q.r + 5) { a.hitDone = true; const m = Math.hypot(a.dashX, a.dashY); hurt(q, dmgOf(a, a.tick), { from: a, kx: (a.dashX / m) * 260, ky: (a.dashY / m) * 260, status: e.status }); break; }
         if (Math.random() < 0.4) G.addFx({ sprite: 'fx_13', x: a.x, y: a.y, dur: 0.3, scale: 0.4, grow: 0.3, ground: true });
       } else stop(a, dt);
       if (a.actT >= a.actDur) { a.act = 'idle'; if (a.dashing) { a.dashing = false; a.tick = 0; } }
@@ -234,7 +244,8 @@ export function updateFoes(dt: number): void {
       a.modeT -= dt; a.lostT = Math.max(0, a.lostT - dt);
       // A big one that has lost you gets its breath back on the way home, not all at once.
       if (e.boss && !a.yielded && a.hp < a.maxHp && far > 200) { a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.08 * dt); if (a.hp > a.maxHp * 0.9) a.enraged = false; }
-      if (a.guardX !== undefined && a.lostT > 0) { if (dist(a.x, a.y, a.guardX, a.guardY!) > 24) steer(a, a.guardX, a.guardY!, e.speed * 0.8 * slow, dt, true); else stop(a, dt); }
+      if (a.lure) { const l = a.lure.at; if (dist(a.x, a.y, l.x, l.y) > 26 + a.r) steer(a, l.x, l.y, e.speed * slow, dt, true); else { stop(a, dt); a.face(l.x, l.y); } if (far < 60) alert(a); }
+      else if (a.guardX !== undefined && a.lostT > 0) { if (dist(a.x, a.y, a.guardX, a.guardY!) > 24) steer(a, a.guardX, a.guardY!, e.speed * 0.8 * slow, dt, true); else stop(a, dt); }
       else {
         a.guardX = undefined;
         if (a.modeT <= 0) { a.modeT = 1.5 + Math.random() * 3; const an = Math.random() * TAU, r = e.boss ? 0 : 20 + Math.random() * 50; a.tx = a.homeX + Math.cos(an) * r; a.ty = a.homeY + Math.sin(an) * r; }
@@ -249,7 +260,7 @@ export function updateFoes(dt: number): void {
         else if (e.speed) { const want = e.human ? 88 : 46; if (d > want) steer(a, t.x, t.y, e.speed * slow, dt); else if (e.human) steer(a, t.x + (a.y - t.y) * a.strafe * 2, t.y - (a.x - t.x) * a.strafe * 2, e.speed * 0.7 * slow, dt, true); else { stop(a, dt); a.fx = damp(a.fx, (t.x - a.x) / (d + 1), 6, dt); } }
       } else {
         const see = e.ai === 'melee' || e.ai === 'flyer' ? d < e.range + 4 : d < e.range && G.map.clear(a.x, a.y, t.x, t.y);
-        if (a.cd <= 0 && see && (winding < tokens || e.ai === 'turret')) { attack(a, t, d); winding++; }
+        if (a.cd <= 0 && see && (winding < tokens || e.ai === 'turret') && !(a.pin > 0 && e.ai === 'charger')) { attack(a, t, d); winding++; }
         else if (e.ai === 'ranged' || e.ai === 'lobber') {
           const keep = e.range * 0.72;
           if (d > keep + 22 || !G.map.clear(a.x, a.y, t.x, t.y)) steer(a, t.x, t.y, e.speed * slow, dt);

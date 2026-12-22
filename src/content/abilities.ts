@@ -1,0 +1,38 @@
+// The one thing each of them can do for you when you ask. It gets better once, after you have done something for them.
+export interface Ability {
+  /** What the button says. */
+  name: string;
+  does: string; better: string;
+  /** Seconds before they can do it again. */
+  cd: number;
+  /** Said as they do it, and said when nobody asked them to. */
+  lines: string[]; unasked: string[];
+}
+export const ABILITY: Record<string, Ability> = {
+  runa: { name: 'Pin', cd: 14, does: 'Runa can pin an enemy where it stands and draw the rest to her', better: 'Runa can pin two at once now',
+    lines: ['That one’s going nowhere.', 'Over here! I’m the one making the noise!', 'Stand there and think about it.', 'Heel down. Got you.'], unasked: ['Leave off! Here! HERE!', 'Get behind me. I’ve got this lot.'] },
+  sable: { name: 'Decoy', cd: 16, does: 'Sable can throw something for them to look at', better: 'Sable’s crab runs longer now, and it goes off at the end',
+    lines: ['Free crab!', 'Mind your ankles.', 'Go on. Fetch.', 'Look at that. Isn’t that interesting.'], unasked: ['Crab! Now move!', 'They’re watching the crab. Don’t you watch the crab.'] },
+  thessaly: { name: 'Pulse', cd: 15, does: 'Thessaly can stop an attack before it lands', better: 'Thessaly’s note sends their shots back now',
+    lines: ['And rest.', 'Not on my beat.', 'You came in early. All of you.', 'From the top, please.'], unasked: ['Enough!', 'Breathe. I’ve got the next bar.'] },
+  juno: { name: 'Expose', cd: 12, does: 'Juno can find where an enemy is weakest', better: 'Juno reads the whole room now',
+    lines: ['There. Hit it there.', 'It leads from the same side every time.', 'Three seconds after it swings. Watch.', 'Weak spot. I’ve underlined it.'], unasked: ['Head up. That one, just there.', 'You’re guessing. Don’t guess. There!'] },
+};
+export const NOSE = { name: 'Follow Crumb', does: 'Crumb’s smelled something nobody else would find', better: 'Crumb’s nose is getting good. She’ll pick things up from further off', first: 'Crumb’s growling. Trouble that way' };
+/** What was in the ground. One a world, and nobody but Crumb would ever have known. */
+export const CACHES = [
+  'A biscuit tin with a wet lid. No biscuits. Somebody’s savings, and a list of who not to tell.',
+  'A lunchbox. There’s a name on it that’s been crossed out and a better name written under.',
+  'Three jars, buried upright, with the lids greased. Whoever it was meant to come back.',
+  'A boot with a sock in it. The sock’s got something in it.',
+  'An oilcloth parcel tied with about nine kinds of knot. Somebody only knew the one and kept trying.',
+  'A tin box. On the lid, in nail varnish, “NOT THIS ONE”.',
+  'A coat, folded small. There’s a good deal sewn into the lining.',
+  'A sweet jar. Somebody’s kept every button they ever lost, and some they didn’t.',
+  'A pan with a plate on top and a stone on the plate. It’s all still dry.',
+  'A box of odds and ends and a map of how to find the box.',
+  'A satchel. The strap’s been chewed. Crumb looks at the strap, then at you, as though to say it wasn’t her.',
+  'A bundle in a pillowcase. The pillowcase has been ironed.',
+];
+/** Her own street. She knew where this one was. */
+export const CACHE_HOME = 'A tennis ball, gone grey. Under it, everything the street ever dropped. She’s known where it was the whole time. She was waiting for somebody to ask.';

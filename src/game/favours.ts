@@ -1,6 +1,7 @@
 // Companions have somewhere they need to go. Travel together for a while, ask, and take them.
 import { dist } from '../engine/math.ts';
 import { Rng, hash32, hashStr } from '../engine/rng.ts';
+import { ABILITY } from '../content/abilities.ts';
 import { FAVOURS, NAMED_FAVOURS, type Favour } from '../content/favours.ts';
 import { RELIC } from '../content/relics.ts';
 import type { Trait } from '../content/voices.ts';
@@ -54,7 +55,7 @@ async function arrive(a: Actor, c: S.Companion, x: number, y: number): Promise<v
     a.emote(44, 3); G.sfx('level'); G.addFx({ sprite: 'fx_15', x: a.x, y: a.y - 18, dur: 0.8, scale: 1.2, grow: 0.6 }); S.retune(s);
     S.log(s, `${f.title} with ${c.name}. We chose “${k === 0 ? f.a : f.b}”.`);
     G.ui.endTalk();
-    G.ui.banner(`${c.name} has your back`, RELIC[f.gift]!.desc); G.toast(f.why, 44); G.fame(6);
+    G.ui.banner(`${c.name} has your back`, RELIC[f.gift]!.desc); G.toast(f.why, 44); if (c.story && ABILITY[c.story]) G.toast(ABILITY[c.story]!.better, 54); G.fame(6);
   } finally { G.cam.focus = null; G.ui.endTalk(); G.talking = null; G.busy--; busy = false; G.persist(); }
 }
 export function initFavours(): void {

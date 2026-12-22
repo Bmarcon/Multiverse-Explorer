@@ -99,7 +99,7 @@ export function assault(a: Actor): void {
   if (p.danger >= 2) provoke(a); else flee(a, 6);
 }
 /** Nothing they had already started will still land. */
-function calm(a: Actor): void { a.act = 'idle'; a.strike = undefined; a.queue = []; a.dashing = false; a.aggro = false; a.enraged = false; a.vx = a.vy = 0; a.st = {}; }
+function calm(a: Actor): void { a.act = 'idle'; a.strike = undefined; a.queue = []; a.dashing = false; a.aggro = false; a.enraged = false; a.vx = a.vy = 0; a.st = {}; a.pin = a.expose = 0; a.lure = undefined; }
 /** You let them go. That settles it: they are a neighbour again, and only a new fight would make it otherwise. */
 export function spare(a: Actor): void {
   if (!a.yielded) return;
@@ -119,7 +119,7 @@ export function checkYield(a: Actor): void {
 }
 
 // ---- walking about -----------------------------------------------------------------------------
-function walk(a: Actor, x: number, y: number, sp: number, dt: number, slack = 5): boolean {
+export function walk(a: Actor, x: number, y: number, sp: number, dt: number, slack = 5): boolean {
   const d = dist(a.x, a.y, x, y);
   if (d < slack) { a.moving = false; return true; }
   const dx = (x - a.x) / d, dy = (y - a.y) / d, ox = a.x, oy = a.y;
@@ -244,11 +244,14 @@ function helpFight(a: Actor, f: Actor, dt: number): void {
 }
 
 // ---- companions and the dog -------------------------------------------------------------------------
+/** Crumb has somewhere to be. Says true when it has moved her. */
+export const nose = { f: (_a: Actor, _dt: number): boolean => false };
 function follower(a: Actor, dt: number): void {
   const p = G.player, d = dist(a.x, a.y, p.x, p.y);
   statuses(a, dt);
   if (a.downT > 0) { a.downT -= dt * (G.wears('knot') ? 2 : 1); a.moving = false; if (a.downT <= 0 || !G.inCombat() && a.downT < 9) { a.downT = 0; a.hp = a.maxHp * 0.5; a.say(a.pet ? '' : 'I’ve got my feet.', 1.6, a.pet ? 44 : 50); } return; }
   if (!G.inCombat()) a.hp = Math.min(a.maxHp, a.hp + dt * 6);
+  if (a.pet && nose.f(a, dt)) return;
   if (d > 420) { const q = G.map.nearestFree(p.x - p.fx * 30, p.y - p.fy * 30, 7); a.x = q.x; a.y = q.y; return; }
   a.cd -= dt;
   if (a.act !== 'idle') { a.actT += dt; if (a.actT > a.actDur) a.act = 'idle'; }

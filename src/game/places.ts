@@ -276,9 +276,12 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
 }
 /** Every seed plays its biome's song in its own key. */
 export function songOf(): void { const p = G.prof!, d = G.d!; audio.play(d.flags.quiet ? 'quiet' : p.state === 'lonely' && !d.flags.lit ? (p.hush ? 'quiet' : 'lonely') : p.biome, p.seed); }
-function hunters(): void {
+/** Crumb hears a door open before you do. */
+export const heardFirst = { f: (_x: number, _y: number): boolean => false };
+function hunters(warned = false): void {
+  const p = G.player, n = 1 + (G.danger > 3 ? 1 : 0), seed = G.seed;
+  if (!warned && heardFirst.f(p.x + p.fx * 260, p.y + p.fy * 200)) { later(2.6, () => { if (G.kind === 'world' && G.seed === seed && !G.busy) hunters(true); }); return; }
   G.save.heat = Math.max(0, G.save.heat - 3);
-  const p = G.player, n = 1 + (G.danger > 3 ? 1 : 0);
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = G.map.nearestFree(p.x + Math.cos(a) * 250, p.y + Math.sin(a) * 200, 9), f = makeFoe('hunter', q.x, q.y, { tag: 'hunt' }); f.aggro = true; f.cd = 2; if (i === 0) f.say('Word got out', 3, 60); G.addFx({ sprite: 'fx_6', x: q.x, y: q.y - 18, dur: 0.6, scale: 1.2, grow: 0.5 }); }
   G.sfx('portalOpen'); G.toast('Bounty hunters · fight or run', 52);
 }

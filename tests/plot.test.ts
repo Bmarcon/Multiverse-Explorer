@@ -84,3 +84,9 @@ test('B5 · a save where she was killed in her den does not wake her again', asy
   assert.ok(!G.actors.some((a) => a.def?.id === 'choirmother')); assert.ok(heard.some((t) => t.includes('wait for the ground to answer')));
 });
 void hurt; void tick; void stand;
+test('the argument over the fuel waits until you have finished talking, and for you to come back', () => {
+  const s = start(3); Object.assign(s.story, { pip: 1, pipHow: 'bread', ilse: 1, boiler: 1 }); P.enterWorld(3);
+  storyTick(0.5); G.busy++; storyTick(2); storyTick(2); assert.ok(!s.story.argued, 'you were in the middle of a sentence'); G.busy--;
+  storyTick(0.5); assert.ok(!s.story.argued, 'and then it takes a breath'); P.enterWorld(7); storyTick(2); assert.ok(!s.story.argued, 'nobody argues while you are out');
+  P.enterWorld(3); storyTick(0.5); assert.ok(!s.story.argued); storyTick(0.5); assert.equal(s.story.argued, 1);
+});

@@ -5,6 +5,7 @@ import { input, type Btn } from '../engine/input.ts';
 import { angDiff } from '../engine/math.ts';
 import { ITEMS } from '../content/items.ts';
 import { WEAPONS } from '../content/weapons.ts';
+import { view as aidView } from '../game/aid.ts';
 import { G, type Choice, type Speaker, type Ui } from '../game/game.ts';
 import { bgUrl } from '../game/render.ts';
 import * as S from '../game/state.ts';
@@ -40,7 +41,7 @@ export function push(m: Modal): () => void {
   stack.push(m); root().append(m.el); input.releaseAll(); input.gameplay = false;
   requestAnimationFrame(() => { if (input.source !== 'touch') focusFirst(m.el); });
   let open = true;
-  return () => { if (!open) return; open = false; const i = stack.indexOf(m); if (i >= 0) stack.splice(i, 1); m.el.remove(); input.consume('light', 'heavy', 'interact', 'ok', 'back', 'pause', 'dodge', 'menu', 'map'); };
+  return () => { if (!open) return; open = false; const i = stack.indexOf(m); if (i >= 0) stack.splice(i, 1); m.el.remove(); input.consume('light', 'heavy', 'interact', 'ok', 'back', 'pause', 'dodge', 'menu', 'map', 'aid'); };
 }
 const foci = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-f]')].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null);
 export function focusFirst(el: HTMLElement): void { const l = foci(el), t = l.find((e) => e.dataset.first) ?? l[0]; t?.focus({ preventScroll: false }); }
@@ -203,7 +204,7 @@ export function buildHud(): void {
     h('div', { class: 'vitals' }, h('div', { class: 'bar hp' }, q('hpGhost'), q('hpFill'), q('hpText')), h('div', { class: 'bar en' }, q('enFill')), h('div', { class: 'row' }, q('hands'), q('quick'), q('coins'))),
     h('div', { class: 'goal' }, q('arrow', h('i')), q('goal')),
     q('boss', h('b'), h('div', { class: 'bar' }, h('i'))),
-    q('place'), q('buffs'), q('sys', h('button', { class: 'sq', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
+    q('aid'), q('place'), q('buffs'), q('sys', h('button', { class: 'sq', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
 }
 const once = (k: string, v: string, f: () => void) => { if (hudKey[k] !== v) { hudKey[k] = v; f(); } };
 let ghost = 1;
@@ -225,6 +226,9 @@ export function updateHud(dt: number): void {
   const far = o?.x !== undefined ? Math.hypot(o.x - p.x, o.y! - p.y) : 0;
   once('arrow', far > 60 ? 'y' : 'n', () => (E.arrow!.style.display = far > 60 ? '' : 'none'));
   if (far > 60) { const a = Math.atan2(o!.y! - p.y, o!.x! - p.x); arrow += angDiff(arrow, a) * Math.min(1, dt * 10); (E.arrow!.firstChild as HTMLElement).style.transform = `rotate(${arrow}rad)`; }
+  const v = hide ? null : aidView();
+  once('aid', v ? v.id : '', () => { E.aid!.classList.toggle('on', !!v); if (v) { const f = portrait(v.portrait); if (v.hue) f.querySelector('img')!.style.filter = `hue-rotate(${v.hue * 0.5}deg)`; E.aid!.replaceChildren(h('i'), f, h('b'), h('span', {}, v.name)); hudKey.aidk = ''; } });
+  if (v) { once('aidk', input.source, () => { const b = E.aid!.querySelector('b')!; b.className = input.source === 'pad' ? 'pad' : ''; b.textContent = input.source === 'pad' ? '' : 'C'; }); once('aidr', String(Math.ceil(v.left * 40)), () => { E.aid!.style.setProperty('--k', `${Math.round((1 - v.left) * 100)}%`); E.aid!.classList.toggle('wait', v.left > 0); }); }
   const b = G.boss, m = G.meter;
   once('bossn', m ? m.label + (m.bad ? '!' : '') : b?.bossName ?? '', () => { E.boss!.classList.toggle('on', !!(b || m)); E.boss!.classList.toggle('lit', !!m && !m.bad); E.boss!.querySelector('b')!.textContent = m?.label ?? b?.bossName ?? ''; });
   if (m || b) (E.boss!.querySelector('i') as HTMLElement).style.transform = `scaleX(${m ? Math.min(1, m.v) : Math.max(0, b!.hp / b!.maxHp)})`;

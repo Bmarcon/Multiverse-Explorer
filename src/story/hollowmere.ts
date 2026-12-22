@@ -35,12 +35,15 @@ export function dressHollow(m: GameMap): void {
   const q = near(m, b.x + 126, b.y + 6);
   place(m, 'lm_boiler', q.x, q.y, { bw: 40, bh: 18, tag: 'boiler', label: 'Clinic boiler', light: s.boiler ? { r: 130, c: '#ff9a4a', dy: -30, flicker: true } : undefined });
 }
-let smoke = 0;
+let smoke = 0, brew = 0;
+G.hooks.end.push(() => { smoke = brew = 0; });
 export function tickHollow(dt: number): void {
-  if (G.seed !== HOLLOW || G.kind !== 'world') return;
+  if (G.seed !== HOLLOW || G.kind !== 'world') { brew = 0; return; }
   const s = st(), b = G.map.byTag.get('boiler');
   if (s.boiler && b && (smoke -= dt) < 0) { smoke = 0.35; G.addFx({ sprite: 'fx_13', x: b.x + 4, y: b.y - 60, vx: 8, vy: -20, dur: 1.8, scale: 0.2, grow: 0.5 }); }
-  if (s.boiler && !s.argued && !G.busy && !G.inCombat()) { s.argued = 1; void argument(); }
+  // It starts when you have a moment. If you are already talking to somebody, or gone, it keeps.
+  if (!s.boiler || s.argued || G.busy || G.inCombat()) brew = 0;
+  else if ((brew += dt) > 0.8) { brew = 0; s.argued = 1; void argument(); }
 }
 
 export async function enterHollow(): Promise<void> {
@@ -189,7 +192,6 @@ async function boiler(who: string): Promise<void> {
 /** The first disagreement. It decides who stands beside you when Hollowmere goes dark. */
 async function argument(): Promise<void> {
   const s = st(), how = String(s.bramEmber ?? 'no'), b = G.person('bram');
-  await wait(0.8);
   if (!b || b.dead || b.mem!.dead) return;
   await scene(async () => {
     const D = room('clinic')!, il = extra('ilse', D.x + 12, D.y + 4);

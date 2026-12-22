@@ -1,12 +1,14 @@
 // Draws the world. Reads game state, never changes it.
-import { clamp, damp, dir8, TAU } from '../engine/math.ts';
+import { clamp, damp, dir8, dist, TAU } from '../engine/math.ts';
 import { noise2 } from '../engine/rng.ts';
 import { draw, frames, has, image, imageNow, rect, spriteUrl, text, textImg, viewFor, type View } from '../engine/gfx.ts';
 import { input } from '../engine/input.ts';
 import { WEAPONS } from '../content/weapons.ts';
 import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
+import { decoy } from './aid.ts';
 import { playerState, setMouseWorld } from './combat.ts';
+import { edges } from './edges.ts';
 import { panes } from './ambient.ts';
 import { indoors } from './home.ts';
 import { homeFlash, homeThing, homeWalls } from './homeart.ts';
@@ -430,11 +432,13 @@ function bubble(a: Actor): void {
 function labels(): void {
   for (const a of G.actors) {
     if (a.gone || a.dead || a.hidden) continue;
-    if (a.bubble) bubble(a);
     if (a.team === 'foe' && !a.def?.boss && (a.hp < a.maxHp || a.aggro)) { const w = a.elite ? 34 : 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - (isChar(a.sprite) ? 52 : 40) * a.scale - a.hover); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = '#5a2a34'; cx.fillRect(x, y, w, 3); cx.fillStyle = a.elite ? '#ffb45e' : '#ef5b5b'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 3); }
+    if (a.team === 'foe' && (a.expose > 0 || a.pin > 0)) { const top = Math.round(a.y - oy - (a.def?.boss ? 104 : isChar(a.sprite) ? 66 : 54) * a.scale - a.hover), x = Math.round(a.x - ox); if (a.expose > 0) draw(cx, 'icons_5', x + (a.pin > 0 ? 8 : 0), top + 8, { scale: 0.42 + Math.sin(G.time * 7) * 0.05, alpha: Math.min(1, a.expose) }); if (a.pin > 0) draw(cx, 'weapons_14', x - (a.expose > 0 ? 8 : 0), Math.round(a.y - oy) + 3, { scale: 0.4, rot: 1.1, alpha: Math.min(1, a.pin * 2) }); }
     if (a.ally && G.inCombat()) { const w = 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - 52); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = '#7de08a'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 2); }
     if (a.person && a.team === 'folk' && !a.bubble && !G.inCombat() && a !== G.talking) { const q = marker(a); if (q) draw(cx, `icons_${q}`, a.x - ox, a.y - oy - 58 + Math.round(Math.sin(G.time * 3) * 2), { scale: 0.6 }); }
   }
+  // What people say goes on top of everything that is only happening.
+  for (const a of G.actors) if (a.bubble && !a.gone && !a.dead && !a.hidden) bubble(a);
   needle();
   const t = G.target;
   if (t && !G.busy) {
@@ -448,6 +452,21 @@ function labels(): void {
   for (const f of G.texts) text(cx, f.text, f.x - ox, f.y - oy - f.t * 26 - (f.big ? 4 : 0), f.color, { align: 'c', font: f.big ? 'body' : 'small', alpha: clamp(2.2 - f.t * 2.4, 0, 1) });
   if (G.recallT >= 0) { const w = 44, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
   if (playerState.charge > 0.12) { const w = 26, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 6); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = playerState.charge >= 1 ? '#ffd75e' : PAL.amber; cx.fillRect(x, y, w * playerState.charge, 2); }
+}
+/** Marks for what is off the side of the screen. They keep to an oval, clear of the corners and of thumbs. */
+function offscreen(): void {
+  if (G.busy || !edges.length) return;
+  const W = cv.width, H = cv.height, touch = input.source === 'touch', p = G.player;
+  for (const e of edges) {
+    const x = e.x - ox, y = e.y - oy - 14, away = dist(e.x, e.y, p.x, p.y), k = Math.min(1, e.t * 2) * (e.bad ? 0.85 + Math.sin(G.time * 9) * 0.15 : 1); if (k <= 0) continue;
+    if (x > 24 && y > 30 && x < W - 24 && y < H - 20) { if (e.bad || away > 70) draw(cx, `icons_${e.icon}`, x, y - 30 + Math.round(Math.sin(G.time * 4) * 2), { scale: 0.6, alpha: k }); continue; }
+    const an = Math.atan2(y - H / 2, x - W / 2), rx = W / 2 - (touch ? 58 : 30), ry = H / 2 - (touch && H > W ? H * 0.2 : 36), X = Math.round(W / 2 + Math.cos(an) * rx * (touch ? 0.86 : 1)), Y = Math.round(Math.max(H / 2 + Math.sin(an) * ry, touch && H > W ? 96 : 62));
+    cx.globalAlpha = k; cx.save(); cx.translate(X, Y); cx.rotate(an);
+    cx.fillStyle = PAL.ink; cx.beginPath(); cx.moveTo(23, 0); cx.lineTo(11, 9); cx.lineTo(11, -9); cx.fill(); cx.fillStyle = e.bad ? '#ff6b5e' : PAL.amber; cx.beginPath(); cx.moveTo(20, 0); cx.lineTo(12, 6); cx.lineTo(12, -6); cx.fill(); cx.restore();
+    cx.fillStyle = PAL.ink; cx.beginPath(); cx.arc(X, Y, 11, 0, TAU); cx.fill(); cx.strokeStyle = e.bad ? '#ff6b5e' : PAL.amber; cx.lineWidth = 1; cx.beginPath(); cx.arc(X, Y, 10, 0, TAU); cx.stroke(); cx.globalAlpha = 1;
+    draw(cx, `icons_${e.icon}`, X, Y + 8, { scale: 0.5, alpha: k });
+    if (e.far) text(cx, String(Math.max(1, Math.round(away / 32))), X, Y + (Math.sin(an) > 0.6 ? -14 : 21), '#fff3d8', { align: 'c' });
+  }
 }
 /** Little Compass: a needle that circles you and points at the nearest landmark nobody has shown you. */
 function needle(): void {
@@ -506,6 +525,7 @@ export function render(dt: number): void {
   for (const p of G.map.props) { if (p.gone || !p.sprite || p.x < ox - 130 || p.x > ox + W + 130 || p.y < oy - 20 || p.y > oy + H + 250) continue; if (p.floor) drawProp(p); else list.push({ y: p.y - (p.bw === 0 ? 3 : 0), f: () => drawProp(p) }); }
   for (const a of G.actors) if (a.x > ox - 90 && a.x < ox + W + 90 && a.y > oy - 40 && a.y < oy + H + 130) list.push({ y: a.y, f: () => drawActor(a) });
   for (const k of G.pickups) list.push({ y: k.y, f: () => { shadow(k.x - ox, k.y - oy, 5, 2, 0.25); draw(cx, `icons_${k.id === 'credits' ? 36 : iconOf(k.id)}`, k.x - ox, k.y - oy - 9 - k.z + (k.z ? 0 : Math.round(Math.sin(G.time * 4 + k.x) * 1.4)), { scale: 0.62, alpha: k.t > 230 ? 0.5 : undefined }); } });
+  if (decoy) { const q = decoy.a, w = Math.sin(q.t * 26) * 0.14; list.push({ y: q.y, f: () => { shadow(q.x - ox, q.y - oy, 8, 3, 0.3); draw(cx, 'keep_59', q.x - ox + Math.round(Math.sin(q.t * 9) * 3), q.y - oy, { scale: 0.56, rot: w, flip: Math.floor(q.t * 2.2) % 2 === 0 }); } }); }
   if (G.portal) { const q = G.portal; list.push({ y: q.y - 6, f: () => portalArt(q.x, q.y, q.closing ? 1 - clamp((q.t - 0.6) * 1.6, 0, 1) : clamp(q.t * 2.6, 0, 1)) }); }
   if (G.recallT >= 0) { const q = G.player; list.push({ y: q.y - 8, f: () => portalArt(q.x, q.y - 4, clamp(G.recallT / recallTime(), 0, 1)) }); }
   list.sort((a, b) => a.y - b.y);
@@ -518,6 +538,7 @@ export function render(dt: number): void {
   if (G.kind === 'garage') homeFlash(cx, W, H);
   if (G.kind === 'world' && (G.prof?.hush || G.d?.flags.quiet)) { cx.globalCompositeOperation = 'saturation'; cx.globalAlpha = G.d?.flags.quiet ? 0.75 : 0.5; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }
   labels();
+  offscreen();
   if (G.player.hp < G.player.maxHp * 0.28 && !G.dead) { cx.globalAlpha = 0.18 + Math.sin(G.time * 5) * 0.08; cx.strokeStyle = '#ff3a3a'; cx.lineWidth = 14; cx.strokeRect(0, 0, W, H); cx.globalAlpha = 1; }
 }
 let iconOf: (id: string) => number = () => 0;
