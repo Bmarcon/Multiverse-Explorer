@@ -37,7 +37,7 @@ story.entered = async () => {
 };
 story.block = (seed) => {
   if (seed !== G.save.zero || G.save.up.null) return undefined;
-  return S.knownDigits(G.save) === 5 ? 'Fit a Null Stabilizer. There’s no ground left to open onto.' : 'The needle hits the stop. There’s nothing for the ring to catch.';
+  return S.knownDigits(G.save) === 5 ? 'Fit a Null Stabilizer. There’s no solid ground there to open onto.' : 'The needle hits the stop. There’s nothing for the ring to catch on.';
 };
 story.mark = (p) => {
   const s = st(), A = G.save.act;

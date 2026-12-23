@@ -100,7 +100,7 @@ STORY.quill = {
     });
     return 'end';
   },
-  greet: () => ['Nine down, two to go. They MAKE you stay for pudding.', 'I’m selling guidebooks now. To places that are there. The margins are terrible.', 'Somebody gave me a key yesterday. To their house. In case I was passing. I had to go and sit down.'][S.day(G.save) % 3],
+  greet: () => ['Nine people paid back, two to go. They MAKE you stay for pudding.', 'I’m selling guidebooks now. To places that are there. The margins are terrible.', 'Somebody gave me a key yesterday. To their house. In case I was passing. I had to go and sit down.'][S.day(G.save) % 3],
   topics: (a) => [{ t: 'How are the eleven?', tag: 'talk', run: async () => { await by(a)('They’ve asked me to be on the committee.'); await by(a)('I said I’d have to see the deeds.', 44); } }],
 };
 
@@ -243,7 +243,7 @@ STORY.marn = {
       if (n(r, 'free')) {
         await say('You’re by yourself. Where is it?'); await hero('Where’s Peter?'); await say('I told you. It—');
         const c = await pick([knows(r, 'card') && { t: 'Give her the leaving card', tag: 'ask' }, knows(r, 'game') && { t: '“Who was winning at draughts?”', tag: 'ask' }, { t: '“It signed his leaving card.”', tag: 'ask' }]);
-        if (c === 0) await tell('She takes it. She reads it, though there’s hardly anything on it. She puts her thumb over the E.'); if (c === 1) { await say('It was. It’s always winning. I said I’d finish it after the budget meeting.'); } if (c === 2) await say('It wasn’t supposed to know what a leaving card was.');
+        if (c === 0) await tell('She takes it. She reads it, though there’s hardly anything on it. She puts her thumb over the E.'); if (c === 1) { await say('It was. It’s always winning. I said we’d finish it after the budget meeting.'); } if (c === 2) await say('It wasn’t supposed to know what a leaving card was.');
         await say('Nobody comes for a missing thing. I tried that. I put “LOST”. Nobody came. You put “It’s killed a man”, and there’s somebody at the door by lunchtime.', 45);
         await hero('You could have put “Please”.'); await say('I didn’t think of it as… I’d numbered it.');
         const k = await pick([{ t: '“It likes Thursdays.”', tag: 'heart' }, { t: '“Leave it alone.”', tag: 'fight' }]);
@@ -304,7 +304,7 @@ export const sabine: Hunt = {
     const a = turn(foe, sabineP()), say = by(a);
     await scene(async () => {
       look(a); await tell('She drops the gun. It’s the same as yours. The grip’s worn in the same place.'); await say('Go on, then. What’s Customs paying these days?'); find(r, 'truth'); r.d.met = 1;
-      await say('Nine towns that don’t answer the phone. I went and knocked. There’s always somebody. There’s always one in a cellar who thinks they’re the last one.', 45); await say('There’s a form for that. It takes six weeks. So.');
+      await say('Nine towns that don’t answer the phone. I went and knocked. There’s always somebody, usually one person in a cellar who thinks they’re the last.', 45); await say('There’s a form for getting them out. It takes six weeks. So I skip it.');
       if (G.save.lit.length) { await hero('I’ve been ringing them.'); await say('That’s YOU?', 47); await say(`I got to ${G.profile(G.save.lit[0]!).name} with a rope over my shoulder, and they gave me a cup of tea and said it’d been seen to.`); }
       const c = await pick([{ t: '“I never found you.”', tag: 'heart' }, { t: '“You can tell Ott about the form.”', tag: 'fight' }]);
       if (c === 0) {
@@ -317,7 +317,7 @@ export const sabine: Hunt = {
   report: { deal: ['You never found her.', 'You’ve got rope burns on your hands.', 'No, no. I’ll put “never found”. Expenses only. It’s funny, I’ve sent six people after her, and they’ve all come back with rope burns.'], taken: ['There she is. She’s filled in forty of those forms since breakfast. They’re all correct. Nobody’s ever filled one in correctly.', 'I’m going to have to let some of these people in. Here. Take it before I think about it.'] },
   share: { deal: 0.35 },
   ends: { deal: 'Nobody’s ever found her. Quite a lot of people have been found by her.', taken: 'She does it from a desk now, with a form for every one. It takes six weeks. Somebody’s still going ahead with a rope.' },
-  after: { deal: { card: 'FOUND, in a cellar, a family of five and a cat. Whoever left them at the ring with a flask, thank you. It was good soup.', say: ['There was a ring of burnt grass here. Somebody’s planted it up.', 'Two came through that hole, with a rope. They didn’t stop. They said they were getting a duck shirt back to somebody.'] }, taken: { card: 'ROW C, SEATS 4 TO 9: your form’s been approved. Please collect your grandmother.', say: ['They got that woman with the gun, I hear. My cousin says she got HIM out. So I don’t know what I think.', 'That burnt ring’s closed up. I keep looking at it. I don’t know what I’m expecting.'] } },
+  after: { deal: { card: 'FOUND, in a cellar, a family of five and a cat. Whoever left them at the ring with a flask, thank you. It was good soup.', say: ['There was a ring of burnt grass here. Somebody’s planted it up.', 'Two people came through that hole on a rope. They didn’t stop. They said they were returning a shirt with a duck on it.'] }, taken: { card: 'ROW C, SEATS 4 TO 9: your form’s been approved. Please collect your grandmother.', say: ['They got that woman with the gun, I hear. My cousin says she got HIM out. So I don’t know what I think.', 'That burnt ring’s closed up. I keep looking at it. I don’t know what I’m expecting.'] } },
   people: (r) => (r.done === 'deal' && r.d.friend ? [sabineP()] : r.done === 'taken' ? [sabineP()] : []),
 };
 STORY.sabine = {
@@ -327,7 +327,7 @@ STORY.sabine = {
     await scene(async () => {
       look(a); await say(r.d.fought ? 'Back again. You’re keen.' : 'That’s close enough. I know that coat. It’s a Customs coat.'); if (!r.d.fought) await hero('It’s my coat.'); r.d.fought = 1;
       const c = await pick([{ t: '“There’s a poster of you.”', tag: 'fight' }, knows(r, 'rope') && { t: '“Whose is the little shirt?”', tag: 'heart' }, { t: 'Back away', tag: 'bye' }]);
-      if (c === 2) return; if (c === 1) await say('Don’t you touch that. He’s asleep.', 50); else await say('Is it a good likeness?'); await say('They’re through in ten minutes, all of them. You’re not going to be a problem for ten minutes.'); begin('sabine', a.x, a.y, { from: a });
+      if (c === 2) return; if (c === 1) await say('Don’t you touch that. He’s asleep.', 50); else await say('Is it a good likeness?'); await say('My people come through in ten minutes, all of them. You’re not going to get in the way for those ten minutes.'); begin('sabine', a.x, a.y, { from: a });
     });
     return 'end';
   },

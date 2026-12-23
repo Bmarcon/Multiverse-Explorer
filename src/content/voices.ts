@@ -38,150 +38,150 @@ export const JOBS: Record<string, { label: string; likes: string[]; sells: strin
 
 /** First words when you walk up, by tier. {n} is your name. */
 export const GREET: Record<Tier, string[]> = {
-  hostile: ['Back where you came from.', 'Keep your hands where I can see them.', 'I’ve heard enough about you.'],
-  cold: ['Get on with it.', 'What now?', 'You’ve got a minute. Less if it rains.'],
-  wary: ['Passing through?', 'Haven’t seen that cut of coat.', 'You need directions?', 'Careful of the step.'],
-  friendly: ['Oh, good. Room here.', '{n}! How’ve you been?', 'We were just wondering about you.', 'Knew you’d find your way back.'],
-  trusted: ['{n}, give me those bags.', 'I put the good stuff aside.', 'There’s someone I want you to meet.', 'Come round the back. The front sticks.'],
-  bound: ['I was hoping it’d be you.', 'I know that step anywhere.', 'Get in here, you.', 'Shoes off, {n}. You’re home.'],
+  hostile: ['Go back where you came from.', 'Keep your hands where I can see them.', 'I’ve heard enough about you.'],
+  cold: ['Make it quick.', 'What do you want now?', 'You’ve got one minute. Less if it rains.'],
+  wary: ['Just passing through?', 'Never seen a coat cut like that.', 'Do you need directions?', 'Careful on that step.'],
+  friendly: ['Oh, good! Come and sit down.', '{n}! How have you been?', 'We were just talking about you.', 'I knew you’d find your way back.'],
+  trusted: ['{n}, hand me those bags.', 'I saved the good stuff for you.', 'There’s someone I want you to meet.', 'Come round the back. The front door sticks.'],
+  bound: ['I was hoping it would be you.', 'I’d know your footsteps anywhere.', 'Get in here, you!', 'Shoes off, {n}. You’re home.'],
 };
 export const GREET_TRAIT: Record<Trait, string[]> = {
-  warm: ['Stand where it’s dry.', 'When did you last eat?'],
-  greedy: ['Shall I get the scales?', 'What would you take for the coat?'],
-  proud: ['You have my attention.', 'I expect someone gave you my name.'],
-  timid: ['Oh. Were you waiting long?', 'Hello. Sorry, I was miles away.'],
-  curious: ['Can I see the other side of that?', 'Is that smell coming from the gun?'],
-  bitter: ['Just what we needed.', 'If it’s good news, break it gently.'],
-  devout: ['May your feet find firm ground.', 'Peace to the house you left.'],
-  joker: ['Quick, pretend we’re working.', 'Welcome. You’ve missed the parade.'],
-  paranoid: ['I’d like to know who sent you.', 'Shall we stand out of sight?'],
-  loyal: ['Who are you here for?', 'Anyone here vouch for you?'],
+  warm: ['Stand in here, where it’s dry.', 'When did you last eat?'],
+  greedy: ['Shall I get my weighing scales?', 'What would you take for that coat?'],
+  proud: ['You have my attention.', 'I expect someone told you my name.'],
+  timid: ['Oh! Were you waiting long?', 'Hello. Sorry, I was miles away.'],
+  curious: ['Can I see the back of that gadget?', 'Is that smell coming from your gun?'],
+  bitter: ['Oh, wonderful. Just what we needed.', 'If it’s bad news, break it gently.'],
+  devout: ['May your feet find firm ground.', 'Peace to the home you left behind.'],
+  joker: ['Quick, look like we’re working!', 'Welcome! You just missed the parade.'],
+  paranoid: ['I’d like to know who sent you.', 'Could we talk somewhere out of sight?'],
+  loyal: ['Who have you come to see?', 'Is there anyone here who’ll vouch for you?'],
 };
 /** Said under the breath when you come near without speaking. */
 export const NOTICE: Record<Tier, string[]> = {
   hostile: ['Get away.', 'Watch it.', 'Don’t.'],
-  cold: ['Oh.', 'You would.', 'Now what?'],
-  wary: ['Hello there.', 'Who’s that?', 'New here?', 'Taking a walk?'],
-  friendly: ['Hi, {n}!', 'There you are!', 'How goes?', 'Safe travels!'],
-  trusted: ['{n}! Here!', 'You made it!', 'Come sit!'],
-  bound: ['{n}!', 'Knew that step!', 'Home again!'],
+  cold: ['Oh. You.', 'You would.', 'Now what?'],
+  wary: ['Hello there.', 'Who’s that?', 'New here?', 'Out walking?'],
+  friendly: ['Hi, {n}!', 'There you are!', 'How’s things?', 'Safe travels!'],
+  trusted: ['{n}! Over here!', 'You made it!', 'Come and sit!'],
+  bound: ['{n}!', 'I know that step!', 'Welcome home!'],
 };
 /** Two people chatting: opener and reply pairs. */
 export const CHATTER: [string, string][] = [
-  ['Still cold?', 'Only the fingers.'], ['Hear that thud?', 'I felt it.'], ['I need my ladder.', 'I need my roof.'], ['Smells like rain.', 'That’s my soup.'],
-  ['Hat suits you.', 'Pity it’s yours.'], ['Dreamt of a boat.', 'Did we get off?'], ['Still waiting?', 'I like the view.'], ['Taste this.', 'You first.'],
-  ['Light’s moving.', 'So are we.'], ['Good crop?', 'Ask the birds.'], ['Long day?', 'It’s barely begun.'], ['Look over there.', 'Which bit?'],
-  ['Knee’s playing up.', 'Both of mine.'], ['Fixed it!', 'It’s smoking.'], ['Miss the place?', 'About now, yes.'], ['Listen.', 'Hold still.'],
+  ['Still cold?', 'Just my fingers.'], ['Hear that thud?', 'I felt it too.'], ['I need my ladder.', 'I need my roof.'], ['Smells like rain.', 'That’s my soup.'],
+  ['Nice hat on you.', 'Shame it’s yours.'], ['I dreamt of a boat.', 'Did we get off it?'], ['Still waiting?', 'I like the view.'], ['Taste this.', 'You first.'],
+  ['That light moved.', 'We should too.'], ['Good harvest?', 'Ask the birds.'], ['Long day?', 'It’s only morning.'], ['Look over there.', 'Over where?'],
+  ['My knee hurts.', 'Both of mine do.'], ['Fixed it!', 'It’s smoking.'], ['Miss home?', 'Right now, yes.'], ['Listen!', 'Then hold still.'],
   ...MORE_CHATTER,
 ];
-export const CHATTER_RIVAL: [string, string][] = [['In my light again.', 'Move the sky.'], ['I remember.', 'We’ve all heard.'], ['Go round.', 'Make me.'], ['Say that louder.', 'GLADLY.']];
+export const CHATTER_RIVAL: [string, string][] = [['You’re in my light.', 'Move the sun.'], ['I haven’t forgotten.', 'So we’ve heard.'], ['Go round me.', 'Make me.'], ['Say that louder!', 'GLADLY.']];
 export const CHATTER_PLAYER: Record<'good' | 'bad' | 'side', [string, string][]> = {
-  good: [['That’s the one.', 'Who helped out?'], ['Did you thank them?', 'Couldn’t catch up.']],
-  bad: [['Don’t point.', 'I’m scratching.'], ['Fetch someone.', 'Who’d come?']],
-  side: [['They backed you?', 'Good judgement.'], ['Took their word?', 'I asked for it.']],
+  good: [['That’s the hero.', 'Who helped them?'], ['Did you say thanks?', 'They’d left already.']],
+  bad: [['Don’t point.', 'I’m only scratching.'], ['Go and get help.', 'Who’d come?']],
+  side: [['They took your side?', 'Smart of them.'], ['You believed them?', 'I did ask.']],
 };
 
-export const THANKS = ['You came back for me.', 'I’ll pass it on. Promise.', 'You took a weight off this house.', 'I’d nearly given up asking.'];
+export const THANKS = ['You came back for me.', 'I’ll pass it on. I promise.', 'You’ve taken a real weight off this house.', 'I’d nearly given up asking.'];
 export const REFUSE: Record<Trait, string> = {
-  warm: 'Ask when we know each other better, love.',
-  greedy: 'Information’s dear this week.',
+  warm: 'Ask me when we know each other better, love.',
+  greedy: 'Information is expensive this week.',
   proud: 'I’d need your word to be worth something first.',
-  timid: 'I can’t be the one to tell you.',
-  curious: 'Trade me a fact first.',
-  bitter: 'When’s telling a stranger ever helped?',
-  devout: 'I gave my word to keep it.',
-  joker: 'Then you’d have no reason to come back.',
-  paranoid: 'That’s the very question they’d send someone to ask.',
-  loyal: 'I’ve got people to think of.',
+  timid: 'I can’t be the one who tells you.',
+  curious: 'Tell me something I don’t know first.',
+  bitter: 'When did telling a stranger ever help?',
+  devout: 'I promised I’d keep it to myself.',
+  joker: 'If I told you, you’d have no reason to come back.',
+  paranoid: 'That’s exactly what a spy would ask.',
+  loyal: 'I’ve got my own people to think of.',
 };
-export const SCARED = ['Please. I’ll tell you.', 'I know who you are. Just ask.', 'One answer. Then go.'];
-export const UNSCARED = ['Was that the scary bit?', 'I’ve met worse on my doorstep.', 'Take another step. Go on.', 'Should I recognise you?'];
-export const BRIBED = ['I spent the whole day indoors.', 'Whatever happened, I missed it.', 'My memory’s getting terribly expensive.'];
-export const BRIBE_NO: Record<string, string> = { proud: 'You’ve mistaken me for someone cheaper.', loyal: 'I live here. They’re my neighbours.', devout: 'Keep it. I’ll decide what to say.' };
-export const GIFT_LIKE = ['You found one! How?', 'Oh, let me have a proper look.', 'I know exactly where this is going. Thank you.'];
-export const GIFT_OK = ['That’s thoughtful. Thanks.', 'I can use this. Cheers.'];
-export const GIFT_BAD = ['Well. The thought was nice.', 'What did you think I’d do with it?'];
-export const JOIN_YES = ['Give me a minute to say goodbye.', 'Yes. Before I think of a reason to stay.', 'All right. Someone should watch your back.'];
-export const JOIN_NO = ['I’ve still got things to settle here.', 'Ask me again when we’ve had a few more good days.'];
-export const FLEE_LINES = ['Get help!', 'Get away!', 'Leave me be!'];
-export const FIGHT_LINES = ['Your mistake!', 'At last!', 'Try me!', 'Stay back!'];
-export const HUSHED = ['…', '—', '(A breath.)'];
+export const SCARED = ['Please don’t. I’ll tell you.', 'I know who you are. Just ask me.', 'One answer. Then you go.'];
+export const UNSCARED = ['Was that supposed to be scary?', 'I’ve had worse on my own doorstep.', 'Take one more step. Go on.', 'Am I meant to know who you are?'];
+export const BRIBED = ['I spent the whole day indoors.', 'Whatever happened, I missed it.', 'My memory is getting very expensive.'];
+export const BRIBE_NO: Record<string, string> = { proud: 'You think I can be bought that cheaply?', loyal: 'No. These people are my neighbours.', devout: 'Keep your money. I’ll decide what I say.' };
+export const GIFT_LIKE = ['You found one! However did you manage it?', 'Oh, let me have a proper look!', 'I know just where this is going. Thank you.'];
+export const GIFT_OK = ['That’s thoughtful. Thank you.', 'I can use this. Cheers.'];
+export const GIFT_BAD = ['Well. It was a nice thought.', 'What did you think I’d do with this?'];
+export const JOIN_YES = ['Give me a minute to say goodbye.', 'Yes! Before I think of a reason to stay.', 'All right. Someone should watch your back.'];
+export const JOIN_NO = ['I’ve still got things to sort out here.', 'Ask me again after we’ve had a few more good days.'];
+export const FLEE_LINES = ['Somebody help!', 'Get away!', 'Leave me alone!'];
+export const FIGHT_LINES = ['Big mistake!', 'About time!', 'Just try me!', 'Stay back!'];
+export const HUSHED = ['…', '—', '(A silent breath.)'];
 
 export const ECHO_LINES: Record<string, string[]> = {
-  unborn: ['No, I’d remember that face.', 'You could be anyone here. Must be nice.'],
-  loved: ['The old pump’s still running, thanks to someone with your face.', 'We had your picture up at home. Well, somebody remarkably like you.'],
-  wanted: ['They’ve got your chin wrong on the poster.', 'Someone who looks like you left a lot of people out of pocket.'],
-  buried: ['I carried one corner of your box. I know how that sounds.', 'If you’re here, who’ve I been taking flowers to?'],
-  ordinary: ['You used to mend radios round here. Any of that sound familiar?', 'There’s someone on the coast could borrow your passport.'],
+  unborn: ['No, I’d remember a face like that.', 'Nobody here has ever seen your face. That must be nice.'],
+  loved: ['The old pump still works, thanks to someone who looked just like you.', 'We had your picture up at home. Or someone very like you.'],
+  wanted: ['The wanted poster got your chin wrong.', 'Someone who looks like you left a lot of people out of pocket.'],
+  buried: ['I helped carry your coffin. I know how that sounds.', 'If you’re standing here, whose grave have I been putting flowers on?'],
+  ordinary: ['You used to mend radios round here. Does that sound familiar?', 'There’s a person on the coast who could borrow your passport.'],
 };
 
 /** Disagreements. A and B are filled from two people with a tie. The clue unlocks a third answer. */
 export interface Dispute { id: string; title: string; a: string; b: string; aChoice: string; bChoice: string; third: string; clueLabel: string; clue: string; afterA: string; afterB: string; after3: string }
 export const DISPUTES: Dispute[] = [
-  { id: 'well', title: 'The low mark', a: 'Yesterday I drew a line at the water. Today it’s a hand lower. Two buckets a house till we know why.', b: '{A} wants a ration. I want a night watch. I can hear water running long after the last bucket goes in.', aChoice: 'Ration the well', bChoice: 'Set a watch', third: 'Mend the split pipe', clueLabel: 'Wet earth', clue: 'A buried pipe sprays a fine jet against a stone. The stream has cut a little valley underground.', afterA: 'Two buckets goes a long way if you give up washing.', afterB: 'Watched all night. Nobody came. Level’s down again.', after3: 'One strip of tin and a bit of wire. We’re drawing full buckets again.' },
-  { id: 'debt', title: 'The price of a roof', a: 'Forty lent to {B}. Three winters gone. I’ll take the goat and call us square.', b: 'I laid that roof for {A}. Ask what a winter’s work up a ladder is worth.', aChoice: 'Give the lender the goat', bChoice: 'Count the work as payment', third: 'Work off the last two together', clueLabel: 'Damp tally book', clue: 'Forty advanced. Thirty-eight in roofing work. Two days left at a credit a day.', afterA: 'The goat’s changed hands. It keeps walking back.', afterB: 'The debt’s gone. The pair of us still take shelter under that roof.', after3: 'Two days on a ladder is a long time to stay angry. We ran out of things to shout by noon.' },
-  { id: 'grave', title: 'The fallow field', a: 'Good soil going to waste under those stones. We can move the graves with care. We need food.', b: 'My sister lies there. Ask {A} which bit of her I should carry first.', aChoice: 'Move the graves', bChoice: 'Leave the field alone', third: 'Plant behind the ridge', clueLabel: 'Survey stone', clue: 'An arrow points over the ridge. Below it a surveyor’s mark for deep, fertile earth.', afterA: 'We moved every stone. The new rows are too straight.', afterB: 'Thin soup this winter. The flowers came up lovely.', after3: 'The ridge crop came in so thick we left a strip for wildflowers.' },
-  { id: 'machine', title: 'A good hum', a: 'A machine fell out of the sky. I’ve got a buyer. {B}’s got a hammer.', b: 'All the children woke saying the same word last night. Listen to what the thing’s humming.', aChoice: 'Sell the machine', bChoice: 'Break it', third: 'Turn the dial to sleep', clueLabel: 'Humming panel', clue: 'A loose panel vibrates in your hand. Turn the little dial to the sleeping face and it stops.', afterA: 'Good price. The buyer knew the word too.', afterB: 'The ringing in our ears lasted a week.', after3: 'The children tuck it in at night. Nobody’s said that word since.' },
-  { id: 'medicine', title: 'The last dose', a: 'My boy has the fever now. {B} wants to keep the last dose for somebody who might get it.', b: 'The lookout’s coughing. If we lose the watch we put every child here at risk.', aChoice: 'Treat the boy', bChoice: 'Save it for the lookout', third: 'Gather enough leaf for both', clueLabel: 'Silver leaf', clue: 'The leaf pressed under the bottle label grows here in great silver drifts.', afterA: 'Boy’s up and running. We take turns on the watch.', afterB: 'The boy pulled through on the fourth night. Longest four nights we’ve had.', after3: 'The whole place smells of drying leaf. You can hear the boy complaining from here.' },
-  { id: 'hider', title: 'Under the floor', a: '{B}’s hiding a deserter. If his unit comes looking they’ll burn the street.', b: 'He’s nineteen. Been sleeping curled round his boots in case he has to run. I want him to have one safe night.', aChoice: 'Send him away', bChoice: 'Give him shelter', third: 'Show them the discharge order', clueLabel: 'Torn orders', clue: 'The unit’s seal across both halves. All ranks discharged last spring. No pursuit authorised.', afterA: 'He left before dawn. Folded the blanket first.', afterB: 'He helps with the animals. We still watch the road.', after3: 'He took his boots off. Slept for two days.' },
-  { id: 'bell', title: 'The dawn bell', a: 'That bell tells the early shift it’s time to come home. {B} cut the rope.', b: 'The things in the trees heard it too. Look at the marks on the doors.', aChoice: 'Ring at dawn', bChoice: 'Leave it silent', third: 'Seal the crack with resin', clueLabel: 'Bronze splinter', clue: 'Teeth marks all over a chip of bronze. Rub the split edge and a thin squeal comes from the wood in answer.', afterA: 'The early shift came home together. Something followed.', afterB: 'People keep turning up an hour apart. The doors are holding.', after3: 'The note’s lower. There’s a lovely long pause after it where the woods used to answer.' },
-  { id: 'letter', title: 'The burnt page', a: 'I burned a letter to {B}’s mother. She’s ninety. What use is news like that to her?', b: 'She has me look for the post every morning. {A}’s made a liar of me.', aChoice: 'Keep the news from her', bChoice: 'Tell her what was in it', third: 'Read her the second page', clueLabel: 'Scorched paper', clue: '“Correction to the enclosed notice. Wounded, recovering well. Expected home by autumn.”', afterA: 'Every morning she asks again. Every morning someone has to say no.', afterB: 'She wept. Then she sent us back to check every word.', after3: 'She’s put a chair by the gate. Says she wants to see him turn the corner.' },
+  { id: 'well', title: 'The falling well', a: 'Yesterday I marked the water level. Today it’s a hand lower. We should ration it to two buckets a house until we know why.', b: '{A} wants to ration the water. I want a night watch, because I can hear water running long after the last bucket’s gone in.', aChoice: 'Ration the water', bChoice: 'Set a night watch', third: 'Mend the burst pipe', clueLabel: 'Wet ground', clue: 'A buried pipe is spraying a fine jet against a stone. It has washed out a little valley under the ground.', afterA: 'Two buckets goes a long way, if you give up washing.', afterB: 'We watched all night and nobody came. The water’s gone down again.', after3: 'One strip of tin and a bit of wire, and we’re drawing full buckets again.' },
+  { id: 'debt', title: 'The price of a roof', a: 'I lent {B} forty credits, three winters ago. I’ll take the goat and call it even.', b: 'I put a whole roof on {A}’s house. Ask what a winter’s work up a ladder is worth.', aChoice: 'Give the lender the goat', bChoice: 'Count the roof as payment', third: 'Work off the last two credits together', clueLabel: 'A damp account book', clue: 'It reads: forty credits lent, thirty-eight paid off in roofing work. Two days’ work still owing, at a credit a day.', afterA: 'We handed over the goat. It keeps walking home.', afterB: 'The debt’s forgiven. We both still shelter under that roof when it rains.', after3: 'It’s hard to stay angry through two days on a ladder. We’d run out of things to shout by noon.' },
+  { id: 'grave', title: 'The empty field', a: 'That’s good soil going to waste under those graves. We can move them with care. We need the food.', b: 'My sister is buried there. Ask {A} which bit of her I should carry first.', aChoice: 'Move the graves', bChoice: 'Leave the field alone', third: 'Plant behind the ridge instead', clueLabel: 'A surveyor’s stone', clue: 'An arrow points over the ridge. Under it is a surveyor’s mark meaning deep, rich soil.', afterA: 'We moved every stone with care. The new rows are too straight.', afterB: 'The soup was thin this winter. The flowers on the graves came up lovely.', after3: 'The crop behind the ridge grew so thick that we left a strip for wildflowers.' },
+  { id: 'machine', title: 'The humming machine', a: 'A machine fell out of the sky. I’ve found a buyer for it, and {B} has found a hammer.', b: 'Every child woke up saying the same word last night. Just listen to what that thing is humming.', aChoice: 'Sell the machine', bChoice: 'Smash it', third: 'Turn its dial to sleep', clueLabel: 'A loose panel', clue: 'A loose panel buzzes under your hand. When you turn the little dial to the sleeping face, the humming stops.', afterA: 'We got a good price. The buyer already knew the word, which is worrying.', afterB: 'It’s smashed. The ringing in our ears lasted a week.', after3: 'The children tuck it in at night now. Nobody has said that word since.' },
+  { id: 'medicine', title: 'The last dose', a: 'My boy has the fever now, and {B} wants to save the last dose of medicine for someone who might catch it.', b: 'Our lookout is coughing. If we lose the watch, every child here is in danger, not just one.', aChoice: 'Treat the boy now', bChoice: 'Save it for the lookout', third: 'Gather enough leaves to treat both', clueLabel: 'A silver leaf', clue: 'There’s a leaf pressed under the bottle’s label. The same plant grows here in big silver drifts.', afterA: 'The boy is up and running about. The rest of us take turns on watch.', afterB: 'The boy pulled through on the fourth night. The longest four nights we’ve ever had.', after3: 'The whole place smells of drying leaves. You can hear the boy complaining about the taste from here.' },
+  { id: 'hider', title: 'Under the floor', a: '{B} is hiding a runaway soldier. If his unit comes looking for him, they’ll burn the whole street.', b: 'He’s nineteen. He sleeps curled round his boots in case he has to run. I want him to have one safe night.', aChoice: 'Send him away', bChoice: 'Give him shelter', third: 'Show them he’s been discharged', clueLabel: 'A torn order', clue: 'Both halves carry his unit’s seal. It says all ranks were discharged last spring, and nobody is to be hunted.', afterA: 'He left before dawn. He folded his blanket first.', afterB: 'He helps with the animals now. We still keep an eye on the road.', after3: 'He took his boots off, and then he slept for two days.' },
+  { id: 'bell', title: 'The dawn bell', a: 'That bell calls the night workers home safely at dawn, and {B} cut its rope.', b: 'The things in the trees can hear that bell too. Look at the claw marks on our doors.', aChoice: 'Keep ringing at dawn', bChoice: 'Leave the bell silent', third: 'Seal the bell’s crack with resin', clueLabel: 'A splinter of bronze', clue: 'A chip of bronze covered in tooth marks. When you rub its split edge it squeals, and something in the woods squeals back.', afterA: 'The night workers came home together. Something followed them in.', afterB: 'People get home an hour apart now. So far the doors are holding.', after3: 'The bell rings lower now. Afterwards there’s a lovely silence where the woods used to answer back.' },
+  { id: 'letter', title: 'The burnt letter', a: 'I burned a letter meant for {B}’s mother. She’s ninety years old. What good would news like that do her?', b: 'Every morning she asks me if the post has come. {A} has made a liar of me.', aChoice: 'Keep the news from her', bChoice: 'Tell her what the letter said', third: 'Read her the second page', clueLabel: 'A scorched page', clue: 'It reads: “Correction to the notice enclosed. Your son is wounded but recovering well. Expect him home by autumn.”', afterA: 'She asks about the post every morning, and every morning someone has to say there’s nothing.', afterB: 'She cried. Then she sent us back to check every word.', after3: 'She’s put a chair out by the gate. She says she wants to see him come round the corner.' },
   ...MORE_DISPUTES,
 ];
 
 export const QUEST_TEXT = {
-  fetch: { title: 'The short shelf', ask: ['I’m short of supplies. My list says {item} × {n}. Can you fill it?', 'Will you bring me {item} × {n}? I’m down to the dust in the bottom of the box.'], done: 'That fills the shelf. I can stop measuring out scraps.' },
-  hunt: { title: 'The unsafe path', ask: ['I’ve marked a hunt. Target, {item}. Clear {n} so we can use the path again.', 'We’ve been walking the long way round. Hunt {item} for us. We need {n} down.'], done: 'I tried the short way today. I’d forgotten how close everything is.' },
-  deliver: { title: 'By hand', ask: ['Take this parcel to {who}. I tied it twice. Things work loose on the road.', 'Could you put this in the hands of {who}? Tell me if they say anything.'], done: 'They took it? Good. What did they say? Start with their face.' },
-  find: { title: 'The little thing', ask: ['I dropped a keepsake near the {where}. Look low. It catches the light.', 'Would you search by the {where}? A little thing, worn smooth on one side.'], done: 'See the worn patch? My thumb fits it exactly.' },
-  clear: { title: 'A toll too far', ask: ['They’re collecting a toll at the {where}. Clear the place before someone else gets hurt.', 'Nobody gets past the {where} without paying. Can you clear them out?'], done: 'The first cart got through with everything it left with.' },
-  courier: { title: 'Another postmark', ask: ['Could you carry a letter to seed {seed}? Ask the first local who’ll take it. I’d like to hear what they say.', 'This letter’s going further than I can. Seed {seed}. Someone there will know the writing.'], done: 'They laughed? Good. I spent a week getting that bit right.' },
-  thief: { title: 'The winter fund', ask: ['Someone emptied the winter fund. Three people had keys. Ask them where they were before you give me a name.', 'Find out who took the winter money. Talk to the three key holders. I’d like to get this right.'], done: 'That was the name I was hoping you wouldn’t say.' },
+  fetch: { title: 'The empty shelf', ask: ['I’m running short of supplies. My list says {item} × {n}. Can you fetch them for me?', 'Would you bring me {item} × {n}? I’m down to the dust at the bottom of the box.'], done: 'That fills the shelf again. I can stop counting every last scrap.' },
+  hunt: { title: 'The unsafe path', ask: ['I need a hunter. The target is {item}. Get rid of {n} of them so we can use the path again.', 'We’ve been taking the long way round for weeks. Please hunt {item}. We need {n} of them gone.'], done: 'I took the short way today. I’d forgotten how close everything is.' },
+  deliver: { title: 'A parcel by hand', ask: ['Would you take this parcel to {who}? I’ve tied it twice, because things work loose on the road.', 'Could you put this right into {who}’s hands? Come and tell me if they say anything.'], done: 'They took it? Good. What did they say? Start with the look on their face.' },
+  find: { title: 'The little keepsake', ask: ['I dropped a keepsake somewhere near the {where}. Look low down. It catches the light.', 'Would you search around the {where} for me? It’s a little thing, worn smooth on one side.'], done: 'See this worn patch? My thumb fits it exactly. Thank you.' },
+  clear: { title: 'A toll too far', ask: ['Bandits are charging a toll at the {where}. Clear them out before somebody gets hurt.', 'Nobody gets past the {where} without paying. Can you chase that lot off?'], done: 'The first cart got through with everything it set out with.' },
+  courier: { title: 'A letter to another world', ask: ['Could you carry a letter to world {seed}? Give it to the first local who’ll take it, and tell me what they say.', 'This letter needs to go further than I can. World {seed}. Someone there will know my handwriting.'], done: 'They laughed? Good! I spent a week getting that joke right.' },
+  thief: { title: 'The stolen winter fund', ask: ['Someone has emptied the winter fund. Three people had keys. Ask each where they were before you give me a name.', 'Find out who took our winter money. Talk to the three key holders. I want to get this right.'], done: 'That was the one name I hoped you wouldn’t say.' },
 } as const;
 /** Jobs in the authored worlds that have words of their own, by world and person. The task underneath is the same. */
 export const LOCAL_JOBS: Record<string, { title: string; ask: string; done: string }> = {
-  '3:edda': { title: 'What the steam carries', ask: 'Bring four healing herbs. I hang them over a hot pot so the little one can breathe. Nobody wants to tell Bram the pot’s as important as what goes under it.', done: 'Look how green they go in the steam. You’ve given us a night’s sleep.' },
-  '3:runa': { title: 'The long way round', ask: 'I need three down to clear the route. Quarry’s {item}. Stick to this world. I want to see your tracks coming back.', done: 'Saw where you turned. You favour that left heel even when you fight.' },
-  '3:osk': { title: 'The soft parcel', ask: 'Take this to Sister Linnea. She’ll know which end’s the top. If she asks, I’ve no idea who knitted it.', done: 'I’ve knitted covers for every cold seat in that place. Her turn to sit down.' },
-  '47:mirela': { title: 'A better lock', ask: 'Two pieces of bright alloy. I want a lock I can open from inside without asking a man at a desk.', done: 'Hear it catch? That sound’s mine.' },
-  '47:wick': { title: 'A hole in the hull', ask: 'Four slag beetles here on the Key. Get them before they bore clean through what’s left of my boat.', done: 'She holds water. Now all I need is to make her keep it out.' },
-  '47:daro': { title: 'Tools of the trade', ask: 'Clear the camp. I can make another set of tools. It’s the thought of them using mine that keeps me up.', done: 'I’ll stamp my name on the next set. Big enough to read from here.' },
-  '112:ivy': { title: 'A little slip', ask: 'Four lots of slime gel for the stiff joints. Try conducting for an hour with your fingers locked.', done: 'There. I can make a fist and open it again. That’s half a song here.' },
-  '112:morel': { title: 'Bone white', ask: 'Clear four Bone Slimes from our grounds. They get into the pipes and come out on the low notes.', done: 'The pipes are clear. I can put away the long brush.' },
-  '2600:index': { title: 'Spare eyes', ask: 'Requesting three glass lenses. Ordinary stock for the catalogue. Juno’s reading lens is a separate difficulty.', done: 'Three clear copies. You have been entered under HELPFUL.' },
-  '2600:tamsin': { title: 'A seller’s sample', ask: 'Four Glass Scorpions in this desert, please. I’d like my customers looking in the cases instead of under them.', done: 'Sold a pair of boots to someone who had time to try them on. Wonderful feeling.' },
+  '3:edda': { title: 'Steam for the little one', ask: 'Bring me four healing herbs. I hang them over a steaming pot so my little girl can breathe. Don’t tell Bram, but the pot needs that fire as much as we do.', done: 'Look how green they go in the steam. You’ve given us a whole night’s sleep.' },
+  '3:runa': { title: 'Clearing the long way round', ask: 'I need three kills to clear the route. The quarry is {item}. Hunt them in this world. I want to see your tracks come back.', done: 'I saw where you turned. You put your weight on your left heel, even in a fight.' },
+  '3:osk': { title: 'The soft parcel', ask: 'Take this to Sister Linnea. She’ll know which way up it goes. If she asks who knitted it, you’ve no idea.', done: 'I’ve knitted a cover for every cold seat in her chapel. It’s her turn to sit down in comfort.' },
+  '47:mirela': { title: 'A better lock', ask: 'Bring me two pieces of bright alloy. I want a lock I can open myself, without asking a man at a desk.', done: 'Hear it click? That sound belongs to me.' },
+  '47:wick': { title: 'A hole in the hull', ask: 'Four slag beetles live here on the Key. Kill them before they chew right through what’s left of my boat.', done: 'She floats. Now all I need is for her to keep the water out.' },
+  '47:daro': { title: 'Tools of the trade', ask: 'Clear out that bandit camp. I can make new tools. It’s the thought of them using mine that keeps me up at night.', done: 'I’ll stamp my name on the next set, big enough to read from here.' },
+  '112:ivy': { title: 'Stiff fingers', ask: 'I need four lots of slime gel for stiff joints. Try conducting a choir for an hour with your fingers locked.', done: 'There. I can make a fist and open it again. Around here, that’s half of every song.' },
+  '112:morel': { title: 'Slime in the pipes', ask: 'Clear four Bone Slimes from our grounds. They crawl into the organ pipes and gurgle on the low notes.', done: 'The pipes are clear. I can put my long brush away.' },
+  '2600:index': { title: 'Spare lenses', ask: 'I request three glass lenses, ordinary stock for the catalogue. Juno’s missing reading lens is a separate problem.', done: 'Three clear lenses. You have been filed under HELPFUL.' },
+  '2600:tamsin': { title: 'A clear view for shoppers', ask: 'Please get rid of four Glass Scorpions. I’d like my customers looking at what I sell, not under it.', done: 'I sold a pair of boots to someone who had time to try them on. Wonderful feeling.' },
 };
 export const POI_NAME: Record<string, string> = { crash: 'crashed pod', grotto: 'glowing grotto', camp: 'camp', den: 'den', shrine: 'shrine', vault: 'vault', monolith: 'black stone', mast: 'radio mast', coldcamp: 'cold camp', grave: 'graves', caravan: 'caravan', well: 'old well', garage: 'garage', relay: 'relay tower',
   ruins: 'old stairway', arena: 'arena', balloon: 'balloon', statue: 'statue', skull: 'giant skull', wreck: 'shipwreck', train: 'lost train carriage', circus: 'circus', observatory: 'observatory', clock: 'clock tower', treehouse: 'hollow tree', dish: 'fallen dish', arch: 'crystal arch', fireside: 'travellers’ fire', market: 'market tent', hand: 'stone hand' };
 
 /** Rumours about the man in grey, used by strangers in ordinary worlds. */
 export const GREY_RUMOURS = [
-  'He sat by my fire in a wet grey coat. Asked if the doctor kept a dog. Wrong end of a conversation to start at, I thought.',
-  'Bright eye. Paid for two suppers. When I came to clear he’d cut one into little squares.',
-  'I keep a key above the lintel. He reached for it without thinking. Apologised to the door.',
-  'We got a cart stuck. He put his shoulder to it without a word. Started crying when the driver thanked him.',
-  'Asked what year, what day, what colour the garage. We’ve never had a garage. I’ve never seen anyone look so relieved.',
-  'Grey man told me I had a fine voice. Lost it for a week after. Got it back singing scales with a friend.',
+  'A man in a wet grey coat sat by my fire. The first thing he asked was whether the doctor kept a dog.',
+  'He had one bright eye. He paid for two suppers, and when I cleared up he’d cut one into little dog-sized pieces.',
+  'I keep a spare key above my door. He reached for it without thinking, then apologised to the door.',
+  'Our cart got stuck, and he put his shoulder to it without a word. When the driver thanked him, he began to cry.',
+  'He asked what year it was, what day, and what colour our garage was. We don’t have one. He looked so relieved.',
+  'A man in grey told me I had a lovely voice. I lost it for a week afterwards. I got it back singing with a friend.',
   ...MORE_RUMOURS,
 ];
 export const LONELY_LOGS = [
-  'Six cups. Tea halfway up the first. A brown tide mark all round the saucer.',
-  'A child’s height on the doorpost. The last mark is labelled ON TIPTOE, DOESN’T COUNT.',
-  'A note under a stone. “Gone round to see who’s still in. Leave the latch up.”',
-  'A radio tuned between stations. A pencil mark on the dial says NEIGHBOURS.',
-  'Coats on hooks, boots in pairs. One set of muddy socks all the way to the telephone.',
-  'A small message inside the door. “If your voice goes, ring the bell. I’ll still come.”',
-  'A paper chain. The last loop is an invitation folded so the name shows on the outside.',
-  'Yesterday’s entry, in three hands. “Can you hear me?” “Yes.” “Try again without the pencil.”',
+  'Six cups on the table. The first is half full of tea, with a brown tide mark around the saucer.',
+  'A child’s height is marked up the doorframe. The last mark is labelled: ON TIPTOE, DOESN’T COUNT.',
+  'A note under a stone: “Gone round to see who’s still at home. Leave the door on the latch.”',
+  'A radio sits tuned between two stations. A pencil mark on the dial says NEIGHBOURS.',
+  'Coats on hooks, boots in pairs. One set of muddy sock prints leads all the way to the telephone.',
+  'A note pinned inside the door: “If your voice goes, ring the bell. I’ll still come.”',
+  'A paper chain. The last loop is a party invitation, folded so the guest’s name shows.',
+  'Yesterday’s page, written by three people: “Can you hear me?” “Yes.” “Now try again without the pencil.”',
   ...MORE_LOGS,
 ];
 export const MONOLITH = [
   'EVERY DOOR HAS TWO ADDRESSES.',
   'WE COUNTED OURSELVES TWICE AND WERE STILL ONE SHORT.',
-  'FIRST THROUGH. LAST EXPECTED.',
-  'WHEN THE HOUSE FELL QUIET WE KEPT PAYING RENT.',
-  'THE KEY WENT AWAY IN A TRAVELLER’S POCKET.',
-  'ASK AGAIN. THE FIRST TIME WE WERE AFRAID.',
-  'THE LAST WORD SPOKEN HERE WAS TOMORROW.',
+  'SHE WENT THROUGH FIRST. SHE WAS EXPECTED BACK LAST.',
+  'WHEN THE HOUSE FELL SILENT WE WENT ON PAYING THE RENT.',
+  'THE KEY LEFT HERE IN A TRAVELLER’S POCKET.',
+  'ASK US AGAIN. THE FIRST TIME, WE WERE AFRAID.',
+  'THE LAST WORD SPOKEN HERE WAS “TOMORROW”.',
   ...MORE_STONES,
 ];

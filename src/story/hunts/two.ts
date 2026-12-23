@@ -23,16 +23,16 @@ export const bright = (p: WorldProfile): boolean => p.people === 0 && !p.hush &&
 let behind: Actor | null = null;
 export const lamp: Hunt = {
   id: 'lamp', title: 'Lights Out', who: 'the Lamp-Eater', art: 128, pay: 360, by: 'The lamplighters',
-  poster: 'THE LAMP-EATER. Nine streets so far. It isn’t after you. It isn’t after anybody. Bring matches.',
+  poster: 'THE LAMP-EATER. Nine streets so far. It isn’t after you, or anyone else. It’s after the lights. Bring matches.',
   fits: (s) => S.renown(s) >= 2,
   plan: (r) => { r.d.a = number('lamp', 0, (p) => p.law === 'night' && town(p)); jot([n(r, 'a')], 'The lamps are going out.'); },
   town: (r) => n(r, 'a'), about: 'the Lamp-Eater',
   said: () => [
-    { k: 'drank', t: ['It sat down on the one outside ours, as gentle as anything. It put its feet round it.', 'And the light went down, like a drink going down. The oil was all still there. I checked.'] },
+    { k: 'drank', t: ['It sat down on the one outside ours, as gentle as anything. It put its feet round it.', 'And then the light drained away, like a drink going down. The oil was all still there. I checked.'] },
     { k: 'lane', t: ['It’s had every lamp in our lane as well. I saw it. It had all four. Horrible, it was.', 'You couldn’t have stopped it. Nobody could have.'], lie: { by: 'thumb', ask: '“There’s a thumbprint on the wick.”', t: ['…How big?', 'I put them out. All four. I thought, if there aren’t any lights, it’ll go somewhere else.', 'And it did. It went to my nan’s. She had a candle in.'], k: 'snuffed' } },
     { k: 'dust', t: ['I hit it with a broom. The broom went straight in, up to here, and came out grey.', 'It’s all dust, until it settles. It only settles when it’s feeding.'] },
   ],
-  none: ['I keep mine under a bucket. It’s a good lamp. It’s a very well lit bucket.', 'We’ve all been going to bed early. There’s only so much bed you can do.'],
+  none: ['I keep mine under a bucket. It’s a good lamp. It’s a very well lit bucket.', 'We’ve all been going to bed early. There’s only so much sleeping you can do.'],
   notes: {
     drank: 'It doesn’t take the oil. It takes the light.', dust: 'It’s all dust, until it settles on something bright.', furred: 'A lamp it’s been at. It’s full of oil, and the glass is furred up with grey dust.', thumb: 'One of the lamps in the lane was pinched out. There’s a thumbprint. There’s no dust on it.',
     lane: 'Somebody saw it take the four lamps in the lane.', snuffed: 'It never took the ones in the lane. It goes where there’s light, so somebody put them out, and it went round to their nan’s.', follow: 'It follows me, if I’m carrying a lamp. It wants somewhere bright, with nobody in it to mind.', hintc: 'Crystal country lights itself, all night, for nobody.',
@@ -67,10 +67,10 @@ export const lamp: Hunt = {
       look(a); await tell('It comes down in the middle of the four lamps and folds itself up. It’s about the size of a cart. It’s looking at the nearest light the way you’d look at a fire, on a cold night, through somebody’s window.');
       const c = await pick([{ t: 'Pick up a lamp, and hold it out', tag: 'heart' }, { t: 'Finish it', tag: 'fight' }]);
       if (c === 0) { await tell('It gets up. It’s very careful. It puts one foot on your sleeve, and it doesn’t weigh anything at all.'); await hero('Come on, then. Let’s find you somewhere.'); r.d.lead = 1; find(r, 'follow'); a.gone = true; lamps = []; field = null; behind = new Actor('folk', 'bigmoth', a.x, a.y); Object.assign(behind, { mode: 'script', hover: 26, r: 20, maxHp: 100, hp: 100 }); G.actors.push(behind); log('I’m being followed by a very large moth. It only wants somewhere with the lights on.'); G.persist(); }
-      else { G.sfx('kill'); await tell('It goes out. That’s the only way you can put it. All the light it’s ever had comes out of it at once, and for a second you can see the whole country, right to the edges.'); await tell('Then it’s only four lamps in a field.'); a.gone = true; G.save.kills++; close(r, 'dead'); log('The Lamp-Eater’s dead. There was nine streets’ worth of light in it. You could see for miles.'); }
+      else { G.sfx('kill'); await tell('It goes out. There’s no other way to put it. All the light it ever swallowed pours out at once, and for a second you can see the whole country to its edges.'); await tell('Then it’s only four lamps in a field.'); a.gone = true; G.save.kills++; close(r, 'dead'); log('The Lamp-Eater’s dead. There was nine streets’ worth of light in it. You could see for miles.'); }
     });
   },
-  report: { led: ['You LED it? Where to?', 'I’ll put “moved on”. I’ve got a box for “moved on”. I’ve never used it before.'], dead: ['Good. That’s nine streets that’ll sleep tonight.', 'My cleaner’s asked if you’d wipe your sleeves. It won’t come out. It’s quite pretty.'] },
+  report: { led: ['You LED it? Where to?', 'I’ll put “moved on”. I’ve got a box for “moved on”. I’ve never used it before.'], dead: ['Good. That’s nine streets that’ll sleep tonight.', 'My cleaner says please wipe your sleeves. The dust won’t come out. It’s quite pretty.'] },
   ends: { led: 'It’s somewhere with the lights on all night and nobody to mind.', dead: 'The lamps are lit. There’s nothing in front of the stars.' },
   after: { led: { card: 'LAMPS LIT, all nine streets. If you see something big and soft go over, very high up, that’s nothing to do with us. Wave if you like.', say: ['We’ve got our lamps back! I’ve put a spare one on the roof. In case it’s passing.', 'It had its feet on my windowsill once. I didn’t say. It was sort of polite.'] }, dead: { card: 'LAMPS LIT, all nine streets. Anybody whose washing has gone sparkly, it’s that. Sorry.', say: ['The lamps are lit. There’s dust on everything, and it glitters. My nan won’t have it swept up.', 'It’s gone, then. I’ve taken the bucket off my lamp. It looks very bright.'] } },
 };
@@ -115,7 +115,7 @@ export const marshal: Hunt = {
     const a = turn(foe, teagueP()), say = by(a);
     await scene(async () => {
       look(a); await say('That’ll do. That’ll do! My hip’s gone.'); await tell('He sits down on a box, and puts his hat back on, and then he takes it off again.'); await say('You’re from Ott. How is he? Is he eating?');
-      await hero('He said to ask you why you took the door.'); await say('He knows why.', 45); await say('Half the folk in that lock-up hadn’t done anything. Somebody’d put in a contract on them, and somebody’d filled it, and it all had the right stamp on. I looked at the stamp. It was Ott’s.'); await say('He didn’t know. He’d stopped reading them. You do, after a bit. So I took the door off. I thought, that’ll be quicker than arguing.'); find(r, 'door'); r.d.met = 1; await judge(r, a);
+      await hero('He said to ask you why you took the door.'); await say('He knows why.', 45); await say('Half the people in that lock-up hadn’t done anything. Someone had bought a contract on them, someone had collected them, and it all had the right stamp. I looked at the stamp. It was Ott’s.'); await say('He didn’t know. He’d stopped reading the contracts. You do, after a while. So I took the door off. I thought that would be quicker than arguing.'); find(r, 'door'); r.d.met = 1; await judge(r, a);
     });
   },
   report: { ott: ['He’s eating my lunch.', 'I read them all now. Every one, before I pin it up. It takes me half the night. He does the washing up.', 'Here. It’s the county’s money. Don’t tell them what it’s for.'], left: ['That’s his star.', 'He’s not coming back for it, then.', '…Was his hat off?', 'Yes. It would be.'], in: ['He came quietly. He’s in the end cell. He asked me where the door was.', 'I said you’ve got it, Emmett. He laughed. I went and stood in the yard for a while.'] },
@@ -135,12 +135,12 @@ STORY.teague = {
     const r = live('teague'), say = by(a); if (!r) return undefined;
     await scene(async () => {
       look(a); if (knows(r, 'door')) { await say('Made your mind up? I’ve got soup on.'); await judge(r, a); return; }
-      await say(r.d.fought ? 'Back for another go? Good. It’s been dull.' : 'Mind the door. There isn’t a wall. I like to be asked, that’s all.'); const c = await pick([{ t: '“Marshal Teague? I’ve got a poster.”', tag: 'fight' }, { t: '“Just passing.”', tag: 'bye' }]); if (c) { await say('Nobody’s just passing. There’s nothing on the other side of me. Have some soup.'); return; }
+      await say(r.d.fought ? 'Back for another go? Good. It’s been dull.' : 'Mind the door. There isn’t a wall round it. I just like people to knock.'); const c = await pick([{ t: '“Marshal Teague? I’ve got a poster.”', tag: 'fight' }, { t: '“Just passing.”', tag: 'bye' }]); if (c) { await say('Nobody’s just passing. There’s nothing on the other side of my door. Have some soup.'); return; }
       await say('Then we’d better do it properly. I’ll tell you where I’m going to shoot, and you be somewhere else. I’ve never seen the point of surprising people.'); r.d.fought = 1; begin('teague', a.x, a.y, { from: a });
     });
     return 'end';
   },
-  greet: () => (rec('teague')?.done === 'left' ? ['You’ve still not found me, then. Sit down. I’ve got soup.'] : ['He’s read me nine contracts this morning. Two of them were somebody’s shopping.', 'I hung the door up. It’s between his desk and mine. We leave it open.', 'We’re going to the snow in the spring. He’s said he’ll bring his own gloves.'])[S.day(G.save) % (rec('teague')?.done === 'left' ? 1 : 3)],
+  greet: () => (rec('teague')?.done === 'left' ? ['You’ve still not found me, then. Sit down. I’ve got soup.'] : ['He’s read me nine contracts this morning. Two of them turned out to be shopping lists.', 'I hung the door up. It’s between his desk and mine. We leave it open.', 'We’re going to the snow in the spring. He’s said he’ll bring his own gloves.'])[S.day(G.save) % (rec('teague')?.done === 'left' ? 1 : 3)],
   topics: (a) => [{ t: 'What was the best week?', tag: 'talk', run: async () => { await by(a)('We were after a man who’d stolen a sledge. We never caught him. We had to walk back.'); await by(a)('One pair of gloves. We took turns. He’ll tell you it was a disaster.', 44); } }],
 };
 
@@ -186,7 +186,7 @@ export const gale: Hunt = {
       r.d.jar = 1; find(r, 'jar'); await say(`That’s theirs. ${profile(n(r, 'a'), G.save.zero).name}. You hold it over your head and you pull. Don’t use your teeth. I’ve lost two.`); G.ui.endTalk(); await tell('He bows, picks up his corks, and goes.'); a.gone = true; G.persist();
     });
   },
-  report: { back: ['The weather’s back on. They’ve sent the money, and it’s soaking wet.', 'I’m told the Professor’s posting the rest back himself. There’s a sandstorm in my in-tray. Watch your eyes.'], one: ['It’s back, they say. All of it?', 'You’ve got a look on you. No. I didn’t ask. It’s drizzle. Who’d report drizzle?'] },
+  report: { back: ['The weather’s back on. They’ve sent the money, and it’s soaking wet.', 'I’m told the Professor’s posting the rest back himself. There’s a sandstorm in my in-tray. Watch your eyes.'], one: ['It’s back, they say. All of it?', 'You look like you’ve got something to tell me. No, I didn’t ask. It’s drizzle. Who’d report a missing drizzle?'] },
   ends: { back: 'Everybody’s got their own weather back. He sent each one with a note, saying what he’d liked about it.', one: 'Everybody’s got their weather back, except for one car park. He says she had the window open all night.' },
   after: { back: { card: 'To whoever sent back our fog: thank you. We’d stopped looking at it.', say: ['It’s back! Everybody went out and stood in it. The vicar took his shoes off.', 'I’d never have thought I’d miss it. I’ve left a bucket out, just for the noise.'] }, one: { card: 'LOST, from above a car park, one drizzle. Not wanted back. Just wondered where it went.', say: ['It’s back! Everybody went out and stood in it. The vicar took his shoes off.', 'He sent us a card. It’s from his mother. It says, “So THAT’S what it’s for.”'] } },
   people: (r) => (r.done === 'one' ? [galeP()] : []),
@@ -206,8 +206,8 @@ STORY.gale = {
     });
     return 'end';
   },
-  greet: () => ['She had it on again last night. The drizzle. She likes it with the radio.', 'I don’t collect any more. I just stand in it, like everybody else. It’s marvellous. It’s free!', 'Do you know what mother said? She said, “It’s smaller than I thought, and there’s more of it.”'][S.day(G.save) % 3],
-  topics: (a) => [{ t: 'What’s the best one?', tag: 'talk', run: async () => { await by(a)('The bit just before. When it’s gone quiet, and somebody says, “It’s going to.” I never got that one in a jar.', 44); } }],
+  greet: () => ['She had it on again last night, the drizzle. She likes it with the radio on.', 'I don’t collect any more. I just stand in it, like everybody else. It’s marvellous. It’s free!', 'Do you know what mother said? She said, “It’s smaller than I thought, and there’s more of it.”'][S.day(G.save) % 3],
+  topics: (a) => [{ t: 'What’s the best one?', tag: 'talk', run: async () => { await by(a)('The moment just before. When it all goes quiet and somebody says, “Here it comes.” I never managed to get that one in a jar.', 44); } }],
 };
 
 // ---- Two of a Kind -----------------------------------------------------------------------------------------------------------------
@@ -223,7 +223,7 @@ export const vane: Hunt = {
   plan: (r) => { r.d.a = number('vane', 0, (p) => town(p) && twin(p) !== undefined); r.d.b = twin(profile(n(r, 'a'), G.save.zero))!; jot([n(r, 'a'), n(r, 'b')], 'One of the Vanes is here.'); },
   notes: {
     dorrit: (r) => `Dorrit Vane’s in ${n(r, 'a')}. She says he took her ring and went. She’s been under that clock every day at half past four.`, hob: (r) => `Hob Vane’s in ${n(r, 'b')}. He says she took his ring and went. He’s been under that clock every day at half past four.`,
-    swap: 'He says they swapped rings that morning, for luck. She never mentioned that.', stubA: (r) => `Her ticket: ${n(r, 'a')}, one way. Under the clock, half past four.`, stubB: (r) => `His ticket: ${n(r, 'b')}, one way. Under the clock, half past four.`, owned: 'She’s owned up. Nobody took anything. They swapped.',
+    swap: 'He says they swapped rings that morning, for luck. She never mentioned it.', stubA: (r) => `Her ticket: ${n(r, 'a')}, one way. Under the clock, half past four.`, stubB: (r) => `His ticket: ${n(r, 'b')}, one way. Under the clock, half past four.`, owned: 'She’s owned up. Nobody took anything. They swapped.',
   },
   goal: (r) => (both(r) ? 'Tell one of the Vanes' : !knows(r, 'dorrit') && !knows(r, 'hob') ? 'Talk to Dorrit Vane, and to Hob Vane' : 'Hear both sides, and look at both tickets'),
   at: (r) => (!knows(r, 'dorrit') || !knows(r, 'stubA') ? n(r, 'a') : !knows(r, 'hob') || !knows(r, 'stubB') ? n(r, 'b') : G.seed === n(r, 'b') ? n(r, 'b') : n(r, 'a')),
@@ -235,7 +235,7 @@ export const vane: Hunt = {
     lay('pr_city_5', by2(c, her ? 50 : -50, 10), { label: 'A ticket stub', bw: 0, bh: 0, floor: true }, async () => { await tell(`It’s been folded and unfolded until it’s gone soft. “ONE WAY. ${her ? A : B}.” In pencil: “under the clock, half past 4, don’t be late, I love you.”`); find(r, her ? 'stubA' : 'stubB'); });
     stand(her ? dorritP() : hobP(), foot(c.x, c.y + 32));
   },
-  ends: { met: 'They were both there. They were both on time. They were one number out.', rings: 'They’ve each got their own ring back. They’ve each got a number, on a bit of paper, that they haven’t thrown away.' },
+  ends: { met: 'They were both there, and both on time. Their tickets were one number out.', rings: 'They’ve each got their own ring back. They’ve each got a number, on a bit of paper, that they haven’t thrown away.' },
   after: { met: { card: 'NO LONGER MISSING: Hob Vane. NO LONGER MISSING: Dorrit Vane. (Both of these are in the same handwriting. There’s an argument about whose.)', say: ['She’s found him! Or he’s found her. They’re telling it two different ways.', 'They still go and stand under that clock. Half past four. I think they like being on time.'] }, rings: { card: 'FOUND: one ring. FOUND: one ring. Thank you. We won’t be needing anything else.', say: ['She’s stopped waiting under the clock. I set my watch by her. I don’t know what time it is.', 'The clock’s got nobody under it. It’s a nice clock. It looks a bit silly.'] } },
 };
 async function solve(r: Rec, a: Actor): Promise<void> {
@@ -253,7 +253,7 @@ STORY.dorrit = {
     const r = live('vane'), say = by(a); if (!r) return undefined;
     await scene(async () => {
       look(a);
-      if (!knows(r, 'dorrit')) { await say('Are you here about the card? Good. Hob Vane. Brown hat. He took my ring, and he went.'); await say('We were starting again. New place. We’d got our tickets. We said we’d go separately, so’s not to have to do the goodbyes twice. Under the clock, half past four. I’ve been here every day since. He’s not been late. He’s just not been.', 45); find(r, 'dorrit'); await tell('She’s got something on a bit of string round her neck. She sees you looking, and she puts it inside her collar.'); return; }
+      if (!knows(r, 'dorrit')) { await say('Are you here about the card? Good. Hob Vane. Brown hat. He took my ring, and he went.'); await say('We were starting again somewhere new. We had our tickets. We travelled separately, so we wouldn’t have to say goodbye twice, and we’d meet under the clock at half past four. I’ve been here every day since. It isn’t that he’s late. He just never came.', 45); find(r, 'dorrit'); await tell('She’s got something on a bit of string round her neck. She sees you looking, and she puts it inside her collar.'); return; }
       if (both(r)) { await solve(r, a); return; }
       if (knows(r, 'swap') && !knows(r, 'owned')) { await hero('He says you swapped them.'); await say('…He told you that.'); await tell('She gets the string out from her collar. There’s a man’s ring on the end of it.'); await say('That morning. For luck. It was my idea. I tell people he took it, because it’s easier to have been robbed.', 45); find(r, 'owned'); return; }
       await say('Have you found him? You can tell him I’m not cross. No. Tell him I’m cross.');
