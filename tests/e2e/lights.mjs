@@ -56,7 +56,7 @@ const RUN = {
   } },
   /** Whatever they happen to need first, begun by thumb on a phone. */
   life: { opt: glass(390, 844), async f(page, log) {
-    await page.evaluate(() => { MVX.G.save.story.lines = 3; }); await go(page, () => MVX.places.enterGarage()); await until(page, () => Object.keys(MVX.G.save.lives ?? {}).length === 1, 'no town rang');
+    await day(page); await go(page, () => MVX.places.enterGarage()); await until(page, () => Object.keys(MVX.G.save.lives ?? {}).length === 1, 'no town rang');
     const [n, id, a] = await page.evaluate(() => { const [k, r] = Object.entries(MVX.G.save.lives)[0]; return [Number(k), r.id, r.d.a]; }), at = () => page.evaluate((k) => MVX.G.save.lives[k].at, n);
     await use(page, 'machine'); await page.waitForTimeout(400); await until(page, () => !MVX.G.busy || document.querySelector('#ui .say'), 'stuck'); await talk(page);
     await page.evaluate((k) => void MVX.places.travel(k), n); await page.waitForTimeout(1300); await talk(page); await page.evaluate(() => { while (MVX.G.night) MVX.G.save.clock += 60; }); await page.waitForTimeout(600);
@@ -117,7 +117,7 @@ const RUN = {
   /** Every new screen, and never a hand on the keyboard. */
   pad: { async f(page, log) {
     await page.evaluate(() => { const p = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.PAD = p; navigator.getGamepads = () => [p]; MVX.G.set.textSpeed = 90; });
-    const tap = async (i) => { await page.evaluate((k) => { PAD.buttons[k].pressed = true; }, i); await page.waitForTimeout(70); await page.evaluate((k) => { PAD.buttons[k].pressed = false; }, i); await page.waitForTimeout(70); };
+    const seen = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))), tap = async (i) => { for (const on of [true, false]) { await page.evaluate(([k, v]) => { PAD.buttons[k].pressed = v; }, [i, on]); await page.waitForTimeout(60); await seen(); } };
     const lit = (w) => page.evaluate((x) => { const on = document.activeElement; return !!on?.closest('#ui') && (on.title || on.textContent).includes(x); }, w), D = { ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15 };
     const get = async (what, max = 90) => {
       for (let i = 0; i < max; i++) {
