@@ -10,6 +10,7 @@ import { RELIC } from '../content/relics.ts';
 import { LOTS } from '../content/square.ts';
 import type { Trait } from '../content/voices.ts';
 import type { GameMap, Prop } from '../world/map.ts';
+import { seedOf, type Secret } from '../world/profile.ts';
 import { heard, mug } from './company.ts';
 import { crewKey } from './crew.ts';
 import { introduce, link, mapLine } from './lines.ts';
@@ -67,6 +68,13 @@ export function mementoes(s: S.Save): Memento[] {
   if (my.other?.done) add('other', 77, 'Bald tennis ball', 'They posted it through your door. “One throw left in it,” says the label. You haven’t.');
   if (my.post?.done) add('post', 79, 'Bundle of letters', 'Six years of them, both ways, in one ribbon. You read them like they asked. They’re mostly about haddock.');
   if (q.ending === 'stay') add('nail', 35, 'Bent nail', 'It did four hundred and thirteen marks. It was quite a good nail when you started.');
+  const odd = (id: Secret, k = 'sdone') => Number(s.worlds[seedOf(id)]?.flags[k] ?? 0);
+  if (odd('one')) add('s.one', 63, 'A warm stone', 'It’s smiling. It wasn’t when you picked it up. It’s never quite gone cold.');
+  if (odd('dogs')) add('s.dogs', 58, 'A dog lead', '“One, two, three, four, three, two, one, and home.” It’s chewed at the end you’re meant to hold.');
+  if (odd('street')) add('s.street', 38, 'Tea towel', 'SOUVENIR OF THE SEASIDE. Maureen gave it to you. You’d given it to her.');
+  if (odd('god')) add('s.god', 112, 'Small brass scissors', 'They cut a ribbon with them, for the pump. There’s a card. “With thanks, for the minute.”');
+  if (odd('after')) add('s.after', 36, 'The old bulb', 'It doesn’t work. It did four hundred years. You didn’t like to throw it out.');
+  if (odd('feast')) add('s.feast', 52, 'A commemorative biscuit', 'It’s got a bite out of it. It had a bite out of it when they gave it to you. That’s how the story goes.');
   for (const l of LOTS) if (s.lots?.[l.id]?.w === 'me') add('lot:' + l.id, l.art, l.name, l.note);
   return out;
 }

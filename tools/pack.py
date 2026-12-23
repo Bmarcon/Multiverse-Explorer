@@ -97,6 +97,7 @@ for k, L in LMX.items():
     for i, n in enumerate(L.split()): put(f'lm_{n}', load(f'lmx_{k}_{i}'))
 for f in sorted(glob.glob(os.path.join(RAW, 'lm_*_0.png'))):
     k = os.path.basename(f)[:-6]; put(k, load(k + '_0'))
+put('lm_hillup', load('lm_hill_1'))   # the same one, with its eye open
 for k in ('lm_den', 'lm_fountain'):
     if k + '2' in sprites: sprites[k] = sprites.pop(k + '2')
 def centred(name, im):
@@ -106,7 +107,7 @@ for i in range(64): centred(f'icons_{i}', load(f'icons_{i}')); centred(f'icons_{
 for i in range(16): centred(f'weapons_{16 + i}', load(f'weapons2_{i}')); centred(f'weapons_{32 + i}', load(f'weapons3_{i}')); put(f'pr_extra_{i}', load(f'pr_extra_{i}'))
 for i in range(16): put(f'pr_echo_{i}', load(f'pr_echo_{i}')); put(f'pr_home_{i}', load(f'pr_home_{i}')); put(f'pr_tale_{i}', load(f'pr_tale_{i}'))
 for i in range(32): put(f'pr_myst_{i}', load(f'pr_myst_{i}'))
-for i in range(24): put(f'pr_life_{i}', load(f'pr_life_{i}'))
+for i in range(26): put(f'pr_life_{i}', load(f'pr_life_{i}'))
 for i in range(88): centred(f'keep_{i}', load(f'keep_{i}'))
 for i in range(16): centred(f'weapons_{i}', load(f'weapons_{i}')); centred(f'fx_{i}', load(f'fx_{i}'))
 p0 = load('portal_an_0') or load('portal_0')

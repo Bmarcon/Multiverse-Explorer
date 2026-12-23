@@ -5,7 +5,7 @@ import { G } from '../../game/game.ts';
 import * as S from '../../game/state.ts';
 import type { Topic } from '../../game/talk.ts';
 import type { Person } from '../../world/people.ts';
-import { isAuthored, profile, rareOf, seek, type Biome, type WorldProfile } from '../../world/profile.ts';
+import { isAuthored, odd, profile, seek, type Biome, type WorldProfile } from '../../world/profile.ts';
 import { stand } from '../mysteries/lib.ts';
 import type { Spot } from '../lib.ts';
 
@@ -61,7 +61,7 @@ export function close(r: Rec, how: string): void { r.done = how; r.day = S.day(G
 export const n = (r: Rec, k: string): number => Number(r.d[k] ?? 0);
 /** As far as you could reasonably be asked to go. */
 export const reach = (s: S.Save): number => Math.max(4, Math.min(8, S.renown(s) + 2));
-export const plain = (p: WorldProfile): boolean => !isAuthored(p.seed) && !rareOf(p.seed) && !p.hush && p.seed !== G.save.zero && p.state !== 'cartel';
+export const plain = (p: WorldProfile): boolean => !isAuthored(p.seed) && !odd(p.seed) && !p.hush && p.seed !== G.save.zero && p.state !== 'cartel';
 /** Nowhere anybody else has plans for, and nowhere you have been. */
 const mine = (s: S.Save, p: WorldProfile) => plain(p) && !s.worlds[p.seed] && !Object.values(s.myst ?? {}).some((q) => q.seed === p.seed) && !Object.values(s.hunts ?? {}).some((q) => !q.done && Object.values(q.d).includes(p.seed));
 /** A number for this save and nobody else's. It is written down as soon as it is found. */

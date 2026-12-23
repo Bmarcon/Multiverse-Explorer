@@ -44,13 +44,13 @@ const RUN = {
   async fear(page, log) {
     await travel(page, 1000); await page.evaluate(() => { const { G, S, deeds } = MVX, L = G.people.filter((p) => p.job !== 'child'); for (const p of L.slice(0, 3)) { S.mem(G.d, p.id).rel = -30; deeds.did(G.save, 1000, 'attack', p.id); } }); await away(page, 1000, 1);
     await page.evaluate(() => { const { G, deeds } = MVX; deeds.did(G.save, 1000, 'theft', G.people[0].id); }); await away(page, 1000, 6);
-    const b = await page.evaluate(() => MVX.G.map.props.reduce((n, p) => n + (p.over?.length ?? 0), 0)); need(b > 2, 'nothing is boarded up'); await look(page, 'Shutters'); log.push(`${b} boards`);
+    const b = await page.evaluate(() => MVX.G.map.props.reduce((n, p) => n + (p.over?.filter((o) => o.s !== 'keep_3').length ?? 0), 0)); need(b > 2, 'nothing is boarded up'); await look(page, 'Shutters'); log.push(`${b} boards`);
     // The watch warns first, and only then.
     const at = await page.evaluate(() => { const G = MVX.G, g = G.actors.find((a) => a.sprite === 'guard' && a.tag === 'echo'); G.player.x = g.x + 150; G.player.y = g.y; G.snapCam(); return !!g; }); need(at, 'nobody is on watch');
     await page.evaluate(() => { const G = MVX.G, g = G.actors.find((a) => a.sprite === 'guard' && a.tag === 'echo'); G.player.x = g.x + 60; G.player.y = g.y; }); await page.waitForFunction(() => MVX.G.actors.some((a) => a.sprite === 'guard' && a.bubble?.text.includes('close enough')), null, { timeout: 4000 }); need(await page.evaluate(() => !MVX.G.actors.some((a) => a.tag === 'watch')), 'they fired first'); log.push('a warning');
     await page.waitForFunction(() => MVX.G.actors.some((a) => a.tag === 'watch'), null, { timeout: 15000 }); log.push('and then no more warnings'); await page.evaluate(() => { for (const a of MVX.G.actors) if (a.tag === 'watch') a.gone = true; });
-    // Making it up to them takes as long as it takes.
-    await page.evaluate(() => { const { G, deeds } = MVX; for (const p of G.people.slice(0, 4)) { deeds.did(G.save, 1000, 'amend', p.id); deeds.did(G.save, 1000, 'task', p.id); } }); await away(page, 1000, 1); need(await page.evaluate(() => MVX.G.map.props.some((p) => p.over?.length)), 'the boards came down overnight'); await away(page, 1000, 8); need(await page.evaluate(() => !MVX.G.map.props.some((p) => p.over?.length)), 'the boards never came down'); log.push('forgiven');
+    // Making it up to them takes as long as it takes. (keep_3 is a note somebody has pasted up, and has nothing to do with it.)
+    await page.evaluate(() => { const { G, deeds } = MVX; for (const p of G.people.slice(0, 4)) { deeds.did(G.save, 1000, 'amend', p.id); deeds.did(G.save, 1000, 'task', p.id); } }); await away(page, 1000, 1); need(await page.evaluate(() => MVX.G.map.props.some((p) => p.over?.some((o) => o.s !== 'keep_3'))), 'the boards came down overnight'); await away(page, 1000, 8); need(await page.evaluate(() => !MVX.G.map.props.some((p) => p.over?.some((o) => o.s !== 'keep_3'))), 'the boards never came down'); log.push('forgiven');
   },
 };
 void leave;

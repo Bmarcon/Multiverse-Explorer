@@ -52,7 +52,7 @@ export interface Save {
   heat: number; kills: number; helped: number; journal: { day: number; text: string }[];
   bounty?: { day: number; list: Quest[] };
   keys: Slot[]; relics: string[]; worn: string[];
-  codex: { kills: Record<string, number>; bosses: Record<string, number>; fish: Record<string, number>; laws: string[]; biomes: string[]; peoples: string[]; sights: string[]; paid: string[]; rare: string[]; origins: string[]; read: string[] };
+  codex: { kills: Record<string, number>; bosses: Record<string, number>; fish: Record<string, number>; laws: string[]; biomes: string[]; peoples: string[]; sights: string[]; paid: string[]; rare: string[]; origins: string[]; read: string[]; secret?: string[] };
   deep: number; lit: number[];
   /** What stands in the display cabinet, as kind.id. */
   show?: string[];
@@ -84,11 +84,11 @@ export const LIVES_MAX = 60, LINKS_MAX = 80;
 /** `at` counts stages; 0 is a hook that is out there and has not been found. `day` is when it last moved. */
 export interface MystRec { at: number; day: number; seed?: number; found: string[]; done?: string; d: Record<string, number | string> }
 export const MYST_MAX = 12, FOUND_MAX = 40, FACT_MAX = 24, PLAIN_MAX = 60;
-const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [], biomes: [], peoples: [], sights: [], paid: [], rare: [], origins: [], read: [] });
+const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [], biomes: [], peoples: [], sights: [], paid: [], rare: [], origins: [], read: [], secret: [] });
 /** Worn by you, or lent by the friend who is walking beside you. */
 export const wears = (s: Save, id: string) => s.worn.includes(id) || (!!s.active && s.crew.some((c) => c.gift === id && `${c.seed}:${c.id}` === s.active));
 /** Adds to a codex list once. True when it is new. */
-export function note(s: Save, list: 'laws' | 'biomes' | 'peoples' | 'sights' | 'rare' | 'origins' | 'read', id: string): boolean { if (s.codex[list].includes(id)) return false; s.codex[list].push(id); return true; }
+export function note(s: Save, list: 'laws' | 'biomes' | 'peoples' | 'sights' | 'rare' | 'origins' | 'read' | 'secret', id: string): boolean { const l = (s.codex[list] ??= []); if (l.includes(id)) return false; l.push(id); return true; }
 export const BAG = 10, CASE = 32;
 export const DAY = 1440, SAID_MAX = 300;
 
@@ -369,6 +369,8 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.museum !== undefined) { s.museum = [...new Set(texts(s.museum))].slice(0, MUSEUM_MAX); if (!s.museum.length) delete s.museum; }
   if (s.said !== undefined) { s.said = Object.fromEntries((isObj(s.said) ? Object.entries(s.said) : []).filter(([k, d]) => k.length <= 40 && typeof d === 'number' && Number.isFinite(d) && d !== 0).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a)).slice(0, SAID_MAX)); if (!Object.keys(s.said).length) delete s.said; }
   const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid', 'rare', 'origins', 'read'] as const) s.codex[k] = texts(c[k]);
+  // Missing means a save from before there were any, and the numbers it already knew have yet to be put aside.
+  if (Array.isArray(c.secret)) s.codex.secret = texts(c.secret); else delete s.codex.secret;
   // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
   if (s.story.ixi && !s.story.vial && s.evidence.includes(EV.bite) && !count(s, 'vial')) s.story.vial = 1;
   // What a finished step has already told you. Juno reads the whole address aloud.

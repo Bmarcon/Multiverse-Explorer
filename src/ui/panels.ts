@@ -242,8 +242,8 @@ export function scanLines(p: WorldProfile, lv: number, known: boolean): [string,
   if (known) L.push(['Name', p.name]);
   if (lv >= 1 || known) L.push(['Terrain', `${info.label}, ${{ island: 'one island', valley: 'broken valley', river: 'river country', ring: 'ring lake', archipelago: 'islands', plain: 'open plain', spiral: 'spiral water', delta: 'river delta', lakes: 'lake country', causeway: 'stepping islands' }[p.landform]}${p.second ? `, stitched to ${BIOME_INFO[p.second].label.toLowerCase()}` : ''}`], ['Weather', { clear: 'clear', snow: 'snow', ashfall: 'ashfall', rain: 'rain', spores: 'spores', dust: 'dust', fog: 'fog', motes: 'light motes', petals: 'falling petals', leaves: 'falling leaves', bubbles: 'rising bubbles', neonrain: 'lit rain', embers: 'embers' }[p.weather]]);
   if (p.law && (lv >= 1 || known)) L.push(['Local law', known ? LAWS[p.law].label : LAWS[p.law].scan]);
-  if (lv >= 2 || known) L.push(['Population', p.people ? `about ${p.people}, ${p.species.map(([s]) => s).join(' and ')}` : 'No reply'], ['Settlement', { thriving: 'thriving', village: 'village', outpost: 'outpost', cartel: 'held by a cartel', feud: 'divided', hermit: 'one household', lonely: 'empty' }[p.state]]);
-  if (lv >= 3) L.push(['Danger', `${p.danger}/10`], ['Threats', [...info.wild.map((e) => ENEMIES[e]!.name), ...(p.pois.includes('den') ? [ENEMIES[APEX[p.biome]!]!.name] : [])].join(', ') + (p.hush ? ', and something quiet' : '')]);
+  if (lv >= 2 || known) L.push(['Population', p.folk ? p.folk : p.people ? `about ${p.people}, ${p.species.map(([s]) => s).join(' and ')}` : 'No reply'], ['Settlement', { thriving: 'thriving', village: 'village', outpost: 'outpost', cartel: 'held by a cartel', feud: 'divided', hermit: 'one household', lonely: 'empty' }[p.state]]);
+  if (lv >= 3) L.push(['Danger', `${p.danger}/10`], ['Threats', p.calm ? 'none at all' : [...info.wild.map((e) => ENEMIES[e]!.name), ...(p.pois.includes('den') ? [ENEMIES[APEX[p.biome]!]!.name] : [])].join(', ') + (p.hush ? ', and something quiet' : '')]);
   if (lv >= 4) L.push(['Resources', p.richness > 1.5 ? 'very rich' : p.richness > 1.1 ? 'good' : p.richness > 0.8 ? 'fair' : 'thin'], ['Finds', [...new Set(p.res)].map((r) => ITEMS[r]!.name.toLowerCase()).join(', ') + (p.pois.includes('vault') ? ', a vault' : '') + (p.pois.includes('monolith') ? ', a black stone' : '')]);
   if (lv >= 5) L.push(['Turning point', DIVERGENCES[p.divergence]!.short], ['Your other life', { unborn: 'Never born', loved: 'Beloved', wanted: 'Wanted', buried: 'Buried', ordinary: 'Ordinary' }[p.echo]]);
   return L;
@@ -262,6 +262,7 @@ function dialPanel(away: boolean): Promise<number | 'citadel' | 'home' | undefin
       if (e.been) { read.append(heading(e)); L.shift(); }
       read.append(...(L.length ? [h('dl', {}, ...L.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]))] : [h('p', {}, 'Fit a scanner at the bench to see ahead.')]));
       if (p.rare) read.prepend(h('p', { class: w?.visits ? 'odd' : 'warn odd' }, w?.visits ? RARE[p.rare].name : 'The needle won’t settle.'));
+      if (p.secret && !w?.visits) read.append(h('p', { class: 'fine' }, 'The needle goes straight there. It didn’t have to look.'));
       if (w?.visits) read.append(h('p', { class: 'fine' }, `Previous visits · ${w.visits}`));
       if (s.marks[n]) read.append(h('p', { class: 'fine' }, s.marks[n]!));
       if (n === s.zero && !s.up.null) { read.append(h('p', { class: 'warn' }, s.digits.every((d) => d !== null) ? 'Install the Null Stabilizer at home.' : 'No foothold. The gun can’t open a door here.')); go.disabled = true; }

@@ -5,7 +5,7 @@ import { Rng, hash32 } from '../engine/rng.ts';
 import { FlowField, GameMap, TILE, T_GROUND, T_LIQUID, T_PATH, type Building, type Prop } from '../world/map.ts';
 import { generate, carve } from '../world/gen.ts';
 import { dungeon } from '../world/dungeon.ts';
-import { profile } from '../world/profile.ts';
+import { profile, type WorldProfile } from '../world/profile.ts';
 import { addPet, dressEgg } from './pets.ts';
 import { makePeople, steady, type Person } from '../world/people.ts';
 import { ITEMS } from '../content/items.ts';
@@ -31,10 +31,14 @@ export const story = {
   mark: undefined as ((p: Person) => boolean) | undefined,
   /** A reason the gun will not open on this number yet. */
   block: (_seed: number): string | undefined => undefined,
+  /** One of the numbers people tell each other: finishes the ground, and says who lives there. */
+  secret: (_p: WorldProfile, _m: GameMap): Person[] => [],
   /** Home again: whatever tune was left on, and the weather. */
   settle: (): void => {},
   /** Ground the Citadel has gained since. Whatever it hands back puts the furniture on it, after everything that was there before. */
   grow: (_m: GameMap, _disc: (x: number, y: number, r: number) => void, _path: (a: [number, number], b: [number, number]) => void): ((at: Put) => void) => () => {},
+  /** A door that won’t open yet, and what it has to say about it. */
+  shut: (_b: Building): string | undefined => undefined,
   /** Who is not to be sent anywhere today, because somebody needs them at home. */
   needed: (_seed: number, _id: string): boolean => false,
 };
@@ -57,6 +61,7 @@ export const ROOMS: Record<string, Room> = {
   sky: room([128, 170], 206, 98, [[18, 98, 60, 126], [18, 100, 90, 162], [98, 90, 186, 124], [188, 70, 214, 122], [212, 100, 250, 160], [262, 130, 300, 214], [14, 176, 98, 214], [190, 176, 262, 214], [102, 142, 112, 214]], [[106, 130, 'Map case'], [200, 128, 'Bookshelf']], [[122, 142], [150, 136], [190, 150], [170, 162]], [[152, 48, 110, '#dff2ff'], [192, 28, 60, '#ffd98a'], [262, 80, 90, '#dff2ff']], 0.08),
   bloom: room([139, 178], 206, 96, [[84, 60, 146, 114], [146, 90, 170, 110], [186, 84, 250, 118], [30, 98, 122, 164], [18, 164, 80, 214], [262, 118, 300, 168], [245, 166, 276, 206], [110, 162, 137, 214], [180, 166, 190, 214]], [[116, 120, 'Shelf'], [84, 172, 'Crate']], [[150, 130], [168, 150], [212, 152], [134, 150]], [[72, 88, 60, '#ffcf75'], [230, 48, 70, '#ffcf75'], [250, 64, 70, '#ffcf75'], [205, 180, 60, '#ffb45e'], [98, 190, 60, '#ffb45e'], [262, 104, 50, '#ffcf75']], 0.28),
   bone: room([130, 168], 204, 138, [[0, 0, 46, 224], [18, 138, 58, 170], [262, 90, 300, 214], [206, 130, 268, 172], [30, 176, 116, 214], [206, 186, 272, 214]], [[66, 150, 'Wardrobe'], [100, 146, 'Candle table']], [[150, 160], [182, 166], [122, 164], [190, 186]], [[100, 112, 90, '#ffb45e'], [212, 112, 90, '#ffb45e'], [74, 192, 70, '#ffb45e'], [224, 196, 70, '#ffb45e'], [118, 62, 60, '#6f9cff'], [198, 62, 60, '#6f9cff']], 0.3),
+  garage7: room([128, 172], 212, 104, [[0, 0, 40, 224], [260, 0, 300, 224], [40, 84, 72, 196], [86, 50, 126, 118], [172, 78, 260, 118], [0, 196, 128, 224], [172, 196, 300, 224], [206, 130, 260, 158]], [], [[150, 150]], [[150, 44, 150, '#ffe0a0']], 0.12),
   garage0: room([130, 182], 206, 86, [[104, 60, 212, 122], [208, 30, 296, 132], [16, 120, 74, 214], [16, 84, 102, 112]], [[88, 126, 'Broken crates']], [[150, 160], [122, 152], [222, 160], [100, 184]], [[156, 190, 90, '#dfe9ff'], [150, 20, 80, '#aebfd8']], 0.55),
 };
 
@@ -258,14 +263,15 @@ export function enterHall(h: Hall, dress: (m: GameMap) => Person[]): void {
 }
 
 export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
-  const prof = G.profile(seed), map = generate(profile(seed, G.save.zero));
+  const prof = G.profile(seed), map = generate(prof.secret ? prof : profile(seed, G.save.zero));
+  if (prof.secret) return { map, people: story.secret(prof, map) };
   return { map, people: prof.authored ? story.people(seed, map) : steady(makePeople(prof, map)) };
 }
 const rosters = new Map<string, Person[]>();
 /** Everyone who comes from a world, whether or not they are there now. */
 export function roster(seed: number): Person[] {
   if (seed < 0) return [];
-  const k = `${seed}:${G.save.zero}:${G.save.lit.includes(seed)}`; let l = G.profile(seed).authored ? undefined : rosters.get(k);
+  const k = `${seed}:${G.save.zero}:${G.save.lit.includes(seed)}:${G.save.plain?.includes(seed)}`; const p = G.profile(seed); let l = p.authored && !p.secret ? undefined : rosters.get(k);
   if (!l) { l = buildWorld(seed).people; if (rosters.size > 40) rosters.clear(); rosters.set(k, l); }
   return l;
 }

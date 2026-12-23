@@ -71,12 +71,12 @@ export function carve(m: GameMap, a: Pt, b: Pt, r: Rng, wide = 1, gaps = 0): voi
     for (let j = 0; j <= wide; j++) for (let i = 0; i <= wide; i++) m.setC(X + i, Y + j, T_PATH);
   }
 }
-function disc(m: GameMap, c: Pt, rad: number, v: number, seed = 0): void {
+export function disc(m: GameMap, c: Pt, rad: number, v: number, seed = 0): void {
   for (let y = Math.floor(c.y - rad - 1); y <= c.y + rad + 1; y++) for (let x = Math.floor(c.x - rad - 1); x <= c.x + rad + 1; x++)
     if (Math.hypot(x - c.x, y - c.y) + (seed ? noise2(seed, x / 3, y / 3) * 1.6 : 0) <= rad) m.setC(x, y, v);
 }
 /** No tile may touch three terrains: the art only joins two. */
-function legalise(m: GameMap): void {
+export function legalise(m: GameMap): void {
   for (let pass = 0; pass < 3; pass++) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
     const cs = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]] as const;
     let l = false, q = false;
@@ -105,7 +105,7 @@ function houses(p: WorldProfile): HouseSpec[] {
   if (p.authored === 'mosschoir') return [{ role: 'temple', sprite: 'bd_fungal_2' }, { role: 'home', sprite: 'bd_fungal_0' }, { role: 'home', sprite: 'bd_fungal_1' }, { role: 'home', sprite: 'bd_fungal_0' }, { role: 'home', sprite: 'bd_fungal_1' }];
   if (p.authored === 'halden') return [{ role: 'home', sprite: 'bd_city_1' }, { role: 'home', sprite: 'bd_city_0' }, { role: 'home', sprite: 'bd_city_1' }, { role: 'home', sprite: 'bd_city_0' }, { role: 'home', sprite: 'bd_city_1' }];
   if (p.authored === 'archive') return [{ role: 'archive', sprite: 'bd_glass_0', interior: 'stone' }, { role: 'home', sprite: 'bd_glass_1' }];
-  if (p.authored === 'zero') return [];
+  if (p.authored === 'zero' || p.bare) return [];
   return out;
 }
 

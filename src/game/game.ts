@@ -5,7 +5,7 @@ import { store, vibrate } from '../engine/storage.ts';
 import { ITEMS } from '../content/items.ts';
 import type { Status } from '../content/weapons.ts';
 import { FlowField, GameMap, TILE, type Building, type Prop } from '../world/map.ts';
-import { profile, type WorldProfile, rareOf, type Rare } from '../world/profile.ts';
+import { profile, type WorldProfile, rareOf, secretOf, secretly, type Rare } from '../world/profile.ts';
 import type { Person } from '../world/people.ts';
 import { Actor } from './actor.ts';
 import * as S from './state.ts';
@@ -84,6 +84,7 @@ export class Game {
   profile(seed: number): WorldProfile {
     const p = profile(seed, this.save?.zero ?? -1);
     if (!this.save?.lit.includes(seed)) {
+      if (secretOf(seed) && this.save && seed !== this.save.zero && !this.save.plain?.includes(seed)) return secretly(seed);
       // The needle does not settle on some of them. One you knew before anybody had heard of such a thing stays as it was.
       let k = this.odd.get(seed); if (k === undefined) this.odd.set(seed, (k = this.save && seed !== this.save.zero && !this.save.plain?.includes(seed) ? rareOf(seed) ?? null : null));
       if (!k) return p;

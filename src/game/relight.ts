@@ -28,7 +28,7 @@ function endSiege(refund: boolean): number {
 const s0 = () => G.save;
 export const relightState = () => siege;
 /** Whether a kit would take in this world: silent, nobody's in particular, and still dark. */
-export const canRing = (n: number): boolean => { if (!Number.isInteger(n) || n <= 0 || n === s0().zero || s0().lit.includes(n)) return false; const p = profile(n, s0().zero); return p.state === 'lonely' && !p.authored; };
+export const canRing = (n: number): boolean => { if (!Number.isInteger(n) || n <= 0 || n === s0().zero || s0().lit.includes(n)) return false; const p = G.profile(n); return p.state === 'lonely' && !p.authored; };
 /** A number that is still ringing. The same one until it is answered, and zero if there is none. */
 export function quietSeed(): number {
   const s = G.save, k = s.lit.length, at = Number(s.story.ringing ?? 0);

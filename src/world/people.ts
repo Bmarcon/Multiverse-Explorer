@@ -3,7 +3,7 @@ import { GIFTS } from '../content/items.ts';
 import { DISPUTES, JOBS, NAMES, PITCH, TRAITS, type Trait } from '../content/voices.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import type { GameMap } from './map.ts';
-import { BIOME_INFO, findRaw, findSeed, profile, rareOf, type Species, type TipQuery, type WorldProfile } from './profile.ts';
+import { BIOME_INFO, findRaw, findSeed, odd, profile, type Species, type TipQuery, type WorldProfile } from './profile.ts';
 
 export type TieKind = 'family' | 'friend' | 'rival' | 'owes' | 'sweet';
 export interface Tie { to: string; kind: TieKind }
@@ -99,8 +99,8 @@ const TIPS: [TipQuery, string][] = [
 export function steady(l: Person[]): Person[] {
   for (const p of l) {
     const t = p.tip, q = p.quest;
-    if (t.seed !== undefined && rareOf(t.seed)) { const w = TIPS.find((x) => x[1] === t.text); if (w) p.tip = { ...t, seed: findSeed(new Rng(hash32(t.seed, 0x7e55)), w[0]) }; }
-    if (q?.kind === 'courier' && q.seed !== undefined && rareOf(q.seed)) p.quest = { ...q, seed: findSeed(new Rng(hash32(q.seed, 0x7e55)), { state: profile(q.seed).state }) };
+    if (t.seed !== undefined && odd(t.seed)) { const w = TIPS.find((x) => x[1] === t.text); if (w) p.tip = { ...t, seed: findSeed(new Rng(hash32(t.seed, 0x7e55)), w[0]) }; }
+    if (q?.kind === 'courier' && q.seed !== undefined && odd(q.seed)) p.quest = { ...q, seed: findSeed(new Rng(hash32(q.seed, 0x7e55)), { state: profile(q.seed).state }) };
   }
   return l;
 }
