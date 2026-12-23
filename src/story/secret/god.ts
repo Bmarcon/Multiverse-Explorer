@@ -1,4 +1,4 @@
-// Four hundred years ago somebody with your face mended the pump here, and said he'd be back in a minute.
+// Four hundred years ago somebody with your face mended the pump here, and said they'd be back in a minute.
 import { put, seat } from '../../game/echoes.ts';
 import { G } from '../../game/game.ts';
 import * as S from '../../game/state.ts';
@@ -20,16 +20,16 @@ async function hail(a: Actor): Promise<void> {
     for (const q of G.actors) if (q.person && q.team === 'folk' && !q.hidden) { q.face(G.player.x, G.player.y); q.emote(47, 2); } G.sfx('perfect', undefined, undefined, 0.6);
     await tell('Everybody in the street ducks. They do it all together, very neatly, as if there was a beam.');
     await hero('What did I say?'); await say('“Back in a minute.”'); await say('That was four hundred years ago. We don’t mind. It’s been a lovely minute.');
-    await pick([{ t: '“I’m not who you’re waiting for.”', tag: 'talk', run: () => say('He said you’d say that. Well. He didn’t. But he would have.') }, { t: '“Sorry I’m late.”', tag: 'joke', run: async () => { await say('…Oh, I’ve got to write that down.', 44); setFlag('late'); } }, { t: 'Duck', tag: 'ask', run: async () => { await tell('You duck. There’s a gasp. An old man has to be sat down.'); } }]);
+    await pick([{ t: '“I’m not who you’re waiting for.”', tag: 'talk', run: () => say('You said you’d say that. Well. You didn’t. But you would have.') }, { t: '“Sorry I’m late.”', tag: 'joke', run: async () => { await say('…Oh, I’ve got to write that down.', 44); setFlag('late'); } }, { t: 'Duck', tag: 'ask', run: async () => { await tell('You duck. There’s a gasp. An old man has to be sat down.'); } }]);
     await say('You’ll want to see the pump. It’s stopped again.'); look(null);
   });
   G.toast('See what’s the matter with the pump', 60);
 }
 async function atPump(): Promise<void> {
   if (flag('pump')) { await tell(flag('pump') === 2 ? 'It’s going. There’s a rota tied to the handle. There are eleven names on it, and none of them’s yours.' : 'It’s going. They’ve put a rope round it, and another candle.'); return; }
-  if (!flag('seen')) { setFlag('seen'); await tell('It’s a pump. It’s got ribbons on it, and candles, and a small brass plate that says HE TOUCHED THIS.'); await tell('It’s been dry for twelve years. They’ve been walking to the river. Nobody’s liked to say.'); await tell('It’s only the nut. It’s worked loose. It wants a ten-millimetre spanner.'); }
+  if (!flag('seen')) { setFlag('seen'); await tell('It’s a pump. It’s got ribbons on it, and candles, and a small brass plate that says THIS WAS TOUCHED.'); await tell('It’s been dry for twelve years. They’ve been walking to the river. Nobody’s liked to say.'); await tell('It’s only the nut. It’s worked loose. It wants a ten-millimetre spanner.'); }
   if (flag('spanner')) { await mend(); return; }
-  await hero('Has anybody got a ten-mil?'); await tell('Everybody stops. Somebody drops a basket.'); await tell('“He SAID it,” says somebody. “He said the words.”'); setFlag('asked'); G.toast('Ask Verger Stoop about the spanner', 60);
+  await hero('Has anybody got a ten-mil?'); await tell('Everybody stops. Somebody drops a basket.'); await tell('“That’s IT,” says somebody. “Those are the words.”'); setFlag('asked'); G.toast('Ask Verger Stoop about the spanner', 60);
 }
 async function mend(): Promise<void> {
   await pick([
@@ -49,11 +49,11 @@ STORY['sec.stoop'] = {
   topics: (a): Topic[] => {
     const say = by(a), l: Topic[] = [];
     if (flag('asked') && !flag('spanner')) l.push({ t: 'Has anybody got a ten-mil?', tag: 'quest', run: async () => {
-      await say('We’ve got eleven. There’s one in every house. None of them’s a ten. They’re just for holding.'); await say('But there’s the First Spanner. It’s in his hand. Up there. We only dust it.');
+      await say('We’ve got eleven. There’s one in every house. None of them’s a ten. They’re just for holding.'); await say('But there’s the First Spanner. It’s in your hand. Up there. We only dust it.');
       await hero('Can I borrow it?'); await say('It’s YOURS. You left it.'); await tell('Verger Stoop goes up the ladder himself. He’s wearing gloves. He says sorry to the statue.'); setFlag('spanner'); G.sfx('quest'); G.toast('The First Spanner. It’s a ten', 60);
     } });
     if (flag('pump') && !flag('bye')) l.push({ t: '“I’ll be off, then.”', tag: 'heart', run: () => goodbye(a) });
-    l.push({ t: 'What did he say, exactly?', tag: 'ask', run: async () => { await say('Three things. “Mind your head.” “Has anybody got a ten-mil?” And, “Back in a minute.”'); await say('There’s a fourth. It’s in the small book. Children aren’t told. He hit his thumb.', 45); } });
+    l.push({ t: 'What were the words, exactly?', tag: 'ask', run: async () => { await say('Three things. “Mind your head.” “Has anybody got a ten-mil?” And, “Back in a minute.”'); await say('There’s a fourth. It’s in the small book. Children aren’t told. You’d hit your thumb.', 45); } });
     l.push({ t: 'What have you been doing for four hundred years?', tag: 'talk', run: async () => { await say(free() ? 'Waiting. I was ever so good at it.' : 'Keeping your tea warm.'); if (!free()) await tell('He isn’t joking. There’s a cup. It’s on the hundred and ninth candle.'); } });
     return l;
   },
@@ -63,7 +63,7 @@ async function goodbye(a: Actor): Promise<void> {
   await pick([
     { t: '“Back in a minute.”', tag: 'joke', run: async () => { await tell('There’s a sort of sigh, all down the street. It’s a happy one. Somebody starts the clock again.'); await say('We’ll be here.'); setFlag('bye', 1); log('I told them I’d be back in a minute. They were so pleased. I’ve thought about it since.'); } },
     { t: '“I’m not coming back. Thank you for the tea.”', tag: 'heart', run: async () => {
-      await say('Oh.'); await say('So it’s… finished? The minute?'); await hero('You kept a cup of tea warm for four hundred years. He’d have been mortified. You can stop.'); await tell('He looks at the bell on the end of his stick. He looks at the pump. He’s got the look of a man who’s remembered that he likes swimming.');
+      await say('Oh.'); await say('So it’s… finished? The minute?'); await hero('You kept a cup of tea warm for four hundred years. I’d be mortified. I AM mortified. You can stop.'); await tell('He looks at the bell on the end of his stick. He looks at the pump. He’s got the look of a man who’s remembered that he likes swimming.');
       await say(flag('pump') === 2 ? 'Tock’s got the spanner. I suppose that’s all right, then.' : 'Who’ll see to the pump?', 44); if (flag('pump') !== 2) { await hero('It’s a nut. It goes to the right.'); setFlag('pump', 2); } setFlag('bye', 2); log('I told them the minute was up. The Verger asked if he could go for a swim.');
     } },
     { t: 'Stay a bit longer', tag: 'bye' },
@@ -72,12 +72,12 @@ async function goodbye(a: Actor): Promise<void> {
   G.award('rift', 2); finished();
 }
 STORY['sec.tock'] = {
-  plain: true, safe: true, greet: () => (flag('pump') === 2 ? ['It’s MY day. I’m doing the pump, and then I’m doing it again.', 'I’ve taken it to bits. It’s all right. I know where most of them go.'][S.day(G.save) % 2] : 'Are you really him? You’ve got mud on.'),
-  topics: (a): Topic[] => { const say = by(a); return [{ t: 'What do you think he was like?', tag: 'ask', run: async () => { await say('They say he was nine feet tall and he shone.'); await say('I think he was a man who was passing. I think he had cold hands.', 60); } }, { t: 'What do you want to be?', tag: 'talk', run: () => say(flag('pump') === 2 ? 'A plumber. It’s like a verger, but it works.' : 'You’re only allowed to be a verger.') }]; },
+  plain: true, safe: true, greet: () => (flag('pump') === 2 ? ['It’s MY day. I’m doing the pump, and then I’m doing it again.', 'I’ve taken it to bits. It’s all right. I know where most of them go.'][S.day(G.save) % 2] : 'Is it really you? You’ve got mud on.'),
+  topics: (a): Topic[] => { const say = by(a); return [{ t: 'What do you think I was like?', tag: 'ask', run: async () => { await say('They say you were nine feet tall and you shone.'); await say('I think you were somebody who was passing. I think you had cold hands.', 60); } }, { t: 'What do you want to be?', tag: 'talk', run: () => say(flag('pump') === 2 ? 'A plumber. It’s like a verger, but it works.' : 'You’re only allowed to be a verger.') }]; },
 };
 const SAYS: [when: () => boolean, t: string[]][] = [
-  [free, ['I didn’t duck, just then. Did you see? I didn’t even think about it.', 'We’ve got all these candles.', 'My gran waited her whole life. I told her stone. I said, he came, Gran. He was nice. He was a bit short.']],
-  [() => flag('bye') === 1, ['Any second now.', 'He said it again! The SAME words!', 'I saw him go. My children’ll tell their children that I saw him go.']],
+  [free, ['I didn’t duck, just then. Did you see? I didn’t even think about it.', 'We’ve got all these candles.', 'My gran waited her whole life. I told her stone. I said, it’s happened, Gran. Ever so nice. A bit short.']],
+  [() => flag('bye') === 1, ['Any second now.', 'You said it again! The SAME words!', 'I was HERE. My children’ll tell their children that I was here.']],
   [() => flag('pump') > 0, ['It’s wet. It’s actually wet.', 'Twelve years I’ve been carrying that bucket.']],
   [() => true, ['Mind your head.', 'Has anybody got a ten-mil? (And also with you.)', 'You’re not as tall as you are on the statue.', 'We say it at bedtime. “Back in a minute.” And then you blow the candle out.']],
 ];
@@ -100,12 +100,12 @@ export const god: Place = {
     const C = G.map.centre, at = (x: number, y: number) => foot(C.x + x, C.y + y); met = flag('hail') > 0;
     pump = lay('pr_life_24', at(-130, 34), { bw: 30, bh: 14, label: 'The pump', ...(flag('pump') ? { light: { r: 60, c: '#9fe0ff', dy: -20 } } : {}) }, atPump);
     put('', { x: C.x, y: C.y - 18 }, { label: 'The statue' }, () => tell(free() ? 'Somebody’s hung a coat on it. It’s quite a good place for a coat.' : flag('spanner') ? 'It’s you, in black stone, twice as big and a good deal braver. The hand’s empty. They’ve put a flower in it.' : 'It’s you, in black stone, twice as big and a good deal braver. The nose has been kissed flat. It’s holding a spanner up to the light, as if it couldn’t read the number.'));
-    lay('pr_life_15', at(46, -4), { bw: 26, bh: 10, label: 'Offerings' }, async () => { await tell(free() ? 'There’s bread out, and a sign. “Help yourself.”' : 'Bread, candles, and a very small spanner that somebody’s made out of a spoon.'); if (!flag('ate') && !free()) await pick([{ t: 'Have some of the bread', tag: 'heart', run: async () => { setFlag('ate'); G.player.hp = G.player.maxHp; await tell('It’s good bread. When you look up there’s an old man in tears. “He’s EATING it,” he says.'); } }, { t: 'Leave it', tag: 'bye' }]); });
-    lay('pr_tale_11', at(150, 40), { bw: 22, bh: 10, label: 'The large book' }, async () => { await tell('It’s got gold on the edges. There are nine hundred pages, and they’re all about the pump.'); await tell(flag('late') ? 'The ink’s still wet on the last one. “And He said, Sorry I’m late. And there was great rejoicing, and some discussion.”' : 'Chapter one. “And He looked upon the pump, and He sucked His teeth.”'); });
+    lay('pr_life_15', at(46, -4), { bw: 26, bh: 10, label: 'Offerings' }, async () => { await tell(free() ? 'There’s bread out, and a sign. “Help yourself.”' : 'Bread, candles, and a very small spanner that somebody’s made out of a spoon.'); if (!flag('ate') && !free()) await pick([{ t: 'Have some of the bread', tag: 'heart', run: async () => { setFlag('ate'); G.player.hp = G.player.maxHp; await tell('It’s good bread. When you look up there’s an old man in tears. “The bread,” he says. “It’s being EATEN.”'); } }, { t: 'Leave it', tag: 'bye' }]); });
+    lay('pr_tale_11', at(150, 40), { bw: 22, bh: 10, label: 'The large book' }, async () => { await tell('It’s got gold on the edges. There are nine hundred pages, and they’re all about the pump.'); await tell(flag('late') ? 'The ink’s still wet on the last one. “And the Visitor said, Sorry I’m late. And there was great rejoicing, and some discussion.”' : 'Chapter one. “And the Visitor looked upon the pump, and sucked the Visitor’s teeth.”'); });
     if (flag('pump') === 2) { const q = at(-100, 60); seat('tock', q.x, q.y, -1, 0); }
   },
   tick: () => { if (met || G.kind !== 'world' || G.busy || G.dead) return; const a = verger(); if (a && !a.hidden && Math.hypot(a.x - G.player.x, a.y - G.player.y) < 150) void hail(a); },
-  bark: (id) => (!flag('hail') ? undefined : id === 'tock' ? (flag('pump') === 2 ? ['It’s still going!', 'I oiled it.'] : ['Did you MEET him?', 'Is that mud?']) : free() ? ['I’m sitting down.', 'Mind your… no. You’re all right.'] : ['Mind your head.', 'And also with you.']),
+  bark: (id) => (!flag('hail') ? undefined : id === 'tock' ? (flag('pump') === 2 ? ['It’s still going!', 'I oiled it.'] : ['Did you SEE?', 'Is that mud?']) : free() ? ['I’m sitting down.', 'Mind your… no. You’re all right.'] : ['Mind your head.', 'And also with you.']),
   task: () => { const t = (goal: string, f: () => { x: number; y: number } | undefined) => ({ title: 'Minute', icon: 60, goal, at: f }); if (flag('bye') || !flag('hail')) return undefined; return flag('pump') ? t('Say goodbye to Verger Stoop', verger) : flag('spanner') || !flag('asked') ? t('See to the pump', () => pump ?? undefined) : t('Ask about the spanner', verger); },
   end: () => { pump = null; met = false; },
 };

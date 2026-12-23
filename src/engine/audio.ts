@@ -71,9 +71,11 @@ export class Audio {
   private combat = 0;
   private wind: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   private last = new Map<string, number>();
-  private want: { rain?: number; radio?: boolean; gale?: number } = {};
+  private want: { rain?: number; radio?: boolean; gale?: number; crowd?: number } = {};
   private drops: GainNode | null = null;
   private nextWord = 0;
+  private nextCrowd = 0;
+  private low = 1;
 
   /** Must be called from a user gesture on mobile. */
   unlock(ctx?: BaseAudioContext): void {
@@ -118,7 +120,7 @@ export class Audio {
   setVolumes(music: number, sfx: number): void {
     this.vol = { music, sfx };
     if (!this.ctx) return;
-    this.musicBus.gain.setTargetAtTime(music * 2.4, this.ctx.currentTime, 0.1);
+    this.musicBus.gain.setTargetAtTime(music * 2.4 * this.low, this.ctx.currentTime, 0.1);
     this.sfxBus.gain.setTargetAtTime(sfx * 0.9, this.ctx.currentTime, 0.02);
   }
 
@@ -173,7 +175,7 @@ export class Audio {
   }
   // ---- the room you are in ------------------------------------------------------------------------
   /** Rain on a roof, wind round the corner of it, and a wireless with somebody talking on it. Anything left out stops. */
-  air(want: { rain?: number; radio?: boolean; gale?: number }): void { const was = this.want.gale ?? 0; this.want = want; if (this.ctx) { this.rain(want.rain ?? 0); if (was || want.gale) this.setWind(this.now?.wind ?? 0); } }
+  air(want: { rain?: number; radio?: boolean; gale?: number; crowd?: number }): void { const was = this.want.gale ?? 0; this.want = want; if (this.ctx) { this.rain(want.rain ?? 0); if (was || want.gale) this.setWind(this.now?.wind ?? 0); } }
   private rain(level: number): void {
     const c = this.ctx!;
     if (!this.drops) {
@@ -187,18 +189,23 @@ export class Audio {
     this.drops.gain.setTargetAtTime(level * 0.09, c.currentTime, 0.8);
   }
   /** Nobody can make out the words. It is the shape of somebody talking: a few syllables, a breath, a drop at the end. */
-  private babble(t: number): void {
-    const r = (n: number) => { const x = Math.sin((t + n) * 1271.3) * 43758.5; return x - Math.floor(x); }, n = 3 + Math.floor(r(1) * 7), who = r(2) < 0.5 ? 112 : 176;
+  private babble(t: number, as?: { f: number; n: number; v: number }): void {
+    const r = (n: number) => { const x = Math.sin((t + n) * 1271.3) * 43758.5; return x - Math.floor(x); }, n = as?.n ?? 3 + Math.floor(r(1) * 7), who = as?.f ?? (r(2) < 0.5 ? 112 : 176), v = as?.v ?? 1;
     let at = t;
-    for (let i = 0; i < n; i++) { const len = 0.09 + r(i + 5) * 0.12, f = who * (1.12 - (i / n) * 0.28 + r(i + 9) * 0.16); this.burst(at, len, 700 + r(i + 13) * 1400, 0.02, 'bandpass'); this.tone(f, at, len, 'sawtooth', 0.012, { a: 0.02, lp: 900 + r(i + 17) * 900, to: f * 0.94 }); at += len + 0.02 + r(i + 21) * 0.05; }
-    this.nextWord = at + 0.3 + r(3) * (r(4) < 0.25 ? 3.4 : 0.9);
+    for (let i = 0; i < n; i++) { const len = 0.09 + r(i + 5) * 0.12, f = who * (1.12 - (i / n) * 0.28 + r(i + 9) * 0.16); this.burst(at, len, 700 + r(i + 13) * 1400, 0.02 * v, 'bandpass'); this.tone(f, at, len, 'sawtooth', 0.012 * v, { a: 0.02, lp: 900 + r(i + 17) * 900, to: f * 0.94 }); at += len + 0.02 + r(i + 21) * 0.05; }
+    if (!as) this.nextWord = at + 0.3 + r(3) * (r(4) < 0.25 ? 3.4 : 0.9);
   }
+  /** One person, said out loud: as high as they are, and about as long as what they said. */
+  speak(pitch: number, long: number, vol = 1): void { const c = this.ctx; if (c) this.babble(c.currentTime + 0.02, { f: 142 * pitch, n: Math.max(2, Math.min(14, Math.round(long / 5))), v: vol }); }
+  /** Turns the tune down to a part of itself, and back up at 1. */
+  duck(v: number): void { this.low = v; if (this.ctx) this.musicBus.gain.setTargetAtTime(this.vol.music * 2.4 * v, this.ctx.currentTime, 0.7); }
   /** Schedules a little ahead of time. Call every frame. */
   update(until?: number): void {
     const c = this.ctx, s = this.now;
     if (!c || !s) return;
     if (this.want.rain && !this.drops) this.rain(this.want.rain);
     if (this.want.radio && c.currentTime > this.nextWord) this.babble(c.currentTime + 0.03);
+    if (this.want.crowd && c.currentTime > this.nextCrowd) { const k = this.want.crowd, x = Math.random(); this.babble(c.currentTime + 0.03, { f: 90 + x * x * 190, n: 3 + Math.floor(Math.random() * 8), v: 0.35 + 0.5 * Math.random() }); this.nextCrowd = c.currentTime + (0.16 + Math.random() * 0.5) / k; }
     if (!this.wind && s.wind) this.setWind(s.wind);
     const horizon = until ?? c.currentTime + 0.16;
     if (this.nextStep < c.currentTime - 0.3) this.nextStep = c.currentTime + 0.02;

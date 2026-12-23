@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { G, P, S, clicks, finish, heard, menu, reload, start, stand, talk, tick, toasts, talkTo } from './help/play.ts';
-import { frame, frames, settle, use } from './help/walk.ts';
+import { G, P, S, clicks, heard, reload, start, stand, talk, tick } from './help/play.ts';
+import { settle, use } from './help/walk.ts';
 import { HUNTS, NEW, casebook, offered, owing, take } from '../src/story/hunts/index.ts';
 import { HUNT, folk, live, numbers, rec, target } from '../src/story/hunts/lib.ts';
 import { WANTED, begin, end, fighting, lampsNow, shine } from '../src/story/hunts/foes.ts';
@@ -122,4 +122,3 @@ test('everything has words: notes, cards, cases, plinths and an ending for each 
   const c = CASES.find((q) => q.id === 'wanted')!; for (const h of HUNTS) { assert.ok(c.pieces.some((p) => p.id === 'w.' + h.id), h.id); for (const e of Object.keys(h.ends)) { assert.ok(h.after[e], `${h.id} ${e}`); if (h.report) assert.ok(h.report[e]?.length); } if (h.report) assert.ok(NEW[h.id]); }
   for (const id of Object.keys(WANTED)) assert.ok(WANTED[id]!.boss);
 });
-void frame; void frames; void finish; void menu; void toasts; void talkTo;

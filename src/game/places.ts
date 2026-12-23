@@ -187,7 +187,10 @@ const present = (p: Person) => { const o = S.origin(G.save, G.seed, p.id), m = G
 export const GUESTS = 6, SQUARE = 4, MOVERS = 8;
 export function sent(s = G.save): number[] {
   const l = s.lit.filter((n) => { try { const id = (JSON.parse(String(s.story['guest:' + n])) as Person).id, m = s.worlds[n]?.people[id]; return !m?.dead && !m?.away && !m?.moved && !story.needed(n, id); } catch { return false; } }), last = l.pop();
-  return last === undefined ? [] : [last, ...new Rng(hash32(hash32(s.zero, 0x6e57), S.day(s))).shuffle(l)].slice(0, GUESTS);
+  if (last === undefined) return [];
+  // Two towns can each have a Nell. They come on different days, and not while your own Nell is about.
+  const name = (n: number): string => (JSON.parse(String(s.story['guest:' + n])) as Person).name, had = new Set([name(last), ...s.crew.map((c) => c.name)]);
+  return [last, ...new Rng(hash32(hash32(s.zero, 0x6e57), S.day(s))).shuffle(l).filter((n) => !had.has(name(n)) && !!had.add(name(n)))].slice(0, GUESTS);
 }
 /** Somebody from one of those towns, to see who was holding the light. */
 export function visitor(n: number, x: number, y: number): Person {

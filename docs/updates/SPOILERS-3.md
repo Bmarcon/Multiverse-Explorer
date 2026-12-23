@@ -63,3 +63,24 @@ The same place for everybody. A save that had history with a number before the u
 
 **Moments** in the numbers people try first, with the maps and people unchanged: 0 (wrong number), 7 (the seventh lantern), 42 (questions, please), 100 (the turnstile), 314 (all the way round), 365 (little doors), 404 (it’s been moved), 666 (complaints), 777 (always wins, never pays), 1000 (milestone), 1337 (are you a robot), 2001 (throw the bone), 9999 (one more stone), 12345 (the visitors’ book, and another you).
 
+
+## 5. The radio evening
+
+**When.** After any ending, with twelve towns lit, at home between half past six in the evening and five in the morning. In the daytime there’s one toast that says to come back after dark. In the evening the radio is already muttering when you come in. Nothing else happens until you use it and pick *Turn it up*.
+
+**Why twelve.** One anchor takes a minute and a quarter of defending at the very least, plus a kit and a journey, so a town is five to ten minutes and twelve of them is an hour or two after the ending. By then about half a dozen towns have had their own story, which is what there is to talk about. The save in `tests/fixtures` got to fourteen in forty days.
+
+**Who’s on.** Up to forty-four people out of the photograph album: alive, not in your crew, not hostile. Best friends first. If you’ve lit towns without ever asking a name, somebody from each picks up anyway. Named people say something of their own if it’s true in this save (`KNOWS`), then whoever a town’s story happened to (`LIVED`), then everybody else by the truest thing between you: frightened, somebody of theirs you killed, sided against, held the line, dispute, job, present, raiders, guardian, lit, close, met. No line is used twice in an evening.
+
+**What happens.** About five minutes if you stand still.
+1. Wrong numbers. Pip counts them in, if he’s there.
+2. “How do YOU know them?” One voice at a time, then two, then three. You can say hello.
+3. They decide you’re listening. “They’d only say it was nothing.” “It wasn’t nothing.”
+4. All of them at once, and then somebody new says “Hello? Is anybody there?” and taps twice. Everything stops, the music included. Crumb looks up.
+5. Use the radio to say “We’re here”, or tap once. If you don’t, after twelve seconds your best friend on the line does it. Then everybody does.
+6. The new voice is the next town on the dial (`quietSeed()`). They’re told somebody’ll come. If you light it, they’re on the radio the next time.
+7. Goodnight, and nobody hangs up. It goes on quietly for as long as you stay.
+
+**By ending.** *The Answered*, with Grey on the sofa: he asks for it to be turned up. *The Long Walk Home*: two taps that aren’t on any of the lines, and you can tap back once. *Four Hundred and Thirteen*: a man at the Citadel won’t give his name, because it’s yours. If you killed him, there’s a gap about as long as one person not saying anything.
+
+Nothing is given for it but a line in the journal. Afterwards the radio has *See who’s on*, day or night.

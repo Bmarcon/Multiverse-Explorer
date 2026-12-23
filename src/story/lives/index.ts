@@ -56,9 +56,10 @@ LAY.f = (x) => { dropBeasts(); lay(x); };
 HERE.f = () => now;
 function arrive(): void { sweep(true); dropBeasts(); dropBand(); now = []; tidy(); if (G.kind !== 'world') return; now = all().filter((x) => (x.here || x.away) && x.r.end !== 'cut'); for (const x of now) lay(x); if (now.length) G.map.rebuildSolid(); }
 let look = 0, busy = false;
+/** One new voice a day. Whoever wants to know if it's only them goes first, and everybody else can wait until tomorrow. */
 function tick(dt: number): void {
   if (G.busy) return;
-  if ((look -= dt) < 0) { look = 2; if (!G.dead && !G.inCombat()) { offer(); const s = G.save, q = s.story; if (!q.lines && q.ending && q.gun && s.lit.length >= 2) { q.lines = 1; message(`n0|${s.lit[s.lit.length - 1]}`); } if (G.kind === 'garage') { const c = chat(); if (c) message(c); void wire(); } if (G.kind === 'garage' && G.save.story.message) { const m = G.map.byTag.get('machine'); if (m && !m.light) { m.light = { r: 26, c: '#ff5a4a', dy: -20, flicker: true }; G.sfx('dial'); } } } }
+  if ((look -= dt) < 0) { look = 2; if (!G.dead && !G.inCombat()) { const s = G.save, q = s.story, today = S.day(s); if (!q.lines && q.ending && q.gun && s.lit.length >= 2 && q.lifeDay !== today) { q.lines = 1; q.lifeDay = today - 1; message(`n0|${s.lit[s.lit.length - 1]}`); } offer(); if (G.kind === 'garage') { const c = chat(); if (c) message(c); void wire(); } if (G.kind === 'garage' && G.save.story.message) { const m = G.map.byTag.get('machine'); if (m && !m.light) { m.light = { r: 26, c: '#ff5a4a', dy: -20, flicker: true }; G.sfx('dial'); } } } }
   if (G.kind !== 'world' || G.dead) { if (now.length && G.dead) dropBand(); return; }
   for (const x of now) LIFE[x.r.id]!.tick?.(x, dt);
   if (!busy) { const a = G.actors.find((q) => q.held && q.tag === 'lifefoe' && !q.gone); if (a) { a.held = false; const x = now.find((q) => LIFE[q.r.id]!.held && q.here && !q.r.end); if (x) { busy = true; void LIFE[x.r.id]!.held!(x, a).finally(() => { busy = false; }); } } }

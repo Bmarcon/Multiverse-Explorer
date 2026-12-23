@@ -164,3 +164,15 @@ test('the map is asked for, built once, and nobody’s bulb moves', async () => 
   await use(G.map.byTag.get('machine')!.label!); assert.equal(s.story.lines, 2); await pass(); assert.equal(s.story.lines, 3); assert.ok(G.map.byTag.get('mapoflights')); const n = heard.length; P.enterGarage(); await pass(); assert.ok(!heard.slice(n).some((t) => /cupboard door/.test(t)));
   const at = Array.from({ length: 150 }, (_, i) => bulb(i).join()); assert.equal(new Set(at).size, 150); assert.ok(bulb(149).every((k) => k >= 0 && k <= 1));
 });
+
+const pass = async () => { for (let i = 0; i < 60; i++) frame(0.05); await settle(); };
+test('coming back after a year off, the machine has one new voice a day on it', async () => {
+  const s = S.decode(readFileSync(new URL('./fixtures/save-1.3.0.json', import.meta.url), 'utf8'))!; start(P.GARAGE); G.save = s; G.forget(); mend(s); const mine = () => String(s.story.inbox ?? '').split(',').filter((q) => /^(n0|l)\|/.test(q)).length;
+  P.enterGarage(); await pass(); assert.equal(s.story.lines, 1); assert.equal(mine(), 1); assert.equal(Object.keys(s.lives ?? {}).length, 0);
+  s.clock += S.DAY; await pass(); assert.equal(Object.keys(s.lives ?? {}).length, 1); assert.equal(mine(), 2);
+});
+test('no two people of the same name come to visit on the same day', () => {
+  const s = S.decode(readFileSync(new URL('./fixtures/save-1.3.0.json', import.meta.url), 'utf8'))!; start(P.GARAGE); G.save = s; G.forget(); mend(s); const seen = new Set<number>();
+  for (let i = 0; i < 60; i++) { s.clock += S.DAY; const l = P.sent(s), n = l.map((k) => (JSON.parse(String(s.story['guest:' + k])) as { name: string }).name); assert.equal(new Set(n).size, n.length); for (const c of s.crew) assert.ok(!n.slice(1).includes(c.name)); for (const k of l) seen.add(k); }
+  assert.ok(seen.size >= s.lit.length - 2);
+});
