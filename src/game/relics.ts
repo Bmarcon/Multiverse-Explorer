@@ -1,6 +1,7 @@
 // Finding relics and wearing them.
 import { Rng, hash32 } from '../engine/rng.ts';
 import { RELIC, RELICS, WORN } from '../content/relics.ts';
+import { ORIGIN } from '../content/legends.ts';
 import { G } from './game.ts';
 import * as S from './state.ts';
 
@@ -10,6 +11,7 @@ export async function giveRelic(id: string): Promise<void> {
   s.relics.push(id);
   const on = s.worn.length < WORN;
   if (on) s.worn.push(id);
+  if (ORIGIN[id]) S.note(s, 'origins', id);
   S.retune(s);
   G.player.maxHp = S.maxHp(s);
   G.sfx('level');

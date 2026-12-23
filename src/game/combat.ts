@@ -230,6 +230,7 @@ function melee(def: WeaponDef, dmg: number, reach: number, arc: number, o: { pus
     else if (G.wears('cinder') && Math.random() < 0.14) afflict(a, ['burn', 1], true);
     G.addFx({ sprite: 'fx_14', x: a.x - p.fx * a.r * 0.6, y: a.y - 14 - a.hover, dur: 0.14, scale: 0.45, rot: Math.random() * 6 });
   }
+  if (any && def.id === 'yesterday') landed(p.x + p.fx * 30, p.y + p.fy * 24, dmg);
   if (any) { G.hitstop = Math.max(G.hitstop, 0.045); G.shake(2, p.fx, p.fy); }
   hitProps(p.x + p.fx * reach * 0.7, p.y + p.fy * reach * 0.7, 22);
   return any;
@@ -335,8 +336,9 @@ function landHeavy(): void {
   pendingHeavy = null;
   if (!h) return;
   const { def, d } = h, x = p.x + p.fx * 28, y = p.y + p.fy * 22;
-  if (def.id === 'wrench' || def.id === 'hammer' || def.id === 'mooring') {
-    const r = def.id === 'hammer' ? 84 : def.id === 'mooring' ? 96 : 42;
+  if (def.id === 'wrench' || def.id === 'hammer' || def.id === 'mooring' || def.id === 'yesterday') {
+    const r = def.id === 'yesterday' ? 50 : def.id === 'hammer' ? 84 : def.id === 'mooring' ? 96 : 42;
+    if (def.id === 'yesterday' && foesNear(x, y, r).length) again(x, y, r, d);
     blast(x, y, r, d, { push: 220 });
     G.addFx({ sprite: 'fx_13', x, y, dur: 0.32, scale: r / 46, grow: 0.5, ground: true });
     G.sfx('hitHeavy'); G.shake(def.id === 'hammer' ? 8 : 5); G.hitstop = 0.06;
@@ -344,8 +346,35 @@ function landHeavy(): void {
   } else {
     slash(def, 1.35, false);
     melee(def, d, def.reach + 14, def.id === 'blade' ? TAU : def.arc + 0.5, { push: 230, stagger: 0.6, force: true });
+    if (def.id === 'unfinished') wave(def, d);
     G.sfx('hitHeavy'); G.shake(4);
   }
+}
+/** What a blow is worth to a hammer that remembers it. */
+const blows: { t: number; x: number; y: number; d: number }[] = [];
+const landed = (x: number, y: number, d: number) => { blows.push({ t: G.time, x, y, d }); if (blows.length > 8) blows.shift(); };
+/** The same blow, in the same place, a second later. You see it hang there first. */
+function again(x: number, y: number, r: number, d: number): void {
+  landed(x, y, d); ghost(x, y, 1, r);
+  later(1, () => { blast(x, y, r, d, { push: 160 }); G.addFx({ sprite: 'fx_13', x, y, dur: 0.36, scale: r / 44, grow: 0.6, ground: true, tint: '#8fc8ff' }); G.sfx('hitHeavy', x, y, 0.72); G.shake(4); hitProps(x, y, r); });
+}
+function ghost(x: number, y: number, dur: number, r: number): void {
+  G.addFx({ sprite: 'fx_13', x, y, dur, scale: r / 34, grow: -0.45, ground: true, tint: '#8fc8ff' });
+  later(Math.max(0, dur - 0.34), () => G.addFx({ sprite: 'weapons_32', x, y: y - 74, vy: 190, dur: 0.34, scale: 0.8, rot: 0.6, tint: '#8fc8ff' })); G.sfx('tick', x, y, 0.8);
+}
+/** Everywhere it has been shows up in the swing. */
+const folds = () => Math.max(0, Number(G.save.story.sword ?? 1) - 1);
+function wave(def: WeaponDef, d: number): void {
+  const n = folds(), an = faceAng(), p = G.player; if (!n) return;
+  const cut = (status: [Status, number], tint: string, back: boolean, off = 0) => { shoot({ ...muzzle(), ang: an + off, speed: 330, life: back ? 1.3 : 0.5, dmg: d * 0.45, team: 'player', sprite: 0, pierce: 99, r: 14, status, tint, ...(back ? { back: p } : {}) }); };
+  if (n >= 4) { cut(['burn', 1], '#ff9a4a', false); cut(['chill', 1], '#a7e8ff', true, 0.12); } else cut(['chill', 1], def.tint, n >= 2);
+}
+function handOn(def: WeaponDef, dm: number, n: number): void {
+  const p = G.player, near = foesNear(p.x, p.y, 130);
+  if (n === 0) { blast(p.x, p.y, 78, dm, { push: 420 }); G.addFx({ sprite: 'fx_13', x: p.x, y: p.y, dur: 0.3, scale: 1.7, grow: 0.7, ground: true }); G.sfx('swingHeavy'); }
+  if (n === 1) { blast(p.x, p.y, 96, dm * 1.3, { status: ['chill', 1], force: true, push: 40 }); for (const a of foesNear(p.x, p.y, 96)) a.start('stun', a.def?.boss ? 0.4 : 1.4); G.addFx({ sprite: 'fx_4', x: p.x, y: p.y - 10, dur: 0.5, scale: 2.3, grow: 0.6 }); G.sfx('freeze'); }
+  if (n === 2) { for (const a of near) { const q = Math.atan2(p.y - a.y, p.x - a.x), k = a.def?.boss ? 50 : 360; a.kx += Math.cos(q) * k; a.ky += Math.sin(q) * k; } G.sfx('swing', undefined, undefined, 0.6); later(0.34, () => { blast(p.x, p.y, 88, dm * 1.7, { push: 340 }); G.addFx({ sprite: 'fx_2', x: p.x, y: p.y - 6, dur: 0.4, scale: 2.4, grow: 0.8, tint: '#8fdcff' }); G.sfx('boom', undefined, undefined, 1.2); }); }
+  if (n === 3) { for (let i = 0; i < 12; i++) { const an = (i / 12) * TAU, x = p.x + Math.cos(an) * 74, y = p.y + Math.sin(an) * 56; later(i * 0.025, () => { G.addFx({ sprite: 'fx_14', x, y: y - 10, dur: 0.36, scale: 0.9, rot: Math.PI / 2, tint: '#fff0c8' }); blast(x, y, 26, dm * 0.9, { push: 0 }); }); } for (const a of near) { hurt(a, dm * 0.8, { from: p }); a.pin = Math.max(a.pin, a.def?.boss ? 0.5 : 2.2); } G.sfx('break'); G.shake(5); }
 }
 
 function special(def: WeaponDef, mul: number): void {
@@ -360,6 +389,8 @@ function special(def: WeaponDef, mul: number): void {
   const spin = (n: number, gap: number, r: number, k: number, each?: (a: Actor) => void) => { for (let i = 0; i < n; i++) later(i * gap, () => { for (const s of [0, Math.PI]) G.addFx({ sprite: 'fx_0', x: p.x, y: p.y - 14, dur: 0.24, scale: r / 34, rot: an + i * 2.1 + s, tint: def.tint }); for (const a of foesNear(p.x, p.y, r)) { const q = Math.atan2(a.y - p.y, a.x - p.x); hurt(a, dm * k, { from: p, kx: Math.cos(q) * 200, ky: Math.sin(q) * 200, stagger: 0.4, status: def.status }); each?.(a); } G.sfx('swingHeavy'); G.shake(4); }); };
   switch (def.id) {
     case 'fists': for (let i = 0; i < 9; i++) later(i * 0.06, () => { slash(def, 0.8, i % 2 === 1); if (melee(def, dm * (0.55 + i * 0.05), def.reach + 16, 1.9, { push: 20, stagger: 0.2 })) G.sfx('hit', undefined, undefined, 1 + i * 0.06); }); break;
+    case 'yesterday': { const l = blows.filter((b) => G.time - b.t < 5); blows.length = 0; if (!l.length) l.push({ t: 0, x: p.x + p.fx * 40, y: p.y + p.fy * 40, d: dm * 1.2 }); l.forEach((b, i) => { ghost(b.x, b.y, 0.4 + i * 0.13, 40); later(0.4 + i * 0.13, () => { blast(b.x, b.y, 44, b.d * 0.9, { push: 90 }); G.addFx({ sprite: 'fx_13', x: b.x, y: b.y, dur: 0.3, scale: 1, grow: 0.5, ground: true, tint: '#8fc8ff' }); G.sfx('hitHeavy', b.x, b.y, 0.7 + i * 0.04); G.shake(3); }); }); break; }
+    case 'unfinished': { const n = folds(); if (n < 4) handOn(def, dm, n); else for (const [i, k] of [2, 1, 3, 0].entries()) later(i * 0.42, () => handOn(def, dm * 0.8, k)); break; }
     case 'argument': for (let i = 0; i < 8; i++) later(i * 0.13, () => { fire(def, dm * (0.7 + i * 0.14), faceAng() + (i % 2 ? 0.07 : -0.07), i % 2 ? { sprite: 8, tint: '#8fd0ff', r: 8 + i } : { r: 7 + i }); p.kx -= p.fx * (10 + i * 8); p.ky -= p.fy * (10 + i * 8); G.sfx('shoot', undefined, undefined, (i % 2 ? 0.75 : 1.15) + i * 0.02); G.shake(1 + i * 0.6); if (i === 7) G.float(p.x, p.y - 52, 'So there', '#ff9a6a'); }); break;
     case 'spear': shoot({ ...muzzle(), ang: an, speed: 620, life: 0.7, dmg: dm * 2.2, team: 'player', sprite: 8, pierce: 99, r: 11, tint: def.tint }); G.sfx('throw'); break;
     case 'rang': for (let i = 0; i < 6; i++) fire(def, dm * 1.1, an + (i / 6) * TAU); G.sfx('throw'); G.sfx('bark'); break;

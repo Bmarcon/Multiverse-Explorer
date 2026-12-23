@@ -1,4 +1,6 @@
 // The garage, as it fills up. All of it is worked out from the save each time you walk in: nothing is placed, and nothing can be lost.
+import { WEAPONS } from '../content/weapons.ts';
+import { ORIGIN } from '../content/legends.ts';
 import { hash32, hashStr } from '../engine/rng.ts';
 import { audio } from '../engine/audio.ts';
 import { dist } from '../engine/math.ts';
@@ -86,10 +88,11 @@ export const keeps = (s: S.Save): Memento[] => [...mementoes(s), ...souvenirs(s)
 /** Kinds of thing that can stand in the cabinet. Later finds only need a line here. */
 export const SHOWN: Record<string, (s: S.Save, id: string) => { sprite: string; name: string; note: string } | undefined> = {
   r: (s, id) => { const q = RELIC[id]; return q && s.relics.includes(id) ? { sprite: `icons_${64 + q.icon}`, name: q.name, note: q.lore } : undefined; },
+  w: (s, id) => { const w = WEAPONS[id], o = ORIGIN[id]; return w?.legend && o && s.weapons.some((q) => q.id === id) ? { sprite: `weapons_${w.icon}`, name: w.name, note: o.lore } : undefined; },
   k: (s, id) => { const q = keeps(s).find((x) => x.id === id); return q && { sprite: `keep_${q.art}`, name: q.name, note: q.note }; },
 };
 export const shown = (s: S.Save, key: string) => { const i = key.indexOf('.'); return SHOWN[key.slice(0, i)]?.(s, key.slice(i + 1)); };
-export const showable = (s: S.Save): string[] => [...s.relics.map((id) => `r.${id}`), ...mementoes(s).map((q) => `k.${q.id}`), ...souvenirs(s).map((q) => `k.${q.id}`)];
+export const showable = (s: S.Save): string[] => [...s.weapons.filter((w) => WEAPONS[w.id]?.legend).map((w) => `w.${w.id}`), ...s.relics.map((id) => `r.${id}`), ...mementoes(s).map((q) => `k.${q.id}`), ...souvenirs(s).map((q) => `k.${q.id}`)];
 /** Puts it in or takes it out. False when there is no room. */
 export function display(s: S.Save, key: string): boolean {
   const l = (s.show ??= []).filter((k) => shown(s, k)); s.show = l;

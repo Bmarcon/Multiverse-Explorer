@@ -10,6 +10,7 @@ import { BIOMES, BIOME_INFO, findSeed } from '../world/profile.ts';
 import type { Person } from '../world/people.ts';
 import { follow, rumour } from './mysteries/index.ts';
 import { mark } from './mysteries/lib.ts';
+import { swordMagda, swordOtt } from './sword.ts';
 import { hearsay } from '../game/rare/index.ts';
 import { M, by, cash, cast, evidence, hero, log, message, num, pay, pick, rel, scene, st, tell, whereIs, type Spot } from './lib.ts';
 
@@ -181,7 +182,7 @@ STORY.magda = {
   safe: true,
   greet: () => (num('magdaMet') ? undefined : ((st().magdaMet = 1), 'Loose thumb. If your grip goes white before the swing, you’ll drop the thing after.')),
   topics: (a) => {
-    const say = by(a), s = st(), out = [shop('magda')];
+    const say = by(a), s = st(), out = [shop('magda'), ...swordMagda(a)];
     out.push({ t: 'How do I take on the big ones?', tag: 'ask', run: async () => { await say(['Watch the ground. See where the blow will land? Make them pay for hitting dirt.', 'Raise your field just before impact. A shot goes back. A fist goes numb.', 'If a wind-up gives you time, put a heavy blow into it. Give them something to think about.', 'And leave yourself a way out. I’ve sold weapons to nineteen heroes. I’m still here.'][num('magdaTip') % 4]!); s.magdaTip = num('magdaTip') + 1; } });
     if (M(CITADEL, 'magda').rel >= 30 && !s.magdaGift) out.push({ t: 'What happened between you and Ott?', tag: 'heart', run: async () => { await say('My brother pays out bounties. I used to sell the blades. One day he brought one back with a name on it I knew.', 45); await say('This baton was waiting for the same customer. Take it. I’m tired of moving it to dust.'); s.magdaGift = 1; if (!S.addWeapon(G.save, 'baton')) G.award('alloy', 4); else G.toast('Shock Baton in your case', 56); } });
     return out;
@@ -208,6 +209,7 @@ STORY.ott = {
   topics: (a) => {
     const say = by(a), s = G.save, k = 30 + s.heat * 25, out: Topic[] = [{ t: 'Show me the bounties', tag: 'quest', run: async () => { await G.ui.open('board', { bounty: true }); } }];
     out.push({ t: `Call off the hunters · ${k} credits`, tag: 'coin', off: s.heat > 0 ? cash(k) : 'No hunters on your trail', run: async () => { pay(k); s.heat = 0; await say('Can’t find a file on you. Never seen you in my life. Next.'); G.toast('Nobody’s on your trail', 55); } });
+    out.push(...swordOtt(a));
     out.push({ t: 'Who pays for these?', tag: 'ask', run: async () => { await say(G.save.act >= 4 ? 'Fellow in grey bought every contract on the voiceless for a year. Always a day behind the first sighting.' : 'Folk who’d like to sleep with the window open again. Folk who’d like their neighbours gone. Same handwriting sometimes.'); } });
     return out;
   },
