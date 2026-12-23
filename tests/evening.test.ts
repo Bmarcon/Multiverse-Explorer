@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { G, P, S, clicks, menu, reload, start, tick, toasts, heard } from './help/play.ts';
 import { finish } from './help/play.ts';
-import { ENOUGH, airState, ready, start as voices } from '../src/story/evening.ts';
+import { ENOUGH, airState, ready, voices } from '../src/story/evening.ts';
 import { ALL, HOW, INDOORS, KNOWS, LIVED, NEW, OPEN, RADIO_AFTER } from '../src/content/evening.ts';
 import { air } from '../src/game/onair.ts';
 import { endSession, mend } from '../src/game/session.ts';
