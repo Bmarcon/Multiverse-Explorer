@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Rng } from '../src/engine/rng.ts';
 import { generate } from '../src/world/gen.ts';
 import { makePeople } from '../src/world/people.ts';
@@ -17,8 +17,9 @@ const take = (n: number) => {
   return [was, print([m.w, m.h, m.terr, m.solid, m.spawn, m.centre, m.buildings, m.groups, m.pois, m.passive]), print(m.props), print(p.authored ? [] : makePeople(p, m))].join(' ');
 };
 test('every world is the one it was before the universe started remembering', () => {
+  // Prints made today would only say that today is like today. If the file is lost, bring it back from the history of this repository.
+  assert.ok(existsSync(FILE), 'the prints from 1.1.0 are missing: git checkout -- tests/fixtures/worlds-1.1.0.json');
   const now = Object.fromEntries(SEEDS.map((n) => [n, take(n)]));
-  if (!existsSync(FILE)) { writeFileSync(FILE, JSON.stringify(now, null, 0).replaceAll('","', '",\n"')); return; }
   const was = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, string>, moved = Object.keys(was).filter((n) => now[n] !== was[n]);
-  assert.ok(Object.keys(was).length >= 300); assert.deepEqual(moved.slice(0, 10), [], `${moved.length} worlds have moved`);
+  assert.equal(Object.keys(was).length, 315); assert.deepEqual(Object.keys(was).sort(), Object.keys(now).sort()); assert.deepEqual(moved.slice(0, 10), [], `${moved.length} worlds have moved`);
 });
