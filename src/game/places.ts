@@ -13,6 +13,7 @@ import { addPet, dressEgg } from './pets.ts';
 import { makePeople, steady, type Person } from '../world/people.ts';
 import { ITEMS } from '../content/items.ts';
 import { Actor } from './actor.ts';
+import { guilty } from './deeds.ts';
 import { clearTimers, later, resetCombat } from './combat.ts';
 import { makeCompanion, makeDog, makeFolk, dog } from './folk.ts';
 import { makeFoe } from './foes.ts';
@@ -158,7 +159,7 @@ function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: n
   G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1; G.meter = null; G.look = null;
   if (kind === 'garage' || kind === 'citadel') G.gloom = 0;
   clearTimers(); resetCombat(); audio.air({}); plainRules();
-  G.d = S.delta(G.save, seed);
+  G.d = S.delta(G.save, seed); cool();
   G.prof = seed >= 0 ? G.profile(seed) : null;
   const p = new Actor('player', G.save.look, x, y);
   p.r = 8; p.maxHp = S.maxHp(G.save); p.hp = Math.min(p.maxHp, Math.max(1, hp));
@@ -271,6 +272,8 @@ export function enterHall(h: Hall, dress: (m: GameMap) => Person[]): void {
   addCrew(); G.sfx('door');
 }
 
+/** Out of the side door. The dog’s been here first. Kept as part of the garage: nothing has been travelled. */
+export function enterYard(m: GameMap): void { m.hall = 'yard'; setScene('citadel', GARAGE, m, m.spawn.x, m.spawn.y); G.people = []; addCrew(); addPet(m.spawn.x - 60, m.spawn.y - 20); G.player.fy = -1; G.sfx('door'); }
 export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
   const prof = G.profile(seed), map = generate(prof.secret ? prof : profile(seed, G.save.zero));
   if (prof.secret) return { map, people: story.secret(prof, map) };
@@ -311,10 +314,10 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
     if (p.indoors) { a.mode = 'inside'; a.hidden = true; a.tag = 'in'; }
     G.actors.push(a);
   }
-  // On some arrivals somebody happens to be looking.
+  // On some arrivals somebody happens to be looking. It costs you nothing. It’s the best thing they’ve seen all week.
   if (first && !prof.authored && !prof.rare && people.length > 1 && r.chance(0.42)) {
     const w = G.actors.find((a) => a.person && !a.hidden && a.person.job !== 'child');
-    if (w) { const q = map.nearestFree(map.spawn.x + 96, map.spawn.y - 70, 8); w.x = q.x; w.y = q.y; w.mem!.saw = 1; w.noticed = 30; w.face(map.spawn.x, map.spawn.y); w.mode = 'idle'; w.modeT = 14; later(1.6, () => { w.say('I could see right through you!', 3, 47); G.toast('Your arrival had a witness', 60); }); }
+    if (w) { const q = map.nearestFree(map.spawn.x + 96, map.spawn.y - 70, 8); w.x = q.x; w.y = q.y; S.addRel(w.mem!, 4); w.noticed = 30; w.face(map.spawn.x, map.spawn.y); w.mode = 'idle'; w.modeT = 14; later(1.6, () => { w.say(['I could see right through you!', 'Do that again!', 'I KNEW there was a door there.', 'You’re late. I’ve been watching that bit of air all morning.'][seed % 4]!, 3, 47); }); }
   }
   for (const q of map.passive) { const a = new Actor('wild', q.sprite, q.x, q.y); a.passive = true; a.human = false; a.r = 8; a.maxHp = a.hp = 8; a.onDeath = () => G.drop('bone', 1, a.x, a.y); G.actors.push(a); }
   addCrew();
@@ -323,7 +326,7 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
   G.hooks.enter.forEach((f) => f());
   songOf();
   // People you did not pay off talk. People who listen to them come looking.
-  if (s.heat >= 3 && !prof.authored && !prof.rare && s.act >= 1) later(16 + Math.random() * 18, () => { if (G.kind === 'world' && G.seed === seed && !G.busy) hunters(); });
+  if (s.heat >= 3 && S.exStage(s) < 5 && !prof.authored && !prof.rare && s.act >= 1) later(16 + Math.random() * 18, () => { if (G.kind === 'world' && G.seed === seed && !G.busy) hunters(); });
 }
 /** Every seed plays its biome's song in its own key. */
 export function songOf(): void { const p = G.prof!, d = G.d!, odd = strangeSong.f(); audio.play(odd && !d.flags.quiet ? odd : d.flags.quiet ? 'quiet' : p.state === 'lonely' && !d.flags.lit ? (p.hush ? 'quiet' : 'lonely') : p.biome, p.seed); }
@@ -336,10 +339,15 @@ function hunters(warned = false): void {
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = G.map.nearestFree(p.x + Math.cos(a) * 250, p.y + Math.sin(a) * 200, 9), f = makeFoe('hunter', q.x, q.y, { tag: 'hunt' }); f.aggro = true; f.cd = 2; if (i === 0) f.say('Word got out', 3, 60); G.addFx({ sprite: 'fx_6', x: q.x, y: q.y - 18, dur: 0.6, scale: 1.2, grow: 0.5 }); }
   G.sfx('portalOpen'); G.toast('Bounty hunters · fight or run', 52);
 }
-/** Loose ends from the world you are leaving. */
+/** People forget. It takes them a couple of days, or one, if somebody’s been telling them you’re at lunch. */
+export function cool(s = G.save): void {
+  const t = S.day(s); if (s.heat <= 0) { delete s.story.heatDay; return; }
+  const n = Math.floor((t - Number(s.story.heatDay ??= t)) / (S.exStage(s) >= 5 ? 1 : 2)); if (n > 0) { s.heat = Math.max(0, s.heat - n); s.story.heatDay = t; }
+}
+/** Loose ends from the world you are leaving. What you did, and who saw you do it. */
 function leaving(): void {
   const d = G.save.worlds[G.save.where.seed];
-  if (!d) return;
+  if (!d || !guilty(d)) return;
   for (const m of Object.values(d.people)) if (m.saw && !m.silenced && !m.dead && !d.flags['talked']) { G.save.heat = Math.min(6, G.save.heat + 1); d.flags.talked = 1; }
 }
 
@@ -359,7 +367,7 @@ export function enterRoom(b: Building): void {
   G.sfx('door');
 }
 export function leaveRoom(): void {
-  if (G.kind === 'citadel') { if (G.map.hall) { enterCitadel(hallBack); G.player.fy = 1; G.sfx('door'); } return; }
+  if (G.kind === 'citadel') { if (G.map.hall === 'yard') { enterGarage(252, 340); G.player.fy = -1; G.sfx('door'); return; } if (G.map.hall) { enterCitadel(hallBack); G.player.fy = 1; G.sfx('door'); } return; }
   const i = G.inside, o = G.outside;
   if (!i || !o) return;
   const seed = G.seed, spawned = G.spawnedOut, floor = G.kind === 'interior' ? G.pickups : [];

@@ -12,7 +12,7 @@ export const SEAL: Record<SealKind, { name: string; scan: string; icon: number; 
   ice: { name: 'Frozen cave', scan: 'a cave frozen shut', icon: 193, shut: 'lm_v_seal_ice', open: 'lm_v_open_ice', light: '#a7e8ff' },
   crystal: { name: 'Choked cave', scan: 'a cave choked with crystal', icon: 195, shut: 'lm_v_seal_crystal', open: 'lm_v_open_crystal', light: '#c79bff' },
   wall: { name: 'Blind wall', scan: 'a wall with a room behind it', icon: 194, shut: 'lm_v_seal_phase', open: 'lm_v_open_phase', light: '#4fe8d0' },
-  veil: { name: 'Veiled arch', scan: 'an arch full of silence', icon: 196, shut: 'lm_v_seal_veil', open: 'lm_v_open_veil', light: '#8a8aa8' },
+  veil: { name: 'Veiled arch', scan: 'an arch full of silence', icon: 196, shut: 'lm_v_seal_veil', open: 'lm_v_open_veil', light: '#5c5c80' },
 };
 /** Water that is ice underfoot. A gap you can slide across isn’t one. */
 const SLICK: Biome[] = ['frost', 'glass'];
@@ -54,7 +54,7 @@ export function laySeals(m: GameMap, p: WorldProfile): Site[] {
       m.add({ sprite: 'lm_v_islet', x: X - dx * 14, y: Y - dy * 14 + (dy > 0 ? 0 : 6), bw: 36, bh: 14, scale: 0.7, kind: 'use', tag: tag + 'c', label: 'Open it', light: { r: 110, c: '#ffd36b', dy: -26 } });
       sites.push({ i, kind, x: near.x, y: near.y, tag, far });
     } else {
-      m.add({ sprite: SEAL[kind].shut!, x: X, y: Y + 14, bw: 78, bh: 30, kind: 'use', tag, label: SEAL[kind].name, light: { r: 120, c: SEAL[kind].light, dy: -34 } });
+      m.add({ sprite: SEAL[kind].shut!, x: X, y: Y + 14, bw: 78, bh: 30, kind: 'use', tag, label: SEAL[kind].name, light: { r: 84, c: SEAL[kind].light, dy: -34 } });
       sites.push({ i, kind, x: X, y: Y + 14, tag });
     }
   });

@@ -7,6 +7,7 @@ import { WEAPONS, mkMul, type Status, type WeaponDef } from '../content/weapons.
 import { Actor, move } from './actor.ts';
 import { G, type Shot } from './game.ts';
 import { fade, felled, landed as after, mixed, plenty, useTool, weigh } from './match.ts';
+import { DISH, type Meal } from '../content/kitchen.ts';
 import { isTool } from '../content/tools.ts';
 import { rule } from './rare/rules.ts';
 import * as S from './state.ts';
@@ -471,7 +472,7 @@ export function useItem(id: string): boolean {
     case 'eel': s.energy = S.maxEnergy(s); G.sfx('zap'); G.float(p.x, p.y - 46, 'Charged!', '#9fd8ff'); break;
     case 'anchor': { const r = plantHook.f(); if (!r) return false; break; }
     case 'antitoxin': p.st = {}; heal(8); break;
-    default: return false;
+    default: if (!DISH[id]) return false; S.eat(s, id as Meal); if (p.hp < p.maxHp) heal(20); else G.sfx('heal'); S.take(s, id, 1); G.toast(DISH[id]!.does, DISH[id]!.icon); return true;
   }
   // The Cork saves medicine. A kit is planted, and is given back only if the light goes out.
   if (id === 'anchor' || !(G.wears('cork') && Math.random() < 0.28)) S.take(s, id, 1); else G.float(p.x, p.y - 58, 'Saved one!', '#ffd75e');

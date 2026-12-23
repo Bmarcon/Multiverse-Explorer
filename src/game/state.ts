@@ -38,6 +38,8 @@ export const SHOW_MAX = 9, LOTS_MAX = 24, HUNTS_MAX = 16, MUSEUM_MAX = 60, NOTED
 export interface Quest {
   id: string; seed: number; who: string; whoName: string; kind: QuestKind | 'bounty'; title: string; text: string; goal: string;
   item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
+  /** Whose way of asking it is, what turns out to be the matter with it, and whether that’s happened yet. */
+  voice?: string; twist?: string; turned?: number;
   state: 'active' | 'ready' | 'done' | 'failed'; reward: { credits: number; items: Slot[]; rel: number; fame: number };
 }
 export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; named?: boolean; story?: string; pitch: number; hue?: number }
@@ -249,7 +251,7 @@ export function unfit(s: Save, weapon: string, id: string): string | null {
 }
 /** One meal at a time. The last one you had is the one that counts. */
 export const ate = (s: Save, id: Meal): boolean => s.meal?.id === id && s.meal.until > s.clock;
-export function eat(s: Save, id: Meal): void { s.meal = { id, until: s.clock + MEAL_HOURS * 60 }; }
+export function eat(s: Save, id: Meal): void { s.meal = { id, until: s.clock + MEAL_HOURS * 60 }; retune(s); }
 
 // ---- renown ----------------------------------------------------------------
 export const FAME_AT = [0, 25, 70, 140, 240, 370, 530, 720, 940, 1200];
@@ -271,7 +273,7 @@ export function tier(m: PersonMem): Tier {
 export const TIER_LABEL: Record<Tier, string> = { hostile: 'Hostile', cold: 'Cold', wary: 'Wary', friendly: 'Friendly', trusted: 'Trusted', bound: 'Bound' };
 /** What the relics you wear do to every deal and every kindness. */
 export const tune = { rel: 1, price: 1 };
-export function retune(s: Save): void { const c = wears(s, 'coin'); tune.rel = c ? 1.25 : 1; tune.price = c ? 0.88 : 1; }
+export function retune(s: Save): void { const c = wears(s, 'coin'); tune.rel = (c ? 1.25 : 1) * (ate(s, 'dine_pancake') ? 1.25 : 1); tune.price = c ? 0.88 : 1; }
 export function addRel(m: PersonMem, n: number): void {
   if (n > 0) n = Math.round(n * tune.rel);
   // A grudge halves kindness until it is repaired.

@@ -56,7 +56,7 @@ function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
   const k = i + ',' + j, hit = chunks.get(k);
   if (hit) return hit;
   if (chunks.size > 26) chunks.delete(chunks.keys().next().value!);
-  const c = document.createElement('canvas'), x = c.getContext('2d')!, r = rect('tiles_' + m.tiles)!, pg = atlasPage(r[0]), n = CH / TILE, tint = m.profile?.tint ?? 0;
+  const c = document.createElement('canvas'), x = c.getContext('2d')!, r = rect('tiles_' + m.tiles)!, pg = atlasPage(r[0]), n = CH / TILE, raw = m.profile?.tint ?? 0, tint = m.tiles === 'fire' ? clamp(raw, -10, 10) : raw;  // lava is lava, wherever you are
   c.width = c.height = CH;
   if (tint) x.filter = `hue-rotate(${tint}deg)`;
   if (m.organic) stitched(m, i, j, x);
