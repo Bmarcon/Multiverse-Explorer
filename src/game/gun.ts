@@ -11,7 +11,7 @@ import { hint, key } from '../story/lib.ts';
 
 export const HOLD = 0.32, FOLD = 5, FOLD_CD = 6, HALF = 24;
 const up = (id: string) => !!G.save.up[id];
-export const stepCost = () => Math.round((up('blink2') ? 16 : 22) * (G.wears('feather') ? 0.75 : 1));
+export const stepCost = () => Math.round((up('blink2') ? 16 : 22) * (G.wears('feather') ? 0.75 : 1) * (G.wears('fourway') ? 0.67 : 1));
 export const stepLength = () => (up('blink2') ? 152 : 118);
 export const foldCost = 34;
 

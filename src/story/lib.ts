@@ -66,6 +66,8 @@ export const log = (t: string) => S.log(G.save, t);
 // ---- the answering machine --------------------------------------------------------------------
 export function message(id: string): void { const s = st(), l = String(s.inbox ?? '').split(',').filter(Boolean); if (l.includes(id) || String(s.heard ?? '').split(',').includes(id)) return; l.push(id); s.inbox = l.join(','); s.message = 1; }
 
+/** Told which call has just been listened to. */
+export const onCall: ((id: string) => void)[] = [];
 /** Adds a call to the saved ones without it ever ringing: it was heard as it happened. */
 export function heardLive(id: string): void { const s = st(), l = String(s.heard ?? '').split(',').filter(Boolean); if (!l.includes(id)) s.heard = [...l, id].join(','); }
 /** Somebody who has not died, whether or not you have met them. Reads the save without adding to it. */

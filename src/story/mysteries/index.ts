@@ -9,9 +9,14 @@ import type { Person } from '../../world/people.ts';
 import { isListed, seek, type WorldProfile } from '../../world/profile.ts';
 import { message } from '../lib.ts';
 import { corin } from './corin.ts';
+import { village } from './village.ts';
+import { light } from './light.ts';
+import { other } from './other.ts';
+import { wrong } from './ines.ts';
+import { post } from './post.ts';
 import { NUDGE, begin, mark, own, rec, type Mystery, type Rec } from './lib.ts';
 
-export const MYSTERIES: Mystery[] = [corin];
+export const MYSTERIES: Mystery[] = [corin, village, light, other, wrong, post];
 export const MYSTERY = Object.fromEntries(MYSTERIES.map((m) => [m.id, m])) as Record<string, Mystery>;
 
 // ---- when one turns up ------------------------------------------------------------------------------------------------
@@ -59,9 +64,11 @@ export const neighbours = (): Person[] => MYSTERIES.flatMap((m) => { const r = r
 export const furnishHome = (map: GameMap): void => { for (const m of MYSTERIES) { const r = rec(m.id); if (r) m.home?.(map, r); } };
 function arrive(): void {
   if (G.kind !== 'world' || !G.prof) return;
-  if (!G.resumed && G.d!.visits === 1) offer(G.save, G.prof);
-  if (G.d!.flags.quiet) return;
-  for (const m of MYSTERIES) { const r = rec(m.id); if (r) m.lay?.(G.map, r, G.seed); }
+  const quiet = !!G.d!.flags.quiet, had = MYSTERIES.filter((m) => rec(m.id)), n = G.map.props.length + G.actors.length;
+  if (!quiet) for (const m of had) m.lay?.(G.map, rec(m.id)!, G.seed);
+  // One thing at a time: nothing new begins where something is already going on.
+  if (G.resumed || G.d!.visits !== 1 || G.map.props.length + G.actors.length !== n) return;
+  offer(G.save, G.prof); if (!quiet) for (const m of MYSTERIES) { const r = rec(m.id); if (r && !had.includes(m)) m.lay?.(G.map, r, G.seed); }
 }
 export function initMysteries(): void {
   G.hooks.enter.push(arrive);

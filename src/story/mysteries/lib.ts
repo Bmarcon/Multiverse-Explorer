@@ -83,9 +83,32 @@ export function clear(x: number, y: number, gap = 40, far = 420): P2 {
   for (let i = 1; i < 7 && (!q || !canReach(q.x, q.y)); i++) { const k = i / 7; q = spot(x + (m.spawn.x - x) * k, y + (m.spawn.y - y) * k, Math.max(18, gap - i * 5), 200 + i * 40); }
   return q && canReach(q.x, q.y) ? q : m.nearestFree(m.spawn.x + 40, m.spawn.y - 30, 10);
 }
+/** Enough open ground to stand something large on. Whatever grew there is cleared, and whatever hunted there moves along. */
+export function site(w: number, h: number, k = 0.5): P2 {
+  const m = G.map, wx = m.spawn.x + (m.centre.x - m.spawn.x) * k, wy = m.spawn.y + (m.centre.y - m.spawn.y) * k; let best: P2 | null = null, far = 1e9;
+  const fits = (x: number, y: number, W: number, H: number): boolean => {
+    if (x - W / 2 < 80 || x + W / 2 > m.pw - 80 || y - H * 0.6 < 160 || y + H * 0.4 > m.ph - 80) return false;
+    for (const b of m.buildings) if (Math.abs(b.x - x) < W / 2 + b.w / 2 + 14 && b.y - 200 < y + H * 0.4 && b.y + 50 > y - H * 0.6) return false;
+    for (const q of m.props) if (!q.gone && !q.wild && q.label && Math.abs(q.x - x) < W / 2 + q.bw / 2 + 12 && q.y > y - H * 0.6 - 20 && q.y < y + H * 0.4 + (q.sprite.startsWith('lm_') ? 150 : 40)) return false;
+    for (let X = x - W / 2; X <= x + W / 2; X += 16) for (let Y = y - H * 0.6; Y <= y + H * 0.4; Y += 16) if (m.solidAt(X, Y) === 2) return false;
+    return canReach(x, y + H * 0.4 + 6, 40) && (Math.abs(x - m.spawn.x) > W / 2 + 60 || m.spawn.y < y - H * 0.6 - 50 || m.spawn.y > y + H * 0.4 + 60);
+  };
+  for (const s of [1, 0.8, 0.62]) { for (let y = 160; y < m.ph - 80; y += 40) for (let x = 80; x < m.pw - 80; x += 40) { const d = Math.hypot(x - wx, y - wy); if (d < far && fits(x, y, w * s, h * s)) { far = d; best = { x, y }; } } if (best) break; }
+  const at = best ?? clear(wx, wy, 60);
+  for (const q of m.props) if (!q.gone && q.kind !== 'building' && !q.label && Math.abs(q.x - at.x) < w / 2 + 20 && q.y > at.y - h * 0.6 - 10 && q.y < at.y + h * 0.4 + (q.sprite.startsWith('tr_') ? 110 : 20)) q.gone = true;
+  m.groups = m.groups.filter((g) => Math.hypot(g.x - at.x, g.y - at.y) > w / 2 + g.r + 60); m.rebuildSolid(); walk = null; return at;
+}
+/** Where the ground will take it, close to where it was meant to go. */
+export const by2 = (at: P2, dx: number, dy: number): P2 => ({ x: at.x + dx, y: at.y + dy });
 /** On the way in: between where you land and the middle of things. */
 export const onWay = (k = 0.4, gap = 44): P2 => { const m = G.map; return clear(m.spawn.x + (m.centre.x - m.spawn.x) * k, m.spawn.y + (m.centre.y - m.spawn.y) * k, gap); };
-export function lay(sprite: string, at: P2, o: Partial<Prop> = {}, does?: string | (() => Promise<void> | void)): Prop { const q = put(sprite, at, o, does); if (q.bw && q.bh) G.map.block(q); return q; }
+export function lay(sprite: string, at: P2, o: Partial<Prop> = {}, does?: string | (() => Promise<void> | void)): Prop { const q = put(sprite, at, o, does); if (q.bw && q.bh) { G.map.block(q); walk = null; } return q; }
+/** Somewhere to stand that you could walk up to, as near as can be to where they were meant to be. */
+export function foot(x: number, y: number): P2 {
+  canReach(x, y); const f = walk!.f;
+  for (let r = 0; r <= 260; r += 10) for (let i = 0, n = r ? 6 + Math.floor(r / 10) : 1; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.6, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r * 0.8; if (!G.map.blocked(X, Y, 8) && f.reach(X, Y) !== 65535 && !G.actors.some((q) => !q.gone && q.person && Math.hypot(q.x - X, q.y - Y) < 18)) return { x: X, y: Y }; }
+  return G.map.nearestFree(x, y, 8);
+}
 /** Somebody from a mystery is one person wherever they are met, and is remembered at the Citadel. */
 export const own = (p: Person): Person => ({ ...p, from: { seed: CITADEL, id: p.id } });
 export function stand(p: Person, at: P2, face: P2 = G.player): Actor { const a = makeFolk(own(p), at.x, at.y); a.still = true; a.mode = 'idle'; a.tag = 'myst'; a.homeX = at.x; a.homeY = at.y; a.face(face.x, face.y); G.actors.push(a); return a; }

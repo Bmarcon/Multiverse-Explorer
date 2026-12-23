@@ -57,6 +57,76 @@ const EVERYONE: Record<string, Shared> = {
       { t: '“Find anything?”', say: ['Somebody left the light on in the corridor for me, most nights. I’d put “wiring.”'], rel: 3 },
       { t: '“Don’t be hard on yourself.”', say: ['I’m not. I’m being thorough.'] }] },
   } },
+  village: { word: true, pri: 6, when: (f) => f.home && !!f.s.myst?.village?.done, by: {
+    runa: { lines: ['I had a wall like that village. Everybody on it. Same places, every night, after they weren’t there.', 'I used to say goodnight to it. It’s not mad. It’s just roll call.'], ask: [
+      { t: '“Do you still?”', say: ['There’s people in the house now. I say it to them. It gets an answer.'], rel: 3 },
+      { t: '“Who was on it?”', say: ['Ask me another day. Ask me, though.'] }] },
+    sable: { lines: ['Four towns with one name. Do you know what that is? That’s four lots of harbour tax.', 'She held a gate until everybody was through. I’ve been thinking about that. I’m usually first through.'], ask: [
+      { t: '“You came back for us.”', say: ['Don’t spread it about.'], rel: 3 },
+      { t: '“Somebody has to go first.”', say: ['That’s what I’ve always said. It sounded better when I said it.'] }] },
+    thessaly: { lines: ['They were saying the same words every day. We did that. We called it a service.', 'It wasn’t the words that kept us. It was that somebody might cough.'], ask: [
+      { t: '“Did they?”', say: ['Prior Oom. Every single verse. I’d give a great deal for that cough.'], rel: 2 },
+      { t: '“Those ones never coughed.”', say: ['No. That’s how you’d know.'] }] },
+    juno: { lines: ['I read the shadows you wrote about. It’s consistent. Something that’s only remembered from the front hasn’t got a back.', 'I tried it with my mother’s kitchen. I can’t do the wall behind me.'], ask: [
+      { t: '“What’s on it?”', say: ['A clock, I think. I could hear it. I’m going to put a clock.'], rel: 3 },
+      { t: '“Is that a proper result?”', say: ['It’s one kitchen. I’d want at least five.'] }] },
+  } },
+  lamp: { word: true, pri: 6, when: (f) => f.home && !!f.s.myst?.light?.done, by: {
+    runa: { lines: ['Thirty-one years on one watch. I’ve known people get a medal for a night.', 'Nobody relieved her. That’s the bit I’d want a word with somebody about.'], ask: [
+      { t: '“She didn’t want relieving.”', say: ['They never do. You send somebody anyway.'], rel: 2 },
+      { t: '“She’s off duty now.”', say: ['Good. Did she sit down? Make sure she sits down.'] }] },
+    sable: { lines: ['He sat outside a harbour for thirty-one years because the light was out. I’ve gone into harbours because the light was out.', 'I’d have liked to think somebody was leaving one on.'], ask: [
+      { t: '“We leave the porch on.”', say: ['I thought that was broken.', 'Is that for me?'], rel: 4 },
+      { t: '“You’d only have dodged it.”', say: ['I’d have gone round twice, first.'] }] },
+    thessaly: { lines: ['Short, short, long. I’ve been trying it on the taps. It’s a good tune, for one with no notes in it.', 'She sang it for thirty-one years and he never heard. He was singing as well.'], ask: [
+      { t: '“They heard in the end.”', say: ['Yes. It only wanted somebody standing in the middle.'], rel: 2 },
+      { t: '“Which taps?”', say: ['The bath. Juno came to see if I was drowning.'] }] },
+    juno: { lines: ['Two instruments, both working perfectly, thirty-one years, and each one reads nothing.', 'I’d have closed that study. I’d have written “no signal.” I’d have been so sure.'], ask: [
+      { t: '“You kept yours open.”', say: ['Nine years. Out of spite, mostly. I’m going to stop saying that, it wasn’t spite.'], rel: 3 },
+      { t: '“How would you test it?”', say: ['You’d go and knock. It’s never in the methods section. It ought to be.'] }] },
+  } },
+  other: { word: true, pri: 7, when: (f) => f.home && !!f.s.myst?.other?.done, by: {
+    runa: { lines: ['I heard there’s one of you who got the nine years.', 'I’m not going to say anything. I’m just going to sit here for a bit. You can carry on with what you were doing.'], ask: [
+      { t: 'Sit with her', say: ['There.'], rel: 4 },
+      { t: '“I’m all right.”', say: ['I know. I’m still sitting here.'], rel: 1 }] },
+    sable: { lines: ['So it’s a bit of wire. In one place she bites it, and in another place she bites right through it.', 'I’ve turned that over a few times, on my own account. I had a wire or two. I don’t recommend it.'], ask: [
+      { t: '“What do you do instead?”', say: ['Cards. Come on. I’ll let you see me cheat.'], rel: 3 },
+      { t: '“It wasn’t fair.”', say: ['No. It never got as far as fair.'] }] },
+    thessaly: { lines: ['You’ve been quiet since you met them. It isn’t your ordinary quiet. That one’s got a hum in it.'], ask: [
+      { t: '“They had her till she was old.”', say: ['And they still went out looking for one more street.', 'I don’t think there’s an amount that’s enough. I think that might be good news.'], rel: 3 },
+      { t: '“I’ll hum later.”', say: ['I’ll leave you the gap.'], rel: 1 }] },
+    juno: { lines: ['I was going to show you the numbers. How often she goes through the wire. I worked it out.', 'Then I thought about how I’d like to be told something like that. So I’ve made toast.'], ask: [
+      { t: '“Thank you for the toast.”', say: ['It’s a bit well done. I was thinking about something else.'], rel: 4 },
+      { t: '“What’s the number?”', say: ['Small.', 'It’s small. It wasn’t anything you did with the wire. That’s in there as well.'], rel: 2 }] },
+  } },
+  ines: { word: true, pri: 6, when: (f) => f.home && !!f.s.myst?.ines?.done, by: {
+    runa: { lines: ['The radio says it’s going to be calm. It’s said that every night.', 'I’ve started believing it. I don’t like that. Turn it up.'], ask: [
+      { t: 'Turn it up', say: ['That’s the one. That’s the one with the gran.'], rel: 3 },
+      { t: '“It’s only a forecast.”', say: ['So’s everything, until you go out in it.'] }] },
+    sable: { lines: ['You mended something for a customer who hasn’t been born. How were you thinking of billing?'], ask: [
+      { t: '“She paid in advance.”', say: ['Three phone calls. That’s about right, actually. I’ve worked for less and enjoyed it less.'], rel: 2 },
+      { t: '“It’s on the house.”', say: ['It was. It was on the back of it, in pencil. Very smart.'] }] },
+    thessaly: { lines: ['There’s an old woman on that radio who only sings the last word of every line. She’s always right.', 'I’ve been doing the rest of the line for her. She doesn’t know. It’s going very well.'], ask: [
+      { t: '“She might hear you.”', say: ['Do you think so? Then I’d better do my scales.'], rel: 3 },
+      { t: '“You’re a bit flat.”', say: ['I’m matching her.'] }] },
+    juno: { lines: ['She rang because it was written on the radio. You wrote it on the radio because she rang.', 'I’ve drawn it out four times. It’s a circle. There’s nobody at the start of it.'], ask: [
+      { t: '“Somebody picked up.”', say: ['That isn’t a start.', 'No. All right. It’ll do for one.'], rel: 3 },
+      { t: '“Does it bother you?”', say: ['It used to be the sort of thing that would. I had a second biscuit instead.'] }] },
+  } },
+  post: { word: true, pri: 6, when: (f) => f.home && !!f.s.myst?.post?.done, by: {
+    runa: { lines: ['Those two with the post box. I couldn’t do it. The same face, and it doesn’t know what you did on the bridge.', 'I’d want to, though. I’d probably tell it about the bridge.'], ask: [
+      { t: '“Tell me about the bridge.”', say: ['It was raining. I was funny. You’ll have to take my word for it.'], rel: 4 },
+      { t: '“They’re not trying to swap.”', say: ['No. I saw that. It’s the only reason I’m not cross.'] }] },
+    sable: { lines: ['Six years of letters, and each of them thought it was a con. I’d have thought so. I’d have asked what they wanted.', 'They only wanted to know if you’d eaten. That’s a terrible con.'], ask: [
+      { t: '“Have you eaten?”', say: ['Oh, very good.', 'No. What is there?'], rel: 4 },
+      { t: '“It’d work on you.”', say: ['It has been. Dot does it.'] }] },
+    thessaly: { lines: ['I liked how they each got one thing wrong. When you sing a part from memory there’s always one note that’s yours.'], ask: [
+      { t: '“Which one’s yours?”', say: ['The one after the breath. Everybody’s told me. I’m keeping it.'], rel: 3 },
+      { t: '“It was a jumper.”', say: ['It’s often a jumper.'] }] },
+    juno: { lines: ['I’ve got a drawer of letters I marked “not known at this address.” They were all to me, from other ones of me.', 'I’d thought it’d be unscientific to answer.'], ask: [
+      { t: '“Answer one.”', say: ['I’ve started. “Dear Juno. Yes. All of it. Are you warm enough?”'], rel: 4 },
+      { t: '“What did they say?”', say: ['Mostly the same as mine. One of them had a cat.'] }] },
+  } },
   sofa: { word: true, pri: 8, when: (f) => f.home && !!f.q.greyHome, by: {
     runa: { lines: ['He gets up at four and walks to the door. He doesn’t open it. Then he goes back.', 'I’ve been leaving my boots where he’d have to step over them. He does it very quietly.'], ask: [
       { t: '“Do you want him gone?”', say: ['No. I want to know where he is. That’s different.'] },

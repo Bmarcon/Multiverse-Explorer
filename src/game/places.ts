@@ -368,7 +368,7 @@ export async function travel(to: number): Promise<void> {
 }
 export const wait = (t: number): Promise<void> => new Promise((ok) => G.waits.push({ t, ok }));
 
-export const recallTime = () => (G.save.up.recall1 ? 1.6 : 3.2);
+export const recallTime = () => (G.save.up.recall1 ? 1.6 : 3.2) * (G.wears('fourway') ? 0.5 : 1);
 /** Whether the portal gun can open a door where you are standing. Says why, if not. */
 export function canRecall(): boolean {
   if (G.kind === 'garage' || G.busy || G.dead || G.recallT >= 0) return false;

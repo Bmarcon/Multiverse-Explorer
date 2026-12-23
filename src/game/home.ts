@@ -60,6 +60,10 @@ export function mementoes(s: S.Save): Memento[] {
   else if (q.greyHome) add('tin', 13, 'Tin of addresses', 'It lives next to the sofa now, open, with a pen in it.');
   const my = s.myst ?? {};
   if (my.corin?.done) add('corin', 122, 'The other cup', 'He carried it through eight worlds and never used it. He says it’s yours. It’s got a chip in it now, so he must have meant it.');
+  if (my.village?.done) add('village', 75, 'Postcard of a gate', my.village.done === 'together' ? '“All through. Come for bread. O., P., F. and W.” There’s a fifth name in pencil.' : 'It’s from Wren. “They’ve all written back. Mr. Finch corrected my spelling.”');
+  if (my.light?.done) add('light', 95, 'Drawing of a lighthouse', my.light.done === 'home' ? 'Nela did it. She’s put a ship in. She’s never had to draw one before, and it’s got too many windows.' : 'Nela did it from memory, from the boat. She’s left the lamp off.');
+  if (my.other?.done) add('other', 77, 'Bald tennis ball', 'They posted it through your door. “One throw left in it,” says the label. You haven’t.');
+  if (my.post?.done) add('post', 79, 'Bundle of letters', 'Six years of them, both ways, in one ribbon. You read them like they asked. They’re mostly about haddock.');
   if (q.ending === 'stay') add('nail', 35, 'Bent nail', 'It did four hundred and thirteen marks. It was quite a good nail when you started.');
   return out;
 }
@@ -117,6 +121,8 @@ const KNOWN: Record<string, (s: S.Save) => string> = {
   '-1:dot': () => 'Next door’s kitchen. She’s talking. She talked through the whole roll.',
   '-1:greyman': () => 'You used the timer. You’re both in it. It took you a moment to work out which was which.',
   '-2:nine': () => 'Nine asked for a copy, and for a form to say so.',
+  '-2:aurel': (s) => (s.myst?.post?.done === 'met' ? 'He’s in the middle of saying something. You can see her hand, taking the sugar away.' : 'He’s holding up an envelope. He wanted the stamp in.'),
+  '-2:bettany': (s) => (s.myst?.post?.done === 'met' ? 'She told you she’d blinked. She made you do it again. She’s blinked.' : 'She’s by the post box, with one arm round it.'),
   '-2:ixi': () => 'Four eyes. You’ve only ever got three of them open at once.',
 };
 function lineFor(s: S.Save, o: S.Origin, m: S.PersonMem, name: string, job: string): string {

@@ -226,7 +226,7 @@ function drawActor(a: Actor): void {
   if (a.dead) alpha *= Math.max(0, 1 - a.modeT * 2.2);
   if (me && a.hurtT > 0) alpha *= G.set.calm ? 0.75 : Math.floor(G.time * 18) % 2 ? 0.55 : 1;
   if (a.downT > 0) alpha *= 0.65;
-  shadow(x, y - 1, (isChar(a.sprite) ? 11 : a.r * 1.05) * S0, (isChar(a.sprite) ? 4.5 : a.r * 0.4) * S0, 0.28 * alpha);
+  if (!a.pale) shadow(x, y - 1, (isChar(a.sprite) ? 11 : a.r * 1.05) * S0, (isChar(a.sprite) ? 4.5 : a.r * 0.4) * S0, 0.28 * alpha);
   if (a.hitT > 0) { const k = a.hitT * (a.def?.boss ? 2 : a.r > 15 ? 3 : 5); x += Math.round(a.hx * k); y += Math.round(a.hy * k * 0.6); }
   const flash = a.flash > 0 ? '#ffffff' : a.st.chill ? '#8fdcff' : a.st.burn ? '#ff9a4a' : a.st.poison ? '#a5e65a' : a.st.hush && !a.def?.hush ? '#6a6a88' : a.guard ? '#ff9ad8' : undefined, flashA = a.flash > 0 ? (G.set.calm ? 0.3 : 0.85) : 0.28;
   if (!isChar(a.sprite)) { creature(a, x, y, S0, alpha, flash, flashA); return; }

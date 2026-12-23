@@ -42,6 +42,7 @@ export class Actor {
   hx = 0; hy = 0; hitT = 0;             // which way the last blow came from, for as long as it shows
   aims?: Actor;                         // who they are lining a shot up on
   seen = false;                         // has already been introduced
+  pale = false;                         // stands in the sun and leaves nothing on the ground
   guard = false;                        // nothing gets through until it leaves itself open
   pin = 0; expose = 0; steady = false; lure?: { at: Actor; t: number };
   onDeath?: () => void;
