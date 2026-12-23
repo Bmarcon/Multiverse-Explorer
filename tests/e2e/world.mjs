@@ -49,7 +49,10 @@ const RUN = {
       log.push(id);
     }
     const ways = await page.evaluate(() => MVX.G.map.props.filter((p) => /^way/.test(p.tag ?? '') && p.label && !p.gone).map((p) => p.tag));
-    for (const w of ways) { await use(page, w, ['Repair', 'Lift', 'Share lunch', 'Sit a minute']); log.push(w); }
+    // Stars fall close together, so reaching for one may pick up the one beside it. Every one of them has to be taken in the end.
+    const left = (w) => page.evaluate((k) => { const q = MVX.G.map.byTag.get(k); return !!q && !q.gone && !!q.label; }, w);
+    for (let i = 0; i < 3; i++) for (const w of ways) if (await left(w)) { await use(page, w, ['Repair', 'Lift', 'Share lunch', 'Sit a minute']); if (!log.includes(w)) log.push(w); }
+    for (const w of ways) if (/meteor/.test(w) && (await left(w))) throw new Error(`${w} is still there`);
   },
   async deep(page, log) {
     const seed = await page.evaluate(() => MVX.find({ poi: 'ruins', maxDanger: 4 }, 5)); await travel(page, seed);
