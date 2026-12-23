@@ -1,6 +1,6 @@
-# After 1.4.0 · A Firmer Footing
+# 1.4.1 · A Firmer Footing
 
-A round of repairs to saves, stories and builds. Nothing new to find, no change to balance, choices or worlds. The version number has not been moved yet.
+A round of repairs to saves, stories and builds. Nothing new to find, no change to balance, choices or worlds.
 
 ## Saves
 
