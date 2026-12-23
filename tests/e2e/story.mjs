@@ -1,11 +1,14 @@
 // Plays the whole story through the real interface, from the title screen to an ending.
 //   node tests/e2e/story.mjs [answered|walk|stay|alone] [shot dir]
 // `alone` loses the clinic once and the last fight with Grey once, kills him, and still has six promises.
-import { open, begin, talk, use, enter, leave, travel, beat, state, picked } from './lib.mjs';
+import { open, begin, talk, use, enter, leave, travel, beat, hold, free, pass, wreck, state, picked } from './lib.mjs';
 const alone = process.argv[2] === 'alone', end = alone ? 'answered' : process.argv[2] ?? 'walk', dir = process.argv[3], T0 = Date.now();
 const { page, errors, close } = await open();
-/** You lose, and the game puts you back where you can try again. */
-const fall = async () => { await page.evaluate(() => { const { G, hurt } = MVX; G.player.hurtT = 0; hurt(G.player, 9999, { pure: true }); }); await page.waitForTimeout(3600); await talk(page); await page.waitForTimeout(500); };
+/** You lose, and the game puts you back where you can try again. It is over once you are up, nobody is talking, and `clean` says the place has been cleared. */
+const fall = async (clean) => {
+  await free(page); await page.evaluate(() => { const { G, hurt } = MVX; G.player.hurtT = 0; hurt(G.player, 9999, { pure: true }); });
+  await page.waitForFunction(() => MVX.G.dead, null, { timeout: 5000 }); await page.waitForFunction(() => !MVX.G.dead, null, { timeout: 30000 }); await talk(page); await free(page); await page.waitForFunction(clean, null, { timeout: 15000 });
+};
 let n = 0; const shot = async (k) => { if (dir) await page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${k}.png` }); };
 const say = async (t) => console.log(((Date.now() - T0) / 1000).toFixed(0).padStart(4) + 's', t, JSON.stringify(await state(page)));
 const act = { answered: ['Leave it on, as'], walk: ['Smash it'], stay: ['Turn it round'] }[end];
@@ -47,12 +50,11 @@ try {
   await beat(page, 'greyboss'); await page.waitForTimeout(400); await talk(page); await say('call');
   await travel(page, 3); await shot('quiet'); await enter(page, 'clinic'); await use(page, 'ilse', ['Light it']); await page.waitForTimeout(400);
   if (alone) {
-    await page.waitForTimeout(4200); await fall(); const again = await page.evaluate(() => ({ siege: MVX.G.save.story.siege, foes: MVX.G.hostiles().length, guests: MVX.G.actors.filter((a) => a.tag === 'guest').length, act: MVX.G.save.act, kind: MVX.G.kind, seed: MVX.G.seed, goal: document.getElementById('goal').textContent, stuck: MVX.G.busy }));
+    await page.waitForFunction(() => MVX.G.actors.some((a) => a.tag === 'siege' && !a.gone), null, { timeout: 40000 }); await fall(() => !MVX.G.save.story.siege && !MVX.G.hostiles().length && !MVX.G.actors.some((a) => a.tag === 'guest')); const again = await page.evaluate(() => ({ siege: MVX.G.save.story.siege, foes: MVX.G.hostiles().length, guests: MVX.G.actors.filter((a) => a.tag === 'guest').length, act: MVX.G.save.act, kind: MVX.G.kind, seed: MVX.G.seed, goal: document.getElementById('goal').textContent, stuck: MVX.G.busy }));
     if (again.siege || again.foes || again.guests || again.act !== 3 || again.seed !== 3 || again.stuck || !/Ilse/.test(again.goal)) throw new Error('after losing the clinic: ' + JSON.stringify(again));
     await say('siege lost'); await enter(page, 'clinic'); await use(page, 'ilse', ['Light it']); await page.waitForTimeout(400);
   }
-  for (let w = 0; w < 5; w++) { await page.waitForTimeout(4200); await shot('siege' + w); await beat(page, 'siege'); }
-  await page.waitForTimeout(3800); await talk(page); await say('siege won');
+  await shot('siege'); await hold(page); await say('siege won');
   await travel(page, 2600); await shot('archive'); await use(page, 'juno', ['Goodbye']);
   await page.evaluate(() => { const G = MVX.G, q = G.map.pois.find((p) => p.kind === 'den'); G.player.x = q.x; G.player.y = q.y + 190; G.snapCam(); });
   await page.waitForTimeout(1500); await shot('wyrm'); await beat(page, 'wyrm'); await page.waitForTimeout(400);
@@ -63,17 +65,20 @@ try {
     await say('six lines');
   } else await travel(page, -1);
   await page.evaluate(() => { const s = MVX.G.save; for (const k of ['bench1', 'bench2', 'bench3', 'null']) s.up[k] = true; });
-  await page.waitForTimeout(200); await say('stabilizer');
+  // The last digit comes from Juno. Without all five there is nowhere to go.
+  const five = await page.evaluate(() => ({ digits: MVX.G.save.digits, zero: MVX.G.save.zero, route: MVX.G.save.story.route }));
+  if (five.digits.some((d) => d === null) || five.digits.join('') !== String(five.zero).padStart(5, '0') || five.route !== 1) throw new Error('his address is not finished: ' + JSON.stringify(five));
+  await say('stabilizer');
   await travel(page, await page.evaluate(() => MVX.G.save.zero)); await shot('zero'); await say('zero');
   await enter(page, 'garage'); await page.waitForTimeout(200); await shot('him');
   if (alone) {
-    await use(page, 'him', ['Enough.']); await page.waitForTimeout(700); await fall(); const g = await page.evaluate(() => ({ foes: MVX.G.hostiles().length, stage: MVX.G.save.story.zeroStage, stuck: MVX.G.busy })); if (g.foes || g.stage !== 'met' || g.stuck) throw new Error('after losing to Grey: ' + JSON.stringify(g));
+    await use(page, 'him', ['Enough.']); await page.waitForFunction(() => MVX.G.save.story.zeroStage === 'grey' && MVX.G.hostiles().length, null, { timeout: 15000 }); await fall(() => MVX.G.save.story.zeroStage === 'met' && !MVX.G.hostiles().length); const g = await page.evaluate(() => ({ foes: MVX.G.hostiles().length, stage: MVX.G.save.story.zeroStage, stuck: MVX.G.busy })); if (g.foes || g.stage !== 'met' || g.stuck) throw new Error('after losing to Grey: ' + JSON.stringify(g));
     await say('lost to Grey'); await enter(page, 'garage');
     await page.evaluate(() => { const u = MVX.G.ui, c = u.choose; window.offers = []; u.choose = (o, ...a) => { window.offers.push(o.map((x) => x.t)); return c.call(u, o, ...a); }; });
   }
   if (end === 'stay' || alone) await use(page, 'him', ['Enough.']); else await use(page, 'him', ['wept while', 'kept the collars', 'Play him', 'Lay Juno']);
   if (end === 'stay' || alone) { await page.waitForTimeout(700); await shot('duel'); await beat(page, 'greylast', ['Finish it']); await page.waitForTimeout(500); await talk(page, ['Finish it']); }
-  await page.waitForTimeout(1200); await shot('thequiet');
+  await page.waitForFunction(() => MVX.G.actors.some((a) => a.tag === 'final'), null, { timeout: 40000 }); await free(page); await shot('thequiet');
   for (let i = 0; i < 6; i++) { await page.evaluate(() => { const f = MVX.G.actors.find((a) => a.tag === 'final'); if (f && !MVX.G.busy) MVX.hurt(f, f.maxHp * 0.12, { from: MVX.G.player }); MVX.G.player.hp = MVX.G.player.maxHp; }); await page.waitForTimeout(500); if (i === 4) { await page.waitForTimeout(2600); await shot('answering'); } }
   for (let i = 0; i < 20; i++) { const b = await page.evaluate(() => { const f = MVX.G.actors.find((a) => a.tag === 'final'); if (!f) return 1; if (!MVX.G.busy) MVX.hurt(f, f.maxHp * 0.1, { from: MVX.G.player }); return 0; }); if (b) break; await page.waitForTimeout(200); }
   await talk(page, [{ answered: 'All six', walk: 'Let him hold', stay: 'Hold the door yourself' }[end]], 90000); await page.waitForTimeout(600); await shot('home'); await say('ending');
@@ -88,6 +93,6 @@ try {
   if (s.act !== 6 || !s.digits || s.marks || (end === 'answered' && s.pledges < 6)) throw new Error('wrong state: ' + JSON.stringify(s));
   if (alone) { const last = await page.evaluate(() => ({ menu: window.offers.find((o) => o.some((x) => x.includes('All six'))), dead: MVX.G.save.story.greyDead, ally: !!MVX.G.save.story.greyAlly, home: !!MVX.G.save.story.greyHome })); if (!last.menu || last.menu.length !== 2 || last.menu.some((x) => x.includes('Let him')) || !last.dead || last.ally || last.home) throw new Error('without Grey: ' + JSON.stringify(last)); }
   console.log('PASS', process.argv[2] ?? end);
-} catch (e) { console.log('FAIL', e.message); await shot('fail'); try { await say('at'); } catch {} process.exitCode = 1; }
+} catch (e) { console.log('FAIL', e.message, e.message.includes('it was at') ? '' : await wreck()); await shot('fail'); try { await say('at'); } catch {} process.exitCode = 1; }
 if (errors.length) { console.log('page errors:', errors.slice(0, 5)); process.exitCode = 1; }
 await close();

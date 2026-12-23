@@ -1,6 +1,6 @@
 // Looks at every screen the way a finger does. Nothing may cover a button, spill out of it, or fall off the edge.
 //   node tests/e2e/touch.mjs [size ...]     PART=windows or PART=people does half of it, SEEDS=3,47 picks the worlds
-import { open, begin, talk } from './lib.mjs';
+import { open, begin, talk, few, wreck } from './lib.mjs';
 const SIZES = { phone: [844, 390], fold: [832, 720], tall: [672, 841], upright: [390, 844], small: [640, 360], desktop: [1280, 720] };
 const PART = process.env.PART, SEEDS = (process.env.SEEDS ?? '3,1008').split(',').map(Number);
 const pick = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SIZES);
@@ -23,10 +23,12 @@ const look = () => {
   for (const e of document.querySelectorAll('#ui .panel, #ui .say, #ui .inner')) { if (!seen(e)) continue; const r = e.getBoundingClientRect(); if (r.top < -1 || r.bottom > H + 1 || r.left < -1 || r.right > W + 1) out.push(`window off the screen: ${name(e).slice(0, 40)}`); }
   void scroller; return [...new Set(out)];
 };
+/** How long a press may take to land. With the whole picture drawn by the processor, one frame of a window can take a second or two. */
+const PRESS = 15000;
 const run = async (k) => {
   const [w, h] = SIZES[k], touch = k !== 'desktop', { page, errors, close } = await open({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
   const bad = new Map(), check = async (where) => { await page.waitForTimeout(120); for (const p of await page.evaluate(look)) bad.set(p, bad.get(p) ?? where); }; let screens = 0;
-  const tap = async (sel) => { const b = page.locator(sel).last(); if (touch) await b.tap({ timeout: 3000 }); else await b.click({ timeout: 3000 }); };
+  const tap = async (sel) => { const b = page.locator(sel).last(); if (touch) await b.tap({ timeout: PRESS }); else await b.click({ timeout: PRESS }); };
   try {
     await check('title'); await page.getByRole('button', { name: 'New game' }).click(); await check('new game'); await page.getByRole('button', { name: 'Begin' }).click(); await page.waitForFunction(() => MVX.G.map && MVX.G.save?.story.intro);
     await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page);
@@ -44,9 +46,9 @@ const run = async (k) => {
       s.codex.fish = { fish: 6, boot: 1, eel: 2 }; for (const [i, n] of [1000, 1060, 1111, 1200, 1300].entries()) { const w = S.delta(s, n); w.visits = 1 + i; const m = S.mem(w, 'p1'); m.met = true; m.rel = 20 + i; m.card = JSON.stringify({ n: 'Somebody With A Long Name', p: 'farmerw', d: 2, j: 'Lamplighter', t: [] }); if (i === 1) m.dead = true; } });
     if (PART !== 'people') for (const [p, arg] of [['menu', 0], ['bench'], ['dial'], ['dial', { away: true }], ['locker'], ['case'], ['photos'], ['jukebox'], ['tank'], ['cabinet'], ['board', { bounty: false }], ['board', { bounty: true }], ['gift', { who: 'Somebody With A Long Name' }], ['shop', 'stock']]) {
       await page.evaluate(([p, arg]) => { const a = arg === 'stock' ? { stock: ['medgel', 'copper', 'rift', 'tea', 'record', 'battery'].map((id) => ({ id, n: 3, price: 12 })), factor: 1, who: 'Somebody With A Long Name', buys: true, portrait: 'scholar', seed: 1008, id: 'x' } : arg; void MVX.ui.open(p, a); }, [p, arg]);
-      await page.waitForTimeout(150); const tabs = await page.locator('#ui .tab').count();
-      for (let i = 0; i < Math.max(1, tabs); i++) { if (tabs) await page.locator('#ui .tab').nth(i).click({ timeout: 3000 }); await check(`${p}${tabs ? ' tab ' + (i + 1) : ''}`); screens++; if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/touch-${k}-${p}${i}.png` }); }
-      if (await page.locator('#ui .close').count()) await tap('#ui .close'); else await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+      await page.waitForFunction(() => document.querySelector('#ui .panel, #ui .picture'), null, { timeout: 10000 }); const tabs = await page.locator('#ui .tab').count();
+      for (let i = 0; i < Math.max(1, tabs); i++) { if (tabs) { await page.locator('#ui .tab').nth(i).click({ timeout: PRESS }); await page.waitForFunction((n) => document.querySelectorAll('#ui .tab')[n]?.classList.contains('on'), i, { timeout: 5000 }); } await check(`${p}${tabs ? ' tab ' + (i + 1) : ''}`); screens++; if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/touch-${k}-${p}${i}.png` }); }
+      if (await page.locator('#ui .close').count()) await tap('#ui .close'); else await page.keyboard.press('Escape'); await page.waitForFunction(() => !MVX.ui.modal(), null, { timeout: 5000 }).catch(() => {});
       if (await page.evaluate(() => MVX.ui.modal())) { bad.set(`${p} would not close`, p); await page.keyboard.press('Escape'); }
     }
     // Talk to people with real taps: every subject once, then a real tap on the way out.
@@ -65,14 +67,14 @@ const run = async (k) => {
           await check(`talking to ${id} in ${seed}`); screens++;
           let i = opts.findIndex((o) => !o.off && !done.has(o.t) && !/Attack|Kill|Threaten|Frighten|heard of me/.test(o.t) && !/^(Goodbye|Not|Leave|Never|I need)/.test(o.t)); if (i < 0) i = opts.length - 1;
           done.add(opts[i].t); const b = page.locator('#ui .opt').nth(i);
-          try { if (touch) await b.tap({ timeout: 2500 }); else await b.click({ timeout: 2500 }); } catch { bad.set(`could not be pressed: "${opts[i].t}"`, `${id} in ${seed}`); await page.evaluate((j) => document.querySelectorAll('#ui .opt')[j]?.click(), opts.length - 1); }
+          try { if (touch) await b.tap({ timeout: PRESS }); else await b.click({ timeout: PRESS }); } catch { bad.set(`could not be pressed: "${opts[i].t}"`, `${id} in ${seed}`); await page.evaluate((j) => document.querySelectorAll('#ui .opt')[j]?.click(), opts.length - 1); }
         }
         if (!gone) { bad.set(`no way out of talking to ${id}`, String(seed)); await page.evaluate(() => MVX.ui.endTalk()); break; }
       }
     }
-  } catch (e) { bad.set(String(e.stack ?? e).slice(0, 400), 'the test itself'); }
+  } catch (e) { bad.set(String(e.stack ?? e).slice(0, 900) + (await wreck()), 'the test itself'); }
   await close(); for (const e of new Set(errors)) bad.set(e, 'an error');
   console.log(`${bad.size ? 'FAIL' : 'PASS'} ${k} ${w}x${h}, ${screens} screens${[...bad].slice(0, 40).map(([p, at]) => `\n  [${at}] ${p}`).join('')}`); return !bad.size;
 };
-let ok = true; for (let i = 0; i < pick.length; i += 3) ok = (await Promise.all(pick.slice(i, i + 3).map(run))).every(Boolean) && ok;
+const ok = (await few(pick, run)).every(Boolean);
 process.exit(ok ? 0 : 1);

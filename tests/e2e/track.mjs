@@ -1,5 +1,5 @@
 // Names, notes, finding a world again, following a job and taking a picture: on a keyboard, a controller and glass. And weather to do it in.
-import { open, begin, talk } from './lib.mjs';
+import { open, begin, talk, few, wreck } from './lib.mjs';
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 const glass = (w, h) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 /** A few places behind you, and some work in the last of them. */
@@ -65,9 +65,9 @@ const RUN = {
 };
 const PARTS = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(RUN);
 let fail = 0;
-await Promise.all(PARTS.map(async (part) => {
+await few(PARTS, async (part) => {
   const log = [], { page, errors, close } = await open(RUN[part].opt); let bad = '';
-  try { await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); await RUN[part].f(page, log); } catch (e) { bad = String(e.stack ?? e).slice(0, 700); }
+  try { await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); await RUN[part].f(page, log); } catch (e) { bad = String(e.stack ?? e).slice(0, 1200) + (await wreck()); }
   await close(); const ok = !bad && !errors.length; if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${part} ${log.join(' | ')}${bad ? '\n  ' + bad : ''}${errors.length ? '\n  errors: ' + [...new Set(errors)].slice(0, 5).join('\n  ') : ''}`);
-}));
+}, 4);
 process.exit(fail ? 1 : 0);

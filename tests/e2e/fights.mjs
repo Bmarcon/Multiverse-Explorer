@@ -53,4 +53,4 @@ const run = async (list) => {
   for (const id of list) { const R = []; for (let i = 0; i < N; i++) { R.push(await fight(page, id, T[id], i + 1)); await page.waitForTimeout(30); } const w = R.filter((r) => r.won), m = (k, L = R) => Math.round(L.reduce((a, r) => a + r[k], 0) / Math.max(1, L.length)); out.push({ id, wins: `${w.length}/${N}`, time: m('time', w.length ? w : R), hits: m('hits'), low: m('low'), gels: m('gels'), left: m('left', R.filter((r) => !r.won)) }); console.log(JSON.stringify(out.at(-1))); }
   if (errors.length) { console.log('errors', [...new Set(errors)].slice(0, 3)); process.exitCode = 1; } await close(); return out;
 };
-const k = Math.min(3, pick.length); await Promise.all(Array.from({ length: k }, (_, i) => run(pick.filter((_x, j) => j % k === i))));
+const k = Math.min(3, pick.length, Number(process.env.MVX_JOBS) || 3); await Promise.all(Array.from({ length: k }, (_, i) => run(pick.filter((_x, j) => j % k === i))));
