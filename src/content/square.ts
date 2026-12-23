@@ -115,7 +115,16 @@ export const CASES: { id: string; name: string; pieces: Piece[] }[] = [
     { id: 'g.onilord', art: 'cr_onilord', name: 'Red Autumn', card: 'It bowed. You bowed. Then all that happened.', blank: 'Leaves keep turning up in here. It hasn’t got a window.' },
     { id: 'g.ossuary', art: 'cr_ossuary', name: 'The Ossuary King', card: 'All of him’s been counted. There’s a bit left over.', blank: 'It’s lined with something soft, as if for a lot of small things.' },
   ] },
-  { id: 'wanted', name: 'Wanted', pieces: [] },
+  { id: 'wanted', name: 'Wanted', pieces: [
+    { id: 'w.quill', art: 'keep_77', name: 'Vacant possession', card: 'Deed to a world. One of eleven. The ribbon’s real.', blank: 'There’s a ribbon in this one, tied in a bow round nothing.' },
+    { id: 'w.marrow', art: 'keep_81', name: 'A tooth, or most of one', card: 'Found on the bone road. He’d several more.', blank: 'The velvet’s got a dent in it. It’s a big dent. Something was tried for size.' },
+    { id: 'w.gale', art: 'keep_80', name: 'Empty jar', card: 'Smells of thunder. Please don’t.', blank: 'Condensation, on the inside.' },
+    { id: 'w.lamp', art: 'keep_82', name: 'Dust', card: 'One scale off one wing. The lights in this case have had to be turned down.', blank: 'The bulb in this one keeps going. He’s changed it four times.' },
+    { id: 'w.sabine', art: 'keep_86', name: 'A length of wire', card: 'From a portal gun. Not yours. Check, if you like.', blank: 'A scorched ring on the velvet, about as wide as a plate.' },
+    { id: 'w.eleven', art: 'keep_79', name: 'Tag, number 11', card: 'It doesn’t need this any more, or it’s got a new one.', blank: 'Somebody’s been at the glass, low down, with a crayon.' },
+    { id: 'w.teague', art: 'keep_78', name: 'A star, worn round', card: 'Forty-one arrivals. Reason for visit: nosiness.', blank: 'This one’s got no door on the back.' },
+    { id: 'w.vane', art: 'keep_83', name: 'Two rings (casts)', card: 'One too big and one too small.', blank: 'Two little stands, close together. One of them’s the wrong way round.' },
+  ] },
 ];
 export const CAST = 'Only a cast. You’ve still got the real one.';
 

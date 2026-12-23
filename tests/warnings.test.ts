@@ -29,6 +29,11 @@ test('so does every move a guardian has', () => {
   for (const [id, k] of Object.entries(DECK)) for (const m of new Set([...k.near, ...k.far, ...k.rage])) for (const rage of [false, true]) { used.add(m); const w = warned(id, (a, q) => { a.enraged = rage; M[m]!(a, G.player, q); }, 90); if (w !== null) landed++; assert.ok(w === null || w >= 0.25, `${id} ${m} ${rage}: ${w}`); }
   assert.ok(landed > 120, String(landed)); for (const m of Object.keys(M)) assert.ok(used.has(m), `${m} is in nobody’s deck`);
 });
+test('and everybody on the board by name', async () => {
+  const { WANTED } = await import('../src/story/hunts/foes.ts'), { OWN } = await import('../src/game/foes.ts'); start(1017); G.map.groups.length = 0; const used = new Set<string>();
+  for (const e of Object.values(WANTED)) { ENEMIES[e.id] = e; try { for (const m of new Set([...e.deck!.near, ...e.deck!.far, ...e.deck!.rage])) for (const rage of [false, true]) { used.add(m); const w = warned(e.id, (a, q) => { a.enraged = rage; (M[m] ?? OWN[m]!)(a, G.player, q); }, 90); assert.ok(w === null || w >= 0.25, `${e.id} ${m} ${w}`); } } finally { delete ENEMIES[e.id]; } }
+  for (const m of Object.keys(OWN)) assert.ok(used.has(m), m);
+});
 test('a line is drawn to whoever is being aimed at', () => { start(1017); const a = makeFoe('gunner', G.player.x + 90, G.player.y); attack(a, G.player, 90); assert.equal(a.aims, G.player); assert.equal(a.act, 'wind'); });
 test('everything is made of something, and gives way when it is hit', () => {
   const n = { flesh: 0, armour: 0, machine: 0, quiet: 0 }; for (const e of Object.values(ENEMIES)) n[material(e)]++; assert.ok(Object.values(n).every((k) => k >= 5), JSON.stringify(n));

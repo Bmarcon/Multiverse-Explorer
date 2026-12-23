@@ -5,6 +5,8 @@ export interface EnemyDef {
   range: number; wind: number; cd: number; r: number;
   status?: [Status, number]; shot?: { sprite: number; speed: number }; drops: [string, number, number, number][]; credits: number; fame: number;
   hush?: boolean; hover?: number; boss?: boolean; size?: number;
+  /** Somebody with a name of their own, and habits to go with it. */
+  deck?: { near: string[]; far: string[]; rage: string[] };
 }
 const E: EnemyDef[] = [
   { id: 'frostcrab', name: 'Frost Crawler', sprite: 'frostcrab', hp: 34, dmg: 9, speed: 44, ai: 'melee', range: 36, wind: 0.55, cd: 1.3, r: 13, status: ['chill', 0.3], drops: [['chitin', 0.8, 1, 2], ['frost', 0.35, 1, 1]], credits: 3, fame: 1 },

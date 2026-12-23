@@ -1,7 +1,7 @@
 // A Thousand Lights, with real buttons, on a save somebody has been playing for forty days.
-//   node tests/e2e/lights.mjs [map|life|square]
+//   node tests/e2e/lights.mjs [map|life|square|hunts]
 import { readFileSync } from 'node:fs';
-import { open, talk, use, picked } from './lib.mjs';
+import { open, talk, use, beat, picked } from './lib.mjs';
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 const glass = (w, h) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const until = (page, f, what, arg = null, ms = 8000) => page.waitForFunction(f, arg, { timeout: ms }).catch(() => { throw new Error(what); });
@@ -73,6 +73,18 @@ const RUN = {
     await page.evaluate(() => void MVX.ui.open('museum', { id: 'great' })); await page.waitForSelector('.plinth'); need((await page.textContent('.panel')).includes('Rimeback'), 'the case is empty'); await reach(page, 'An empty plinth'); await page.keyboard.press('Enter'); await page.waitForTimeout(80); need((await page.textContent('.panel .detail')).includes('An empty plinth'), 'the empty one says nothing'); await fitsAll(page); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     await page.evaluate(() => MVX.places.leaveRoom()); await page.waitForTimeout(300); await page.evaluate(() => void MVX.ui.open('cards')); await page.waitForSelector('.slip'); await fitsAll(page); const had = await page.evaluate(() => MVX.G.save.dialled.length); await reach(page, 'Copy the number'); await page.keyboard.press('Enter'); await page.waitForTimeout(100); need((await page.evaluate(() => MVX.G.save.dialled.length)) > had, 'the number was not kept'); await page.keyboard.press('Escape'); log.push('the board');
     await again(page); need(await page.evaluate(() => MVX.G.kind === 'citadel' && Object.keys(MVX.G.save.lots).length === 2 && MVX.G.save.museum.length > 0), 'forgotten by Continue'); log.push('kept');
+  } },
+  /** A name off the board, a table, a fight with three of him, and Ott at the end of it. */
+  hunts: { async f(page, log) {
+    const tag = (l) => page.evaluate((x) => MVX.G.map.props.find((p) => p.label === x && !p.gone)?.tag ?? `no ${x}`, l), rec = () => page.evaluate(() => MVX.G.save.hunts?.quill);
+    await page.evaluate(() => { const s = MVX.G.save; Object.assign(s.story, { waitTold: 1, hallTold: 1, passed: 1, waitSeen: 1 }); }); await go(page, () => MVX.places.enterCitadel());
+    await use(page, 'bounty', [], 1200).catch(() => {}); await page.waitForSelector('.panel'); need((await page.textContent('.panel')).includes('Vacant Possession'), 'no name on the board'); await fitsAll(page); await reach(page, 'Take it down'); await page.keyboard.press('Enter'); await page.waitForTimeout(120); const r = await rec(); need(r, 'not taken'); await page.keyboard.press('Escape'); log.push('taken');
+    await page.evaluate((k) => void MVX.places.travel(k), r.d.a); await page.waitForTimeout(1300); await talk(page); await page.evaluate(() => { while (MVX.G.night) MVX.G.save.clock += 60; }); await page.waitForTimeout(500);
+    await use(page, await tag('A folding table')); await use(page, await tag('His other shoes')); const who = await page.evaluate(() => MVX.hunts.folk()[0].id); await use(page, who, ['Ask about Ambrose Quill'], 2500).catch(() => {}); await talk(page); need((await rec()).found.length >= 3, 'nothing was written down'); log.push('asked about');
+    await again(page); need((await rec()).found.length >= 3, 'forgotten'); await page.evaluate(() => void MVX.ui.open('menu', 1)); await page.waitForSelector('.panel'); need((await page.textContent('.panel')).includes('The numbers:'), 'not in the journal'); await fitsAll(page); await page.keyboard.press('Escape'); await page.waitForTimeout(200); log.push('in the journal');
+    await page.evaluate((k) => void MVX.places.travel(k), r.d.t); await page.waitForTimeout(1300); await talk(page); await use(page, 'quill', ['Show him the receipt']); await until(page, () => MVX.G.actors.some((a) => a.tag === 'wanted'), 'he would not fight');
+    await until(page, () => MVX.G.actors.some((a) => a.tag === 'paper'), 'there is only one of him', null, 12000); await beat(page, 'wanted', ['You’re coming with me']); await until(page, () => MVX.G.save.hunts.quill.done === 'jail', 'it never ended'); await talk(page); need(!(await page.evaluate(() => MVX.G.actors.some((a) => a.tag === 'paper' || a.tag === 'wanted'))), 'some of him is still here'); log.push('caught');
+    await go(page, () => MVX.places.enterCitadel()); const cr = await page.evaluate(() => MVX.G.save.credits); await use(page, 'ott', ['About Ambrose Quill', 'Goodbye', 'See you']); need((await page.evaluate(() => MVX.G.save.credits)) > cr, 'nobody paid'); await again(page); need((await rec()).d.paid === 1, 'he pays twice'); log.push('paid');
   } },
 };
 const list = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(RUN); let good = true;

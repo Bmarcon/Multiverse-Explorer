@@ -10,8 +10,8 @@ import * as S from './state.ts';
 import { rule } from './rare/rules.ts';
 import { hint } from '../story/lib.ts';
 
-export function makeFoe(id: string, x: number, y: number, o: { group?: number; tag?: string; elite?: boolean; danger?: number; name?: string } = {}): Actor {
-  const def = ENEMIES[id]!, d = o.danger ?? G.danger, a = new Actor('foe', def.sprite, x, y);
+export function makeFoe(id: string | EnemyDef, x: number, y: number, o: { group?: number; tag?: string; elite?: boolean; danger?: number; name?: string } = {}): Actor {
+  const def = typeof id === 'string' ? ENEMIES[id]! : id, d = o.danger ?? G.danger, a = new Actor('foe', def.sprite, x, y);
   a.def = def;
   a.human = !!def.human;
   a.hover = def.hover ?? 0;
@@ -69,8 +69,8 @@ export function updateGroups(): void {
 }
 export function groupCleared(i: number): boolean { return !G.actors.some((a) => a.group === i && !a.dead && !a.gone); }
 
-const dmgOf = (a: Actor, k = 1) => (a.scale > 1.5 ? 1.3 : a.scale < 0.7 ? 0.6 : 1) * a.def!.dmg * (a.def!.boss ? BOSS.dmg : 1) * dmgScale(a.level) * k * (a.elite ? 1.25 : 1) * (a.enraged ? 1.12 : 1);
-const tele = (t: Partial<Tele> & { shape: Tele['shape']; x: number; y: number; dur: number }): Tele => { const q: Tele = { r: 40, ang: 0, w: 24, t: 0, foe: true, ...t }; G.teles.push(q); return q; };
+export const dmgOf = (a: Actor, k = 1) => (a.scale > 1.5 ? 1.3 : a.scale < 0.7 ? 0.6 : 1) * a.def!.dmg * (a.def!.boss ? BOSS.dmg : 1) * dmgScale(a.level) * k * (a.elite ? 1.25 : 1) * (a.enraged ? 1.12 : 1);
+export const tele = (t: Partial<Tele> & { shape: Tele['shape']; x: number; y: number; dur: number }): Tele => { const q: Tele = { r: 40, ang: 0, w: 24, t: 0, foe: true, ...t }; G.teles.push(q); return q; };
 
 /** Player first, but a companion in its face will do. Somebody asking for trouble comes before either. */
 function target(a: Actor): Actor {
@@ -101,7 +101,7 @@ export function interrupt(a: Actor, secs: number): boolean {
   G.teles = G.teles.filter((t) => t.by !== a);
   return true;
 }
-function wind(a: Actor, t: number, strike: () => void, recover = 0.35): void {
+export function wind(a: Actor, t: number, strike: () => void, recover = 0.35): void {
   a.start('wind', Math.max(0.29, a.enraged ? t * 0.85 : t));             // never less warning than anybody could use
   a.strike = strike; a.steady = false; a.aims = undefined;
   a.cd = a.def!.cd * (0.8 + Math.random() * 0.5) * (a.enraged ? 0.75 : 1) + recover;
@@ -113,11 +113,11 @@ function hitCone(a: Actor, reach: number, half: number, k = 1, push = 150): void
     if (d < reach && (Math.abs(angDiff(an, Math.atan2(q.y - a.y, q.x - a.x))) < half || d < a.r * 0.7)) hurt(q, dmgOf(a, k), { from: a, kx: Math.cos(an) * push, ky: Math.sin(an) * push, status: a.def!.status });
   }
 }
-function fireAt(a: Actor, ang: number, k = 0.85, o: { speed?: number; sprite?: number; r?: number; boom?: number; life?: number; proof?: boolean } = {}): void {
+export function fireAt(a: Actor, ang: number, k = 0.85, o: { speed?: number; sprite?: number; r?: number; boom?: number; life?: number; proof?: boolean } = {}): void {
   const s = a.def!.shot!;
   shoot({ x: a.x + Math.cos(ang) * (a.r + 4), y: a.y + Math.sin(ang) * a.r * 0.6, ang, speed: o.speed ?? s.speed, life: o.life ?? 2.2, dmg: dmgOf(a, k), team: 'foe', sprite: o.sprite ?? s.sprite, r: o.r ?? 6, status: a.def!.status, boom: o.boom, proof: o.proof, tint: a.def!.hush ? '#b8b8d8' : undefined });
 }
-function dashAt(a: Actor, t: Actor, windT: number, speed: number, len: number, k = 1.1): void {
+export function dashAt(a: Actor, t: Actor, windT: number, speed: number, len: number, k = 1.1): void {
   a.face(t.x, t.y);
   const an = Math.atan2(t.y - a.y, t.x - a.x);
   tele({ shape: 'line', x: a.x, y: a.y, ang: an, r: len, w: a.r * 1.6, dur: windT, by: a });
@@ -181,6 +181,8 @@ export function strikeAt(x: number, y: number, r: number, wait: number, dmg: num
   tele({ shape: 'circle', x, y, r, dur: wait });
   later(wait, () => { blast(x, y, r, dmg, { team: 'foe', from, status: ['shock', 0.4] }); for (let i = 0; i < 5; i++) G.addFx({ sprite: 'fx_7', x: x + (Math.random() - 0.5) * 10, y: y - 14 - i * 34, dur: 0.2, scale: 1.1, rot: Math.PI / 2 }); G.addFx({ sprite: 'fx_13', x, y, dur: 0.35, scale: r / 40, grow: 0.4, ground: true }); G.sfx('zap', x, y, 0.5); G.shake(4); });
 }
+/** Moves that only one person has. */
+export const OWN: Record<string, Move> = {};
 export const DECK: Record<string, { near: string[]; far: string[]; rage: string[] }> = {
   rimeback: { near: ['slam', 'slam', 'wave'], far: ['charge', 'rain'], rage: ['summon', 'charge', 'wave'] },
   slagking: { near: ['slam', 'wave'], far: ['charge', 'rain'], rage: ['rain', 'charge', 'summon'] },
@@ -203,8 +205,8 @@ export const DECK: Record<string, { near: string[]; far: string[]; rage: string[
 };
 function bossMove(a: Actor, t: Actor, d: number): void {
   if (a.queue.length) { a.queue.shift()!(); return; }
-  const k = DECK[a.def!.id]!, pool = a.enraged && a.pattern % 2 ? k.rage : d < 96 + a.r ? k.near : k.far;
-  M[pool[Math.floor(Math.random() * pool.length)]!]!(a, t, d);
+  const k = a.def!.deck ?? DECK[a.def!.id]!, pool = a.enraged && a.pattern % 2 ? k.rage : d < 96 + a.r ? k.near : k.far;
+  const m = pool[Math.floor(Math.random() * pool.length)]!; (M[m] ?? OWN[m]!)(a, t, d);
   a.pattern++;
 }
 

@@ -23,6 +23,7 @@ import { initGun } from '../../src/game/gun.ts';
 import { initMysteries } from '../../src/story/mysteries/index.ts';
 import { initLines } from '../../src/game/lines.ts';
 import { initSquare } from '../../src/story/square/index.ts';
+import { initHunts } from '../../src/story/hunts/index.ts';
 import { initLives } from '../../src/story/lives/index.ts';
 import type { Actor } from '../../src/game/actor.ts';
 
@@ -38,7 +39,7 @@ G.ui = {
   choose: async (o) => { menu = o.map((x) => x.t); const want = clicks.shift(); if (want === undefined) return o.length - 1; const i = o.findIndex((x) => x.t.includes(want) && !x.off); if (i < 0) throw new Error(`no choice "${want}" in ${JSON.stringify(o.map((x) => x.t + (x.off ? ' [off]' : '')))}`); return i; },
 };
 export const storyTick = initStory();
-initRelight(); initFavours(); initEchoes(); initAmbient(); initHome(); initEdges(); initTrack(); initAid(); initCompany(); initGun(); initMysteries(); initLines(); initLives(); initSquare(); initSword(); initRare();
+initRelight(); initFavours(); initEchoes(); initAmbient(); initHome(); initEdges(); initTrack(); initAid(); initCompany(); initGun(); initMysteries(); initLines(); initLives(); initSquare(); initHunts(); initSword(); initRare();
 G.hooks.kill.push(recordClear, onKill);
 export const disk = new Map<string, string>();
 export let full = false;
