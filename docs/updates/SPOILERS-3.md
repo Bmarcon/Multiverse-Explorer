@@ -22,3 +22,11 @@ Fourteen stories, each told at most once in a save, by one lit town each. They s
 - **No Answer at One House.** The quiet got round one door. It can’t be hit. Sit on the step, and get two neighbours to come and sit as well.
 
 **Lines.** The map of lights is asked for by the last town you woke, once two are lit. Joined towns share goods, a crate every three days, a visitor on about half of days, news of each other’s stories, and up to two people who turn up when raiders do.
+
+## 2 · The Citadel
+
+- **The Long Wait** opens at act 2 on the third visit, north-west. Mrs Toll keeps it. Eighteen stories, eleven of which are only told if you did the thing in them (`TALES`, `if`). Sitting takes an hour. One ticket a day from the machine: two in three carry a real number, and every third is a hint at a secret number (`JAMMED`).
+- **The Museum** opens at act 3 once there is something to put in it, north-east. Pell writes a card for each finished mystery, legendary thing, odd world, guardian, secret number and named bounty. The blank cards are hints.
+- **Merchants**: Osgood Fenn (three towns lit), Marguerite Bly (eight worlds seen; her maps are always of a country you have not been to), Pike (one fish caught), Nan Tuck (always), Halloway (one line between towns; stocks what those towns send), Little Brass (act 4). Two at a time, two days each.
+- **The sale**: every fourth day, two lots of twelve, in an order fixed by the save. Every rival’s limit is fixed too (`limit()`), so a reload changes nothing. The Dowager drops out if you jump. Tuppence drops out if you wink at her, once you have looked at her. Mr Bodkin goes up in fives to the ledger price. Whoever wins will sell it on: the Dowager and Tuppence at cost, Bodkin for a quarter more. A lot not reached waits for the next sale.
+- **Lots that are hints**: the portrait (1,000,000), the garage key (412,412), the map with a hole (111,111), the lead (1,234,321), the wax cake (366), the lawnmower (2,468).

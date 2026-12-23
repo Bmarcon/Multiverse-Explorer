@@ -41,6 +41,8 @@ export class GameMap {
   tiles: string;                                          // tileset key
   bg?: string;                                            // painted background instead of tiles
   kind: 'world' | 'garage' | 'citadel' | 'interior' | 'under';
+  /** Which of the Citadel’s rooms this is, if it is one. */
+  hall?: string;
   vents: { x: number; y: number; t: number }[] = [];     // floor that breathes fire on a beat
   slick = false;                                          // liquid can be walked on (ice, fused glass)
   slick2 = false;

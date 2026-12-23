@@ -11,6 +11,8 @@ import { tracked } from './quests.ts';
 import * as S from './state.ts';
 
 const HOME = -1, CITADEL = -2;
+/** Nobody knows yet. That’s the job. */
+export const NOWHERE = -9;
 export interface Task { id: string; title: string; goal: string; note: string; ready: boolean; seed: number; icon: number; q?: S.Quest; c?: S.Companion; at?: () => Spot | undefined }
 type Spot = { x: number; y: number };
 export interface Aim { text: string; seed?: number; at?: () => Spot | undefined; icon: number; person?: boolean }
@@ -47,12 +49,12 @@ const near = <T extends Spot>(l: T[]): T | undefined => { const p = G.player; le
 /** Them if you can see them, their front door if they have gone in. */
 function person(o: S.Origin): (() => Spot | undefined) | undefined {
   const is = (a: Actor) => !!a.person && !a.dead && !a.gone && (a.from ? a.from.seed === o.seed && a.from.id === o.id : a.person.id === o.id && G.seed === o.seed), a = G.actors.find(is);
-  if (!a) return G.kind === 'interior' ? exit : undefined;
+  if (!a) return G.map.kind === 'interior' ? exit : undefined;
   return () => { if (!a.hidden) return a; const b = outdoors() && a.person ? G.map.buildings[a.person.home] : undefined; return b ? { x: b.doorX, y: b.doorY } : a; };
 }
 function local(t: Task): { at?: () => Spot | undefined; person?: boolean } {
   const q = t.q; if (t.at) return G.kind === 'interior' ? { at: exit } : { at: t.at }; if (!q) return {};                                         // two of you and a landmark: the story already points at that
-  if (q.kind === 'bounty' && q.state === 'ready') return { at: () => G.map.byTag.get('bounty') };
+  if (q.kind === 'bounty' && q.state === 'ready') return { at: () => G.map.byTag.get('bounty') ?? (G.map.hall ? exit() : undefined) };
   if (q.state === 'ready') return { at: person({ seed: q.seed, id: q.who }), person: true };
   if (q.kind === 'deliver') return { at: person({ seed: q.seed, id: q.to! }), person: true };
   if (q.kind === 'courier') { const p = G.people.find((x) => { const m = S.mem(G.d!, x.id); return !m.dead && !m.away && !m.moved; }); return { at: p && person({ seed: G.seed, id: p.id }), person: true }; }
@@ -76,6 +78,7 @@ export function aim(): Aim | null {
   // Looking round for the nearest one costs something, so it is done twice a second.
   if (kept && k === key && G.time < stale && G.time > stale - 1) return kept;
   key = k; stale = G.time + 0.5;
+  if (t.seed === NOWHERE) return (kept = { text: t.goal, icon: t.icon });
   const here = t.seed === G.seed && G.kind !== 'garage' || t.seed === HOME && G.kind === 'garage', c = t.c;
   if (here) {
     const l = G.kind === 'under' ? { at: () => G.map.byTag.get('up') } : local(t);

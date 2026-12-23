@@ -33,7 +33,12 @@ export const story = {
   block: (_seed: number): string | undefined => undefined,
   /** Home again: whatever tune was left on, and the weather. */
   settle: (): void => {},
+  /** Ground the Citadel has gained since. Whatever it hands back puts the furniture on it, after everything that was there before. */
+  grow: (_m: GameMap, _disc: (x: number, y: number, r: number) => void, _path: (a: [number, number], b: [number, number]) => void): ((at: Put) => void) => () => {},
+  /** Who is not to be sent anywhere today, because somebody needs them at home. */
+  needed: (_seed: number, _id: string): boolean => false,
 };
+type Put = (sprite: string, tx: number, ty: number, bw: number, bh: number, o?: Partial<Prop>) => Prop;
 
 type Box = [x0: number, y0: number, x1: number, y1: number];
 interface Room { w: number; h: number; solid: Box[]; exit: { x: number; y: number }; spots: [number, number][]; search: [number, number, string][]; dark: number; lights: [number, number, number, string][] }
@@ -88,6 +93,7 @@ function citadelMap(): GameMap {
   const lit = G.save.lit, garden = lit.length >= 2, gallery = lit.length >= 6;
   if (garden) { disc(46, 38, 6.6, T_GROUND); carve(m, { x: 34, y: 31 }, { x: 44, y: 37 }, r, 1); }
   if (gallery) { disc(14, 38, 6.6, T_GROUND); carve(m, { x: 26, y: 31 }, { x: 16, y: 37 }, r, 1); }
+  const furnish = story.grow(m, (x, y, k) => disc(x, y, k, T_GROUND), (a, b) => carve(m, { x: a[0], y: a[1] }, { x: b[0], y: b[1] }, new Rng(hash32(a[0], b[1])), 1));
   disc(30, 23, 6.2, T_PATH);
   for (let k = 0; k < 2; k++) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const cs = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]] as const, ts = cs.map(([i, j]) => m.c(i, j)); if (ts.includes(T_LIQUID) && ts.includes(T_PATH)) for (const [i, j] of cs) if (m.c(i, j) === T_PATH) m.setC(i, j, T_GROUND); }
   const at = (sprite: string, tx: number, ty: number, bw: number, bh: number, o: Partial<Prop> = {}) => m.add({ sprite, x: tx * TILE, y: ty * TILE, bw, bh, kind: 'stall', ...o });
@@ -110,6 +116,7 @@ function citadelMap(): GameMap {
     at('pr_crystal_14', 45, 36.6, 34, 12, { kind: 'deco' }); at('pr_meadow_14', 47.6, 39.4, 34, 12, { kind: 'deco' });
   }
   if (gallery) { at('lm_observatory', 14, 36.6, 84, 40, { kind: 'use', tag: 'lights', label: 'Count the lights', light: { r: 130, c: '#ffd98a', dy: -40 } }); for (const x of [10, 18]) at('pr_crystal_12', x, 40, 10, 8, { kind: 'light', light: { r: 90, c: '#ffd98a', dy: -44 } }); }
+  furnish(at);
   m.spawn = { x: 30 * TILE, y: 42 * TILE + 36 };
   m.centre = { x: 30 * TILE, y: 23 * TILE };
   m.rebuildSolid();
@@ -171,12 +178,24 @@ const swap = () => {
 };
 setSwap(swap);
 const present = (p: Person) => { const o = S.origin(G.save, G.seed, p.id), m = G.save.worlds[o.seed]?.people[o.id]; return !m?.dead && !m?.away && !m?.moved; };
-/** Somebody comes over from each of the last few worlds you woke, to see who was holding the light. */
+/** Which of the towns you woke have sent somebody over today. The newest always has; the others take turns. Nobody comes who is wanted at home. */
+export const GUESTS = 6, SQUARE = 4, MOVERS = 8;
+export function sent(s = G.save): number[] {
+  const l = s.lit.filter((n) => { try { const id = (JSON.parse(String(s.story['guest:' + n])) as Person).id, m = s.worlds[n]?.people[id]; return !m?.dead && !m?.away && !m?.moved && !story.needed(n, id); } catch { return false; } }), last = l.pop();
+  return last === undefined ? [] : [last, ...new Rng(hash32(hash32(s.zero, 0x6e57), S.day(s))).shuffle(l)].slice(0, GUESTS);
+}
+/** Somebody from one of those towns, to see who was holding the light. */
+export function visitor(n: number, x: number, y: number): Person {
+  return { ...(JSON.parse(String(G.save.story['guest:' + n])) as Person), id: 'guest' + n, x, y, home: 0, ties: [], dispute: undefined, quest: undefined, canJoin: false, indoors: false, title: `Visiting from ${profile(n, G.save.zero).name}` } as Person;
+}
 function visitors(m: GameMap): Person[] {
-  return G.save.lit.slice(-7).flatMap((n, i) => {
-    const j = G.save.story['guest:' + n] as string | undefined; if (!j) return [];
-    try { const p = JSON.parse(j) as Person, big = G.save.lit.length >= 2, a = i * 0.9 + 0.5, f = m.nearestFree(big ? 46 * TILE + Math.cos(a) * 90 : m.centre.x + 150, big ? 38 * TILE + Math.sin(a) * 70 : m.centre.y + 120, 8); return [{ ...p, id: 'guest' + n, x: f.x, y: f.y, home: 0, ties: [], dispute: undefined, quest: undefined, canJoin: false, indoors: false, title: `Visiting from ${profile(n, G.save.zero).name}` } as Person]; } catch { return []; }
-  });
+  const big = G.save.lit.length >= 2, l = sent(); return (big && G.save.story.wait ? l.slice(0, SQUARE) : l).map((n, i) => { const a = i * 0.9 + 0.5, f = m.nearestFree(big ? 46 * TILE + Math.cos(a) * 90 : m.centre.x + 150, big ? 38 * TILE + Math.sin(a) * 70 : m.centre.y + 120, 8); return visitor(n, f.x, f.y); });
+}
+/** Of everybody who lives here now, the ones who are out in the square. Anybody you have business with always is. */
+export function outToday(s = G.save): { out: Person[]; rest: Person[] } {
+  const l = movedHere(), busy = (p: Person) => { const o = S.origin(s, CITADEL, p.id); return s.quests.some((q) => (q.state === 'active' || q.state === 'ready') && [CITADEL, o.seed].includes(q.seed) && [q.who, q.to].some((id) => id === p.id || id === o.id)); };
+  if (l.length <= MOVERS) return { out: l, rest: [] };
+  const must = l.filter(busy), others = new Rng(hash32(s.born | 0, S.day(s))).shuffle(l.filter((p) => !must.includes(p))), out = [...must, ...others].slice(0, Math.max(MOVERS, must.length)); return { out: l.filter((p) => out.includes(p)), rest: others.filter((p) => !out.includes(p)) };
 }
 /** Anyone you talked into moving lives at the Citadel now, whatever number they came from. */
 export function movedHere(): Person[] {
@@ -206,13 +225,14 @@ export function enterGarage(x?: number, y?: number): void {
   refreshFetch();
   story.settle();
 }
-export function enterCitadel(): void {
-  G.save.story.visits = Number(G.save.story.visits ?? 0) + 1;
+/** `at` when you are only coming back out of one of its rooms. */
+export function enterCitadel(at?: { x: number; y: number }): void {
+  if (!at) G.save.story.visits = Number(G.save.story.visits ?? 0) + 1;
   if (G.save.where.kind === 'world') leaving();
   const m = citadelMap();
-  setScene('citadel', CITADEL, m, m.spawn.x, m.spawn.y);
+  setScene('citadel', CITADEL, m, at?.x ?? m.spawn.x, at?.y ?? m.spawn.y);
   G.save.where = { kind: 'citadel', seed: CITADEL };
-  const moved = movedHere(), guests = visitors(m);
+  const moved = outToday().out, guests = visitors(m);
   G.people = [...story.people(CITADEL, m), ...moved, ...guests];
   story.dress(CITADEL, m);
   for (const p of G.people) {
@@ -223,6 +243,18 @@ export function enterCitadel(): void {
   }
   addCrew();
   audio.play('citadel');
+}
+
+/** A room off the square. It is still the Citadel, so everything that is true there is true in here. */
+export interface Hall { id: string; bg: string; name: string; w: number; h: number; solid: Box[]; exit: { x: number; y: number }; dark: number; lights: [number, number, number, string][]; back: { x: number; y: number } }
+let hallBack = { x: 0, y: 0 };
+export function enterHall(h: Hall, dress: (m: GameMap) => Person[]): void {
+  const m = new GameMap('interior', Math.ceil(h.w / TILE), Math.ceil(h.h / TILE), ''); m.bg = h.bg; m.dark = h.dark; m.solid.fill(0); boxes(m, h.solid);
+  for (let y = 0; y < m.h * 2; y++) for (let x = 0; x < m.w * 2; x++) if (x * 16 + 8 > h.w || y * 16 + 8 > h.h) m.solid[y * m.w * 2 + x] = 1;
+  m.spawn = { x: h.exit.x, y: h.exit.y - 14 }; hot(m, 'exit', h.exit.x, h.exit.y, 'Leave'); m.hall = h.id; for (const [x, y, r, c] of h.lights) m.add({ sprite: '', x, y, bw: 0, bh: 0, kind: 'light', light: { r, c } });
+  hallBack = h.back; setScene('citadel', CITADEL, m, m.spawn.x, m.spawn.y); G.player.fy = -1; G.people = dress(m);
+  for (const p of G.people) if (present(p)) { const a = makeFolk(p, p.x, p.y); a.still = true; a.mode = 'idle'; G.actors.push(a); }
+  addCrew(); G.sfx('door');
 }
 
 export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
@@ -311,6 +343,7 @@ export function enterRoom(b: Building): void {
   G.sfx('door');
 }
 export function leaveRoom(): void {
+  if (G.kind === 'citadel') { if (G.map.hall) { enterCitadel(hallBack); G.player.fy = 1; G.sfx('door'); } return; }
   const i = G.inside, o = G.outside;
   if (!i || !o) return;
   const seed = G.seed, spawned = G.spawnedOut, floor = G.kind === 'interior' ? G.pickups : [];
@@ -373,7 +406,7 @@ export const recallTime = () => (G.save.up.recall1 ? 1.6 : 3.2) * (G.wears('four
 export function canRecall(): boolean {
   if (G.kind === 'garage' || G.busy || G.dead || G.recallT >= 0) return false;
   if (G.d?.flags.norecall) { G.toast('Recall unavailable here', 47); return false; }
-  if (G.kind === 'interior') { G.toast('Step outside to open a portal', 47); return false; }
+  if (G.kind === 'interior' || G.map.hall) { G.toast('Step outside to open a portal', 47); return false; }
   if (G.kind === 'under') { G.toast('Follow the stairs back to the surface', 47); return false; }
   return true;
 }

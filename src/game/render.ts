@@ -38,7 +38,7 @@ export function initRender(canvas: HTMLCanvasElement, page: (i: number) => HTMLI
 }
 /** Folding or unfolding changes the window: ease from the old framing to the new one. */
 export function resize(now = false): void {
-  const v = viewFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, G.kind === 'interior' && G.map ? { w: G.map.pw, h: G.map.ph } : undefined), old = view.css * zoom;
+  const v = viewFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, G.map?.kind === 'interior' ? { w: G.map.pw, h: G.map.ph } : undefined), old = view.css * zoom;
   fitted = G.map;
   view = v;
   cv.width = v.w + 2; cv.height = v.h + 2;
@@ -382,7 +382,7 @@ const HARD = 2.2;
 interface Bit { x: number; y: number; v: number; s: number; p: number }
 let bits: Bit[] = [], bitKind = '';
 function weather(dt: number): void {
-  const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : gust.v > 0 ? gust.sky : G.prof!.weather) : G.kind === 'citadel' ? 'motes' : 'clear', W = cv.width, H = cv.height;
+  const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : gust.v > 0 ? gust.sky : G.prof!.weather) : G.kind === 'citadel' && !G.map.hall ? 'motes' : 'clear', W = cv.width, H = cv.height;
   const hard = G.kind === 'world' ? gust.v : 0;
   if (w !== bitKind) { bitKind = w; bits = []; const n = { clear: 0, snow: 90, ashfall: 70, rain: 110, spores: 46, dust: 50, fog: 14, motes: 34, petals: 44, leaves: 40, bubbles: 46, neonrain: 90, embers: 40 }[w]; for (let i = 0; i < n * (1 + HARD); i++) bits.push({ x: Math.random() * W, y: Math.random() * H, v: 0.6 + Math.random() * 0.8, s: 1 + Math.floor(Math.random() * 2), p: Math.random() * 9 }); }
   const cxm = G.cam.x, cym = G.cam.y, many = Math.round(bits.length * (1 + hard * HARD) / (1 + HARD));
@@ -604,7 +604,7 @@ export const setMarker = (f: typeof marker) => { marker = f; };
 export function render(dt: number): void {
   if (!G.map) return;
   frameNo++;
-  if (fitted !== G.map && (wasRoom || G.kind === 'interior')) { resize(true); G.snapCam(); } wasRoom = G.kind === 'interior';
+  if (fitted !== G.map && (wasRoom || G.map.kind === 'interior')) { resize(true); G.snapCam(); } wasRoom = G.map.kind === 'interior';
   zoom = damp(zoom, 1, 5, dt); if (Math.abs(zoom - 1) < 0.003) zoom = 1;
   for (const a of G.actors) if (a.hitT > 0) a.hitT = Math.max(0, a.hitT - dt * 7);
   const sh = G.cam.shake * 0.7, qx = G.cam.x + G.cam.kx - view.w / 2 + (sh ? (Math.random() - 0.5) * sh : 0), qy = G.cam.y + G.cam.ky - view.h / 2 + (sh ? (Math.random() - 0.5) * sh : 0);

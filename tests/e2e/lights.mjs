@@ -1,5 +1,5 @@
 // A Thousand Lights, with real buttons, on a save somebody has been playing for forty days.
-//   node tests/e2e/lights.mjs [map|life]
+//   node tests/e2e/lights.mjs [map|life|square]
 import { readFileSync } from 'node:fs';
 import { open, talk, use, picked } from './lib.mjs';
 const need = (ok, what) => { if (!ok) throw new Error(what); };
@@ -62,6 +62,17 @@ const RUN = {
     await page.evaluate(() => void MVX.ui.open('menu', 0)); await page.waitForSelector('.panel'); let seen = false;
     for (const t of await page.$$('.tab')) { await t.tap(); await page.waitForTimeout(80); if ((await page.textContent('.panel')).includes(`· ${n}`)) { seen = true; break; } }
     need(seen, 'not in the journal'); log.push('in the journal');
+  } },
+  /** A sale, a case and the board, the first two with the keys. */
+  square: { async f(page, log) {
+    await page.evaluate(() => { const s = MVX.G.save; Object.assign(s.story, { waitTold: 1, hallTold: 1, passed: 1 }); s.credits = 5000; s.codex.bosses.rimeback = 1; while ((Math.floor(s.clock / 1440) + (s.born >>> 3)) % 4) s.clock += 1440; }); await go(page, () => MVX.places.enterCitadel());
+    await use(page, 'hall:wait'); need(await page.evaluate(() => MVX.G.map.hall === 'wait'), 'the door did not open'); await talk(page); await use(page, 'toll', ['Start the sale', 'Bid ']);
+    const lots = await page.evaluate(() => MVX.G.save.lots); need(Object.keys(lots).length === 2 && Object.values(lots).some((q) => q.w === 'me'), 'the sale came to nothing'); log.push('sold');
+    await use(page, 'wait:sit', ['Listen']).catch(() => {}); await page.evaluate(() => { MVX.places.leaveRoom(); }); await page.waitForTimeout(300); need(await page.evaluate(() => MVX.G.map.kind === 'citadel'), 'cannot get out');
+    await use(page, 'hall:museum'); await use(page, 'pell', ['I’ve brought you something']); need(await page.evaluate(() => MVX.G.save.museum?.length > 0), 'Pell wrote nothing'); log.push('a card');
+    await page.evaluate(() => void MVX.ui.open('museum', { id: 'great' })); await page.waitForSelector('.plinth'); need((await page.textContent('.panel')).includes('Rimeback'), 'the case is empty'); await reach(page, 'An empty plinth'); await page.keyboard.press('Enter'); await page.waitForTimeout(80); need((await page.textContent('.panel .detail')).includes('An empty plinth'), 'the empty one says nothing'); await fitsAll(page); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.evaluate(() => MVX.places.leaveRoom()); await page.waitForTimeout(300); await page.evaluate(() => void MVX.ui.open('cards')); await page.waitForSelector('.slip'); await fitsAll(page); const had = await page.evaluate(() => MVX.G.save.dialled.length); await reach(page, 'Copy the number'); await page.keyboard.press('Enter'); await page.waitForTimeout(100); need((await page.evaluate(() => MVX.G.save.dialled.length)) > had, 'the number was not kept'); await page.keyboard.press('Escape'); log.push('the board');
+    await again(page); need(await page.evaluate(() => MVX.G.kind === 'citadel' && Object.keys(MVX.G.save.lots).length === 2 && MVX.G.save.museum.length > 0), 'forgotten by Continue'); log.push('kept');
   } },
 };
 const list = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(RUN); let good = true;

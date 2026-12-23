@@ -7,6 +7,7 @@ import { dist } from '../engine/math.ts';
 import { BASKET, BIOME_KEEP, COAT, CORNER, CORNER_TOP, JUKE_FIRST, KETTLE, KETTLE_FIRST, PHOTO, RADIO, RADIO_FIRST, TANK, TANK_BOOT, TRACE, WINDOW, WINDOW_FIRST, WORLD_KEEP, type Memento, type Sky } from '../content/home.ts';
 import { PEG, ROPE } from '../content/company.ts';
 import { RELIC } from '../content/relics.ts';
+import { LOTS } from '../content/square.ts';
 import type { Trait } from '../content/voices.ts';
 import type { GameMap, Prop } from '../world/map.ts';
 import { heard, mug } from './company.ts';
@@ -66,6 +67,7 @@ export function mementoes(s: S.Save): Memento[] {
   if (my.other?.done) add('other', 77, 'Bald tennis ball', 'They posted it through your door. “One throw left in it,” says the label. You haven’t.');
   if (my.post?.done) add('post', 79, 'Bundle of letters', 'Six years of them, both ways, in one ribbon. You read them like they asked. They’re mostly about haddock.');
   if (q.ending === 'stay') add('nail', 35, 'Bent nail', 'It did four hundred and thirteen marks. It was quite a good nail when you started.');
+  for (const l of LOTS) if (s.lots?.[l.id]?.w === 'me') add('lot:' + l.id, l.art, l.name, l.note);
   return out;
 }
 const STORIED = new Set([3, 47, 112, 808, 2600]);

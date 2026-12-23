@@ -30,7 +30,7 @@ export interface WorldDelta {
   told?: string;                           // the last change somebody sent word of
   name?: string; note?: string; fav?: 1;   // yours: what you call it, what you wrote about it, whether you starred it
 }
-export const SHOW_MAX = 9, NOTED_MAX = 40, NAME_MAX = 24, NOTE_MAX = 240;
+export const SHOW_MAX = 9, LOTS_MAX = 24, HUNTS_MAX = 16, MUSEUM_MAX = 60, NOTED_MAX = 40, NAME_MAX = 24, NOTE_MAX = 240;
 export interface Quest {
   id: string; seed: number; who: string; whoName: string; kind: QuestKind | 'bounty'; title: string; text: string; goal: string;
   item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
@@ -68,6 +68,12 @@ export interface Save {
   lives?: Record<string, LifeRec>;
   /** Towns joined by a line: the two numbers, lower first, and the day. */
   links?: Link[];
+  /** Named targets: how each case is going, and how it went. */
+  hunts?: Record<string, MystRec>;
+  /** Who went home with each lot from the sales: `me`, or one of the others. */
+  lots?: Record<string, { w: string; p: number; d: number }>;
+  /** Cards Pell has written, in the order he wrote them. */
+  museum?: string[];
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
 }
@@ -358,6 +364,9 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.plain !== undefined) s.plain = (Array.isArray(s.plain) ? s.plain : []).filter((n) => Number.isInteger(n)).slice(0, PLAIN_MAX);
   if (s.lives !== undefined) { s.lives = Object.fromEntries((isObj(s.lives) ? Object.entries(s.lives) : []).filter(([k, r]) => s.lit.includes(Number(k)) && isObj(r) && typeof r.id === 'string' && r.id.length <= 20).slice(0, LIVES_MAX).map(([k, r]) => [k, mendLife(r as unknown as Raw)])); if (!Object.keys(s.lives).length) delete s.lives; }
   if (s.links !== undefined) { const had = new Set<string>(); s.links = (Array.isArray(s.links) ? s.links : []).filter((l) => Array.isArray(l) && l.length === 3 && l.every((n) => typeof n === 'number' && Number.isFinite(n)) && l[0] < l[1] && s.lit.includes(l[0]) && s.lit.includes(l[1]) && !had.has(`${l[0]}:${l[1]}`) && !!had.add(`${l[0]}:${l[1]}`)).slice(0, LINKS_MAX); if (!s.links.length) delete s.links; }
+  if (s.hunts !== undefined) { s.hunts = Object.fromEntries((isObj(s.hunts) ? Object.entries(s.hunts) : []).filter(([k, r]) => k.length <= 20 && isObj(r) && typeof (r as unknown as MystRec).at === 'number').slice(0, HUNTS_MAX).map(([k, r]) => [k, mendMyst(r as unknown as Raw)])); if (!Object.keys(s.hunts).length) delete s.hunts; }
+  if (s.lots !== undefined) { s.lots = Object.fromEntries((isObj(s.lots) ? Object.entries(s.lots) : []).filter(([k, q]) => k.length <= 20 && isObj(q) && typeof q.w === 'string').slice(0, LOTS_MAX).map(([k, q]) => [k, { w: String(q.w).slice(0, 12), p: num(q.p, 0, 0), d: num(q.d, 0, 0) }])); if (!Object.keys(s.lots).length) delete s.lots; }
+  if (s.museum !== undefined) { s.museum = [...new Set(texts(s.museum))].slice(0, MUSEUM_MAX); if (!s.museum.length) delete s.museum; }
   if (s.said !== undefined) { s.said = Object.fromEntries((isObj(s.said) ? Object.entries(s.said) : []).filter(([k, d]) => k.length <= 40 && typeof d === 'number' && Number.isFinite(d) && d !== 0).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a)).slice(0, SAID_MAX)); if (!Object.keys(s.said).length) delete s.said; }
   const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid', 'rare', 'origins', 'read'] as const) s.codex[k] = texts(c[k]);
   // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
