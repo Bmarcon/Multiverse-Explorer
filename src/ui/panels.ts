@@ -24,12 +24,15 @@ import { favourOf, favourReady } from '../game/favours.ts';
 import { lastDoor, zeroNote } from '../game/interact.ts';
 import { evidenceText } from '../content/evidence.ts';
 import { button, h, icon, objectiveOf, panel, portrait, push, redraw, setOpener, sprite } from './core.ts';
-import { cabinet, jukebox, keepsakes, photos, tank } from './home.ts';
+import { corkboard, museum } from './square.ts';
+import { cabinet, jukebox, keepsakes, lights, photos, tank } from './home.ts';
 import { called, keeps } from '../game/home.ts';
 import { atlas, entry, search, type Entry } from '../game/atlas.ts';
 import { follow, following, tasks } from '../game/track.ts';
 import { plot } from '../game/story.ts';
 import { pages } from '../story/mysteries/index.ts';
+import { casebook, offered, owing, take, worth } from '../story/hunts/index.ts';
+import { HUNT } from '../story/hunts/lib.ts';
 import { photo } from './photo.ts';
 import { heading, tools } from './worlds.ts';
 import { layoutTouch, refreshTouch } from './touch.ts';
@@ -102,6 +105,7 @@ function journalPane(box: HTMLElement): void {
     h('div', { class: 'digits' }, ...s.digits.map((d) => h('b', { class: d === null ? 'no' : '' }, d === null ? '?' : String(d)))), h('p', { class: 'fine' }, s.digits.every((d) => d !== null) ? 'His home address' : s.digits.some((d) => d !== null) ? 'His home address · fill in all five places' : 'Five digits to find. Each clue has its own place.'),
     ...(q.length ? [h('h3', {}, 'Open tasks'), ...q.map((x) => h('div', { class: 'task' + (x.ready ? ' ready' : '') + (x === on || x.id === on?.id ? ' on' : '') }, h('div', {}, h('h4', {}, x.title), h('p', {}, x.goal), h('p', { class: 'fine' }, x.note)), way(x.id, x.id === on?.id)))] : []),
     ...pages(s).flatMap((m, i) => [i ? null : h('h3', {}, 'Mysteries'), h('div', { class: 'myst' + (m.end ? ' done' : '') }, h('h4', {}, m.title), h('ul', {}, ...m.lines.map((t) => h('li', {}, t))), m.end ? h('p', { class: 'fine' }, m.end) : m.nudge ? h('p', { class: 'fine nudge' }, m.nudge) : null)]),
+    ...casebook(s).flatMap((m, i) => [i ? null : h('h3', {}, 'Cases'), h('div', { class: 'myst' + (m.end ? ' done' : '') }, h('h4', {}, m.title), h('ul', {}, ...m.lines.map((t) => h('li', {}, t))), m.end ? h('p', { class: 'fine' }, m.end) : null)]),
     ...(jots.length ? [h('h3', {}, 'Notes on worlds'), ...jots.map((w) => h('p', { class: 'note' }, h('b', {}, `${called(w.seed)} · ${w.seed}`), w.note!))] : []),
     ...(s.evidence.length ? [h('h3', {}, 'Evidence'), h('ul', {}, ...s.evidence.map((e) => h('li', {}, evidenceText(e))))] : []), h('h3', {}, 'Field notes'), ...[...s.journal].reverse().map((n) => h('p', { class: 'note' }, h('b', {}, `Day ${n.day + 1}`), n.text)), s.journal.length ? null : empty('Nothing written yet.')));
   });
@@ -238,8 +242,8 @@ export function scanLines(p: WorldProfile, lv: number, known: boolean): [string,
   if (known) L.push(['Name', p.name]);
   if (lv >= 1 || known) L.push(['Terrain', `${info.label}, ${{ island: 'one island', valley: 'broken valley', river: 'river country', ring: 'ring lake', archipelago: 'islands', plain: 'open plain', spiral: 'spiral water', delta: 'river delta', lakes: 'lake country', causeway: 'stepping islands' }[p.landform]}${p.second ? `, stitched to ${BIOME_INFO[p.second].label.toLowerCase()}` : ''}`], ['Weather', { clear: 'clear', snow: 'snow', ashfall: 'ashfall', rain: 'rain', spores: 'spores', dust: 'dust', fog: 'fog', motes: 'light motes', petals: 'falling petals', leaves: 'falling leaves', bubbles: 'rising bubbles', neonrain: 'lit rain', embers: 'embers' }[p.weather]]);
   if (p.law && (lv >= 1 || known)) L.push(['Local law', known ? LAWS[p.law].label : LAWS[p.law].scan]);
-  if (lv >= 2 || known) L.push(['Population', p.people ? `about ${p.people}, ${p.species.map(([s]) => s).join(' and ')}` : 'No reply'], ['Settlement', { thriving: 'thriving', village: 'village', outpost: 'outpost', cartel: 'held by a cartel', feud: 'divided', hermit: 'one household', lonely: 'empty' }[p.state]]);
-  if (lv >= 3) L.push(['Danger', `${p.danger}/10`], ['Threats', [...info.wild.map((e) => ENEMIES[e]!.name), ...(p.pois.includes('den') ? [ENEMIES[APEX[p.biome]!]!.name] : [])].join(', ') + (p.hush ? ', and something quiet' : '')]);
+  if (lv >= 2 || known) L.push(['Population', p.folk ? p.folk : p.people ? `about ${p.people}, ${p.species.map(([s]) => s).join(' and ')}` : 'No reply'], ['Settlement', { thriving: 'thriving', village: 'village', outpost: 'outpost', cartel: 'held by a cartel', feud: 'divided', hermit: 'one household', lonely: 'empty' }[p.state]]);
+  if (lv >= 3) L.push(['Danger', `${p.danger}/10`], ['Threats', p.calm ? 'none at all' : [...info.wild.map((e) => ENEMIES[e]!.name), ...(p.pois.includes('den') ? [ENEMIES[APEX[p.biome]!]!.name] : [])].join(', ') + (p.hush ? ', and something quiet' : '')]);
   if (lv >= 4) L.push(['Resources', p.richness > 1.5 ? 'very rich' : p.richness > 1.1 ? 'good' : p.richness > 0.8 ? 'fair' : 'thin'], ['Finds', [...new Set(p.res)].map((r) => ITEMS[r]!.name.toLowerCase()).join(', ') + (p.pois.includes('vault') ? ', a vault' : '') + (p.pois.includes('monolith') ? ', a black stone' : '')]);
   if (lv >= 5) L.push(['Turning point', DIVERGENCES[p.divergence]!.short], ['Your other life', { unborn: 'Never born', loved: 'Beloved', wanted: 'Wanted', buried: 'Buried', ordinary: 'Ordinary' }[p.echo]]);
   return L;
@@ -258,6 +262,7 @@ function dialPanel(away: boolean): Promise<number | 'citadel' | 'home' | undefin
       if (e.been) { read.append(heading(e)); L.shift(); }
       read.append(...(L.length ? [h('dl', {}, ...L.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]))] : [h('p', {}, 'Fit a scanner at the bench to see ahead.')]));
       if (p.rare) read.prepend(h('p', { class: w?.visits ? 'odd' : 'warn odd' }, w?.visits ? RARE[p.rare].name : 'The needle won’t settle.'));
+      if (p.secret && !w?.visits) read.append(h('p', { class: 'fine' }, 'The needle goes straight there. It didn’t have to look.'));
       if (w?.visits) read.append(h('p', { class: 'fine' }, `Previous visits · ${w.visits}`));
       if (s.marks[n]) read.append(h('p', { class: 'fine' }, s.marks[n]!));
       if (n === s.zero && !s.up.null) { read.append(h('p', { class: 'warn' }, s.digits.every((d) => d !== null) ? 'Install the Null Stabilizer at home.' : 'No foothold. The gun can’t open a door here.')); go.disabled = true; }
@@ -335,7 +340,9 @@ function board(a: { bounty: boolean }): Promise<unknown> {
         box.replaceChildren(h('div', { class: 'scroll notices' }, h('p', { class: 'note' }, `${G.prof!.name} · ${{ thriving: 'Visitors welcome. Please bring your own chair.', village: 'Kindly stop teaching the well new words.', outpost: 'Drinking water only. Wash boots elsewhere.', cartel: 'Keep your receipt where we can see it.', feud: 'Public meeting adjourned until we agree where to sit.', hermit: 'Knock once if you’ve brought tea. Otherwise don’t.', lonely: 'We’ll be back before the paste dries.' }[G.prof!.state]}`), ...ask.map((p) => h('p', { class: 'note' }, h('b', {}, 'Help wanted'), `Ask ${p.name}.`)), ...dis.map((p) => h('p', { class: 'note' }, h('b', {}, 'Taking sides'), `${p.name} and ${G.people.find((q) => q.id === p.dispute!.other)?.name ?? 'someone'} are asking for a hearing.`)), G.save.heat >= 2 ? h('p', { class: 'note' }, h('b', {}, 'Wanted'), 'A familiar face in a white coat. They’ve got the hair right.') : null, G.prof!.authored || G.prof!.danger < 4 ? null : h('p', { class: 'note' }, h('b', {}, 'Warning'), `Danger ${G.prof!.danger}/10. Take care beyond town.`)));
         return;
       }
-      box.replaceChildren(h('p', { class: 'fine' }, 'Three new bounties each day. Return here for payment.'), h('div', { class: 'list' }, ...bounties().map((b) => { const mine = s.quests.find((q) => q.id === b.id), st = mine?.state; return h('div', { class: 'good' }, icon(52, 1), h('div', {}, h('h4', {}, b.title), h('p', {}, `${b.goal}. ${b.text}`), h('p', { class: 'fine' }, `Pays ${b.reward.credits} credits plus ${b.reward.items.map((i) => `${i.n} ${ITEMS[i.id]!.name.toLowerCase()}`).join(', ')}`), herdNote(mine ?? b)), h('div', { class: 'acts' }, st === 'ready' ? button('Collect', () => { complete(mine!); show(); }, { cls: 'lit' }) : stuck(mine) ? button('Replace', () => { if (!swapBounty(mine!)) G.toast('Contract handed back', 53); show(); }) : button(st === 'active' ? `${mine!.have}/${mine!.need}` : st === 'done' ? 'Paid' : 'Accept', () => { takeBounty(b); show(); }, { off: !!st || !huntable(b) && 'Already dealt with' }))); })));
+      const up = offered(s), live = Object.entries(s.hunts ?? {}).flatMap(([k, r]) => (HUNT[k]?.report && !r.done ? [[HUNT[k]!, r] as const] : [])), owed = owing(s);
+      const named = [...owed.map(([q]) => h('div', { class: 'good' }, icon(q.art, 1), h('div', {}, h('h4', {}, q.title), h('p', {}, 'It’s over, one way or another. Tell Ott about it.')))), ...live.map(([q, r]) => h('div', { class: 'good' }, icon(q.art, 1), h('div', {}, h('h4', {}, q.title), h('p', {}, q.goal(r)), h('p', { class: 'fine' }, 'It stays yours until it’s settled. What you’ve found out is in your journal.')))), ...(up ? [h('div', { class: 'good named' }, icon(up.art, 1), h('div', {}, h('h4', {}, up.title), h('p', {}, up.poster), h('p', { class: 'fine' }, `${up.by} will pay ${worth(up)} credits plus 2 rift crystal. No hurry.`)), h('div', { class: 'acts' }, button('Take it down', () => { take(up); show(); }, { cls: 'lit' })))] : [])];
+      box.replaceChildren(...(named.length ? [h('h3', {}, 'By name'), h('div', { class: 'list short' }, ...named), h('h3', {}, 'By the day')] : []), h('p', { class: 'fine' }, 'Three new bounties each day. Return here for payment.'), h('div', { class: 'list' }, ...bounties().map((b) => { const mine = s.quests.find((q) => q.id === b.id), st = mine?.state; return h('div', { class: 'good' }, icon(52, 1), h('div', {}, h('h4', {}, b.title), h('p', {}, `${b.goal}. ${b.text}`), h('p', { class: 'fine' }, `Pays ${b.reward.credits} credits plus ${b.reward.items.map((i) => `${i.n} ${ITEMS[i.id]!.name.toLowerCase()}`).join(', ')}`), herdNote(mine ?? b)), h('div', { class: 'acts' }, st === 'ready' ? button('Collect', () => { complete(mine!); show(); }, { cls: 'lit' }) : stuck(mine) ? button('Replace', () => { if (!swapBounty(mine!)) G.toast('Contract handed back', 53); show(); }) : button(st === 'active' ? `${mine!.have}/${mine!.need}` : st === 'done' ? 'Paid' : 'Accept', () => { takeBounty(b); show(); }, { off: !!st || !huntable(b) && 'Already dealt with' }))); })));
       for (const q of s.quests) if (q.kind === 'bounty' && q.state === 'ready' && !bounties().some((b) => b.id === q.id)) box.append(h('div', { class: 'good' }, icon(52, 1), h('div', {}, h('h4', {}, q.title), h('p', {}, 'Earlier bounty complete')), h('div', { class: 'acts' }, button('Collect', () => { complete(q); show(); }, { cls: 'lit' }))));
     });
     show();
@@ -386,6 +393,9 @@ setOpener(async (p, a) => {
     case 'jukebox': return jukebox();
     case 'tank': return tank();
     case 'cabinet': return cabinet();
+    case 'cards': return corkboard();
+    case 'museum': return museum((a as { id: string }).id);
+    case 'lights': return (await lights()) ?? null;
     default: return null;
   }
 });

@@ -60,6 +60,8 @@ type Say = (t: string, emote?: number) => Promise<void>;
 export const word = { f: async (_a: Actor, _say: Say): Promise<boolean> => false, topics: (_a: Actor, _say: Say): Topic[] => [] };
 /** What a place as a whole makes of you, which can colour a hello and a price. */
 export const regard = { hello: (_a: Actor): [string, number?] | undefined => undefined, price: (): number => 1 };
+/** Somebody in the middle of something cannot pack a bag. */
+export const needed = { f: (_o: S.Origin): boolean => false };
 async function hello(a: Actor, say: Say, st?: StoryTalk): Promise<void> {
   const p = a.person!, m = a.mem!, t = S.tier(m), own = st?.greet?.(a);
   if (own) { await say(own); return; }
@@ -105,7 +107,7 @@ function topics(a: Actor, say: Say): Topic[] {
   if (!hostile || a.yielded) out.push({ t: 'I’ve brought a gift', tag: 'gift', off: S.tier(m) === 'hostile' && !a.yielded ? 'Not now' : undefined, run: () => gift(a, say) });
   if (with_) out.unshift(...favourTopic(a, say));
   if (J && !hostile) out.push({ t: with_ ? 'How’s the road treating you?' : 'Tell me about life here', tag: 'talk', run: async () => { await say(lifeLine(a, J.small)); if (m.rel < 20 && Math.random() < 0.4) S.addRel(m, 1); } });
-  if (p.canJoin && !p.story && !with_ && home && !S.crewAt(s, from) && G.kind !== 'garage') out.push({ t: 'Come with me', tag: 'join', off: m.rel < 25 ? 'Get to know them first' : undefined, run: () => recruit(a, say) });
+  if (p.canJoin && !p.story && !with_ && home && !S.crewAt(s, from) && G.kind !== 'garage') out.push({ t: 'Come with me', tag: 'join', off: needed.f(from) ? 'They’re needed here just now' : m.rel < 25 ? 'Get to know them first' : undefined, run: () => recruit(a, say) });
   if (tier === 'cold' || tier === 'hostile' || m.grudge) out.push({ t: 'I owe you an apology', tag: 'gift', run: () => amends(a, say) });
   if (s.story.anchors && m.rel >= 40 && !m.anchor && !m.dead) out.push({ t: s.story.ending ? 'Will you hold a line for the silent towns?' : 'Will you hold a line for me?', tag: 'heart', run: () => anchor(a, say) });
   else if (s.story.ending && m.anchor && !m.dead) out.push({ t: 'How’s your end of the line?', tag: 'talk', run: async () => { await say('Still here. Ring me sometime when it’s just news.'); } });
@@ -325,7 +327,9 @@ async function anchor(a: Actor, say: Say): Promise<void> {
 
 // ---- shops -----------------------------------------------------------------------------------------------
 export interface StockLine { id: string; n: number; price: number; weapon?: boolean }
+/** What has come down the line from somewhere else. */
+export const goods = { f: (): StockLine[] => [] };
 export function stockOf(p: Person): StockLine[] {
   const r = new Rng(hash32(G.seed ^ (p.x | 0), S.day(G.save))), J = JOBS[p.job], ids = new Set<string>(['sv_' + G.prof!.biome, ...(J?.sells ?? []), ...r.sample(BIOME_INFO[G.prof!.biome].res, 2), ...(r.chance(0.4) ? [r.pick(['tea', 'record', 'toy', 'book', 'whisky', 'scarf', 'watch', 'bread'])] : [])]);
-  return [...ids].map((id) => ({ id, n: r.int(1, ITEMS[id]!.price > 15 ? 3 : 7), price: ITEMS[id]!.price }));
+  return [...[...ids].map((id) => ({ id, n: r.int(1, ITEMS[id]!.price > 15 ? 3 : 7), price: ITEMS[id]!.price })), ...goods.f().filter((g) => !ids.has(g.id))];
 }

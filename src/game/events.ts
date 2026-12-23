@@ -12,6 +12,7 @@ import { activeCompanion, dog, walkTo, witness } from './folk.ts';
 import { makeFoe, strikeAt } from './foes.ts';
 import { did } from './deeds.ts';
 import { G } from './game.ts';
+import { linked, rally, watched } from './lines.ts';
 import { rule } from './rare/rules.ts';
 import { caravanStock, extraTargets, loot, propHooks, spill } from './interact.ts';
 import * as S from './state.ts';
@@ -82,11 +83,12 @@ const EVENT: Record<string, { w: () => number; go: () => void }> = {
       later(1.1, () => { if (G.kind !== 'world') return; blast(q.x, q.y, 40, 12 + G.danger * 3, { team: 'foe', status: ['burn', 0.5] }); G.addFx({ sprite: 'fx_3', x: q.x, y: q.y - 10, dur: 0.5, scale: 1.3, grow: 0.8 }); G.shake(6); G.sfx('boom', q.x, q.y); if (i % 3 === 0) { const t = `star${today()}:${i}`; if (!G.map.byTag.get(t)) G.map.add({ ...LOOK.meteor, x: q.x, y: q.y, bw: 0, bh: 0, kind: 'use', tag: `way9:${i}:meteor`, label: 'Fallen star' }); } });
     });
   } },
-  raid: { w: () => (G.people.filter((p) => !S.mem(G.d!, p.id).dead).length >= 3 && G.prof!.state !== 'cartel' && G.danger >= 2 ? 3 : 0), go: () => {
+  raid: { w: () => (G.people.filter((p) => !S.mem(G.d!, p.id).dead).length >= 3 && G.prof!.state !== 'cartel' && G.danger >= 2 && !watched(G.seed) ? 3 : 0), go: () => {
     const c = G.map.centre, n = 3 + Math.floor(G.danger / 3), L: Actor[] = [];
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU, q = G.map.nearestFree(c.x + Math.cos(a) * 170, c.y + 40 + Math.sin(a) * 120, 9), f = makeFoe(i === 0 ? 'gunner' : 'raider', q.x, q.y, { tag: 'raid', elite: i === 0 && G.danger > 4 }); L.push(f); puff(q.x, q.y); }
     raid = { foes: L, t: 100 }; G.sfx('alert'); G.ui.banner('Smoke over town', 'Raiders closing in');
     for (const a of G.actors) if (a.person && a.team === 'folk' && !a.still) { a.mode = 'flee'; a.modeT = 5; }
+    const kin = linked(G.seed); if (kin.length) later(3.5, () => { if (raid && G.kind === 'world') rally(kin, c); });
   } },
   rift: { w: () => 3, go: () => {
     const q = nearby(190), other = any(BIOMES.filter((b) => b !== G.prof!.biome)), L: Actor[] = [];

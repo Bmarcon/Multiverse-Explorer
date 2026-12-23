@@ -5,6 +5,7 @@ import type { Prop } from '../world/map.ts';
 import { ITEMS } from '../content/items.ts';
 import { G } from './game.ts';
 import { daylight, room } from './home.ts';
+import { bulb } from './lines.ts';
 
 const minis = new Map<string, HTMLCanvasElement>();
 /** A sprite brought down to a few pixels, with an edge so that it still reads. */
@@ -84,6 +85,12 @@ export function homeThing(cx: CanvasRenderingContext2D, p: Prop, x: number, y: n
     cx.fillStyle = 'rgba(230,250,255,.8)'; for (let i = 0; i < 4; i++) cx.fillRect(X + 10 + i * 9, Y + 34 - ((t * 7 + i * 9) % 22), 1, 1);
     if (room.feed > 0) { cx.fillStyle = '#e8b36a'; for (let i = 0; i < 6; i++) cx.fillRect(X + 12 + i * 5, Y + 13 + clamp((3 - room.feed) * 5 - i, 0, 14), 1, 1); }
     cx.restore();
+  }
+  if (p.tag === 'mapoflights') {
+    const W = 35, H = 30, X = Math.round(x) - 17, Y = Math.round(y) - 41, L = G.save.lit, at = L.map((_, i) => { const [a, b] = bulb(i); return [X + 2 + Math.round(a * (W - 5)), Y + 2 + Math.round(b * (H - 5))] as const; }), n = new Map(L.map((s, i) => [s, i]));
+    cx.fillStyle = '#101d38'; cx.fillRect(X, Y, W, H); cx.strokeStyle = 'rgba(255,200,110,.38)'; cx.lineWidth = 1;
+    for (const [a, b] of G.save.links ?? []) { const p1 = at[n.get(a) ?? -1], p2 = at[n.get(b) ?? -1]; if (p1 && p2) { cx.beginPath(); cx.moveTo(p1[0] + 0.5, p1[1] + 0.5); cx.lineTo(p2[0] + 0.5, p2[1] + 0.5); cx.stroke(); } }
+    at.forEach(([a, b], i) => { const o = 0.75 + 0.25 * Math.sin(t * 1.6 + i * 2.4); cx.globalAlpha = 0.28 * o; cx.fillStyle = '#ffb347'; cx.fillRect(a - 1, b - 1, 3, 3); cx.globalAlpha = o; cx.fillStyle = '#ffe6a3'; cx.fillRect(a, b, 1, 1); }); cx.globalAlpha = 1;
   }
   if (p.tag === 'cabinet') { const X = Math.round(x) - 21, Y = Math.round(y) - 62, at: [number, number][] = [[20, 25], [33, 21], [7, 24], [20, 39], [33, 35], [7, 38], [20, 52], [33, 48], [7, 51]]; room.show.forEach((s, i) => stand(cx, s, 11, X + at[i]![0], Y + at[i]![1])); }
 }

@@ -4,13 +4,17 @@ import { ORIGIN } from '../content/legends.ts';
 import { hash32, hashStr } from '../engine/rng.ts';
 import { audio } from '../engine/audio.ts';
 import { dist } from '../engine/math.ts';
+import { RADIO_AFTER } from '../content/evening.ts';
 import { BASKET, BIOME_KEEP, COAT, CORNER, CORNER_TOP, JUKE_FIRST, KETTLE, KETTLE_FIRST, PHOTO, RADIO, RADIO_FIRST, TANK, TANK_BOOT, TRACE, WINDOW, WINDOW_FIRST, WORLD_KEEP, type Memento, type Sky } from '../content/home.ts';
 import { PEG, ROPE } from '../content/company.ts';
 import { RELIC } from '../content/relics.ts';
+import { LOTS } from '../content/square.ts';
 import type { Trait } from '../content/voices.ts';
 import type { GameMap, Prop } from '../world/map.ts';
+import { seedOf, type Secret } from '../world/profile.ts';
 import { heard, mug } from './company.ts';
 import { crewKey } from './crew.ts';
+import { introduce, link, mapLine } from './lines.ts';
 import { since, standing } from './deeds.ts';
 import { G } from './game.ts';
 import { propHooks } from './interact.ts';
@@ -65,6 +69,14 @@ export function mementoes(s: S.Save): Memento[] {
   if (my.other?.done) add('other', 77, 'Bald tennis ball', 'They posted it through your door. “One throw left in it,” says the label. You haven’t.');
   if (my.post?.done) add('post', 79, 'Bundle of letters', 'Six years of them, both ways, in one ribbon. You read them like they asked. They’re mostly about haddock.');
   if (q.ending === 'stay') add('nail', 35, 'Bent nail', 'It did four hundred and thirteen marks. It was quite a good nail when you started.');
+  const odd = (id: Secret, k = 'sdone') => Number(s.worlds[seedOf(id)]?.flags[k] ?? 0);
+  if (odd('one')) add('s.one', 63, 'A warm stone', 'It’s smiling. It wasn’t when you picked it up. It’s never quite gone cold.');
+  if (odd('dogs')) add('s.dogs', 58, 'A dog lead', '“One, two, three, four, three, two, one, and home.” It’s chewed at the end you’re meant to hold.');
+  if (odd('street')) add('s.street', 38, 'Tea towel', 'SOUVENIR OF THE SEASIDE. Maureen gave it to you. You’d given it to her.');
+  if (odd('god')) add('s.god', 112, 'Small brass scissors', 'They cut a ribbon with them, for the pump. There’s a card. “With thanks, for the minute.”');
+  if (odd('after')) add('s.after', 36, 'The old bulb', 'It doesn’t work. It did four hundred years. You didn’t like to throw it out.');
+  if (odd('feast')) add('s.feast', 52, 'A commemorative biscuit', 'It’s got a bite out of it. It had a bite out of it when they gave it to you. That’s how the story goes.');
+  for (const l of LOTS) if (s.lots?.[l.id]?.w === 'me') add('lot:' + l.id, l.art, l.name, l.note);
   return out;
 }
 const STORIED = new Set([3, 47, 112, 808, 2600]);
@@ -174,7 +186,7 @@ export const lampsOn = (): boolean => daylight(G.hour) < 0.75;
 
 // ---- the room ---------------------------------------------------------------------------------------------------------------------
 /** What the painter needs. Worked out once, when you walk in. */
-export const room = { on: false, sky: 'clear' as Sky, shelf: [] as number[], wall: [] as number[], pins: [] as number[], fridge: -1, bench: [] as { art: number; x: number; y: number }[], faces: [] as string[], board: false, radio: false, flash: 0, show: [] as string[], fish: [] as string[], steam: 0, feed: 0 };
+export const room = { on: false, sky: 'clear' as Sky, shelf: [] as number[], wall: [] as number[], pins: [] as number[], fridge: -1, bench: [] as { art: number; x: number; y: number }[], faces: [] as string[], board: false, radio: false, flash: 0, show: [] as string[], fish: [] as string[], steam: 0, feed: 0, crowd: 0 };
 let lamps: { p: Prop; r: number; c: string; dy: number }[] = [], kettle: Prop | undefined, thunder = 9;
 function block(m: GameMap, x0: number, y0: number, x1: number, y1: number): void { for (let y = Math.floor(y0 / 16); y <= Math.floor((y1 - 1) / 16); y++) for (let x = Math.floor(x0 / 16); x <= Math.floor((x1 - 1) / 16); x++) { const cx = x * 16 + 8, cy = y * 16 + 8; if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) m.solid[y * m.w * 2 + x] = 1; } }
 const thing = (m: GameMap, tag: string, label: string, sprite: string, x: number, y: number, scale: number, o: Partial<Prop> = {}) => m.add({ sprite, x, y, bw: 0, bh: 0, kind: 'use', tag, label, scale, ...o });
@@ -182,7 +194,7 @@ const thing = (m: GameMap, tag: string, label: string, sprite: string, x: number
 const lamp = (p: Prop, r: number, c: string, dy: number, always = false) => { if (always) p.light = { r, c, dy }; else lamps.push({ p, r, c, dy }); };
 export function dressHome(m: GameMap): void {
   const s = G.save, q = s.story;
-  Object.assign(room, { on: !!q.gun, sky: skyOf(s), shelf: [], wall: [], pins: [], fridge: -1, bench: [], faces: [], board: false, radio: false, show: [], fish: [], steam: 0, feed: 0 });
+  Object.assign(room, { on: !!q.gun, sky: skyOf(s), shelf: [], wall: [], pins: [], fridge: -1, bench: [], faces: [], board: false, radio: false, show: [], fish: [], steam: 0, feed: 0, crowd: 0 });
   lamps = []; kettle = undefined;
   if (!q.gun) return;
   const win = m.add({ sprite: '', x: s.up.jukebox ? 274 : 298, y: s.up.jukebox ? 112 : 104, bw: 0, bh: 0, kind: 'use', tag: 'window', label: 'Window' });
@@ -221,13 +233,14 @@ export function dressHome(m: GameMap): void {
   if (s.up.jukebox) { const j = thing(m, 'jukebox', 'Jukebox', 'pr_home_1', 297, 116, 0.68); block(m, 284, 96, 312, 118); lamp(j, 54, '#ff9ad0', -22, true); }
   if (s.up.tank) { const t = thing(m, 'tank', 'Aquarium', 'pr_home_2', 164, 212, 1); block(m, 142, 194, 186, 212); lamp(t, 62, '#7fe8ff', -32, true); room.fish = Object.keys(s.codex.fish).filter((k) => s.codex.fish[k]! > 0); }
   if (s.up.cabinet) { const c = thing(m, 'cabinet', 'Display cabinet', 'pr_home_3', 182, 364, 1); block(m, 160, 346, 204, 368); lamp(c, 60, '#ffd98a', -34, true); room.show = (s.show ?? []).filter((k) => shown(s, k)).map((k) => shown(s, k)!.sprite); }
+  if (q.lines === 3) { const l = thing(m, 'mapoflights', 'Map of lights', 'pr_life_7', 125, 366, 0.86); block(m, 102, 350, 148, 370); l.light = { r: 34 + Math.min(40, s.lit.length * 2), c: '#ffcf7a', dy: -26 }; }
   // Daylight falls in under the window.
   const l = daylight(G.hour); if (l > 0.2) win.light = { r: 40 + l * 70, c: room.sky === 'clear' ? '#fff0c8' : '#cfdcea', dy: -40 };
   setLamps();
 }
 function setLamps(): void { const on = lampsOn(); for (const q of lamps) q.p.light = on ? { r: q.r, c: q.c, dy: q.dy } : undefined; }
 /** The sounds of the room, for as long as you are in it. */
-export function sounds(): void { const s = G.save, h = !!s.story.gun && G.kind === 'garage'; audio.air(h ? { rain: room.sky === 'rain' ? 0.5 : room.sky === 'storm' ? 0.75 : 0, radio: room.radio && !s.story.radioOff } : {}); }
+export function sounds(): void { const s = G.save, h = !!s.story.gun && G.kind === 'garage'; audio.air(h ? { rain: room.sky === 'rain' ? 0.5 : room.sky === 'storm' ? 0.75 : 0, radio: room.radio && !s.story.radioOff && !room.crowd, crowd: room.crowd } : {}); }
 /** The tune you left on, or the one the room has always had. */
 export function homeTune(): void {
   const s = G.save, n = Number(s.story.juke ?? -1);
@@ -263,7 +276,7 @@ async function use(p: Prop): Promise<boolean> {
     }
     case 'fridge': {
       const draw = mementoes(s).find((x) => x.id === 'pip'), look = () => tell(draw!.note), on = !q.radioOff;
-      const wireless = async () => { if (on && await once('hRadio', RADIO_FIRST)) return; await tell(on ? today(RADIO) : 'It’s off. You can hear the fridge.'); };
+      const wireless = async () => { if (on && await once('hRadio', RADIO_FIRST)) return; await tell(on ? today(q.airDone ? [...RADIO, ...RADIO_AFTER] : RADIO) : 'It’s off. You can hear the fridge.'); };
       if (draw && !room.radio) { await look(); return true; }
       const k = await G.ui.choose([{ t: draw ? draw.name : 'Listen for a bit', tag: draw ? 'heart' : 'talk' }, ...(draw ? [{ t: 'Listen to the radio', tag: 'talk' }] : []), { t: on ? 'Turn the radio off' : 'Turn the radio on', tag: 'side' }, { t: 'Leave it', tag: 'bye' }], 'Fridge');
       const n = draw ? k : k + 1;
@@ -274,6 +287,7 @@ async function use(p: Prop): Promise<boolean> {
     case 'coat': await tell(today(COAT)); return true;
     case 'jukebox': await once('hJuke', JUKE_FIRST); await G.ui.open('jukebox'); return true;
     case 'tank': if (!room.fish.length) { await tell('Water, weed and a stone. All it needs is somebody to live in it.'); return true; } await G.ui.open('tank'); return true;
+    case 'mapoflights': for (let told = false; ;) { if (!told) { told = true; await tell(mapLine()); } const j = await G.ui.open('lights') as [number, number] | null | undefined; if (!j) { enterAgain(); return true; } if (link(j[0], j[1])) { G.persist(); await introduce(j[0], j[1]); } }
     case 'cabinet': await G.ui.open('cabinet'); enterAgain(); return true;
     default: return false;
   }

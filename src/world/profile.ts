@@ -40,6 +40,10 @@ export interface WorldProfile {
   authored?: string;
   hush?: boolean;                   // the Quiet has been here
   rare?: Rare;                      // something is wrong here: laid over the world this number always had
+  secret?: Secret;                  // one of the numbers people tell each other: a place of its own, laid over the old one
+  bare?: boolean;                   // no houses drawn: whoever lives here puts up their own
+  calm?: boolean;                   // nothing here will hurt you
+  folk?: string;                    // what the scanner makes of the people
   drawn?: 'hush';                   // laid out before anybody lived here: the map keeps its shape and its numbering
 }
 
@@ -220,11 +224,30 @@ export function rareOf(seed: number): Rare | undefined {
   if (p.law === 'noon' || p.law === 'night') return 'sleeping';
   return r.pick(RARES);
 }
+// ---- numbers people tell each other ----------------------------------------------------------------------
+export type Secret = 'one' | 'dogs' | 'street' | 'god' | 'after' | 'feast';
+const PLACE = { authored: 'secret', second: undefined, law: undefined, tint: 0, hush: false, pois: [], divergence: 19, richness: 0.7, echo: 'ordinary', weather: 'clear' } as const;
+/** The same for everybody, and in nobody's list. A save that knew one of these numbers already keeps what was there. */
+const SECRETS: Record<number, [Secret, Partial<WorldProfile>]> = {
+  111111: ['one', { name: 'Hill', biome: 'meadow', landform: 'plain', state: 'lonely', people: 0, danger: 1, size: 108, night: 9, bare: true, calm: true, folk: 'one' }],
+  1234321: ['dogs', { name: 'Barking', biome: 'meadow', landform: 'river', state: 'thriving', people: 0, danger: 1, size: 96, night: 9, echo: 'loved', bare: true, calm: true, folk: 'about 12. The needle’s wagging' }],
+  2468: ['street', { name: 'Larch Close', biome: 'meadow', landform: 'plain', state: 'village', people: 5, danger: 1, size: 88, night: 10, bare: true, calm: true, species: [['human', 1]] }],
+  1000000: ['god', { name: 'Minute', biome: 'autumn', landform: 'valley', state: 'village', people: 7, danger: 3, size: 108, night: 10, echo: 'loved', weather: 'leaves', species: [['human', 2], ['vulpin', 3]], pois: ['shrine', 'arch', 'fireside'] }],
+  412412: ['after', { name: 'After', biome: 'verdant', landform: 'lakes', state: 'lonely', people: 0, danger: 1, size: 96, law: 'night', night: 21, echo: 'buried', weather: 'motes', bare: true, calm: true }],
+  366: ['feast', { name: 'Nearly Morrow', biome: 'bloom', landform: 'island', state: 'thriving', people: 9, danger: 2, size: 108, night: 10, echo: 'loved', weather: 'petals', pois: ['balloon', 'clock', 'market', 'grotto'] }],
+};
+export const SECRET_SEEDS = Object.keys(SECRETS).map(Number);
+export const secretOf = (seed: number): Secret | undefined => SECRETS[seed]?.[0];
+export const seedOf = (id: Secret): number => SECRET_SEEDS.find((n) => SECRETS[n]![0] === id)!;
+const places = new Map<number, WorldProfile>();
+export function secretly(seed: number): WorldProfile { let p = places.get(seed); if (!p) { const [id, o] = SECRETS[seed]!, biome = o.biome!; places.set(seed, (p = { ...profile(seed), ...PLACE, arch: biome, res: BIOME_INFO[biome].res.slice(0, 2), ...o, secret: id } as WorldProfile)); } return p; }
+/** Not a place to send anybody without telling them. */
+export const odd = (seed: number): boolean => !!rareOf(seed) || !!SECRETS[seed];
 /** Finds a real seed with the promised property, so tips from people are always true. Never a rare one: those are a surprise, or they are asked for. */
 export function findSeed(r: Rng, q: TipQuery, lo = 1000, hi = 99999): number {
   let s = findRaw(r, q, lo, hi);
   // The search goes on with dice of its own, so that whatever the caller draws next is what it always was.
-  for (let i = 0; i < 8 && rareOf(s); i++) s = findRaw(new Rng(hash32(s, 0x5a17)), q, lo, hi);
+  for (let i = 0; i < 8 && odd(s); i++) s = findRaw(new Rng(hash32(s, 0x5a17)), q, lo, hi);
   return s;
 }
 /** Asks for a rare one on purpose. */
@@ -243,7 +266,7 @@ export function findRaw(r: Rng, q: TipQuery, lo = 1000, hi = 99999): number {
 /** The same search for anything that can be asked of a profile, for things that are not made while a world is. */
 export function seek(r: Rng, want: (p: WorldProfile) => boolean, lo = 1000, hi = 99999): number {
   let best = r.int(lo, hi);
-  for (let i = 0; i < 12000; i++) { const s = r.int(lo, hi); if (AUTHORED[s] || rareOf(s)) continue; best = s; if (want(profile(s))) return s; }
+  for (let i = 0; i < 12000; i++) { const s = r.int(lo, hi); if (AUTHORED[s] || odd(s)) continue; best = s; if (want(profile(s))) return s; }
   return best;
 }
 /** Any number with a hand-written line of its own, story or not. */

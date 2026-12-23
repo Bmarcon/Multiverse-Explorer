@@ -13,8 +13,8 @@ Somebody stepped into your garage, killed your dog, and vanished. You build a po
 
 | Where | How |
 | --- | --- |
-| Android 8 or newer | Copy `MultiverseExplorer-1.3.0.apk` to the phone, open it, and allow installing from that source when Android asks. |
-| Windows 10 or 11 | Unzip `MultiverseExplorer-1.3.0-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
+| Android 8 or newer | Copy `MultiverseExplorer-1.4.0.apk` to the phone, open it, and allow installing from that source when Android asks. |
+| Windows 10 or 11 | Unzip `MultiverseExplorer-1.4.0-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
 
 Neither version uses the internet. The Android app does not even hold the permission for it.
 
@@ -40,6 +40,8 @@ Neither version uses the internet. The Android app does not even hold the permis
 Raise the forcefield just before a blow lands and it costs almost nothing, and staggers whoever swung.
 
 Away from home the portal gun fires a doorway onto the ground in front of you. Walk through it to go, or walk away and it closes.
+
+Once a few towns have their lights back there’s something on the garage wall to join them up with. The Citadel has two more doors than it used to. The names on Ott’s board wait for as long as you like.
 
 The bag and the shelves have a Sort button. The case, the bench and the shops show a weapon beside the one in your hand. The creatures page in the notebook fills in as you fight them, or as Juno reads them.
 
@@ -67,6 +69,7 @@ SOAK=40 node --test tests/soak.test.ts   # forty careless players at random, ins
 npm run e2e          # plays it in a browser: all three endings, every strange place, phones, a folding phone
 npm run e2e -- only=story            # just the jobs with this in their name
 node tests/e2e/touch.mjs             # presses everything with a finger on six screens, and looks for spills and loops
+node tests/e2e/lights.mjs             # lit towns, the Citadel’s halls, a named bounty and an evening in, on a forty-day save
 node tests/e2e/real.mjs              # the garage fight, tasks and lights, using only real buttons
 node tests/e2e/fights.mjs            # fights every boss fairly and reports how it went
 node tests/e2e/apk.mjs               # plays the files inside the finished Android package
@@ -85,12 +88,12 @@ The browser tests use the Playwright version pinned in `package.json`. After `np
 | `src/engine` | Drawing, input, sound (all of it synthesised), saving, seeded random numbers |
 | `src/world` | A number goes in; a map, its people, and their quarrels come out. The same number always gives the same world |
 | `src/content` | What there is and what people say: items, weapons, enemies, relics, voices, events, companions' stories |
-| `src/game` | Fighting, talking, quests, dungeons, events, relighting, what places remember (`deeds.ts`, `echoes.ts`), the garage (`home.ts`), companions (`aid.ts`, `company.ts`), the portal gun (`gun.ts`), worlds that break the rules (`rare/`) |
-| `src/story` | The main story, from the garage to the three endings, and the mysteries (`mysteries/`) |
+| `src/game` | Fighting, talking, quests, dungeons, events, relighting, what places remember (`deeds.ts`, `echoes.ts`), the garage (`home.ts`), companions (`aid.ts`, `company.ts`), the portal gun (`gun.ts`), worlds that break the rules (`rare/`), wires between towns (`lines.ts`) |
+| `src/story` | The main story, from the garage to the three endings, the mysteries (`mysteries/`), what towns do once their lights are on (`lives/`), the two halls at the Citadel (`square/`), the named bounties (`hunts/`), and some numbers that aren’t like other numbers (`secret/`) |
 | `src/ui` | Menus, conversation, touch controls |
 | `art/raw`, `tools/pack.py` | The original pictures and the script that packs them |
 | `android`, `desktop` | The two shells around the game |
 | `docs/DESIGN.md` | The design, including the whole story. It gives everything away |
-| `docs/updates` | What each update set out to do, and what it did. `SPOILERS-2.md` is what it says it is |
+| `docs/updates` | What each update set out to do, and what it did. `SPOILERS-2.md` and `SPOILERS-3.md` are what they say they are |
 
 Pictures were made with PixelLab. Fonts are Pixelify Sans, VT323, Silkscreen and Jersey 10, under the SIL Open Font License (`web/fonts`).

@@ -66,6 +66,8 @@ export const log = (t: string) => S.log(G.save, t);
 // ---- the answering machine --------------------------------------------------------------------
 export function message(id: string): void { const s = st(), l = String(s.inbox ?? '').split(',').filter(Boolean); if (l.includes(id) || String(s.heard ?? '').split(',').includes(id)) return; l.push(id); s.inbox = l.join(','); s.message = 1; }
 
+/** Calls that are put together from their number, for whoever knows how. */
+export const calls: ((id: string) => { from: string; p: string; pitch: number; t: string[] } | undefined)[] = [];
 /** Told which call has just been listened to. */
 export const onCall: ((id: string) => void)[] = [];
 /** Adds a call to the saved ones without it ever ringing: it was heard as it happened. */
@@ -93,12 +95,12 @@ export type Spot = { x: number; y: number } | undefined;
 export function whereIs(id: string): Spot {
   const a = G.person(id);
   if (a && !a.hidden) return a;
-  if (G.kind === 'interior') return exit();
+  if (G.map.kind === 'interior') return exit();
   const p = G.people.find((q) => q.id === id), b = p && G.map.buildings[p.home];
   return b ? { x: b.doorX, y: b.doorY } : undefined;
 }
 export const exit = (): Spot => G.map.byTag.get('exit');
-export const prop = (tag: string): Spot => { const q = G.map.byTag.get(tag); return q && !q.gone ? q : G.kind === 'interior' ? exit() : undefined; };
+export const prop = (tag: string): Spot => { const q = G.map.byTag.get(tag); return q && !q.gone ? q : G.map.kind === 'interior' ? exit() : undefined; };
 export const room = (role: string): Spot => { if (G.kind === 'interior') return G.inside?.building.role === role ? undefined : exit(); const b = G.map.buildings.find((q) => q.role === role); return b && { x: b.doorX, y: b.doorY }; };
 export const place = (m: GameMap, sprite: string, x: number, y: number, o: Partial<Prop>): Prop => m.add({ sprite, x, y, bw: 0, bh: 0, kind: 'use', ...o });
 export const doneQuest = (id: string) => G.save.quests.some((q) => q.id === id && q.state === 'done');

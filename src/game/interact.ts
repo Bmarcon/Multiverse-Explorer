@@ -51,7 +51,7 @@ export function interact(): boolean {
   if (!t) return false;
   if (t.actor) { if (t.actor.pet) void pat(t.actor); else void talkTo(t.actor); return true; }
   if (t.run) { t.run(); return true; }
-  if (t.building) { enterRoom(t.building); return true; }
+  if (t.building) { const no = story.shut(t.building); if (no) { G.sfx('uiBad'); G.toast(no, 37); } else enterRoom(t.building); return true; }
   void useProp(t.prop!);
   return true;
 }

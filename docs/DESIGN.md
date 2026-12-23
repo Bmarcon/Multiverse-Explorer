@@ -173,7 +173,9 @@ something nothing else does. None can be built, bought or dropped, and none has 
 
 One permanent map outside the numbered worlds. Merchants sell parts for **Rift Credits**. A robot
 registrar tracks travellers, an upgrade specialist reads blood, a cook knows everyone, and a
-bounty board pays for work. Evacuated friends can end up living here.
+bounty board pays for work. Evacuated friends can end up living here. After the ending two more doors open:
+the Long Wait, which is somewhere to sit, and a museum that keeps casts of things with a story. Merchants pass
+through for a day or two. None of it is needed for anything.
 
 ## 10. Screen and controls
 
@@ -220,7 +222,7 @@ tests        determinism, persistence, economy, a bot that finishes the story
 | Ways a world went differently | 34 |
 | Peoples | 16, in 13 trades, with 10 temperaments, ties to each other, and memories |
 | Disagreements | 16, each with two sides and a third answer that has to be found |
-| Creatures | 44, and 18 big ones |
+| Creatures | 44, and 18 big ones, plus two that only a named bounty leads to |
 | Weapons | 30, each with a light, a heavy and a special of its own. Three of them are legendary |
 | Relics | 36 to dig up, and 5 that are only ever given, two of them legendary. Three can be worn |
 | Mysteries | 6, four of them with two ways to end |
@@ -232,6 +234,12 @@ tests        determinism, persistence, economy, a bot that finishes the story
 | Things companions can do | 4, each better after their errand, and Crumb’s nose |
 | Things companions remark on | 137 between the four of them. Nobody mentions what they weren’t there for |
 | Conversations between companions | 34, in 10 pairs, Crumb included |
+| Stories in towns with their lights back | 14, with 26 ways to leave them. One to a town, no two alike in a save |
+| Wires between towns | 3 to a town, more for one of them, 80 in all |
+| Halls at the Citadel | 2: a waiting room with 18 tales, a saleroom with 12 lots and 3 bidders, and a museum with 41 plinths in 5 cases |
+| Merchants passing through | 6, no more than two at once |
+| Named bounties | 8, each found its own way, none of them decided for you |
+| Numbers that go somewhere they shouldn’t | 6 places and 14 smaller things. All of them are hinted at somewhere |
 
 **Under the ruins.** Old stairways lead down through generated floors with levers, braziers, a guardian on each, and a relic behind it. Floors keep going.
 
@@ -242,6 +250,10 @@ tests        determinism, persistence, economy, a bot that finishes the story
 **Companions.** After a few trips together, a companion says what they have been carrying: ten stories, one for each temperament. You take them to the place it happened and help them choose. From then on their gift works for you while they walk beside you.
 
 **After the ending.** Silent worlds start to ring. Carry an anchor kit to the middle of town, plant it, and hold the light until somebody answers. Its people come out of their doors, the world stays lit, a bell goes up at the Citadel, and one of them comes to visit. The Citadel grows a garden, then a gallery. There is no last one.
+
+**Once the lights are on.** A lit town gets on with it. Somebody rings, and there’s something only a person passing through can settle: a disagreement, a building, a knock at a door. What you do there is still so the next time, in what’s standing, who’s about and what they say. String a wire between two towns and they start to talk, send each other things, turn up when the other’s in trouble, and pass on gossip about what you did next door. It’s all in `src/story/lives` and `src/game/lines.ts`.
+
+**One evening.** When enough of them are lit, it’s worth being at home after dark with the radio on. Nobody’s in trouble and there’s nothing to win. It’s the opposite of the first act: the enemy was not being answered.
 
 ## 14. Balance
 

@@ -6,6 +6,8 @@ import { ITEMS } from '../content/items.ts';
 import { BIOME_INFO } from '../world/profile.ts';
 import { G } from '../game/game.ts';
 import { album, called, display, homeTune, keeps, room, showable, shown, tankLine } from '../game/home.ts';
+import { bulb, canLink, linked, room as room2, together, unlink, voice } from '../game/lines.ts';
+import { DOWN } from '../content/lines.ts';
 import * as S from '../game/state.ts';
 import { button, h, icon, panel, portrait, redraw, sprite } from './core.ts';
 
@@ -93,3 +95,29 @@ export function tank(): Promise<unknown> {
     return { onClose: () => { on = false; } };
   });
 }
+/** The map of lights: a bulb for every town you woke, and which of them can hear each other. Closes with a pair to join. */
+export function lights(): Promise<[number, number] | undefined> {
+  const W = 260, H = 200, c = h('canvas', { width: W, height: H }), x = c.getContext('2d')!; let on = true;
+  return panel<[number, number]>('Map of lights', (box, close) => {
+    const s = G.save, at = new Map(s.lit.map((n, i) => { const [a, b] = bulb(i); return [n, [14 + Math.round(a * (W - 28)), 14 + Math.round(b * (H - 28))] as const]; })); if (!s.lit.includes(picked)) picked = s.lit[s.lit.length - 1] ?? -1;
+    const paint = (now: number) => {
+      if (!on) return; if (c.isConnected || !now) {
+        const t = G.set.calm ? 0 : now / 1000, mine = new Set(linked(picked)); x.globalAlpha = 1; x.fillStyle = '#101d38'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(150,180,230,.16)'; for (let i = 0; i < 90; i++) x.fillRect((i * 71) % W, (i * 43 + ((i * i) % 17)) % H, 1, 1);
+        for (const [a, b] of s.links ?? []) { const p = at.get(a), q = at.get(b); if (!p || !q) continue; const hot = a === picked || b === picked; x.strokeStyle = hot ? '#ffcf7a' : 'rgba(255,200,110,.42)'; x.lineWidth = 1; x.beginPath(); x.moveTo(p[0] + 0.5, p[1] + 0.5); x.lineTo(q[0] + 0.5, q[1] + 0.5); x.stroke(); const u = (t * 0.22 + (a % 10) / 10) % 1; x.fillStyle = '#fff6d8'; x.fillRect(Math.round(p[0] + (q[0] - p[0]) * u), Math.round(p[1] + (q[1] - p[1]) * u), 1, 1); }
+        [...at].forEach(([n, [a, b]], i) => { const o = 0.78 + 0.22 * Math.sin(t * 1.6 + i * 2.4), k = n === picked; x.fillStyle = '#ffb347'; x.globalAlpha = 0.14 * o; x.beginPath(); x.arc(a + 0.5, b + 0.5, k ? 11 : 7, 0, TAU); x.fill(); x.globalAlpha = 0.3 * o; x.beginPath(); x.arc(a + 0.5, b + 0.5, k ? 6 : 4, 0, TAU); x.fill(); x.globalAlpha = 1; x.fillStyle = k || mine.has(n) ? '#fff' : '#ffe6a3'; x.fillRect(a - 1, b - 1, 3, 3); if (k) { x.strokeStyle = '#7fe8d8'; x.strokeRect(a - 6.5, b - 6.5, 14, 14); } });
+      }
+      requestAnimationFrame(paint);
+    };
+    c.addEventListener('click', (e) => { const r = c.getBoundingClientRect(), mx = ((e.clientX - r.left) / r.width) * W, my = ((e.clientY - r.top) / r.height) * H, n = [...at].map(([k, [a, b]]) => [k, Math.hypot(a - mx, b - my)] as const).sort((a, b) => a[1] - b[1])[0]; if (n && n[1] < 26) { picked = n[0]; audio.sfx('ui', 0.6); show(); } });
+    const town = (n: number, note: string, run: () => void, sel = false) => h('button', { class: 'rowb' + (sel ? ' sel' : ''), 'data-f': 1, 'data-first': sel ? '1' : undefined, on: run }, h('i', { class: 'bulb' }), h('span', {}, called(n)), h('small', {}, note));
+    const show = (): void => redraw(box, () => {
+      const l = linked(picked), v = voice(picked), free = room2(picked) - l.length, can = s.lit.filter((n) => canLink(picked, n)), t = s.lives?.[picked], ask = t && !t.end && !t.at && t.d.heard;
+      const side = h('div', { class: 'mapside' }, h('div', { class: 'wname' }, h('h4', {}, called(picked)), h('p', { class: 'fine' }, `${BIOME_INFO[G.profile(picked).biome].label} · ${picked}`)), v ? h('div', { class: 'speaks' }, portrait(v.portrait), h('p', {}, ask ? `${v.name} picks up. They’d like to see you, when you’ve got a minute.` : `${v.name} picks up.`)) : h('p', { class: 'fine' }, 'It rings. Nobody’s near it.'),
+        h('h3', {}, 'On the line', h('small', {}, `${l.length}/${room2(picked)}`)), ...l.map((n) => h('div', { class: 'obj' }, h('p', {}, called(n)), button('Unplug', () => { unlink(picked, n); audio.sfx('uiBack'); G.toast(DOWN, 62); G.persist(); show(); }))), l.length ? '' : h('p', { class: 'fine' }, 'Nobody yet.'),
+        h('h3', {}, 'Join them to'), free <= 0 ? h('p', { class: 'fine' }, 'Every socket under this one’s full.') : can.length ? h('div', { class: 'list' }, ...can.slice().reverse().map((n) => town(n, String(n), () => close([picked, n])))) : h('p', { class: 'fine' }, s.lit.length < 3 ? 'There’s only the two of them, for now.' : 'Nobody else has a socket free.'));
+      box.replaceChildren(h('div', { class: 'mapcols lightcols' }, h('div', { class: 'lightleft' }, h('div', { class: 'lightbox' }, c), h('p', { class: 'fine' }, `${s.lit.length} lights · ${s.links?.length ?? 0} lines · ${together()} together`), h('div', { class: 'list towns' }, ...s.lit.slice().reverse().map((n) => town(n, linked(n).length ? `on the line to ${linked(n).length}` : 'on its own', () => { picked = n; audio.sfx('ui', 0.6); show(); }, n === picked)))), side));
+    });
+    show(); paint(0); return { onClose: () => { on = false; } };
+  }, { cls: 'wide' });
+}
+let picked = -1;

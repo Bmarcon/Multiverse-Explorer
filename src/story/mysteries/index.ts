@@ -26,7 +26,7 @@ export const ready = (s: S.Save): boolean => Number(s.story.visits ?? 0) > 0 && 
 const left = (s: S.Save) => order(s).filter((m) => !s.myst?.[m.id]);
 /** Laid somewhere you have been, and walked straight past. */
 export const missed = (s: S.Save): [Mystery, Rec] | undefined => { const q = Object.entries(s.myst ?? {}).find(([id, r]) => !r.at && MYSTERY[id]); return q && [MYSTERY[q[0]]!, q[1]]; };
-const suits = (s: S.Save, p: WorldProfile) => !isListed(p.seed) && p.seed !== s.zero && !p.rare && !s.lit.includes(p.seed);
+const suits = (s: S.Save, p: WorldProfile) => !isListed(p.seed) && p.seed !== s.zero && !p.rare && !p.secret && !s.lit.includes(p.seed);
 export const SURE = 5;
 /** One new world in a few, never two together, and certain by the fifth. */
 function offer(s: S.Save, p: WorldProfile): void {

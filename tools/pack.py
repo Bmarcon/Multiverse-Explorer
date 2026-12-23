@@ -20,10 +20,12 @@ B = 'farmerw farmerm hunter miner guard priest mechanic nomad sailor punk schola
 C = 'oculi2 saurian2 moth2 myco2 myco3 auto1 auto2 tide2 corvid2 lithic2 goblin2 imp2 greyopen hollow astronaut masked'.split()
 D = 'neona cyber idol axol1 axol2 axol3 vulp1 vulp2 vulp3 avi1 avi2 avi3 flor1 flor2 oss1 oss2'.split()
 E = 'corin nela tolland hobb posy aurel bettany wrenkid wren ines odile oake finch tansy glassface smith'.split()
+F = 'toll pell vesper bodkin quill sabine teague eleven gale marn collie dachs shaggy pug'.split()                # A Thousand Lights
 REF = 'granny goblin imp merc suit robot'.split()
 CREA_A = 'frostcrab wisp slagbeetle ashbat lurker golem puffer slime scorpion skimmer tidecrab eel sentinel drone shade hushhound'.split()
 CREA_B = 'wolf cinderhound boar stag shadeling turret icegolem jelly worm deer bird rabbit mothlet snail lizard gull'.split()
 CREA_C = 'hounder adbot angler urchin kitsune chochin griffling cloudram beeknight flytrap skelhound ribspider koi redfox sheep ladybird'.split()
+BEAST = 'marrow bigmoth'.split()
 BOSS_A, BOSS_B = 'rimeback warden wyrm quiet'.split(), 'choirmother colossus slagking anchorcrab'.split()
 BOSS_C, BOSS_D = 'leviathan mascot stormroc honeyqueen'.split(), 'onilord ossuary clockwork mirror'.split()
 LMX = {'a': 'ruins arena balloon statue', 'b': 'skull wreck train circus', 'c': 'observatory clock treehouse dish', 'd': 'arch fireside market hand'}
@@ -54,7 +56,7 @@ def anim(name, frames, foot):
 def still(n, d):
     if n == 'hero': return load(f't_hero_{DIRS[d]}') or load(f'rot_hero_{DIRS[d]}')
     return load(f'rot_{n}_{DIRS[d]}')
-for n in ['hero'] + A + B + C + D + [n for n in E if n not in ('ines', 'glassface', 'smith')] + REF + ['biscuit', 'crumb']:
+for n in ['hero'] + A + B + C + D + [n for n in E if n not in ('ines', 'glassface', 'smith')] + F + REF + ['biscuit', 'crumb']:
     if n == 'hero' and 'hero' in sprites: continue
     south = still(n, 's')
     if south is None:
@@ -78,9 +80,9 @@ for h in ('hero', 'herof'):
             base = load(f'{k}_{h}_{d}_0')
             if base: b = base.getbbox(); anim(f'{k}_{h}_{d}', [load(f'{k}_{h}_{d}_{i}') for i in range(1, 9)], ((b[0] + b[2]) / 2, b[3]))
 
-for pre, L in (('crea_a', CREA_A), ('crea_b', CREA_B), ('crea_c', CREA_C), ('boss_a', BOSS_A), ('boss_b', BOSS_B), ('boss_c', BOSS_C), ('boss_d', BOSS_D)):
+for pre, L in (('crea_a', CREA_A), ('crea_b', CREA_B), ('crea_c', CREA_C), ('boss_a', BOSS_A), ('boss_b', BOSS_B), ('boss_c', BOSS_C), ('boss_d', BOSS_D), ('cr', BEAST)):
     for i, n in enumerate(L):
-        im = load(f'{pre}_{i}'); put(f'cr_{n}', im)
+        im = load(f'{pre}_{i}' if pre != 'cr' else f'cr_{n}'); put(f'cr_{n}', im)
         if im is None: continue
         b = im.getbbox(); foot = ((b[0] + b[2]) / 2, b[3])
         for k in ('mv', 'at'):
@@ -95,6 +97,7 @@ for k, L in LMX.items():
     for i, n in enumerate(L.split()): put(f'lm_{n}', load(f'lmx_{k}_{i}'))
 for f in sorted(glob.glob(os.path.join(RAW, 'lm_*_0.png'))):
     k = os.path.basename(f)[:-6]; put(k, load(k + '_0'))
+put('lm_hillup', load('lm_hill_1'))   # the same one, with its eye open
 for k in ('lm_den', 'lm_fountain'):
     if k + '2' in sprites: sprites[k] = sprites.pop(k + '2')
 def centred(name, im):
@@ -104,7 +107,8 @@ for i in range(64): centred(f'icons_{i}', load(f'icons_{i}')); centred(f'icons_{
 for i in range(16): centred(f'weapons_{16 + i}', load(f'weapons2_{i}')); centred(f'weapons_{32 + i}', load(f'weapons3_{i}')); put(f'pr_extra_{i}', load(f'pr_extra_{i}'))
 for i in range(16): put(f'pr_echo_{i}', load(f'pr_echo_{i}')); put(f'pr_home_{i}', load(f'pr_home_{i}')); put(f'pr_tale_{i}', load(f'pr_tale_{i}'))
 for i in range(32): put(f'pr_myst_{i}', load(f'pr_myst_{i}'))
-for i in range(64): centred(f'keep_{i}', load(f'keep_{i}'))
+for i in range(26): put(f'pr_life_{i}', load(f'pr_life_{i}'))
+for i in range(88): centred(f'keep_{i}', load(f'keep_{i}'))
 for i in range(16): centred(f'weapons_{i}', load(f'weapons_{i}')); centred(f'fx_{i}', load(f'fx_{i}'))
 p0 = load('portal_an_0') or load('portal_0')
 if p0:
@@ -116,6 +120,7 @@ def whole(name, im):
     sprites[name] = (im, im.width // 2, im.height)
 for pre, L in (('po_a', A), ('po_b', B), ('po_c', C), ('po_d', PO_D), ('po_e', D), ('po_f', E)):
     for i, n in enumerate(L): whole(f'po_{n}', load(f'{pre}_{i}'))
+for n in F: whole(f'po_{n}', load(f'po_{n}'))
 for n in ['hero'] + REF:
     f = next((os.path.join(RAW, x) for x in (f'port_{n}.png',) if os.path.exists(os.path.join(RAW, x))), None)
     whole(f'po_{n}', Image.open(f).convert('RGBA').resize((64, 64), Image.LANCZOS if Image.open(f).width > 130 else Image.NEAREST) if f else None)

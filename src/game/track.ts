@@ -11,7 +11,9 @@ import { tracked } from './quests.ts';
 import * as S from './state.ts';
 
 const HOME = -1, CITADEL = -2;
-export interface Task { id: string; title: string; goal: string; note: string; ready: boolean; seed: number; icon: number; q?: S.Quest; c?: S.Companion }
+/** Nobody knows yet. That’s the job. */
+export const NOWHERE = -9;
+export interface Task { id: string; title: string; goal: string; note: string; ready: boolean; seed: number; icon: number; q?: S.Quest; c?: S.Companion; at?: () => Spot | undefined }
 type Spot = { x: number; y: number };
 export interface Aim { text: string; seed?: number; at?: () => Spot | undefined; icon: number; person?: boolean }
 
@@ -29,10 +31,13 @@ function next(s: S.Save, q: S.Quest): number {
   if (q.state === 'ready') return whereabouts(s, { seed: q.seed, id: q.who });
   return q.kind === 'courier' ? q.toSeed! : q.kind === 'deliver' ? whereabouts(s, { seed: q.seed, id: q.to! }) : q.seed;
 }
+/** Other things you might be in the middle of. */
+export const more: (() => Task[])[] = [];
 /** Everything you have said yes to and not yet done, with the ones waiting to be handed in at the top. */
 export function tasks(s = G.save): Task[] {
   const l: Task[] = tracked().map((q) => { const seed = next(s, q), ready = q.state === 'ready'; return { id: q.id, title: q.title, goal: ready ? (q.kind === 'bounty' ? 'Collect at the bounty board' : `Report to ${q.whoName}`) : `${q.goal}${q.need > 1 ? ` · ${q.have}/${q.need}` : ''}`, note: seed >= 0 ? `${called(seed)} · ${seed}` : seed === HOME ? 'At the garage' : 'The Citadel', ready, seed, icon: ready ? 54 : q.kind === 'fetch' && q.item ? ITEMS[q.item]!.icon : KIND[q.kind], q }; });
   for (const c of s.crew) if (c.favour && !c.gift) { const f = favourOf(c); l.push({ id: `f:${crewKey(c)}`, title: f.title, goal: `Go with ${c.name} to ${f.spot}`, note: `${called(c.favour)} · ${c.favour}`, ready: false, seed: c.favour, icon: 44, c }); }
+  for (const f of more) l.push(...f());
   return l.sort((a, b) => Number(b.ready) - Number(a.ready));
 }
 export const following = (s = G.save): Task | undefined => (s.track ? tasks(s).find((t) => t.id === s.track) : undefined);
@@ -44,12 +49,12 @@ const near = <T extends Spot>(l: T[]): T | undefined => { const p = G.player; le
 /** Them if you can see them, their front door if they have gone in. */
 function person(o: S.Origin): (() => Spot | undefined) | undefined {
   const is = (a: Actor) => !!a.person && !a.dead && !a.gone && (a.from ? a.from.seed === o.seed && a.from.id === o.id : a.person.id === o.id && G.seed === o.seed), a = G.actors.find(is);
-  if (!a) return G.kind === 'interior' ? exit : undefined;
+  if (!a) return G.map.kind === 'interior' ? exit : undefined;
   return () => { if (!a.hidden) return a; const b = outdoors() && a.person ? G.map.buildings[a.person.home] : undefined; return b ? { x: b.doorX, y: b.doorY } : a; };
 }
 function local(t: Task): { at?: () => Spot | undefined; person?: boolean } {
-  const q = t.q; if (!q) return {};                                         // two of you and a landmark: the story already points at that
-  if (q.kind === 'bounty' && q.state === 'ready') return { at: () => G.map.byTag.get('bounty') };
+  const q = t.q; if (t.at) return G.kind === 'interior' ? { at: exit } : { at: t.at }; if (!q) return {};                                         // two of you and a landmark: the story already points at that
+  if (q.kind === 'bounty' && q.state === 'ready') return { at: () => G.map.byTag.get('bounty') ?? (G.map.hall ? exit() : undefined) };
   if (q.state === 'ready') return { at: person({ seed: q.seed, id: q.who }), person: true };
   if (q.kind === 'deliver') return { at: person({ seed: q.seed, id: q.to! }), person: true };
   if (q.kind === 'courier') { const p = G.people.find((x) => { const m = S.mem(G.d!, x.id); return !m.dead && !m.away && !m.moved; }); return { at: p && person({ seed: G.seed, id: p.id }), person: true }; }
@@ -73,6 +78,7 @@ export function aim(): Aim | null {
   // Looking round for the nearest one costs something, so it is done twice a second.
   if (kept && k === key && G.time < stale && G.time > stale - 1) return kept;
   key = k; stale = G.time + 0.5;
+  if (t.seed === NOWHERE) return (kept = { text: t.goal, icon: t.icon });
   const here = t.seed === G.seed && G.kind !== 'garage' || t.seed === HOME && G.kind === 'garage', c = t.c;
   if (here) {
     const l = G.kind === 'under' ? { at: () => G.map.byTag.get('up') } : local(t);

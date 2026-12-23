@@ -101,7 +101,7 @@ export function complete(q: S.Quest, a?: Actor): void {
   G.sfx('level');
   if (a?.mem) { S.addRel(a.mem, q.reward.rel); a.mem.quest = 'done'; a.emote(44, 1.6); for (const t of a.person!.ties) if (t.kind === 'family' || t.kind === 'friend') S.addRel(S.mem(S.delta(G.save, q.seed), t.to), 6); }
   if (q.kind !== 'bounty') did(G.save, q.seed, 'task', q.who);
-  if (q.kind !== 'bounty') S.log(G.save, `Helped ${q.whoName} in ${profile(q.seed, G.save.zero).name} with “${q.title}”.`);
+  if (q.kind !== 'bounty') S.log(G.save, `Helped ${q.whoName} in ${G.profile(q.seed).name} with “${q.title}”.`);
 }
 export const doneLine = (q: S.Quest) => (q.kind === 'bounty' ? pick(THANKS) : (LOCAL_JOBS[questId(q.seed, q.who)]?.title === q.title ? LOCAL_JOBS[questId(q.seed, q.who)]! : QUEST_TEXT[q.kind]).done);
 
