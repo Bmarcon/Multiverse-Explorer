@@ -58,6 +58,9 @@ under `EV` are written into saves and must never change. Edit `EV_TEXT`, which i
 
 explore → investigate or fight → learn → return to the garage → craft and upgrade → next world
 
+And round that, a slower one: somebody asks for a place by what it’s like → you work out a number → you get into
+something shut with a tool → you bring a find home → the Exchange grows, and somebody asks for something harder.
+
 The portal gun can also be dialled out in the field, so a trip may cross several worlds before it ends at home.
 
 ## 5. Worlds
@@ -89,6 +92,17 @@ The portal gun can also be dialled out in the field, so a trip may cross several
   the Citadel, one at a time, in an order settled with the save. The journal only ever holds what you’ve seen. A number
   you’re handed goes on the dial. A number you work out doesn’t. A wrong answer costs nothing but another look.
 
+* **Things that are shut.** Some ordinary worlds hold an islet, a frozen cave, a choked one, a blind wall or a veiled arch.
+  Each needs one of five tools, is pinned when first seen, and holds a find that belongs to that country (`src/world/sealed.ts`,
+  `src/world/chamber.ts`, `src/game/sealed.ts`). Laid over the finished world on a stream of its own, and never in the way.
+* **Versions.** 27 kinds of landmark have two more versions each, leaning towards the law, country and history they suit
+  (`src/content/variants.ts`, what they do in `src/game/variants.ts`).
+* **Undergrounds (8).** Which one depends on the country above. Each has a rule: a tide, a count of four, sleepers, lamps that
+  look, a wind, cold, the dead getting up once (`src/world/themes.ts`, `src/game/under.ts`).
+* **What a number says.** Five plain facts about digits that are always true, learnt from walls behind doors (`src/world/numbers.ts`).
+* **Surveys.** The desk at the Citadel asks by description. A number that fits is found before the question is, so there’s
+  always an answer (`src/game/surveybook.ts`).
+
 ## 6. People
 
 Each person has two **personality traits**, a species, a job, a home, ties to other people
@@ -104,7 +118,7 @@ grudge, locked topics, whose side you took.
 | Help | Side quest built from who they are and what the world has. |
 | Trade | Goods depend on job and biome. Price depends on relationship. |
 | Gift | Liked, neutral, disliked. |
-| Buy silence | Appears only if they saw something: your arrival, a theft, violence. Unbought witnesses may talk, and hunters come later. |
+| Buy silence | Appears only if they saw something worth talking about: a theft, a fright, violence. Arriving isn’t one of them. Unbought witnesses may talk, and hunters come later. Heat cools by itself. |
 | Frighten | Works if your **renown** is at least their danger level. Otherwise it costs you. |
 | Weigh in | Two people disagree. Back one, back the other, or find the clue that allows a third answer. Both remember. |
 | Travel together | Trusted or better, and able. Companions fight, comment, disapprove, and can leave. |
@@ -141,6 +155,11 @@ Status effects: burn, chill, shock, poison, hush. Every enemy attack has a visib
 the attacker, and a hatched mark on the ground where it’ll land. Nothing depends on colour or sound alone. Hits
 answer by what they land on, and Options can turn flashing and shake down.
 
+**What suits what.** Every weapon is one of nine sorts of blow, and flesh, armour, machine and the Quiet each mind some more than
+others. Bosses feel half the difference. Two things can also do something to each other: chill then a heavy blow shatters, shock
+carries through anything wet, fire sets off poison, fire on ice makes steam, and shock then a heavy blow cracks plate. Finds can be
+fitted to a weapon, one at first and three at most (`src/content/forces.ts`, `src/content/finds.ts`, `src/game/match.ts`).
+
 **The portal gun fights too**, once it’s been fitted at the bench. Tap to step through a short portal, never into a
 wall or anywhere you couldn’t have walked to. Hold to fold one foe away for a few seconds. Step through a shot at the
 last moment and it goes back. The same gun, away from home, fires its doorway onto the ground in front of you: walk in, or walk off.
@@ -168,6 +187,9 @@ something nothing else does. None can be built, bought or dropped, and none has 
 * **The garage fills up by itself.** Every story you’ve come through leaves the thing that story would leave.
   So does any world that won’t forget you, and everybody who moves in. The board has a photograph of everybody
   you’ve got to know. The window has weather of its own and shows the time of day. Nothing here is an item: it can’t be sold or lost.
+
+**The yard**, out through the garage’s front door: the Exchange in six stages, three beds, a stove with eleven recipes, and a letterbox.
+The Exchange wants one find from every country (`src/content/yard.ts`, `src/game/yard.ts`).
 
 ## 9. The Citadel
 
@@ -223,6 +245,12 @@ tests        determinism, persistence, economy, a bot that finishes the story
 | Peoples | 16, in 13 trades, with 10 temperaments, ties to each other, and memories |
 | Disagreements | 16, each with two sides and a third answer that has to be found |
 | Creatures | 44, and 18 big ones, plus two that only a named bounty leads to |
+| Field tools | 5, each better once, each of use in a fight |
+| Things that are shut | 5 sorts, with 5 sorts of room behind them and 15 finds that can’t be bought |
+| Landmarks | 29 kinds, and 54 more versions of them |
+| Undergrounds | 8, each with a rule |
+| Ways of asking for a hand | 70, and 6 ways for it to turn out not to be that simple |
+| Recipes | 11 |
 | Weapons | 30, each with a light, a heavy and a special of its own. Three of them are legendary |
 | Relics | 36 to dig up, and 5 that are only ever given, two of them legendary. Three can be worn |
 | Mysteries | 6, four of them with two ways to end |

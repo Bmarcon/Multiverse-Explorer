@@ -28,7 +28,7 @@ Neither version uses the internet. The Android app does not even hold the permis
 | Weapon special | L, Q or middle click | RB | Special |
 | Roll, or hold to sprint | Space | B | Roll |
 | Forcefield | Shift | LT | Field |
-| Use item | F | RT | Item |
+| Use item, or a field tool | F | RT | Item |
 | Swap weapon (hold to put it away) | X | LB | Swap |
 | Talk, open, use | E | A | Amber button |
 | Portal gun: go home, or dial another world | R | L3 | Portal button |
@@ -42,6 +42,10 @@ Raise the forcefield just before a blow lands and it costs almost nothing, and s
 Away from home the portal gun fires a doorway onto the ground in front of you. Walk through it to go, or walk away and it closes.
 
 Once a few towns have their lights back there’s something on the garage wall to join them up with. The Citadel has two more doors than it used to. The names on Ott’s board wait for as long as you like.
+
+Something you can’t get into yet goes on your map, and in the journal under *To come back for*. Linnet Rule, at the desk in the Citadel, knows who draws up the tools. Pick one in the bag to put it on the item button. The garage’s front door goes out to the yard.
+
+Any world will make a postcard of itself, from the map page. Whoever you send it to can dial the number and be standing in the same place.
 
 The bag and the shelves have a Sort button. The case, the bench and the shops show a weapon beside the one in your hand. The creatures page in the notebook fills in as you fight them, or as Juno reads them.
 
@@ -72,6 +76,7 @@ npm run e2e -- jobs=1                # one browser at a time, for a small or bus
 node tests/e2e/recovery.mjs          # an old browser engine, a full disk, a failed restore, a picture that will not load
 node tests/e2e/touch.mjs             # presses everything with a finger on six screens, and looks for spills and loops
 node tests/e2e/lights.mjs             # lit towns, the Citadel’s halls, a named bounty and an evening in, on a forty-day save
+node tests/e2e/depth.mjs             # the desk, the tools, what’s shut, the undergrounds and the yard. shots=DIR keeps pictures
 node tests/e2e/real.mjs              # the garage fight, tasks and lights, using only real buttons
 node tests/e2e/fights.mjs            # fights every boss fairly and reports how it went
 node tests/e2e/apk.mjs               # plays the files inside the finished Android package
@@ -94,7 +99,7 @@ The browser tests use the Playwright version pinned in `package.json`. After `np
 | `src/engine` | Drawing, input, sound (all of it synthesised), saving, seeded random numbers |
 | `src/world` | A number goes in; a map, its people, and their quarrels come out. The same number always gives the same world |
 | `src/content` | What there is and what people say: items, weapons, enemies, relics, voices, events, companions' stories |
-| `src/game` | Fighting, talking, quests, dungeons, events, relighting, what places remember (`deeds.ts`, `echoes.ts`), the garage (`home.ts`), companions (`aid.ts`, `company.ts`), the portal gun (`gun.ts`), worlds that break the rules (`rare/`), wires between towns (`lines.ts`) |
+| `src/game` | Fighting, talking, quests, dungeons, events, relighting, what places remember (`deeds.ts`, `echoes.ts`), the garage (`home.ts`), companions (`aid.ts`, `company.ts`), the portal gun (`gun.ts`), worlds that break the rules (`rare/`), wires between towns (`lines.ts`), surveys, sealed places, the yard, versions of landmarks and what beats what (`surveys.ts`, `sealed.ts`, `yard.ts`, `variants.ts`, `match.ts`) |
 | `src/story` | The main story, from the garage to the three endings, the mysteries (`mysteries/`), what towns do once their lights are on (`lives/`), the two halls at the Citadel (`square/`), the named bounties (`hunts/`), and some numbers that aren’t like other numbers (`secret/`) |
 | `src/ui` | Menus, conversation, touch controls |
 | `art/raw`, `tools/pack.py` | The original pictures and the script that packs them |
