@@ -6,7 +6,6 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'game', privileges: { standard: 
 // A portable copy keeps its saves beside it if there is a folder called "saves" there; otherwise they live in the user's profile.
 const beside = path.join(path.dirname(process.execPath), 'saves');
 const saves = process.env.MVX_SAVES ?? (app.isPackaged && fs.existsSync(beside) ? beside : path.join(app.getPath('userData'), 'saves'));
-const file = (k) => path.join(saves, String(k).replace(/[^A-Za-z0-9_-]/g, '_') + '.json');
 let win = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -14,10 +13,8 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 
 const mine = (e) => e.senderFrame?.url.startsWith('game://app/');
 const answer = (name, f) => ipcMain.on(name, (e, ...a) => { try { e.returnValue = mine(e) ? f(...a) : null; } catch { e.returnValue = null; } });
-answer('read', (k) => (fs.existsSync(file(k)) ? fs.readFileSync(file(k), 'utf8') : null));
-answer('has', (k) => fs.existsSync(file(k)));
-answer('write', (k, v) => { fs.mkdirSync(saves, { recursive: true }); const f = file(k), t = f + '.tmp'; const h = fs.openSync(t, 'w'); try { fs.writeSync(h, String(v)); fs.fsyncSync(h); } finally { fs.closeSync(h); } fs.renameSync(t, f); return true; });
-answer('remove', (k) => { fs.rmSync(file(k), { force: true }); return !fs.existsSync(file(k)); });
+const files = require('./files.cjs')(saves);
+for (const name of ['read', 'has', 'write', 'move', 'remove']) answer(name, files[name]);
 ipcMain.on('quit', (e) => { if (mine(e)) app.quit(); });
 ipcMain.on('fullscreen', (e, on) => { if (mine(e) && win) win.setFullScreen(typeof on === 'boolean' ? on : !win.isFullScreen()); });
 

@@ -1,5 +1,5 @@
 // One tiny key/value interface over three hosts: Android file bridge, Electron preload, browser.
-interface Disk { read(k: string): string | null; has?(k: string): boolean; write(k: string, v: string): boolean | null | void; remove(k: string): boolean | null | void }
+interface Disk { read(k: string): string | null; has?(k: string): boolean; write(k: string, v: string): boolean | null | void; remove(k: string): boolean | null | void; move?(from: string, to: string): boolean | null }
 interface HostWindow {
   MVXNative?: Disk & { vibrate(ms: number): void; quit(): void };
   mvxDesktop?: Disk & { quit(): void; fullscreen(on?: boolean): void };
@@ -32,6 +32,14 @@ export const store = {
       const d = disk(); if (d) return d.write(key, value) === true;
       const w = web(); if (w) w.setItem('mvx.' + key, value); else memory.set(key, value);
       return true;
+    } catch { return false; }
+  },
+  /** Puts a file aside under a name nothing else has. A phone or a computer renames it, so it need not be readable; a browser can only copy what it can read, and leaves the first where it is. True only when it is safely there. */
+  move(from: string, to: string): boolean {
+    try {
+      if (this.look(to).state !== 'empty') return false;
+      const d = disk(); if (d?.move) return d.move(from, to) === true;
+      const q = this.look(from); return q.state === 'ok' && this.write(to, q.text) && this.read(to) === q.text;
     } catch { return false; }
   },
   /** True only when it is gone. */

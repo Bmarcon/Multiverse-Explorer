@@ -34,6 +34,9 @@ export interface Pickup { id: string; n: number; x: number; y: number; vx: numbe
 export interface FloatText { text: string; x: number; y: number; t: number; color: string; big?: boolean }
 export type SceneKind = 'garage' | 'citadel' | 'world' | 'interior' | 'under';
 
+/** Damaged files are put aside under these names. The first is never written over. */
+const ASIDE = ['bad', 'worse', 'worst'] as const;
+export type SlotState = 'empty' | 'ok' | 'corrupt' | 'newer' | 'unreadable' | 'failed' | 'missing';
 export class Game {
   save!: S.Save;
   set: S.Settings = { ...S.DEFAULTS };
@@ -180,6 +183,7 @@ export class Game {
     const ok = store.write('save' + this.save.slot, S.encode(this.save));
     this.autosaveT = 0; this.unsaved = !ok;
     if (ok) store.write('at' + this.save.slot, String(Date.now()));
+    if (ok && this.fresh) this.settle(this.save.slot);
     if (!ok && warn) this.toast('Not saved. Check free storage and try again.', 47);
     else if (ok && !quiet) this.toast(store.lasting() ? 'Game saved' : 'Kept until this page is closed', 53);
     return ok;
@@ -190,21 +194,38 @@ export class Game {
     try { const q = JSON.parse(store.read('settings') ?? '{}') as Record<string, unknown>, set = this.set as unknown as Record<string, unknown>; for (const k of Object.keys(set)) if (typeof q[k] === typeof set[k] && (k !== 'difficulty' || ['story', 'normal', 'hard'].includes(q[k] as string))) set[k] = q[k]; } catch { /* unreadable: the usual settings */ }
   }
   loadSlot(i: number): S.Save | null { return S.decode(store.read('save' + i), i); }
-  /** What is in a slot, and the last good copy of it when the file itself is no use. */
-  slot(i: number): { state: 'empty' | 'ok' | 'corrupt' | 'newer' | 'unreadable'; save?: S.Save; backup?: S.Save } {
+  /** What is in a slot, and the last good copy of it when the file itself is no use. `missing` is a copy with no save beside it, which is not an empty slot. */
+  slot(i: number): { state: SlotState; save?: S.Save; backup?: S.Save } {
     const q = store.look('save' + i), r = q.state === 'ok' ? S.readSave(q.text, i) : q;
     if (r.state === 'ok' && 'save' in r) return { state: 'ok', save: r.save };
-    return { state: r.state as 'empty', backup: r.state === 'corrupt' || r.state === 'unreadable' ? S.decode(store.read('good' + i), i) ?? undefined : undefined };
+    if (r.state === 'newer') return { state: 'newer' };
+    const g = store.look('good' + i), c = g.state === 'ok' ? S.readSave(g.text, i) : g, backup = c.state === 'ok' && 'save' in c ? c.save : undefined;
+    return { state: r.state !== 'empty' ? (r.state as SlotState) : c.state === 'empty' || c.state === 'corrupt' ? 'empty' : 'missing', backup };
   }
   /** Keeps a second copy of a file that is known to open. */
-  backUp(i: number): void { const t = store.read('save' + i); if (t && S.readSave(t, i).state === 'ok') store.write('good' + i, t); }
-  /** Puts the good copy back. What was there is kept beside it, byte for byte. */
+  backUp(i: number): boolean { const t = store.read('save' + i); return !!t && S.readSave(t, i).state === 'ok' && store.write('good' + i, t); }
+  /** Puts the good copy back, and makes sure that it opens. What was there is kept beside it, byte for byte; if it cannot be kept, or the copy will not go in, everything is left or put back as it was. */
   restore(i: number): boolean {
-    const q = store.look('save' + i), good = store.read('good' + i), state = this.slot(i).state;
-    if (!good || !S.decode(good, i) || (state !== 'corrupt' && state !== 'unreadable')) return false;
-    if (q.state === 'ok' && !store.write('bad' + i, q.text)) return false;
-    return store.write('save' + i, good);
+    const save = 'save' + i, q = store.look(save), good = store.read('good' + i), { state, backup } = this.slot(i);
+    if (!good || !backup || state === 'ok' || state === 'newer') return false;
+    const put = () => store.write(save, good) && store.read(save) === good;
+    if (state === 'missing') return put();
+    const to = ASIDE.map((k) => k + i).find((k, n) => n === ASIDE.length - 1 || store.look(k).state === 'empty' || q.state === 'ok' && store.read(k) === q.text)!;
+    if (!(q.state === 'ok' && store.read(to) === q.text)) { if (!store.remove(to) || !store.move(save, to)) return false; }
+    if (put()) return true;
+    const now = store.look(save); if (q.state === 'ok' && now.state === 'ok' && now.text === q.text) return false;
+    if (store.remove(save)) store.move(to, save);
+    return false;
   }
+  /** Deletes a slot. Whatever still opens goes last, and the first thing that will not go stops it, so that a save is never half deleted into an empty slot. */
+  erase(i: number): 'gone' | 'part' | 'same' {
+    const last = this.slot(i).backup ? 'good' : 'save'; let n = 0;
+    for (const k of [last === 'good' ? 'save' : 'good', ...ASIDE, last]) { const had = store.look(k + i).state !== 'empty'; if (!store.remove(k + i)) return n ? 'part' : 'same'; if (had) n++; }
+    store.remove('at' + i); return 'gone';
+  }
+  /** A new game that has yet to be written down once. Until then, whatever it takes the place of can still be gone back to. */
+  fresh = false;
+  private settle(i: number): void { if (this.slot(i).state !== 'ok') return; this.fresh = false; if (!this.backUp(i)) store.remove('good' + i); for (const k of ASIDE) store.remove(k + i); }
   /** Forgets the profiles worked out for one save. */
   forget(): void { this.lit.clear(); this.odd.clear(); this.strange.clear(); }
 

@@ -31,7 +31,7 @@ export function unpack(zip, to) { rmSync(to, { recursive: true, force: true }); 
 export function putApp(resources) {
   rmSync(join(resources, 'default_app.asar'), { force: true });
   const app = join(resources, 'app'); rmSync(app, { recursive: true, force: true }); mkdirSync(app, { recursive: true });
-  for (const f of ['main.cjs', 'preload.cjs', 'icon.png']) cpSync(join(root, 'desktop', f), join(app, f));
+  for (const f of ['main.cjs', 'preload.cjs', 'files.cjs', 'icon.png']) cpSync(join(root, 'desktop', f), join(app, f));
   writeFileSync(join(app, 'package.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(root, 'desktop/package.json'), 'utf8')), version: v }));
   cpSync(join(root, 'dist'), join(app, 'www'), { recursive: true });
 }

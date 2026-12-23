@@ -141,7 +141,7 @@ function loop(t: number): void {
 
 const ENDINGS: Record<string, string> = { answered: 'The Answered', walk: 'The Long Walk Home', stay: 'Four Hundred and Thirteen' };
 // ---- title --------------------------------------------------------------------------------------------------------
-function title(): void {
+function title(say?: string): void {
   running = false;
   document.body.classList.add('title');
   endSession();
@@ -150,49 +150,59 @@ function title(): void {
   const head = () => [h('h1', {}, 'Multiverse ', h('em', {}, 'Explorer')), h('p', { class: 'sub' }, 'Every number opens a world.')];
   type Row = ReturnType<typeof G.slot>;
   const list = () => [0, 1, 2].map((i) => G.slot(i));
-  const BAD: Record<string, [string, string]> = { corrupt: ['Damaged save', 'This file can’t be opened'], newer: ['Save from a newer version', 'Update the game to open it'], unreadable: ['Save can’t be read', 'The file is there, but the device won’t open it'] };
+  const BAD: Record<string, [string, string]> = { corrupt: ['Damaged save', 'This file can’t be opened'], newer: ['Save from a newer version', 'Update the game to open it'], failed: ['Save won’t open here', 'The file looks whole, but this device can’t run it'], missing: ['Save file missing', 'An earlier copy is still here'], unreadable: ['Save can’t be read', 'The file is there, but the device won’t open it'] };
   let back: (() => void) | undefined;
   const m = { el, get back() { return back; } };
   const show = (kids: (Node | null)[], b?: () => void) => { back = b; inner.replaceChildren(...head(), ...kids.filter((k): k is Node => !!k)); requestAnimationFrame(() => { if (input.source !== 'touch') inner.querySelector<HTMLElement>('[data-f]:not(:disabled)')?.focus(); }); };
-  const slotRow = (q: Row, i: number, on: () => void) => { const s = q.save, bad = BAD[q.state]; return h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? portrait(s.look, 'sm') : sprite(bad ? 'icons_47' : 'icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : bad ? bad[0] : `Empty save ${i + 1}`), h('p', {}, bad ? bad[1] : s ? `Day ${S.day(s) + 1} · ${s.story.ending ? `${ENDINGS[String(s.story.ending)] ?? 'Complete'} · ` : ''}Renown ${S.renown(s)} · ${Object.keys(s.worlds).filter((k) => Number(k) >= 0).length} worlds · ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start a story'))); };
+  const slotRow = (q: Row, i: number, on: () => void) => { const s = q.save, bad = BAD[q.state]; return h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? portrait(s.look, 'sm') : sprite(bad ? 'icons_47' : 'icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : bad ? bad[0] : `Empty save ${i + 1}`), h('p', {}, bad ? bad[1] : s ? `Day ${S.day(s) + 1} · ${s.story.ending ? `${ENDINGS[String(s.story.ending)] ?? 'Complete'} · ` : ''}Renown ${S.renown(s)} · ${S.visited(s)} worlds · ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start a story'))); };
   const main = () => {
     const L = list(), recent = L.map((q, i) => ({ s: q.save, i })).filter((q) => q.s).sort((a, b) => Number(store.read('at' + b.i) ?? 0) - Number(store.read('at' + a.i) ?? 0))[0];
     const hurt = !recent && L.some((q) => BAD[q.state]);
-    show([recent ? button(`Continue as ${recent.s!.name}`, () => play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((q) => q.state === 'empty'); if (free >= 0) create(free); else choose('Choose a save to replace', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent || hurt ? button('Load game', () => choose('Load game', (i) => { const q = G.slot(i); if (q.save) play(q.save); else if (BAD[q.state]) broken(i); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b))), store.lasting() ? null : h('p', { class: 'fine' }, 'This window can’t keep files. Your progress will last until you close it.')]);
+    show([recent ? button(`Continue as ${recent.s!.name}`, () => void play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((q) => q.state === 'empty'); if (free >= 0) create(free); else choose('Choose a save to replace', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent || hurt ? button('Load game', () => choose('Load game', (i) => { const q = G.slot(i); if (q.save) void play(q.save); else if (BAD[q.state]) broken(i); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b))), say ? h('p', { class: 'fine' }, say) : null, store.lasting() ? null : h('p', { class: 'fine' }, 'This window can’t keep files. Your progress will last until you close it.')]);
   };
   const choose = (label: string, on: (i: number) => void, del = false) => show([h('h3', {}, label), ...list().map((q, i) => slotRow(q, i, () => on(i))), del ? button('Delete a save', () => choose('Choose a save to delete', (i) => { if (G.slot(i).state !== 'empty') confirm(i, true); })) : null, button('Back', main)], main);
   const confirm = (i: number, del = false) => { const s = G.slot(i).save; show([h('p', {}, `This will permanently erase ${s?.name ?? 'this save'} and all progress in this slot.`), button(del ? 'Delete save' : 'Replace save', () => { if (del) erase(i); else create(i); }), button('Keep save', main, { cls: 'lit' })], main); };
   const erase = (i: number) => {
-    // The copies go first: if the file itself will not go, it is better that it can still be opened.
-    const ok = [store.remove('good' + i), store.remove('bad' + i), store.remove('at' + i), store.remove('save' + i)].every(Boolean);
-    if (ok) main(); else show([h('p', {}, 'The save couldn’t be deleted. Nothing in it has changed.'), button('Try again', () => erase(i)), button('Back', main, { cls: 'lit' })], main);
+    const how = G.erase(i), q = G.slot(i); if (how === 'gone') return main();
+    const left = how === 'same' ? 'Nothing in it has changed.' : q.save ? 'It can still be opened, but any earlier copy of it is gone.' : q.backup ? `Part of it is gone. The earlier copy of ${q.backup.name}, from day ${S.day(q.backup) + 1}, is still here.` : 'Part of it is gone, and what’s left can’t be opened.';
+    show([h('p', {}, `The save couldn’t be deleted. ${left}`), button('Try again', () => erase(i)), button('Back', main, { cls: 'lit' })], main);
   };
   /** A file that is there and will not open. Never treated as an empty slot. */
   const broken = (i: number) => {
-    const q = G.slot(i), b = q.backup, retry = button('Try again', () => (G.slot(i).save ? void play(G.slot(i).save!) : broken(i)));
+    const q = G.slot(i), b = q.backup, retry = button('Try again', () => { const s = G.slot(i).save; if (s) void play(s); else broken(i); });
     if (q.state === 'newer') return show([h('h3', {}, BAD.newer![0]), h('p', {}, 'A later version of the game made this save. It’s been left exactly as it was. Update the game to carry on.'), button('Back', main, { cls: 'lit' })], main);
-    show([h('h3', {}, BAD[q.state]?.[0] ?? 'Save'), h('p', {}, b ? `There’s an earlier copy of ${b.name}, from day ${S.day(b) + 1}. The damaged file will be kept beside it.` : 'There’s no earlier copy to go back to. The file has been left as it was.'),
-      b ? button('Open the earlier copy', () => { if (G.restore(i)) void play(G.loadSlot(i)!); else show([h('p', {}, 'The copy couldn’t be put back. Check free storage and try again.'), button('Back', () => broken(i), { cls: 'lit' })], main); }, { cls: 'lit' }) : null, retry, button('Back', main, { cls: b ? '' : 'lit' })], main);
+    show([h('h3', {}, BAD[q.state]?.[0] ?? 'Save'), h('p', {}, `${q.state === 'failed' ? 'The file looks whole, but this device couldn’t open it. Updating the game, or the browser, may help. ' : ''}${b ? `There’s an earlier copy of ${b.name}, from day ${S.day(b) + 1}.${q.state === 'missing' ? '' : ' The file that won’t open will be kept beside it.'}` : `There’s no earlier copy that can be opened. ${q.state === 'missing' ? 'What’s there' : 'The file'} has been left as it was.`}`),
+      b ? button('Open the earlier copy', () => again(i), { cls: 'lit' }) : null, retry, button('Back', main, { cls: b ? '' : 'lit' })], main);
+  };
+  const again = (i: number) => {
+    // Nothing starts until the file that was put back has been read again and opens.
+    const s = G.slot(i).save ?? (G.restore(i) ? G.loadSlot(i) : null); if (s) return void play(s);
+    show([h('p', {}, `The copy couldn’t be put back. ${G.slot(i).backup ? 'Nothing is lost: the earlier copy is still here, and so is the file that won’t open.' : 'The files have been left where they are.'} Check free storage and try again.`), button('Try again', () => again(i), { cls: 'lit' }), button('Back', () => broken(i))], main);
   };
   const create = (slot: number) => {
     let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' });
     const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button({ story: 'Story', normal: 'Normal', hard: 'Hard' }[d], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); };
     paint();
-    show([h('h3', {}, 'Choose your explorer'), looks, name, h('h3', {}, 'Difficulty'), diff, button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); play(s, true); }, { cls: 'lit' }), button('Back', main)], main);
+    show([h('h3', {}, 'Choose your explorer'), looks, name, h('h3', {}, 'Difficulty'), diff, button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); void play(s, true); }, { cls: 'lit' }), button('Back', main)], main);
   };
   titleOff?.(); titleOff = push(m);
   main();
   void ui.fade(false);
 }
+let starting = false;
 async function play(s: S.Save, fresh = false): Promise<void> {
-  audio.unlock();
-  await ui.fade(true);
+  // The button can still be pressed while the screen goes dark. One press opens one game.
+  if (starting) return; starting = true;
+  try {
+    audio.unlock();
+    await ui.fade(true);
+    endSession();
+    G.save = s; S.retune(s); G.player = undefined as never;
+    // A new game takes the old one's place, copy and all, once it has been written down. It opened, so any other is worth a second copy.
+    G.fresh = fresh; if (!fresh) { mend(s); G.backUp(s.slot); }
+  } catch (e) { console.error(e); G.fresh = false; return title('That save couldn’t be started. The file hasn’t been changed.'); } finally { starting = false; }
   titleOff?.(); titleOff = null;
   document.body.classList.remove('title');
-  endSession();
-  G.save = s; S.retune(s); G.player = undefined as never;
-  // It opened, so it is worth a second copy. A new game takes the old one's place.
-  if (fresh) store.remove('good' + s.slot); else { G.backUp(s.slot); mend(s); }
   resetHud();
   running = true;
   if (fresh) { enterGarage(214, 236); await newGame(); if (G.persist()) G.backUp(s.slot); return; }
@@ -213,11 +223,17 @@ async function unsaved(go: () => void): Promise<void> {
   asking = false; if (how) go();
 }
 
+/** Something went wrong before there was a game to say so in. Says it where the loading bar is, and waits to be told to try again. */
+const stuck = (say: string): Promise<void> => new Promise((ok) => { const note = h('div', { class: 'stuck', role: 'alert' }, h('p', {}, say), button('Try again', () => { note.remove(); ok(); }, { cls: 'lit' })); document.getElementById('boot')!.append(note); note.querySelector<HTMLElement>('button')!.focus(); });
+/** The game can’t be drawn without every one of its pictures. A second try only asks for the ones that are missing. */
+async function art(bar: HTMLElement): Promise<void> {
+  for (;;) try { return await loadAtlas(atlas as never, base, (a, b) => (bar.style.width = `${(a / b) * 80}%`)); } catch (e) { console.error(e); await stuck('Some of the game’s pictures didn’t load, so it can’t start yet. Your saves haven’t been touched.'); }
+}
 async function boot(): Promise<void> {
   const bar = document.querySelector<HTMLElement>('#boot u')!;
   scaleUi();
   G.loadSettings(); setHaptics(G.set.haptics);
-  await Promise.all([loadAtlas(atlas as never, base, (a, b) => (bar.style.width = `${(a / b) * 80}%`)), ...['8px Silkscreen', '16px "Pixelify Sans"'].map((f) => document.fonts.load(f, 'Ag 0123').catch(() => [])), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
+  await Promise.all([art(bar), ...['8px Silkscreen', '16px "Pixelify Sans"'].map((f) => document.fonts.load(f, 'Ag 0123').catch(() => [])), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);
   setMarker((a) => { const p = a.person!, q = a.from && questOf(a.from); if (a.ally || a.tag === 'crew') { if (asks(a)) return 49; if (a.ally) return 0; const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (local(a) && canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
@@ -257,4 +273,4 @@ async function boot(): Promise<void> {
   title();
   requestAnimationFrame(loop);
 }
-void boot();
+void boot().catch(async (e) => { console.error(e); await stuck('The game couldn’t start. Your saves haven’t been touched.'); location.reload(); });

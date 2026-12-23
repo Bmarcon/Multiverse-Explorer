@@ -245,10 +245,10 @@ public final class MainActivity extends Activity {
                 int n = 0;
                 while (n < b.length) {
                     int k = in.read(b, n, b.length - n);
-                    if (k < 0) break;
+                    if (k < 0) throw new IOException("the file is shorter than it says");
                     n += k;
                 }
-                return new String(b, 0, n, StandardCharsets.UTF_8);
+                return new String(b, StandardCharsets.UTF_8);
             } catch (IOException e) {
                 return "";
             }
@@ -268,9 +268,18 @@ public final class MainActivity extends Activity {
                 out.write(value.getBytes(StandardCharsets.UTF_8));
                 out.getFD().sync();
             } catch (IOException e) {
+                //noinspection ResultOfMethodCallIgnored
+                t.delete();
                 return false;
             }
             return t.renameTo(f);
+        }
+
+        /** The same file under another name, without having to read it. Never onto a file that is there. */
+        @JavascriptInterface
+        public synchronized boolean move(String from, String to) {
+            File a = file(from), b = file(to);
+            return a.exists() && !b.exists() && a.renameTo(b);
         }
 
         @JavascriptInterface
