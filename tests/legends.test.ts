@@ -41,5 +41,8 @@ test('the Unfinished Sword: nobody left to ask is not the end of it', async () =
   s.story.sword = 4; S.delta(s, P.CITADEL).people.magda!.dead = true; P.enterCitadel(); assert.equal(G.person('magda'), undefined); await talk(G.person('ott')!, 'sister'); frame(); await settle(); await settle(); assert.equal(s.story.sword, 5);
 });
 test('the Unfinished Sword: every fold swings, and does more', async () => {
-  let last = 0; for (let n = 1; n <= 5; n++) { const s = await arm('unfinished'); s.story.sword = n; const { refold } = await import('../src/story/sword.ts'); refold(); G.player.face(G.player.x + 10, G.player.y); const f = dummy(30), at = f.x, hold = () => { f.x = at; f.kx = 0; f.y = G.player.y; }; swing('heavy'); frames(1.6, hold); const h = 5000 - f.hp; s.energy = 100; G.cds.special = 0; swing('special'); frames(2.4, hold); const all = 5000 - f.hp; assert.ok(h > 0 && all > h, `fold ${n}`); assert.ok(all > last, `fold ${n}: ${all} after ${last}`); last = all; }
+  // The same luck for every fold, so that a lucky blow with the last one is not what is being measured.
+  const luck = Math.random; Math.random = () => 0.5; try {
+  let last = 0; for (let n = 1; n <= 5; n++) { const s = await arm('unfinished');  s.story.sword = n; const { refold } = await import('../src/story/sword.ts'); refold(); G.player.face(G.player.x + 10, G.player.y); const f = dummy(30), at = f.x, hold = () => { f.x = at; f.kx = 0; f.y = G.player.y; }; swing('heavy'); frames(1.6, hold); const h = 5000 - f.hp; s.energy = 100; G.cds.special = 0; swing('special'); frames(2.4, hold); const all = 5000 - f.hp; assert.ok(h > 0 && all > h, `fold ${n}`); assert.ok(all > last, `fold ${n}: ${all} after ${last}`); last = all; }
+  } finally { Math.random = luck; }
 });

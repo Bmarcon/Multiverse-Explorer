@@ -59,6 +59,8 @@ export async function use(page, what, choices = [], ms = 60000) {
   }, what);
   if (ok) throw new Error(ok);
   await page.waitForTimeout(140);
+  // Children run about. Keep up with them, as a player would, until they are the one the button is for.
+  for (let i = 0; i < 20; i++) { const off = await page.evaluate((w) => { const G = MVX.G, a = G.person(w); if (!a || a.hidden || a.mode !== 'script' || G.busy || G.target?.actor === a) return false; const q = G.map.nearestFree(a.x + a.vx * 0.05, a.y + 14, 6); G.player.x = q.x; G.player.y = q.y; G.player.face(a.x, a.y); return true; }, what); if (!off) break; await page.waitForTimeout(30); }
   const tgt = await page.evaluate(() => MVX.G.target?.label ?? null);
   await page.keyboard.press('e');
   await talk(page, choices, ms);

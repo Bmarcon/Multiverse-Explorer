@@ -309,7 +309,7 @@ export function alert(a: Actor): void {
   a.emote(47, 0.8);
   G.sfx('alert', a.x, a.y, a.def?.boss ? 0.5 : 1);
   for (const q of G.actors) if (q !== a && q.team === 'foe' && !q.aggro && !q.dead && (q.group === a.group || dist(q.x, q.y, a.x, a.y) < 120)) { q.aggro = true; q.lostT = 0; q.cd = 0.8 + Math.random(); }
-  if (a.def?.boss && !a.seen && !G.busy && !G.liveScene) { a.seen = true; G.look = { a, t: 1.25 }; G.sfx(a.def.hush ? 'quiet' : 'growl', undefined, undefined, 0.6); }
+  if (a.def?.boss && !a.seen && !G.busy && !G.liveScene) { a.seen = true; G.boss = a; G.look = { a, t: 1.25 }; G.sfx(a.def.hush ? 'quiet' : 'growl', undefined, undefined, 0.6); }
   if (a.def?.boss && a.bossName) G.ui.banner(a.bossName, a.def.id === 'quiet' ? 'It knows her shape' : undefined);
 }
 /** Remembers a group that has been beaten. Runs before anything that asks whether a camp is empty. */
