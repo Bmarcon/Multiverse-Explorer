@@ -82,8 +82,9 @@ export interface LifeRec { id: string; at: number; day: number; end?: string; d:
 export type Link = [a: number, b: number, day: number];
 export const LIVES_MAX = 60, LINKS_MAX = 80;
 /** `at` counts stages; 0 is a hook that is out there and has not been found. `day` is when it last moved. */
-export interface MystRec { at: number; day: number; seed?: number; found: string[]; done?: string; d: Record<string, number | string> }
-export const MYST_MAX = 12, FOUND_MAX = 40, FACT_MAX = 24, PLAIN_MAX = 60;
+/** `d` is what the case cannot do without. `been` is only where you have already looked, newest last, and is the part that may be cut short. */
+export interface MystRec { at: number; day: number; seed?: number; found: string[]; done?: string; been?: number[]; d: Record<string, number | string> }
+export const MYST_MAX = 12, FOUND_MAX = 40, FACT_MAX = 24, BEEN_MAX = 24, PLAIN_MAX = 60;
 const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [], biomes: [], peoples: [], sights: [], paid: [], rare: [], origins: [], read: [], secret: [] });
 /** Worn by you, or lent by the friend who is walking beside you. */
 export const wears = (s: Save, id: string) => s.worn.includes(id) || (!!s.active && s.crew.some((c) => c.gift === id && `${c.seed}:${c.id}` === s.active));
@@ -326,6 +327,13 @@ function mendMyst(x: Raw): MystRec {
   if (Number.isInteger(x.seed)) r.seed = x.seed as number; if (typeof x.done === 'string' && x.done) r.done = x.done.slice(0, 24);
   return r;
 }
+/** A name off the board. 1.4.0 kept every world the Lamp-Eater had been shown in among the facts, and a long enough list pushed out the reward. Those are put where they belong before anything is counted. The numbers of a list keep their crosses. */
+function mendHunt(x: Raw): MystRec {
+  const d: Raw = {}, own = new Set([0, 1, 2, 3, 4, 5, 6].map((i) => (isObj(x.d) ? x.d['n' + i] : undefined))), old: number[] = [];
+  for (const [k, v] of Object.entries(isObj(x.d) ? x.d : {})) { const q = /^x(\d{1,9})$/.exec(k); if (q && !own.has(Number(q[1]))) old.push(Number(q[1])); else d[k] = v; }
+  const r = mendMyst({ ...x, d }), been = [...new Set([...old, ...(Array.isArray(x.been) ? x.been : []).filter((n): n is number => Number.isInteger(n))])].slice(-BEEN_MAX);
+  if (been.length) r.been = been; return r;
+}
 const facts = (x: unknown): Record<string, number | string> => Object.fromEntries(Object.entries(isObj(x) ? x : {}).filter(([k, v]) => k.length <= 24 && (typeof v === 'number' && Number.isFinite(v) || typeof v === 'string' && v.length <= 80)).slice(0, FACT_MAX)) as Record<string, number | string>;
 function mendLife(x: Raw): LifeRec { const r: LifeRec = { id: x.id as string, at: Math.floor(num(x.at, 0, 0, 99)), day: num(x.day, 0, 0), d: facts(x.d) }; if (typeof x.end === 'string' && x.end) { r.end = x.end.slice(0, 24); r.at = 99; } else if (r.at === 99) r.end = 'over'; return r; }
 /** The parts without which there is no game to go back to. Anything else can be mended. */
@@ -367,7 +375,7 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.plain !== undefined) s.plain = (Array.isArray(s.plain) ? s.plain : []).filter((n) => Number.isInteger(n)).slice(0, PLAIN_MAX);
   if (s.lives !== undefined) { s.lives = Object.fromEntries((isObj(s.lives) ? Object.entries(s.lives) : []).filter(([k, r]) => s.lit.includes(Number(k)) && isObj(r) && typeof r.id === 'string' && r.id.length <= 20).slice(0, LIVES_MAX).map(([k, r]) => [k, mendLife(r as unknown as Raw)])); if (!Object.keys(s.lives).length) delete s.lives; }
   if (s.links !== undefined) { const had = new Set<string>(); s.links = (Array.isArray(s.links) ? s.links : []).filter((l) => Array.isArray(l) && l.length === 3 && l.every((n) => typeof n === 'number' && Number.isFinite(n)) && l[0] < l[1] && s.lit.includes(l[0]) && s.lit.includes(l[1]) && !had.has(`${l[0]}:${l[1]}`) && !!had.add(`${l[0]}:${l[1]}`)).slice(0, LINKS_MAX); if (!s.links.length) delete s.links; }
-  if (s.hunts !== undefined) { s.hunts = Object.fromEntries((isObj(s.hunts) ? Object.entries(s.hunts) : []).filter(([k, r]) => k.length <= 20 && isObj(r) && typeof (r as unknown as MystRec).at === 'number').slice(0, HUNTS_MAX).map(([k, r]) => [k, mendMyst(r as unknown as Raw)])); if (!Object.keys(s.hunts).length) delete s.hunts; }
+  if (s.hunts !== undefined) { s.hunts = Object.fromEntries((isObj(s.hunts) ? Object.entries(s.hunts) : []).filter(([k, r]) => k.length <= 20 && isObj(r) && typeof (r as unknown as MystRec).at === 'number').slice(0, HUNTS_MAX).map(([k, r]) => [k, mendHunt(r as unknown as Raw)])); if (!Object.keys(s.hunts).length) delete s.hunts; }
   if (s.lots !== undefined) { s.lots = Object.fromEntries((isObj(s.lots) ? Object.entries(s.lots) : []).filter(([k, q]) => k.length <= 20 && isObj(q) && typeof q.w === 'string').slice(0, LOTS_MAX).map(([k, q]) => [k, { w: String(q.w).slice(0, 12), p: num(q.p, 0, 0), d: num(q.d, 0, 0) }])); if (!Object.keys(s.lots).length) delete s.lots; }
   if (s.museum !== undefined) { s.museum = [...new Set(texts(s.museum))].slice(0, MUSEUM_MAX); if (!s.museum.length) delete s.museum; }
   if (s.said !== undefined) { s.said = Object.fromEntries((isObj(s.said) ? Object.entries(s.said) : []).filter(([k, d]) => k.length <= 40 && typeof d === 'number' && Number.isFinite(d) && d !== 0).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a)).slice(0, SAID_MAX)); if (!Object.keys(s.said).length) delete s.said; }

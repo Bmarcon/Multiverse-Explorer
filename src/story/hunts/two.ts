@@ -44,7 +44,7 @@ export const lamp: Hunt = {
     lamps = []; field = null; dusk = 0; behind = null; if (r.done) return;
     if (n(r, 'lead')) {
       const p = G.prof!; behind = new Actor('folk', 'bigmoth', G.player.x - 60, G.player.y + 30); behind.mode = 'script'; behind.hover = 26; behind.r = 20; behind.maxHp = behind.hp = 100; G.actors.push(behind);
-      if (h !== n(r, 'a') && !bright(p) && !r.d['x' + h]) { r.d['x' + h] = 1; r.d.tries = n(r, 'tries') + 1; G.toast(p.people ? 'Too many people. It stays close to your lamp' : 'Not bright enough. It stays close to your lamp', 128); if (n(r, 'tries') >= 2 && !r.d.hint) { const q = number('lamp', 5, (w) => bright(w) && w.biome === 'crystal' && !w.law, []); r.d.hint = q; find(r, 'hintc'); jot([q], 'Crystal country, with nobody in it.'); } }
+      if (h !== n(r, 'a') && !bright(p) && !r.been?.includes(h)) { r.been = [...(r.been ?? []), h].slice(-S.BEEN_MAX); r.d.tries = n(r, 'tries') + 1; G.toast(p.people ? 'Too many people. It stays close to your lamp' : 'Not bright enough. It stays close to your lamp', 128); if (n(r, 'tries') >= 2 && !r.d.hint) { const q = number('lamp', 5, (w) => bright(w) && w.biome === 'crystal' && !w.law, []); r.d.hint = q; find(r, 'hintc'); jot([q], 'Crystal country, with nobody in it.'); } }
       return;
     }
     if (h !== n(r, 'a')) return;
