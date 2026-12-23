@@ -40,6 +40,8 @@ export class Actor {
   // what companions do to them
   away = 0;                             // seconds left folded up in the air. Still here, still counted, cannot be touched
   hx = 0; hy = 0; hitT = 0;             // which way the last blow came from, for as long as it shows
+  aims?: Actor;                         // who they are lining a shot up on
+  seen = false;                         // has already been introduced
   pin = 0; expose = 0; steady = false; lure?: { at: Actor; t: number };
   onDeath?: () => void;
   strike?: () => void; dashX = 0; dashY = 0; dashing = false; yielded = false; stop?: number; held = false; foeT = 0; queue: (() => void)[] = []; script?: { x: number; y: number; speed: number; done: () => void };

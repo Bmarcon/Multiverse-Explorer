@@ -88,6 +88,7 @@ function world(dt: number): void {
   if (G.busy === 0) p.t += dt;
   G.combatT = Math.max(0, G.combatT - dt);
   p.flash = Math.max(0, p.flash - dt);
+  if (G.look && looking(dt)) return;
   if (!G.busy && !G.dead) updatePlayer(dt, interact);
   else { p.moving = false; if (p.script) scripted(dt); playerState.shield = false; }
   G.refreshFlow(dt);
@@ -110,6 +111,12 @@ function world(dt: number): void {
   for (const f of G.hooks.tick) f(dt);
   G.autosaveT += dt;
   if (G.autosaveT > 45 && !G.inCombat() && !G.busy) G.persist();
+}
+/** A moment to see what has just stood up. Any button gets on with it. */
+function looking(dt: number): boolean {
+  const l = G.look!, went = 1.25 - l.t; l.t -= dt;
+  if (l.t <= 0 || l.a.gone || l.a.dead || G.busy || G.dead || went > 0.25 && (['light', 'heavy', 'special', 'dodge', 'shield', 'interact', 'rift', 'recall', 'item'] as const).some((b) => input.pressed(b))) { G.look = null; if (G.cam.focus === l.a) G.cam.focus = null; return false; }
+  G.cam.focus = l.a; l.a.t += dt; G.updateCam(dt); for (const t of G.texts) t.t += dt; return true;
 }
 /** The player can be walked about by a scene too. */
 function scripted(dt: number): void { const p = G.player, s = p.script!, d = Math.hypot(s.x - p.x, s.y - p.y); if (d < 5) { p.script = undefined; p.moving = false; s.done(); return; } p.face(s.x, s.y); p.x += ((s.x - p.x) / d) * s.speed * dt; p.y += ((s.y - p.y) / d) * s.speed * dt; p.moving = true; p.moveT += (dt * s.speed) / 100; }

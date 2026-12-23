@@ -136,7 +136,7 @@ function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: n
   G.kind = kind; G.seed = seed; G.map = m;
   G.actors = []; G.shots = []; G.zones = []; G.teles = []; G.waves = []; G.fx = []; G.pickups = []; G.texts = []; G.spawned.clear();
   G.inside = null; G.outside = null; G.deep = null; G.slow = 0;
-  G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1; G.meter = null;
+  G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1; G.meter = null; G.look = null;
   if (kind === 'garage' || kind === 'citadel') G.gloom = 0;
   clearTimers(); resetCombat(); audio.air({});
   G.d = S.delta(G.save, seed);
@@ -355,7 +355,7 @@ export async function travel(to: number): Promise<void> {
     G.sfx('portalOpen');
     await wait(at ? 0.2 : 0.55);
     G.sfx('portal');
-    await G.ui.fade(true, '#c9fff4');
+    await G.ui.fade(true, G.set.calm ? '#17353c' : '#c9fff4');
     if (to === GARAGE) enterGarage(); else if (to === CITADEL) enterCitadel(); else enterWorld(to);
     G.persist();
     if (G.kind !== 'garage') G.portal = { x: G.player.x, y: G.player.y, t: 0.5, closing: true };

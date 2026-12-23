@@ -1,5 +1,6 @@
 import { input } from '../engine/input.ts';
 import { angDiff, clamp, damp, dist, TAU } from '../engine/math.ts';
+import { material, type Material } from '../content/enemies.ts';
 import { ITEMS } from '../content/items.ts';
 import { WEAPONS, mkMul, type Status, type WeaponDef } from '../content/weapons.ts';
 import { Actor, move } from './actor.ts';
@@ -41,6 +42,7 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   const w = a.def?.boss ? 0.12 : a.r > 15 ? 0.45 : 1;
   a.kx += (h.kx ?? 0) * w;
   a.ky += (h.ky ?? 0) * w;
+  struck(a, h, crit);
   afflict(a, h.status);
   if (h.stagger && !a.def?.boss && a.act === 'wind') a.start('stun', h.stagger);
   G.float(a.x, a.y - 34 * a.scale - a.hover, String(n), crit ? '#ffd75e' : a.team === 'player' ? '#ff8a80' : '#fff', crit);
@@ -50,6 +52,26 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (a.person && !a.ally && !a.yielded && a.hp <= 0) a.hp = 1;
   if (a.stop !== undefined && a.hp < a.maxHp * a.stop) return hold(a);
   if (a.hp <= 0) return kill(a, h.from);
+}
+
+/** What comes off them, and what it sounds like. */
+const MADE: Record<Material, { sfx: 'hit' | 'clank' | 'whirr' | 'hollow'; c: string; n: number; g: number; size: number }> = {
+  flesh: { sfx: 'hit', c: '#ffb7a0', n: 4, g: 200, size: 2 }, armour: { sfx: 'clank', c: '#ffe9a8', n: 7, g: 320, size: 2 }, machine: { sfx: 'whirr', c: '#8fe6ff', n: 6, g: 120, size: 2 }, quiet: { sfx: 'hollow', c: '#5a5a78', n: 5, g: -70, size: 3 },
+};
+const madeOf = (a: Actor) => MADE[a.def ? material(a.def) : 'flesh'];
+/** They give way in the direction they were pushed. Burning and poison do not push anybody. */
+function struck(a: Actor, h: Hit, crit: boolean): void {
+  let x = h.kx ?? 0, y = h.ky ?? 0; if (!x && !y) { if (!h.from) return; x = a.x - h.from.x; y = a.y - h.from.y; }
+  const m = Math.hypot(x, y) || 1, q = madeOf(a); a.hx = x / m; a.hy = y / m; a.hitT = crit ? 1.3 : 1;
+  G.sfx(q.sfx, a.x, a.y, crit ? 1.15 : a.def?.boss ? 0.8 : 1);
+  for (let i = 0; i < q.n; i++) { const an = Math.atan2(a.hy, a.hx) + (Math.random() - 0.5) * 1.3, v = 60 + Math.random() * 110; G.addFx({ x: a.x, y: a.y - 14 - a.hover, vx: Math.cos(an) * v, vy: Math.sin(an) * v - 20, g: q.g, dur: 0.2 + Math.random() * 0.25, size: q.size, color: q.c }); }
+}
+/** The last blow, and more of it when it was the last of them. */
+function finisher(a: Actor): void {
+  const q = madeOf(a), last = !G.actors.some((f) => f !== a && f.team === 'foe' && !f.dead && !f.gone && f.aggro && dist(f.x, f.y, a.x, a.y) < 460), big = !!a.def?.boss;
+  for (let i = 0; i < (last || big ? 16 : 8); i++) { const an = Math.atan2(a.hy, a.hx) + (Math.random() - 0.5) * 1.6, v = 80 + Math.random() * 190; G.addFx({ x: a.x, y: a.y - 14 - a.hover, vx: Math.cos(an) * v, vy: Math.sin(an) * v - 40, g: q.g, dur: 0.35 + Math.random() * 0.35, size: q.size + 1, color: q.c }); }
+  if (big) return;
+  G.hitstop = Math.max(G.hitstop, last ? 0.12 : 0.06); G.shake(last ? 5 : 3, a.hx, a.hy); if (last) G.sfx('finish', a.x, a.y);
 }
 
 /** What your relics and your reading have to say about hitting this one. */
@@ -81,6 +103,7 @@ export function kill(a: Actor, from?: Actor): void {
     const cr = Math.round(a.def.credits * (0.8 + G.danger * 0.08) * (a.elite ? 2 : 1));
     if (cr && (a.human || a.def.boss || Math.random() < 0.4)) G.drop('credits', cr, a.x, a.y);
   }
+  if (from === G.player || from?.ally) finisher(a);
   a.onDeath?.();
   G.hooks.kill.forEach((k) => k(a));
   if (from === G.player || from?.ally) { G.save.kills++; if (G.wears('fork')) G.player.hp = Math.min(G.player.maxHp, G.player.hp + 3); }
@@ -114,6 +137,7 @@ function hurtPlayer(dmg: number, h: Hit): void {
   p.hurtT = h.pure ? 0 : 0.42;
   p.kx += h.kx ?? 0;
   p.ky += h.ky ?? 0;
+  if (h.kx || h.ky) { const m = Math.hypot(h.kx ?? 0, h.ky ?? 0); p.hx = (h.kx ?? 0) / m; p.hy = (h.ky ?? 0) / m; p.hitT = 1.2; }
   if (!h.pure) { G.combatT = 5; G.sfx('hurt'); G.shake(4, h.kx, h.ky); if (!G.save.up.recall2) { P.rift = 0; if (G.recallT >= 0) { G.recallT = -1; G.door = null; G.toast('Portal interrupted', 47); } } }
   afflict(p, h.status);
   G.float(p.x, p.y - 46, String(n), '#ff6b6b', n > 20);
@@ -203,7 +227,7 @@ function melee(def: WeaponDef, dmg: number, reach: number, arc: number, o: { pus
     else if (G.wears('cinder') && Math.random() < 0.14) afflict(a, ['burn', 1], true);
     G.addFx({ sprite: 'fx_14', x: a.x - p.fx * a.r * 0.6, y: a.y - 14 - a.hover, dur: 0.14, scale: 0.45, rot: Math.random() * 6 });
   }
-  if (any) { G.hitstop = Math.max(G.hitstop, 0.045); G.shake(2); }
+  if (any) { G.hitstop = Math.max(G.hitstop, 0.045); G.shake(2, p.fx, p.fy); }
   hitProps(p.x + p.fx * reach * 0.7, p.y + p.fy * reach * 0.7, 22);
   return any;
 }
@@ -456,7 +480,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
   // Act timeline.
   if (p.act !== 'idle' && p.act !== 'charge') {
     p.actT += dt;
-    if (p.act === 'light' && !p.hitDone && p.actT > 0.07 && w) { p.hitDone = true; if (melee(w.def, w.def.dmg * w.mul * (P.combo === 2 ? 1.5 : 1), w.def.reach + (P.combo === 2 ? 8 : 0), w.def.arc, { push: P.combo === 2 ? 240 : 110, stagger: P.combo === 2 ? 0.45 : 0 })) G.sfx('hit'); }
+    if (p.act === 'light' && !p.hitDone && p.actT > 0.07 && w) { p.hitDone = true; melee(w.def, w.def.dmg * w.mul * (P.combo === 2 ? 1.5 : 1), w.def.reach + (P.combo === 2 ? 8 : 0), w.def.arc, { push: P.combo === 2 ? 240 : 110, stagger: P.combo === 2 ? 0.45 : 0 }); }
     if (p.act === 'heavy' && !p.hitDone && p.actT > 0.2) { p.hitDone = true; landHeavy(); }
     if (p.actT >= p.actDur) { p.act = 'idle'; p.actT = 0; }
   }
@@ -478,7 +502,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
   if (dash && G.buffs.dash > 0) {
     move(G.map, p, dash.x * dt, dash.y * dt);
     G.addFx({ sprite: 'fx_0', x: p.x, y: p.y - 14, dur: 0.2, scale: 0.8, rot: faceAng(), tint: '#66ffe3' });
-    for (const a of foesNear(p.x, p.y, 26)) if (!dash.hit.has(a.id)) { dash.hit.add(a.id); hurt(a, dash.dmg, { from: p, stagger: 0.5 }); G.sfx('hit'); }
+    for (const a of foesNear(p.x, p.y, 26)) if (!dash.hit.has(a.id)) { dash.hit.add(a.id); hurt(a, dash.dmg, { from: p, stagger: 0.5 }); }
   } else { dash = null; move(G.map, p, (p.vx + p.kx) * dt, (p.vy + p.ky) * dt); }
   p.kx = damp(p.kx, 0, 9, dt); p.ky = damp(p.ky, 0, 9, dt);
   const m = Math.hypot(mx, my);
@@ -531,7 +555,6 @@ export function updateShots(dt: number): void {
         const v = Math.hypot(s.vx, s.vy) || 1;
         hurt(a, s.dmg, { from: s.from ?? p, kx: (s.vx / v) * 70, ky: (s.vy / v) * 70, status: s.status });
         if (s.root) a.start('stun', a.def?.boss ? 0.8 : 2.4);
-        G.sfx('hit', a.x, a.y);
         if (s.pierce-- <= 0) { s.life = 0; break; }
       }
     } else {

@@ -52,6 +52,8 @@ export class Game {
   time = 0; hitstop = 0; combatT = 0; busy = 0; recallT = -1; recallTo = -1; portal: { x: number; y: number; t: number; closing: boolean } | null = null;
   /** The doorway you fired. `t` counts from when it finished opening. */
   door: { x: number; y: number; to: number; t: number; open: boolean; clear: boolean } | null = null;
+  /** Something big has just noticed you: a look at it, and its name. */
+  look: { a: Actor; t: number } | null = null;
   gloom = 0; meter: { label: string; v: number; bad?: boolean } | null = null;
   slow = 0;                                                // seconds of slowed time left
   minute = 0; minuteHurt = 0;                              // the Borrowed Minute: what is left of it, and what a guardian has taken in it

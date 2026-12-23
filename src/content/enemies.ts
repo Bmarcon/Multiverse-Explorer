@@ -76,6 +76,10 @@ const E: EnemyDef[] = [
 export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(E.map((e) => [e.id, e]));
 export const APEX: Record<string, string> = { frost: 'rimeback', ash: 'slagking', verdant: 'colossus', fungal: 'choirmother', glass: 'slagking', drowned: 'anchorcrab', meadow: 'colossus', crystal: 'mirror', city: 'warden', neon: 'mascot', reef: 'leviathan', autumn: 'onilord', sky: 'stormroc', bloom: 'honeyqueen', bone: 'ossuary' };
 export const PASSIVE: Record<string, string[]> = { frost: ['bird', 'deer', 'rabbit'], ash: ['lizard'], verdant: ['deer', 'rabbit', 'mothlet'], fungal: ['snail', 'mothlet'], glass: ['lizard'], drowned: ['gull', 'snail'], meadow: ['deer', 'rabbit', 'gull'], crystal: ['mothlet'], city: ['gull', 'rabbit'], neon: ['gull', 'mothlet'], reef: ['koi', 'snail', 'koi'], autumn: ['redfox', 'deer', 'koi'], sky: ['sheep', 'gull', 'bird'], bloom: ['ladybird', 'mothlet', 'snail'], bone: ['lizard', 'mothlet'] };
+/** What they are made of. It decides what a blow sounds like and what flies off. */
+export type Material = 'flesh' | 'armour' | 'machine' | 'quiet';
+const ARMOUR = new Set(['frostcrab', 'slagbeetle', 'golem', 'scorpion', 'tidecrab', 'sentinel', 'icegolem', 'urchin', 'skelhound', 'ribspider', 'bruiser', 'rimeback', 'slagking', 'colossus', 'anchorcrab', 'ossuary', 'onilord', 'mirror', 'wyrm']), MACHINE = new Set(['drone', 'turret', 'hounder', 'adbot', 'gearling', 'warden', 'mascot', 'clockwork']);
+export const material = (d: EnemyDef): Material => (d.hush ? 'quiet' : MACHINE.has(d.id) ? 'machine' : ARMOUR.has(d.id) ? 'armour' : 'flesh');
 /** What answers when a boss calls for help. */
 export const BROOD: Record<string, string> = { rimeback: 'frostcrab', slagking: 'slagbeetle', colossus: 'boar', choirmother: 'puffer', warden: 'drone', vance: 'gunner', anchorcrab: 'tidecrab', wyrm: 'scorpion', quiet: 'shadeling', grey: 'shadeling', mascot: 'adbot', leviathan: 'angler', stormroc: 'griffling', honeyqueen: 'beeknight', onilord: 'chochin', ossuary: 'skelhound', clockwork: 'gearling', mirror: 'shadeling' };
 /** The big ones are meant to last, and to be survivable. Measured with tests/e2e/fights.mjs. */

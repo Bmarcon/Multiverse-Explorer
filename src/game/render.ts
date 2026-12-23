@@ -220,13 +220,14 @@ function drawProp(p: Prop): void {
 const isChar = (s: string) => has(`ch_${s}_s`);
 function drawActor(a: Actor): void {
   if (a.gone || a.hidden) return;
-  const x = Math.round(a.x - ox), y = Math.round(a.y - oy), S0 = a.scale * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
+  let x = Math.round(a.x - ox), y = Math.round(a.y - oy); const S0 = a.scale * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
   let alpha = a.alpha;
   if (a.dead) alpha *= Math.max(0, 1 - a.modeT * 2.2);
-  if (me && a.hurtT > 0 && Math.floor(G.time * 18) % 2) alpha *= 0.55;
+  if (me && a.hurtT > 0) alpha *= G.set.calm ? 0.75 : Math.floor(G.time * 18) % 2 ? 0.55 : 1;
   if (a.downT > 0) alpha *= 0.65;
   shadow(x, y - 1, (isChar(a.sprite) ? 11 : a.r * 1.05) * S0, (isChar(a.sprite) ? 4.5 : a.r * 0.4) * S0, 0.28 * alpha);
-  const flash = a.flash > 0 ? '#ffffff' : a.st.chill ? '#8fdcff' : a.st.burn ? '#ff9a4a' : a.st.poison ? '#a5e65a' : a.st.hush && !a.def?.hush ? '#6a6a88' : undefined, flashA = a.flash > 0 ? 0.85 : 0.28;
+  if (a.hitT > 0) { const k = a.hitT * (a.def?.boss ? 2 : a.r > 15 ? 3 : 5); x += Math.round(a.hx * k); y += Math.round(a.hy * k * 0.6); }
+  const flash = a.flash > 0 ? '#ffffff' : a.st.chill ? '#8fdcff' : a.st.burn ? '#ff9a4a' : a.st.poison ? '#a5e65a' : a.st.hush && !a.def?.hush ? '#6a6a88' : undefined, flashA = a.flash > 0 ? (G.set.calm ? 0.3 : 0.85) : 0.28;
   if (!isChar(a.sprite)) { creature(a, x, y, S0, alpha, flash, flashA); return; }
   const n = a.sprite, up = Math.abs(a.fy) > Math.abs(a.fx) * 1.05, d = a.pet || Math.abs(a.fx) < 0.01 && Math.abs(a.fy) < 0.01 ? dir8(a.fx, a.fy) : dir8(a.fx, a.fy);
   let name = `ch_${n}_${d}`, flip = false, by = 0;
@@ -240,7 +241,7 @@ function drawActor(a: Actor): void {
     if (c) { name = `wk_${n}_${dd}#${Math.floor(a.moveT * 11) % c}`; flip = (me && dd === d.replace('w', 'e') ? d.includes('w') : left); }
     else by = -Math.abs(Math.round(Math.sin(a.moveT * 9) * 2));
   }
-  let rot = 0, sy = 1;
+  let rot = !me && a.hitT > 0 && !a.dead ? a.hx * a.hitT * 0.14 : 0, sy = 1;
   if (a.downT > 0) rot = 1.45;
   if (me && a.act === 'dodge') { rot = (a.actT / a.actDur) * TAU * (a.fx < 0 ? -1 : 1); by = -14; }
   if (a.hop > 0) by = -Math.abs(Math.round(Math.sin(a.hop * 13) * 4));
@@ -300,7 +301,7 @@ function creature(a: Actor, x: number, y: number, s: number, alpha: number, flas
     if (c) n = `${b}_mv#${Math.floor((a.moving ? a.moveT * 11 : G.time * 5 + a.t * 3)) % c}`;
     else if (a.moving) by -= Math.abs(Math.round(Math.sin(a.moveT * 10) * 2.4)); else sy = 1 + Math.sin(G.time * 2.4 + a.t) * 0.02;
   }
-  if (boss && a.enraged && !flash) { flash = a.def!.hush ? '#ffffff' : '#ff5a3a'; flashA = 0.1 + Math.sin(G.time * 8) * 0.08; }
+  if (boss && a.enraged && !flash) { flash = a.def!.hush ? '#ffffff' : '#ff5a3a'; flashA = G.set.calm ? 0.12 : 0.1 + Math.sin(G.time * 8) * 0.08; }
   draw(cx, n, x, y + by, { flip, scale: s * (a.passive ? 0.8 : 1), sx, sy, alpha, flash, flashA });
 }
 
@@ -309,11 +310,28 @@ function shots(): void {
   for (const s of G.shots) {
     const x = Math.round(s.x - ox), y = Math.round(s.y - s.z - oy), an = Math.atan2(s.vy, s.vx);
     shadow(x, y + s.z, 4, 2, 0.2);
+    if (s.proof) { cx.save(); cx.translate(x, y); cx.rotate(s.t * 3); cx.strokeStyle = PAL.ink; cx.lineWidth = 4; cx.strokeRect(-9, -9, 18, 18); cx.strokeStyle = '#fff6e0'; cx.lineWidth = 2; cx.strokeRect(-9, -9, 18, 18); cx.rotate(Math.PI / 4); cx.strokeRect(-9, -9, 18, 18); cx.restore(); }
     if (s.sprite === 16) { const r = s.r > 12 ? 11 : 6 + Math.sin(G.time * 9 + s.vx) * 1; cx.globalAlpha = 0.35; cx.fillStyle = '#a9e9ff'; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); cx.globalAlpha = 0.95; cx.strokeStyle = '#e8fbff'; cx.lineWidth = 1; cx.stroke(); cx.fillStyle = '#ffffff'; cx.fillRect(Math.round(x - r * 0.45), Math.round(y - r * 0.5), 2, 2); cx.globalAlpha = 1; }
     else if (s.sprite < 0) draw(cx, `icons_${-s.sprite}`, x, s.back ? y : y - Math.sin(Math.min(1, s.t * 2) * Math.PI) * 18, { rot: s.t * 9, scale: 0.7 });
     else if (s.sprite === 14) { cx.save(); cx.translate(x, y); cx.rotate(an); cx.fillStyle = PAL.ink; cx.fillRect(-6, -2, 13, 4); cx.fillStyle = s.tint ?? '#ffe9b8'; cx.fillRect(-5, -1, 11, 2); cx.restore(); }
     else if (s.sprite === 15) draw(cx, 'weapons_15', x, y + Math.round(Math.sin(s.t * 30) * 2), { scale: 0.32, flip: s.vx < 0 });
     else draw(cx, `fx_${s.sprite}`, x, y, { rot: s.sprite === 3 || s.sprite === 7 ? s.t * 12 : SHOT_ANG.has(s.sprite) ? an : 0, scale: s.sprite === 0 ? 0.8 : s.sprite === 3 ? 0.42 : s.r > 8 ? 0.62 : 0.42, flash: s.team === 'foe' && s.tint ? s.tint : undefined, flashA: 0.4 });
+  }
+}
+/** Danger is striped as well as red. */
+let hatched: CanvasPattern | null = null;
+function hatch(): CanvasPattern {
+  if (hatched) return hatched;
+  const c = document.createElement('canvas'), q = c.getContext('2d')!; c.width = c.height = 8; q.fillStyle = 'rgba(255,240,220,0.75)'; for (let i = 0; i < 8; i++) { q.fillRect(i, 7 - i, 1, 1); q.fillRect((i + 1) % 8, 7 - i, 1, 1); }
+  return (hatched = cx.createPattern(c, 'repeat')!);
+}
+/** A ring that closes on whoever is about to strike, and a dotted line to whoever they are aiming at. */
+function warnings(): void {
+  for (const a of G.actors) {
+    if (a.team !== 'foe' || a.dead || a.gone || a.hidden || a.act !== 'wind') continue;
+    const k = Math.min(1, a.actT / Math.max(0.01, a.actDur)), x = Math.round(a.x - ox), y = Math.round(a.y - oy - a.hover - (a.def?.boss ? 26 : 16) * a.scale), r = a.r * a.scale * 0.6 + 12 + (1 - k) * 22;
+    cx.lineWidth = 3; cx.strokeStyle = 'rgba(20,12,30,0.75)'; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.stroke(); cx.lineWidth = 1.5; cx.strokeStyle = '#fff6e0'; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.stroke();
+    if (a.aims && !a.aims.gone) { const q = a.aims, dx = q.x - a.x, dy = q.y - 10 - (a.y - 12), n = Math.floor(Math.hypot(dx, dy) / 9); cx.fillStyle = '#fff6e0'; for (let i = 2; i < n; i++) { const f = (i + (G.time * 6) % 1) / n; cx.globalAlpha = 0.25 + k * 0.5; cx.fillRect(Math.round(a.x + dx * f - ox), Math.round(a.y - 12 + dy * f - oy), 2, 2); } cx.globalAlpha = 1; }
   }
 }
 function groundMarks(): void {
@@ -328,7 +346,7 @@ function groundMarks(): void {
     const x = t.x - ox, y = t.y - oy, k = t.t / t.dur, col = t.foe ? '255,70,60' : '79,232,208';
     cx.fillStyle = `rgba(${col},0.16)`; cx.strokeStyle = `rgba(${col},${0.5 + k * 0.4})`; cx.lineWidth = 1.5;
     const shape = (f: number) => { cx.beginPath(); if (t.shape === 'circle') cx.ellipse(x, y, t.r * f, t.r * 0.82 * f, 0, 0, TAU); else if (t.shape === 'cone') { cx.moveTo(x, y); cx.arc(x, y, t.r * f, t.ang - t.w / 2, t.ang + t.w / 2); cx.closePath(); } else { cx.save(); cx.translate(x, y); cx.rotate(t.ang); cx.rect(0, -t.w / 2, t.r * f, t.w); cx.restore(); } };
-    shape(1); cx.fill(); cx.stroke(); cx.fillStyle = `rgba(${col},0.24)`; shape(k); cx.fill();
+    shape(1); cx.fill(); if (t.foe) { cx.save(); shape(1); cx.clip(); cx.fillStyle = hatch(); cx.globalAlpha = 0.5; const R = t.r + 4; cx.fillRect(x - R, y - R, R * 2, R * 2); cx.restore(); shape(1); } cx.stroke(); cx.fillStyle = `rgba(${col},0.24)`; shape(k); cx.fill();
   }
   for (const w of G.waves) { const x = w.x - ox, y = w.y - oy; cx.globalAlpha = 0.85 * (1 - w.r / w.max * 0.6); cx.strokeStyle = w.color; cx.lineWidth = 7; cx.beginPath(); cx.ellipse(x, y, w.r, w.r * 0.86, 0, 0, TAU); cx.stroke(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.beginPath(); cx.ellipse(x, y, w.r + 2, w.r * 0.86 + 2, 0, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
 }
@@ -570,7 +588,8 @@ export function render(dt: number): void {
   frameNo++;
   if (fitted !== G.map && (wasRoom || G.kind === 'interior')) { resize(true); G.snapCam(); } wasRoom = G.kind === 'interior';
   zoom = damp(zoom, 1, 5, dt); if (Math.abs(zoom - 1) < 0.003) zoom = 1;
-  const sh = G.cam.shake, qx = G.cam.x - view.w / 2 + (sh ? (Math.random() - 0.5) * sh : 0), qy = G.cam.y - view.h / 2 + (sh ? (Math.random() - 0.5) * sh : 0);
+  for (const a of G.actors) if (a.hitT > 0) a.hitT = Math.max(0, a.hitT - dt * 7);
+  const sh = G.cam.shake * 0.7, qx = G.cam.x + G.cam.kx - view.w / 2 + (sh ? (Math.random() - 0.5) * sh : 0), qy = G.cam.y + G.cam.ky - view.h / 2 + (sh ? (Math.random() - 0.5) * sh : 0);
   ox = Math.floor(qx); oy = Math.floor(qy);
   const px = (qx - ox) * view.css, py = (qy - oy) * view.css;
   cv.style.transform = `translate(${-px}px,${-py}px)${zoom !== 1 ? ` scale(${zoom})` : ''}`;
@@ -601,9 +620,10 @@ export function render(dt: number): void {
   if (star.t >= 0 && G.kind === 'world') wish(W, H);
   if (G.kind === 'world' && (G.prof?.hush || G.d?.flags.quiet)) { cx.globalCompositeOperation = 'saturation'; cx.globalAlpha = G.d?.flags.quiet ? 0.75 : 0.5; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }
   if (G.lens) return;
+  warnings();
   labels();
   offscreen();
-  if (G.player.hp < G.player.maxHp * 0.28 && !G.dead) { cx.globalAlpha = 0.18 + Math.sin(G.time * 5) * 0.08; cx.strokeStyle = '#ff3a3a'; cx.lineWidth = 14; cx.strokeRect(0, 0, W, H); cx.globalAlpha = 1; }
+  if (G.player.hp < G.player.maxHp * 0.28 && !G.dead) { cx.globalAlpha = G.set.calm ? 0.2 : 0.18 + Math.sin(G.time * 5) * 0.08; cx.strokeStyle = '#ff3a3a'; cx.lineWidth = 14; cx.strokeRect(0, 0, W, H); cx.globalAlpha = 1; }
 }
 let iconOf: (id: string) => number = () => 0;
 export const setIconOf = (f: typeof iconOf) => { iconOf = f; };
