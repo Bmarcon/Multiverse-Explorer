@@ -17,8 +17,8 @@ const links = (s = G.save): S.Link[] => s.links ?? [];
 /** The other end of every line out of a town. */
 export const linked = (n: number, s = G.save): number[] => links(s).flatMap(([a, b]) => (a === n ? [b] : b === n ? [a] : []));
 export const joined = (a: number, b: number, s = G.save): boolean => links(s).some((l) => l[0] === Math.min(a, b) && l[1] === Math.max(a, b));
-/** How many lines a town can hold. A tall enough wire holds more. */
-export const room = (n: number, s = G.save): number => (s.lives?.[n]?.id === 'mast' && s.lives[n]!.end ? ROOM_MAST : ROOM);
+/** How many lines a town can hold. A mast that somebody has been heard on holds more. One that was never finished does not. Lines that are already up stay up either way. */
+export const room = (n: number, s = G.save): number => (s.lives?.[n]?.id === 'mast' && s.lives[n]!.end === 'heard' ? ROOM_MAST : ROOM);
 export const canLink = (a: number, b: number, s = G.save): boolean => a !== b && s.lit.includes(a) && s.lit.includes(b) && !joined(a, b, s) && linked(a, s).length < room(a, s) && linked(b, s).length < room(b, s) && links(s).length < S.LINKS_MAX;
 /** Joins two towns. A story can do it whether or not there is a socket free. */
 export function link(a: number, b: number, s = G.save): boolean {
@@ -31,6 +31,11 @@ export function together(s = G.save): number { let best = 0; const seen = new Se
 
 /** A town with something that size asleep outside it is left alone. */
 export const watched = (seed: number): boolean => { const r = G.save.lives?.[seed]; return r?.id === 'nest' && r.end === 'left'; };
+
+/** Lives here, and is not somebody over for the day. */
+export const local = (a: Actor): boolean => !!a.from && a.from.seed === G.seed;
+/** The number a person goes by at home, for picking one of a few things to say and always the same one. A visitor’s own id has the town’s number in front of it, and some people have no number at all. */
+export const number = (a: Actor): number => Number(/\d+$/.exec(a.from?.id ?? a.person?.id ?? '')?.[0] ?? 0);
 
 // ---- people ------------------------------------------------------------------------------------------------------------
 const here = (s: S.Save, seed: number, p: Person): boolean => { const m = s.worlds[seed]?.people[p.id]; return p.job !== 'child' && !m?.dead && !m?.away && !m?.moved && !m?.grudge; };
@@ -103,7 +108,7 @@ export function initLines(): void {
   word.topics = (a, say) => {
     const out = was(a, say); if (G.kind !== 'world' || !a.person || a.ally || a.tag === 'crew' || a.person.story || !G.save.lit.includes(G.seed)) return out;
     if (a.tag === 'over') return [{ t: 'How are you finding it?', tag: 'talk', run: async () => { await say(fillIn(OVER[(asked++ + S.day(G.save)) % OVER.length]!, G.seed, a.from!.seed)); } }, ...out];
-    const l = linked(G.seed); if (!l.length || a.from?.seed !== G.seed) return out; const n = l[(S.day(G.save) + Number(a.person.id.slice(1) || 0)) % l.length]!;
+    const l = linked(G.seed); if (!l.length || a.from?.seed !== G.seed) return out; const n = l[(S.day(G.save) + number(a)) % l.length]!;
     return [...out, { t: `What’s the news from ${G.profile(n).name}?`, tag: 'talk', run: async () => { await say(heardFrom(G.seed, n, asked++)); } }];
   };
   goods.f = (): StockLine[] => (G.kind === 'world' ? linked(G.seed).flatMap((n) => { const id = GOODS[G.profile(n).biome]![0]; return [{ id, n: 2, price: Math.round(ITEMS[id]!.price * 0.9) }]; }) : []).filter((x, i, l) => l.findIndex((y) => y.id === x.id) === i);
