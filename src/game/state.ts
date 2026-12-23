@@ -64,9 +64,17 @@ export interface Save {
   myst?: Record<string, MystRec>;
   /** Rare numbers this save already knew before there were rare worlds. They stay as they were. */
   plain?: number[];
+  /** What restored worlds have been up to, one story each, by number. */
+  lives?: Record<string, LifeRec>;
+  /** Towns joined by a line: the two numbers, lower first, and the day. */
+  links?: Link[];
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
 }
+/** `at`: 0 is waiting to be heard about, 99 is over. `d` holds who and what it is about. */
+export interface LifeRec { id: string; at: number; day: number; end?: string; d: Record<string, number | string> }
+export type Link = [a: number, b: number, day: number];
+export const LIVES_MAX = 60, LINKS_MAX = 80;
 /** `at` counts stages; 0 is a hook that is out there and has not been found. `day` is when it last moved. */
 export interface MystRec { at: number; day: number; seed?: number; found: string[]; done?: string; d: Record<string, number | string> }
 export const MYST_MAX = 12, FOUND_MAX = 40, FACT_MAX = 24, PLAIN_MAX = 60;
@@ -306,10 +314,12 @@ function mendWorld(x: Raw, seed: number): WorldDelta {
   return w;
 }
 function mendMyst(x: Raw): MystRec {
-  const r: MystRec = { at: Math.floor(num(x.at, 0, 0, 99)), day: num(x.day, 0, 0), found: [...new Set(texts(x.found).filter((t) => t.length <= 24))].slice(0, FOUND_MAX), d: Object.fromEntries(Object.entries(isObj(x.d) ? x.d : {}).filter(([k, v]) => k.length <= 24 && (typeof v === 'number' && Number.isFinite(v) || typeof v === 'string' && v.length <= 80)).slice(0, FACT_MAX)) as MystRec['d'] };
+  const r: MystRec = { at: Math.floor(num(x.at, 0, 0, 99)), day: num(x.day, 0, 0), found: [...new Set(texts(x.found).filter((t) => t.length <= 24))].slice(0, FOUND_MAX), d: facts(x.d) };
   if (Number.isInteger(x.seed)) r.seed = x.seed as number; if (typeof x.done === 'string' && x.done) r.done = x.done.slice(0, 24);
   return r;
 }
+const facts = (x: unknown): Record<string, number | string> => Object.fromEntries(Object.entries(isObj(x) ? x : {}).filter(([k, v]) => k.length <= 24 && (typeof v === 'number' && Number.isFinite(v) || typeof v === 'string' && v.length <= 80)).slice(0, FACT_MAX)) as Record<string, number | string>;
+function mendLife(x: Raw): LifeRec { const r: LifeRec = { id: x.id as string, at: Math.floor(num(x.at, 0, 0, 99)), day: num(x.day, 0, 0), d: facts(x.d) }; if (typeof x.end === 'string' && x.end) { r.end = x.end.slice(0, 24); r.at = 99; } else if (r.at === 99) r.end = 'over'; return r; }
 /** The parts without which there is no game to go back to. Anything else can be mended. */
 const sound = (o: Raw): boolean => Array.isArray(o.bag) && isObj(o.worlds) && isObj(o.story) && typeof o.act === 'number' && typeof o.clock === 'number' && isObj(o.where) && ['garage', 'citadel', 'world'].includes(o.where.kind as string) && Number.isInteger(o.where.seed)
   && Number.isInteger(o.zero) && /^[1-9]\d{4}$/.test(String(o.zero)) && Array.isArray(o.digits) && o.digits.length === 5 && o.digits.every((d) => d === null || (Number.isInteger(d) && d >= 0 && d <= 9));
@@ -346,6 +356,8 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.track !== undefined && (typeof s.track !== 'string' || !s.track || s.track.length > 80)) delete s.track;
   if (s.myst !== undefined) { s.myst = Object.fromEntries((isObj(s.myst) ? Object.entries(s.myst) : []).filter(([k, r]) => k.length <= 20 && isObj(r) && typeof (r as unknown as MystRec).at === 'number').slice(0, MYST_MAX).map(([k, r]) => [k, mendMyst(r as unknown as Raw)])); if (!Object.keys(s.myst).length) delete s.myst; }
   if (s.plain !== undefined) s.plain = (Array.isArray(s.plain) ? s.plain : []).filter((n) => Number.isInteger(n)).slice(0, PLAIN_MAX);
+  if (s.lives !== undefined) { s.lives = Object.fromEntries((isObj(s.lives) ? Object.entries(s.lives) : []).filter(([k, r]) => s.lit.includes(Number(k)) && isObj(r) && typeof r.id === 'string' && r.id.length <= 20).slice(0, LIVES_MAX).map(([k, r]) => [k, mendLife(r as unknown as Raw)])); if (!Object.keys(s.lives).length) delete s.lives; }
+  if (s.links !== undefined) { const had = new Set<string>(); s.links = (Array.isArray(s.links) ? s.links : []).filter((l) => Array.isArray(l) && l.length === 3 && l.every((n) => typeof n === 'number' && Number.isFinite(n)) && l[0] < l[1] && s.lit.includes(l[0]) && s.lit.includes(l[1]) && !had.has(`${l[0]}:${l[1]}`) && !!had.add(`${l[0]}:${l[1]}`)).slice(0, LINKS_MAX); if (!s.links.length) delete s.links; }
   if (s.said !== undefined) { s.said = Object.fromEntries((isObj(s.said) ? Object.entries(s.said) : []).filter(([k, d]) => k.length <= 40 && typeof d === 'number' && Number.isFinite(d) && d !== 0).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a)).slice(0, SAID_MAX)); if (!Object.keys(s.said).length) delete s.said; }
   const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid', 'rare', 'origins', 'read'] as const) s.codex[k] = texts(c[k]);
   // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.

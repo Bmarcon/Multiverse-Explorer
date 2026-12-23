@@ -104,6 +104,7 @@ for i in range(64): centred(f'icons_{i}', load(f'icons_{i}')); centred(f'icons_{
 for i in range(16): centred(f'weapons_{16 + i}', load(f'weapons2_{i}')); centred(f'weapons_{32 + i}', load(f'weapons3_{i}')); put(f'pr_extra_{i}', load(f'pr_extra_{i}'))
 for i in range(16): put(f'pr_echo_{i}', load(f'pr_echo_{i}')); put(f'pr_home_{i}', load(f'pr_home_{i}')); put(f'pr_tale_{i}', load(f'pr_tale_{i}'))
 for i in range(32): put(f'pr_myst_{i}', load(f'pr_myst_{i}'))
+for i in range(24): put(f'pr_life_{i}', load(f'pr_life_{i}'))
 for i in range(64): centred(f'keep_{i}', load(f'keep_{i}'))
 for i in range(16): centred(f'weapons_{i}', load(f'weapons_{i}')); centred(f'fx_{i}', load(f'fx_{i}'))
 p0 = load('portal_an_0') or load('portal_0')

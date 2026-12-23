@@ -9,7 +9,7 @@ import { STORY } from '../game/talk.ts';
 import * as S from '../game/state.ts';
 import type { GameMap, Prop } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
-import { as, by, cast, extra, hero, hint, key, log, look, message, music, num, pick, rel, scene, st, tell, wait, walkTo, stroll, onCall } from './lib.ts';
+import { as, by, calls, cast, extra, hero, hint, key, log, look, message, music, num, pick, rel, scene, st, tell, wait, walkTo, stroll, onCall } from './lib.ts';
 import { input } from '../engine/input.ts';
 
 const RING = { x: 359, y: 150 };
@@ -176,8 +176,8 @@ async function machine(): Promise<void> {
   }
   for (const id of l) if (msg(id)) await play(id);
   // The tape has room for the ones that matter and the last few that only said hello.
-  const kept = [...new Set([...String(s.heard ?? '').split(',').filter(Boolean), ...l])], news = kept.filter((id) => id.startsWith('w|')).slice(-5);
-  s.heard = kept.filter((id) => !id.startsWith('w|') || news.includes(id)).join(','); s.inbox = ''; s.message = 0;
+  const kept = [...new Set([...String(s.heard ?? '').split(',').filter(Boolean), ...l])], news = ['w|', 'l|', 'n|'].flatMap((k) => kept.filter((id) => id.startsWith(k)).slice(-5));
+  s.heard = kept.filter((id) => !/^\w\|/.test(id) || news.includes(id)).join(','); s.inbox = ''; s.message = 0;
   const q = G.map.byTag.get('machine'); if (q) q.light = undefined;
   if (l.includes('dot2') && !s.dotHere) { s.dotHere = 1; dotComesIn(); }
 }
@@ -189,7 +189,7 @@ function dotComesIn(): void {
   G.actors.push(makeFolk(p)); G.sfx('door');
 }
 /** Some calls were written down in advance. The rest are from places that changed while you were out. */
-const msg = (id: string) => MSG[id] ?? call(id);
+const msg = (id: string) => MSG[id] ?? call(id) ?? calls.map((f) => f(id)).find(Boolean);
 const play = async (id: string) => { const m = msg(id)!, v = as(m.from, m.p, m.pitch), t = id === 'after2' && S.owed(G.save, 'anchor') ? [KIT_WAITING, ...m.t.slice(1)] : m.t; G.sfx('dial'); for (const x of t) await v(x); for (const f of onCall) f(id); };
 
 // ---- Dot ---------------------------------------------------------------------------------------------

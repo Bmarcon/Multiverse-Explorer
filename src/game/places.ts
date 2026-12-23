@@ -194,7 +194,7 @@ export function enterGarage(x?: number, y?: number): void {
   G.people = story.people(GARAGE, m);
   story.dress(GARAGE, m);
   // Six who came along, and the four friends who always have a place. Nobody stands on Dot, or on the sofa.
-  const spots: [number, number][] = [[214, 330], [110, 330], [262, 300], [330, 250], [240, 220], [400, 280], [285, 250], [350, 300], [370, 205], [200, 212]];
+  const spots: [number, number][] = [[214, 330], G.save.story.lines === 3 ? [94, 316] : [110, 330], [262, 300], [330, 250], [240, 220], [400, 280], [285, 250], [350, 300], [370, 205], [200, 212]];
   G.save.crew.forEach((c, i) => {
     const k = Math.floor(i / spots.length) * 14, [x0, y0] = spots[i % spots.length]!, { x: sx, y: sy } = k ? m.nearestFree(x0 + k, y0 + k, 8) : { x: x0, y: y0 }, a = makeCompanion(c, sx, sy);
     a.ally = false; a.team = 'folk'; a.mode = 'idle'; a.still = true; a.tag = 'crew';

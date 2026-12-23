@@ -24,7 +24,7 @@ import { favourOf, favourReady } from '../game/favours.ts';
 import { lastDoor, zeroNote } from '../game/interact.ts';
 import { evidenceText } from '../content/evidence.ts';
 import { button, h, icon, objectiveOf, panel, portrait, push, redraw, setOpener, sprite } from './core.ts';
-import { cabinet, jukebox, keepsakes, photos, tank } from './home.ts';
+import { cabinet, jukebox, keepsakes, lights, photos, tank } from './home.ts';
 import { called, keeps } from '../game/home.ts';
 import { atlas, entry, search, type Entry } from '../game/atlas.ts';
 import { follow, following, tasks } from '../game/track.ts';
@@ -386,6 +386,7 @@ setOpener(async (p, a) => {
     case 'jukebox': return jukebox();
     case 'tank': return tank();
     case 'cabinet': return cabinet();
+    case 'lights': return (await lights()) ?? null;
     default: return null;
   }
 });

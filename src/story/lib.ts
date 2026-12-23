@@ -66,6 +66,8 @@ export const log = (t: string) => S.log(G.save, t);
 // ---- the answering machine --------------------------------------------------------------------
 export function message(id: string): void { const s = st(), l = String(s.inbox ?? '').split(',').filter(Boolean); if (l.includes(id) || String(s.heard ?? '').split(',').includes(id)) return; l.push(id); s.inbox = l.join(','); s.message = 1; }
 
+/** Calls that are put together from their number, for whoever knows how. */
+export const calls: ((id: string) => { from: string; p: string; pitch: number; t: string[] } | undefined)[] = [];
 /** Told which call has just been listened to. */
 export const onCall: ((id: string) => void)[] = [];
 /** Adds a call to the saved ones without it ever ringing: it was heard as it happened. */

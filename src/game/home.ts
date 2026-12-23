@@ -11,6 +11,7 @@ import type { Trait } from '../content/voices.ts';
 import type { GameMap, Prop } from '../world/map.ts';
 import { heard, mug } from './company.ts';
 import { crewKey } from './crew.ts';
+import { introduce, link, mapLine } from './lines.ts';
 import { since, standing } from './deeds.ts';
 import { G } from './game.ts';
 import { propHooks } from './interact.ts';
@@ -221,6 +222,7 @@ export function dressHome(m: GameMap): void {
   if (s.up.jukebox) { const j = thing(m, 'jukebox', 'Jukebox', 'pr_home_1', 297, 116, 0.68); block(m, 284, 96, 312, 118); lamp(j, 54, '#ff9ad0', -22, true); }
   if (s.up.tank) { const t = thing(m, 'tank', 'Aquarium', 'pr_home_2', 164, 212, 1); block(m, 142, 194, 186, 212); lamp(t, 62, '#7fe8ff', -32, true); room.fish = Object.keys(s.codex.fish).filter((k) => s.codex.fish[k]! > 0); }
   if (s.up.cabinet) { const c = thing(m, 'cabinet', 'Display cabinet', 'pr_home_3', 182, 364, 1); block(m, 160, 346, 204, 368); lamp(c, 60, '#ffd98a', -34, true); room.show = (s.show ?? []).filter((k) => shown(s, k)).map((k) => shown(s, k)!.sprite); }
+  if (q.lines === 3) { const l = thing(m, 'mapoflights', 'Map of lights', 'pr_life_7', 125, 366, 0.86); block(m, 102, 350, 148, 370); l.light = { r: 34 + Math.min(40, s.lit.length * 2), c: '#ffcf7a', dy: -26 }; }
   // Daylight falls in under the window.
   const l = daylight(G.hour); if (l > 0.2) win.light = { r: 40 + l * 70, c: room.sky === 'clear' ? '#fff0c8' : '#cfdcea', dy: -40 };
   setLamps();
@@ -274,6 +276,7 @@ async function use(p: Prop): Promise<boolean> {
     case 'coat': await tell(today(COAT)); return true;
     case 'jukebox': await once('hJuke', JUKE_FIRST); await G.ui.open('jukebox'); return true;
     case 'tank': if (!room.fish.length) { await tell('Water, weed and a stone. All it needs is somebody to live in it.'); return true; } await G.ui.open('tank'); return true;
+    case 'mapoflights': for (let told = false; ;) { if (!told) { told = true; await tell(mapLine()); } const j = await G.ui.open('lights') as [number, number] | null | undefined; if (!j) { enterAgain(); return true; } if (link(j[0], j[1])) { G.persist(); await introduce(j[0], j[1]); } }
     case 'cabinet': await G.ui.open('cabinet'); enterAgain(); return true;
     default: return false;
   }
