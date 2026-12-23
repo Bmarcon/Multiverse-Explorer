@@ -37,7 +37,7 @@ export interface Quest {
   state: 'active' | 'ready' | 'done' | 'failed'; reward: { credits: number; items: Slot[]; rel: number; fame: number };
 }
 export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; named?: boolean; story?: string; pitch: number; hue?: number }
-export interface Settings { music: number; sfx: number; shake: number; textSpeed: number; difficulty: 'story' | 'normal' | 'hard'; buttons: number; left: boolean; haptics: boolean; hints: boolean }
+export interface Settings { music: number; sfx: number; shake: number; textSpeed: number; difficulty: 'story' | 'normal' | 'hard'; buttons: number; left: boolean; haptics: boolean; hints: boolean; calm: boolean }
 export interface Save {
   v: 1; slot: number; name: string; look: 'hero' | 'herof'; born: number; playtime: number; clock: number;
   hp: number; energy: number; credits: number; fame: number;
@@ -52,7 +52,7 @@ export interface Save {
   heat: number; kills: number; helped: number; journal: { day: number; text: string }[];
   bounty?: { day: number; list: Quest[] };
   keys: Slot[]; relics: string[]; worn: string[];
-  codex: { kills: Record<string, number>; bosses: Record<string, number>; fish: Record<string, number>; laws: string[]; biomes: string[]; peoples: string[]; sights: string[]; paid: string[] };
+  codex: { kills: Record<string, number>; bosses: Record<string, number>; fish: Record<string, number>; laws: string[]; biomes: string[]; peoples: string[]; sights: string[]; paid: string[]; rare: string[]; origins: string[]; read: string[] };
   deep: number; lit: number[];
   /** What stands in the display cabinet, as kind.id. */
   show?: string[];
@@ -60,14 +60,21 @@ export interface Save {
   said?: Record<string, number>;
   /** The job you are following in place of the story. */
   track?: string;
+  /** Mysteries: how far each has gone and what has been seen of it. Missing means nothing has begun. */
+  myst?: Record<string, MystRec>;
+  /** Rare numbers this save already knew before there were rare worlds. They stay as they were. */
+  plain?: number[];
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
 }
-const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [], biomes: [], peoples: [], sights: [], paid: [] });
+/** `at` counts stages; 0 is a hook that is out there and has not been found. `day` is when it last moved. */
+export interface MystRec { at: number; day: number; seed?: number; found: string[]; done?: string; d: Record<string, number | string> }
+export const MYST_MAX = 12, FOUND_MAX = 40, FACT_MAX = 24, PLAIN_MAX = 60;
+const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [], biomes: [], peoples: [], sights: [], paid: [], rare: [], origins: [], read: [] });
 /** Worn by you, or lent by the friend who is walking beside you. */
 export const wears = (s: Save, id: string) => s.worn.includes(id) || (!!s.active && s.crew.some((c) => c.gift === id && `${c.seed}:${c.id}` === s.active));
 /** Adds to a codex list once. True when it is new. */
-export function note(s: Save, list: 'laws' | 'biomes' | 'peoples' | 'sights', id: string): boolean { if (s.codex[list].includes(id)) return false; s.codex[list].push(id); return true; }
+export function note(s: Save, list: 'laws' | 'biomes' | 'peoples' | 'sights' | 'rare' | 'origins' | 'read', id: string): boolean { if (s.codex[list].includes(id)) return false; s.codex[list].push(id); return true; }
 export const BAG = 10, CASE = 32;
 export const DAY = 1440, SAID_MAX = 300;
 
@@ -274,7 +281,7 @@ export function isSeen(d: WorldDelta, x: number, y: number): boolean {
 }
 
 // ---- persistence ----------------------------------------------------------------
-export const DEFAULTS: Settings = { music: 0.6, sfx: 0.8, shake: 1, textSpeed: 1, difficulty: 'normal', buttons: 1, left: false, haptics: true, hints: true };
+export const DEFAULTS: Settings = { music: 0.6, sfx: 0.8, shake: 1, textSpeed: 1, difficulty: 'normal', buttons: 1, left: false, haptics: true, hints: true, calm: false };
 export function encode(s: Save): string { return JSON.stringify(s); }
 type Raw = Record<string, unknown>;
 const isObj = (x: unknown): x is Raw => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -296,6 +303,11 @@ function mendWorld(x: Raw, seed: number): WorldDelta {
   some('name', NAME_MAX); some('note', NOTE_MAX); some('told', 60); if (x.fav) w.fav = 1; else delete w.fav;
   if (x.noted !== undefined) w.noted = texts(x.noted).slice(-NOTED_MAX);
   return w;
+}
+function mendMyst(x: Raw): MystRec {
+  const r: MystRec = { at: Math.floor(num(x.at, 0, 0, 99)), day: num(x.day, 0, 0), found: [...new Set(texts(x.found).filter((t) => t.length <= 24))].slice(0, FOUND_MAX), d: Object.fromEntries(Object.entries(isObj(x.d) ? x.d : {}).filter(([k, v]) => k.length <= 24 && (typeof v === 'number' && Number.isFinite(v) || typeof v === 'string' && v.length <= 80)).slice(0, FACT_MAX)) as MystRec['d'] };
+  if (Number.isInteger(x.seed)) r.seed = x.seed as number; if (typeof x.done === 'string' && x.done) r.done = x.done.slice(0, 24);
+  return r;
 }
 /** The parts without which there is no game to go back to. Anything else can be mended. */
 const sound = (o: Raw): boolean => Array.isArray(o.bag) && isObj(o.worlds) && isObj(o.story) && typeof o.act === 'number' && typeof o.clock === 'number' && isObj(o.where) && ['garage', 'citadel', 'world'].includes(o.where.kind as string) && Number.isInteger(o.where.seed)
@@ -331,8 +343,10 @@ function mendSave(s: Save, slot?: number): Save {
   s.relics = texts(s.relics); s.worn = texts(s.worn).filter((id) => s.relics.includes(id)); s.lit = (Array.isArray(s.lit) ? s.lit : []).filter((n) => Number.isInteger(n));
   if (s.show !== undefined) s.show = [...new Set(texts(s.show))].slice(0, SHOW_MAX);
   if (s.track !== undefined && (typeof s.track !== 'string' || !s.track || s.track.length > 80)) delete s.track;
+  if (s.myst !== undefined) { s.myst = Object.fromEntries((isObj(s.myst) ? Object.entries(s.myst) : []).filter(([k, r]) => k.length <= 20 && isObj(r) && typeof (r as unknown as MystRec).at === 'number').slice(0, MYST_MAX).map(([k, r]) => [k, mendMyst(r as unknown as Raw)])); if (!Object.keys(s.myst).length) delete s.myst; }
+  if (s.plain !== undefined) s.plain = (Array.isArray(s.plain) ? s.plain : []).filter((n) => Number.isInteger(n)).slice(0, PLAIN_MAX);
   if (s.said !== undefined) { s.said = Object.fromEntries((isObj(s.said) ? Object.entries(s.said) : []).filter(([k, d]) => k.length <= 40 && typeof d === 'number' && Number.isFinite(d) && d !== 0).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a)).slice(0, SAID_MAX)); if (!Object.keys(s.said).length) delete s.said; }
-  const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid'] as const) s.codex[k] = texts(c[k]);
+  const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid', 'rare', 'origins', 'read'] as const) s.codex[k] = texts(c[k]);
   // Before key items had their own ring the sample could be thrown away. Ixi needs it now, so she is taken to have had it.
   if (s.story.ixi && !s.story.vial && s.evidence.includes(EV.bite) && !count(s, 'vial')) s.story.vial = 1;
   // What a finished step has already told you. Juno reads the whole address aloud.

@@ -14,14 +14,15 @@ import { CHOIR, CINDER, HALDEN, dressChoir, dressHalden, enterChoir, enterCinder
 import { ARCHIVE, benchScene, enterQuietHollow, enterZero, goalAfter, peopleArchive, quietIlse, roomArchive, roomZero, tickAfter } from '../story/after.ts';
 import { furnish } from './echoes.ts';
 import { dressHome, homeTune, sounds } from './home.ts';
+import { furnishHome, neighbours } from '../story/mysteries/index.ts';
 import { exit, message, prop, st, type Spot } from '../story/lib.ts';
 export { newGame };
 
 const ilse = STORY.ilse!.before!;
 STORY.ilse!.before = async (a) => (await quietIlse(a)) ?? ilse(a);
 
-story.people = (seed, m): Person[] => (seed === GARAGE ? peopleGarage() : seed === CITADEL ? peopleCitadel() : seed === HOLLOW ? peopleHollow(m) : seed === CINDER ? peopleCinder(m) : seed === CHOIR ? peopleChoir(m) : seed === ARCHIVE ? peopleArchive(m) : []);
-story.dress = (seed, m) => { if (seed === GARAGE) { dressGarage(m); dressHome(m); } else if (seed === HOLLOW) dressHollow(m); else if (seed === CHOIR) dressChoir(m); else if (seed === HALDEN) dressHalden(m); };
+story.people = (seed, m): Person[] => (seed === GARAGE ? peopleGarage() : seed === CITADEL ? [...peopleCitadel(), ...neighbours()] : seed === HOLLOW ? peopleHollow(m) : seed === CINDER ? peopleCinder(m) : seed === CHOIR ? peopleChoir(m) : seed === ARCHIVE ? peopleArchive(m) : []);
+story.dress = (seed, m) => { if (seed === GARAGE) { dressGarage(m); dressHome(m); furnishHome(m); } else if (seed === HOLLOW) dressHollow(m); else if (seed === CHOIR) dressChoir(m); else if (seed === HALDEN) dressHalden(m); };
 story.settle = () => { homeTune(); sounds(); };
 story.room = (b, m) => { if (G.seed === CINDER) roomCinder(b, m); else if (G.seed === CHOIR) roomChoir(b, m); else if (G.seed === HALDEN) roomHalden(b, m); else if (G.seed === ARCHIVE) roomArchive(b, m); else if (G.seed === G.save.zero) roomZero(b, m); furnish(b.role); };
 story.entered = async () => {

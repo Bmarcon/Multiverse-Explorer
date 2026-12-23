@@ -3,7 +3,7 @@ import { GIFTS } from '../content/items.ts';
 import { DISPUTES, JOBS, NAMES, PITCH, TRAITS, type Trait } from '../content/voices.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import type { GameMap } from './map.ts';
-import { BIOME_INFO, findSeed, type Species, type TipQuery, type WorldProfile } from './profile.ts';
+import { BIOME_INFO, findRaw, findSeed, profile, rareOf, type Species, type TipQuery, type WorldProfile } from './profile.ts';
 
 export type TieKind = 'family' | 'friend' | 'rival' | 'owes' | 'sweet';
 export interface Tie { to: string; kind: TieKind }
@@ -15,6 +15,8 @@ export interface Person {
   traits: [Trait, Trait]; danger: number; home: number; x: number; y: number;
   ties: Tie[]; likes: string[]; pitch: number; tip: Tip; quest?: QuestSeed; trades: boolean; canJoin: boolean; dispute?: { id: string; side: 'a' | 'b'; other: string };
   story?: string; hue?: number; still?: boolean; title?: string; indoors?: boolean; quiet?: boolean; greet?: string[];
+  /** Somebody met away from home, and where they are remembered. */
+  from?: { seed: number; id: string };
 }
 const SPRITES: Record<Species, string[]> = {
   human: ['farmerw', 'farmerm', 'hunter', 'miner', 'guard', 'priest', 'mechanic', 'nomad', 'sailor', 'punk', 'scholar', 'oldman', 'granny', 'astronaut'],
@@ -78,20 +80,29 @@ export function makeTip(r: Rng, p: WorldProfile, m: GameMap, q: Pick<Person, 'da
     if (c.length) { const t = r.pick(c); return { kind, poi: t.tag, need: need - 6, price: Math.round(price * 0.6), text: `poi:${t.kind}` }; }
   }
   if (kind === 'grey') return { kind, need: need + 4, price, text: 'grey:' + r.int(0, 11) };
-  const T: [TipQuery, string][] = [
-    [{ biome: 'crystal', minRich: 1.2 }, 'Crystal country. Rich enough to leave a sparkle on your boots.'],
-    [{ poi: 'vault', maxDanger: 6 }, 'A vault with three pylons. I’d wake all three.'],
-    [{ state: 'lonely', biome: 'city' }, 'The city was empty when we went through. Whole streets with the lights on.'],
-    [{ biome: 'ash', minRich: 1.2 }, 'Good pickings in the ash. Bring something to wrap hot finds in.'],
-    [{ biome: 'glass', poi: 'crash' }, 'Wreck in the glass. Last I saw you could still make out the hatch.'],
-    [{ state: 'thriving', echo: 'loved' }, 'Busy town. Someone with your face is very well thought of.'],
-    [{ biome: 'fungal', poi: 'grotto' }, 'A grotto among the mushrooms. Follow the glow.'],
-    [{ poi: 'monolith', minDanger: 7 }, 'Black stone with writing on it. Dangerous country. Don’t go in unprepared.'],
-    [{ res: 'rift', minRich: 1.3 }, 'Plenty of rift crystal there. The cargo sang all the way back.'],
-    [{ state: 'cartel', minDanger: 6 }, 'Cartel territory. Take a weapon you know how to use.'],
-  ];
-  const [query, text] = r.pick(T);
-  return { kind: 'seed', seed: findSeed(r, query), need, price, text };
+  const [query, text] = r.pick(TIPS);
+  return { kind: 'seed', seed: findRaw(r, query), need, price, text };
+}
+const TIPS: [TipQuery, string][] = [
+  [{ biome: 'crystal', minRich: 1.2 }, 'Crystal country. Rich enough to leave a sparkle on your boots.'],
+  [{ poi: 'vault', maxDanger: 6 }, 'A vault with three pylons. I’d wake all three.'],
+  [{ state: 'lonely', biome: 'city' }, 'The city was empty when we went through. Whole streets with the lights on.'],
+  [{ biome: 'ash', minRich: 1.2 }, 'Good pickings in the ash. Bring something to wrap hot finds in.'],
+  [{ biome: 'glass', poi: 'crash' }, 'Wreck in the glass. Last I saw you could still make out the hatch.'],
+  [{ state: 'thriving', echo: 'loved' }, 'Busy town. Someone with your face is very well thought of.'],
+  [{ biome: 'fungal', poi: 'grotto' }, 'A grotto among the mushrooms. Follow the glow.'],
+  [{ poi: 'monolith', minDanger: 7 }, 'Black stone with writing on it. Dangerous country. Don’t go in unprepared.'],
+  [{ res: 'rift', minRich: 1.3 }, 'Plenty of rift crystal there. The cargo sang all the way back.'],
+  [{ state: 'cartel', minDanger: 6 }, 'Cartel territory. Take a weapon you know how to use.'],
+];
+/** Nobody sends you somewhere rare without knowing it. Done once the world is finished, because making it may not change. */
+export function steady(l: Person[]): Person[] {
+  for (const p of l) {
+    const t = p.tip, q = p.quest;
+    if (t.seed !== undefined && rareOf(t.seed)) { const w = TIPS.find((x) => x[1] === t.text); if (w) p.tip = { ...t, seed: findSeed(new Rng(hash32(t.seed, 0x7e55)), w[0]) }; }
+    if (q?.kind === 'courier' && q.seed !== undefined && rareOf(q.seed)) p.quest = { ...q, seed: findSeed(new Rng(hash32(q.seed, 0x7e55)), { state: profile(q.seed).state }) };
+  }
+  return l;
 }
 
 function makeQuest(r: Rng, p: WorldProfile, m: GameMap, q: Person, all: Person[]): QuestSeed | undefined {
@@ -103,7 +114,7 @@ function makeQuest(r: Rng, p: WorldProfile, m: GameMap, q: Person, all: Person[]
   if (kind === 'deliver') return { kind, to: r.pick(others).id };
   if (kind === 'find') return { kind, poi: r.pick(pois).tag };
   if (kind === 'clear') return { kind, poi: camp!.tag };
-  if (kind === 'courier') return { kind, seed: findSeed(r, r.pick<TipQuery>([{ state: 'village' }, { state: 'thriving' }])) };
+  if (kind === 'courier') return { kind, seed: findRaw(r, r.pick<TipQuery>([{ state: 'village' }, { state: 'thriving' }])) };
   const s = r.sample(others.filter((o) => o.job !== 'child'), 3);
   if (s.length < 3) return { kind: 'fetch', item: 'herb', n: 4 };
   return { kind: 'thief', suspects: s.map((x) => x.id), culprit: r.pick(s).id };

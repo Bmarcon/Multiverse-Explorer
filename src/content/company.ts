@@ -43,6 +43,20 @@ type Part = Pick<Reaction, 'lines' | 'ask' | 'emote'>;
 interface Shared extends Omit<Reaction, 'id' | 'who' | 'lines' | 'ask' | 'emote'> { by: Record<Four, Part> }
 const third = (f: Facts) => f.x.endsWith(':third');
 const EVERYONE: Record<string, Shared> = {
+  corin: { word: true, pri: 6, when: (f) => f.home && f.s.myst?.corin?.done === 'saved', by: {
+    runa: { lines: ['The one with the watch. I’ve walked away from people so it’d be me and not them.', 'It’s easier. That’s how you can tell something’s wrong with it.'], ask: [
+      { t: '“Don’t do it to me.”', say: ['No. I’ve seen you find your way back. I’d never hear the end of it.'], rel: 3 },
+      { t: '“Did it work?”', say: ['I’m here. They’re not. I’ve never known what to call that.'] }] },
+    sable: { lines: ['I bought your friend with the watch a drink. He told me the time and then thanked me for it.', 'He’s got a list. Everyone he’s sat with, since. I’m on it twice.'], ask: [
+      { t: '“Are you pleased?”', say: ['I’ve been on a lot of lists. That’s the first one nobody was charging for.'], rel: 2 },
+      { t: '“He keeps lists?”', say: ['Names, not numbers. I looked. It’s a habit.'] }] },
+    thessaly: { lines: ['Corin hums on the quarter hour now. Four notes, like a clock. I don’t think he knows.', 'I’ve been coming in on the fifth.'], ask: [
+      { t: '“Has he noticed?”', say: ['He stopped, the first time. He looked all round. Then he did it again to see if I would.'], rel: 2 },
+      { t: '“That’s kind of you.”', say: ['It’s only counting. It goes better with two.'] }] },
+    juno: { lines: ['He let me read the notebook. He got the answer on the sixth line and wrote it down as a fault with the watch.', 'I’ve got nine years of notes. I went back and looked at what I’d put down as faults.'], ask: [
+      { t: '“Find anything?”', say: ['Somebody left the light on in the corridor for me, most nights. I’d put “wiring.”'], rel: 3 },
+      { t: '“Don’t be hard on yourself.”', say: ['I’m not. I’m being thorough.'] }] },
+  } },
   sofa: { word: true, pri: 8, when: (f) => f.home && !!f.q.greyHome, by: {
     runa: { lines: ['He gets up at four and walks to the door. He doesn’t open it. Then he goes back.', 'I’ve been leaving my boots where he’d have to step over them. He does it very quietly.'], ask: [
       { t: '“Do you want him gone?”', say: ['No. I want to know where he is. That’s different.'] },

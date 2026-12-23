@@ -4,7 +4,7 @@ import { BOSS, BROOD, ENEMIES, dmgScale, hpScale, type EnemyDef } from '../conte
 import type { SpawnGroup } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
-import { blast, fair, hurt, later, shoot, statuses } from './combat.ts';
+import { blast, fair, hurt, later, rift, shoot, statuses } from './combat.ts';
 import { G, type Tele } from './game.ts';
 import * as S from './state.ts';
 
@@ -205,7 +205,7 @@ function bossMove(a: Actor, t: Actor, d: number): void {
 export function updateFoes(dt: number): void {
   const p = G.player;
   let winding = 0;
-  for (const a of G.actors) if (a.team === 'foe' && !a.dead && a.act === 'wind' && !a.def?.boss) winding++;
+  for (const a of G.actors) if (a.team === 'foe' && !a.dead && a.away <= 0 && a.act === 'wind' && !a.def?.boss) winding++;
   const tokens = 2 + (G.danger > 6 ? 1 : 0);
   G.boss = null;
   for (const a of G.actors) {
@@ -215,6 +215,7 @@ export function updateFoes(dt: number): void {
     a.hurtT = Math.max(0, a.hurtT - dt * 0.4);
     if (a.dead) { a.modeT += dt; if (a.modeT > 0.5) a.gone = true; continue; }
     const far = dist(a.x, a.y, p.x, p.y);
+    if (a.away > 0) { G.combatT = Math.max(G.combatT, 1.4); if ((a.away -= dt) <= 0) rift.unfold(a); continue; }
     if (far > 900) continue;
     const e = a.def!;
     statuses(a, dt);

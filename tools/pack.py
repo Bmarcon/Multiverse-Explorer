@@ -19,6 +19,7 @@ A = 'ilse pip bram ott sable oom thessaly juno grey magda saurian1 oculi1 corvid
 B = 'farmerw farmerm hunter miner guard priest mechanic nomad sailor punk scholar oldman gunner bruiser raider herof'.split()
 C = 'oculi2 saurian2 moth2 myco2 myco3 auto1 auto2 tide2 corvid2 lithic2 goblin2 imp2 greyopen hollow astronaut masked'.split()
 D = 'neona cyber idol axol1 axol2 axol3 vulp1 vulp2 vulp3 avi1 avi2 avi3 flor1 flor2 oss1 oss2'.split()
+E = 'corin nela tolland hobb posy aurel bettany wrenkid wren ines odile oake finch tansy glassface smith'.split()
 REF = 'granny goblin imp merc suit robot'.split()
 CREA_A = 'frostcrab wisp slagbeetle ashbat lurker golem puffer slime scorpion skimmer tidecrab eel sentinel drone shade hushhound'.split()
 CREA_B = 'wolf cinderhound boar stag shadeling turret icegolem jelly worm deer bird rabbit mothlet snail lizard gull'.split()
@@ -53,7 +54,7 @@ def anim(name, frames, foot):
 def still(n, d):
     if n == 'hero': return load(f't_hero_{DIRS[d]}') or load(f'rot_hero_{DIRS[d]}')
     return load(f'rot_{n}_{DIRS[d]}')
-for n in ['hero'] + A + B + C + D + REF + ['biscuit', 'crumb']:
+for n in ['hero'] + A + B + C + D + [n for n in E if n not in ('ines', 'glassface', 'smith')] + REF + ['biscuit', 'crumb']:
     if n == 'hero' and 'hero' in sprites: continue
     south = still(n, 's')
     if south is None:
@@ -99,9 +100,10 @@ for k in ('lm_den', 'lm_fountain'):
 def centred(name, im):
     if im is None: missing.append(name); return
     b = im.getbbox(); put(name, im, ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2))
-for i in range(64): centred(f'icons_{i}', load(f'icons_{i}')); centred(f'icons_{64 + i}', load(f'icons2_{i}'))
-for i in range(16): centred(f'weapons_{16 + i}', load(f'weapons2_{i}')); put(f'pr_extra_{i}', load(f'pr_extra_{i}'))
+for i in range(64): centred(f'icons_{i}', load(f'icons_{i}')); centred(f'icons_{64 + i}', load(f'icons2_{i}')); centred(f'icons_{128 + i}', load(f'icons3_{i}'))
+for i in range(16): centred(f'weapons_{16 + i}', load(f'weapons2_{i}')); centred(f'weapons_{32 + i}', load(f'weapons3_{i}')); put(f'pr_extra_{i}', load(f'pr_extra_{i}'))
 for i in range(16): put(f'pr_echo_{i}', load(f'pr_echo_{i}')); put(f'pr_home_{i}', load(f'pr_home_{i}')); put(f'pr_tale_{i}', load(f'pr_tale_{i}'))
+for i in range(32): put(f'pr_myst_{i}', load(f'pr_myst_{i}'))
 for i in range(64): centred(f'keep_{i}', load(f'keep_{i}'))
 for i in range(16): centred(f'weapons_{i}', load(f'weapons_{i}')); centred(f'fx_{i}', load(f'fx_{i}'))
 p0 = load('portal_an_0') or load('portal_0')
@@ -112,7 +114,7 @@ if p0:
 def whole(name, im):
     if im is None: missing.append(name); return
     sprites[name] = (im, im.width // 2, im.height)
-for pre, L in (('po_a', A), ('po_b', B), ('po_c', C), ('po_d', PO_D), ('po_e', D)):
+for pre, L in (('po_a', A), ('po_b', B), ('po_c', C), ('po_d', PO_D), ('po_e', D), ('po_f', E)):
     for i, n in enumerate(L): whole(f'po_{n}', load(f'{pre}_{i}'))
 for n in ['hero'] + REF:
     f = next((os.path.join(RAW, x) for x in (f'port_{n}.png',) if os.path.exists(os.path.join(RAW, x))), None)
@@ -142,6 +144,9 @@ for k in order:
         if page is None or y + h + 2 > PAGE: page = Image.new('RGBA', (PAGE, PAGE)); pages.append(page); x = y = 0
         shelf = h + 2
     page.paste(im, (x + 1, y + 1)); table[k] = [len(pages) - 1, x + 1, y + 1, w, h, ax, ay]; x += w + 2
+# Things that hang on the wall at home are the same pictures, under another name.
+for i in range(64):
+    if f'icons_{128 + i}' in table: table[f'keep_{64 + i}'] = table[f'icons_{128 + i}']
 names = []
 for f in glob.glob(os.path.join(OUT, 'atlas*.png')): os.remove(f)
 for i, p in enumerate(pages):

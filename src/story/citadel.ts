@@ -8,6 +8,7 @@ import { STORY, type StockLine, type Topic } from '../game/talk.ts';
 import * as S from '../game/state.ts';
 import { BIOMES, BIOME_INFO, findSeed } from '../world/profile.ts';
 import type { Person } from '../world/people.ts';
+import { follow, rumour } from './mysteries/index.ts';
 import { M, by, cash, cast, evidence, hero, log, message, num, pay, pick, rel, scene, st, tell, whereIs, type Spot } from './lib.ts';
 
 const T = 32;
@@ -154,12 +155,17 @@ STORY.skiv = {
     return out;
   },
 };
+/** Everybody eats, and everybody talks while they do it. Sometimes there is a number in it. */
+const odd = (say: (t: string, emote?: number) => Promise<void>): Topic[] => {
+  const q = rumour(G.save); if (!q) return [];
+  return [{ t: 'Heard anything odd lately?', tag: 'ask', run: async () => { await say(q.t); follow(G.save, q); log(`Overheard at the counter. “${q.t}”`); } }];
+};
 STORY.ladle = {
   safe: true,
   greet: () => (Math.random() < 0.5 ? 'Sit where I can see your face. It’s how I season things.' : undefined),
   topics: (a) => {
     const s = G.save, say = by(a), today = S.day(s);
-    return [shop('ladle', 'What’s cooking?'), { t: 'Eat here · 6 credits', tag: 'heart', off: cash(6), run: async () => {
+    return [shop('ladle', 'What’s cooking?'), ...odd(say), { t: 'Eat here · 6 credits', tag: 'heart', off: cash(6), run: async () => {
       pay(6); G.player.hp = G.player.maxHp; s.energy = S.maxEnergy(s); G.buffs.stew = 30; G.sfx('heal');
       const people = Object.entries(s.worlds).flatMap(([k, w]) => Object.entries(w.people).filter(([, m]) => m.met && !m.dead && m.rel >= 30).map(([id, m]) => ({ seed: Number(k), id, m })));
       const q = people[(today * 7) % Math.max(1, people.length)], card = q?.m.card ? (JSON.parse(q.m.card) as { n: string }).n : null;
@@ -183,7 +189,7 @@ STORY.kesh = {
   greet: () => (Math.random() < 0.5 ? 'See that wear on the handle? Costs extra. Somebody kept reaching for it.' : undefined),
   topics: (a) => {
     const say = by(a), s = st(), n = num('keshSeeds'), price = 30 + n * 12;
-    return [shop('kesh'), { t: `Buy a seed tip · ${price} credits`, tag: 'coin', off: cash(price), run: async () => {
+    return [shop('kesh'), ...(M(CITADEL, 'ladle').dead ? odd(say) : []), { t: `Buy a seed tip · ${price} credits`, tag: 'coin', off: cash(price), run: async () => {
       pay(price);
       const r = new Rng(hash32(G.save.born, 900 + n)), d = Math.min(9, S.renown(G.save) + 2), b = BIOMES[(n * 5 + G.save.born) % BIOMES.length]!;
       const Q = [{ minRich: 1.4, maxDanger: d }, { poi: 'vault' as const, maxDanger: d }, { biome: b, maxDanger: d }, { state: 'thriving' as const }, { res: 'rift', maxDanger: d }, { echo: 'loved' as const, maxDanger: d }], q = Q[n % Q.length]!;

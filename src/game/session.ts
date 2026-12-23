@@ -10,10 +10,10 @@ import * as S from './state.ts';
 export function endSession(): void {
   for (const f of G.hooks.end) f();
   clearTimers();
-  if (G.player) resetCombat(); else { G.recallT = -1; G.buffs = { stim: 0, cell: 0, stew: 0, dash: 0, cover: 0 }; }
+  if (G.player) resetCombat(); else { G.recallT = -1; G.door = null; G.buffs = { stim: 0, cell: 0, stew: 0, dash: 0, cover: 0 }; }
   Object.assign(playerState, { shieldT: 9, dodgeHeld: false, step: 0, burstT: 0 });
-  Object.assign(G, { waits: [], busy: 0, dead: false, talking: null, liveScene: false, ringOpen: false, hitstop: 0, slow: 0, combatT: 0, gloom: 0, autosaveT: 0, recallTo: -1, portal: null, meter: null, boss: null, target: null, deep: null, inside: null, outside: null, spawnedOut: null, shots: [], zones: [], teles: [], waves: [], fx: [], pickups: [], texts: [], actors: [], people: [], unsaved: false });
-  G.cds.special = G.cds.item = G.cds.aid = 0; G.spawned.clear(); G.cam.focus = null; G.cam.shake = 0;
+  Object.assign(G, { waits: [], busy: 0, dead: false, talking: null, liveScene: false, ringOpen: false, hitstop: 0, slow: 0, minute: 0, combatT: 0, gloom: 0, autosaveT: 0, recallTo: -1, portal: null, meter: null, boss: null, target: null, deep: null, inside: null, outside: null, spawnedOut: null, shots: [], zones: [], teles: [], waves: [], fx: [], pickups: [], texts: [], actors: [], people: [], unsaved: false });
+  G.cds.special = G.cds.item = G.cds.aid = G.cds.rift = 0; G.spawned.clear(); G.cam.focus = null; G.cam.shake = 0;
   G.forget();
 }
 type Face = { id: string; name: string; sprite: string; species: string; traits: readonly string[]; job: string; pitch: number; story?: string };

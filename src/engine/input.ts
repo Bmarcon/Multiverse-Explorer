@@ -2,12 +2,12 @@
 import { clamp } from './math.ts';
 
 export type Btn =
-  | 'light' | 'heavy' | 'special' | 'dodge' | 'shield' | 'item' | 'interact' | 'swap' | 'recall' | 'aid' | 'photo'
+  | 'light' | 'heavy' | 'special' | 'dodge' | 'shield' | 'item' | 'interact' | 'swap' | 'recall' | 'rift' | 'aid' | 'photo'
   | 'menu' | 'map' | 'pause' | 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabL' | 'tabR';
 
 const KEYS: Record<string, Btn[]> = {
   KeyJ: ['light'], KeyK: ['heavy'], KeyL: ['special'], KeyQ: ['special'], Space: ['dodge', 'ok'], ShiftLeft: ['shield'], ShiftRight: ['shield'],
-  KeyE: ['interact', 'ok'], Enter: ['interact', 'ok'], KeyF: ['item'], KeyX: ['swap'], KeyR: ['recall'], KeyC: ['aid'],
+  KeyE: ['interact', 'ok'], Enter: ['interact', 'ok'], KeyF: ['item'], KeyX: ['swap'], KeyR: ['recall'], KeyV: ['rift'], KeyC: ['aid'],
   Tab: ['menu'], KeyI: ['menu'], KeyM: ['map'], KeyP: ['photo'], Escape: ['pause', 'back'], Backspace: ['back'],
   ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'],
   KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], BracketLeft: ['tabL'], BracketRight: ['tabR'], PageUp: ['tabL'], PageDown: ['tabR'],
@@ -19,6 +19,8 @@ const PAD: Btn[][] = [
   // Any way you press it. In play the pad has nothing else to do, and a thumb that has left the stick is in a hurry.
   ['up', 'aid'], ['down', 'aid'], ['left', 'aid'], ['right', 'aid'],
 ];
+
+const RIFT: Btn[] = ['rift'];
 
 export interface TouchLayoutButton { id: Btn; x: number; y: number; r: number }
 
@@ -103,7 +105,7 @@ export class Input {
         this.setSource('keyboard');
       }
       if (phase === 'move') return;
-      const b: Btn | undefined = e.button === 0 ? 'light' : e.button === 2 ? 'heavy' : e.button === 1 ? 'special' : undefined;
+      const b: Btn | undefined = e.button === 0 ? 'light' : e.button === 2 ? 'heavy' : e.button === 1 ? 'special' : e.button === 3 || e.button === 4 ? 'rift' : undefined;
       if (b && (this.gameplay || phase === 'up')) this.hold(b, phase === 'down', 'mouse');
       return;
     }
@@ -209,7 +211,8 @@ export class Input {
       }
       p.buttons.forEach((b, i) => {
         if (b.pressed) {
-          PAD[i]?.forEach((x) => d.add(x));
+          // Left trigger and X together is the portal gun. The forcefield could not have swung anything anyway.
+          (i === 2 && p.buttons[6]?.pressed ? RIFT : PAD[i])?.forEach((x) => d.add(x));
           this.setSource('pad');
         }
       });

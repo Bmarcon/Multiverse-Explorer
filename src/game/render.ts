@@ -7,12 +7,13 @@ import { WEAPONS } from '../content/weapons.ts';
 import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
 import { decoy } from './aid.ts';
-import { playerState, setMouseWorld } from './combat.ts';
+import { MINUTE, playerState, setMouseWorld } from './combat.ts';
 import { edges } from './edges.ts';
 import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
 import { homeFlash, homeThing, homeWalls } from './homeart.ts';
 import { G } from './game.ts';
+import { DOOR, HOLD } from './gun.ts';
 import { recallTime } from './places.ts';
 import * as S from './state.ts';
 
@@ -339,6 +340,11 @@ function effects(groundOnly: boolean): void {
     else { const s = Math.max(1, Math.round(f.size * (1 - k * 0.6))); cx.globalAlpha = 1 - k * k; cx.fillStyle = f.color; cx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); cx.globalAlpha = 1; }
   }
 }
+/** The gun is holding it open until it stays open by itself. */
+function thread(q: { x: number; y: number }): void {
+  const p = G.player, x0 = p.x + p.fx * 12, y0 = p.y - 15, x1 = q.x, y1 = q.y - 34, n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4);
+  cx.fillStyle = '#9ff5e4'; for (let i = 0; i <= n; i++) { const k = i / n, w = Math.sin(k * 9 + G.time * 22) * 3 * Math.sin(k * Math.PI); cx.globalAlpha = 0.55 + 0.35 * Math.sin(i * 0.9 - G.time * 20); cx.fillRect(Math.round(x0 + (x1 - x0) * k - ox), Math.round(y0 + (y1 - y0) * k + w - oy), 2, 2); } cx.globalAlpha = 1;
+}
 function portalArt(x: number, y: number, k: number): void {
   const c = frames('portal'); if (!c || k <= 0.02) return;
   draw(cx, `portal#${Math.floor(G.time * 11) % c}`, x - ox, y - 44 - oy, { sx: k, sy: Math.min(1, k * 1.25), scale: 0.98 });
@@ -493,7 +499,10 @@ function labels(): void {
     }
   }
   for (const f of G.texts) text(cx, f.text, f.x - ox, f.y - oy - f.t * 26 - (f.big ? 4 : 0), f.color, { align: 'c', font: f.big ? 'body' : 'small', alpha: clamp(2.2 - f.t * 2.4, 0, 1) });
-  if (G.recallT >= 0) { const w = 44, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
+  if (G.door && !G.busy) { const q = G.door; text(cx, q.to === -1 ? 'Home' : q.to === -2 ? 'The Citadel' : `Seed ${q.to}`, q.x - ox, q.y - oy - 92, PAL.teal, { align: 'c', font: 'small' }); }
+  if (playerState.rift > 0.1) { const x = Math.round(G.player.x - ox), y = Math.round(G.player.y - oy - 20), k = Math.min(1, playerState.rift / HOLD); cx.lineWidth = 3; cx.strokeStyle = PAL.teal; cx.globalAlpha = 0.9; cx.beginPath(); cx.arc(x, y, 24, -Math.PI / 2, -Math.PI / 2 + TAU * k); cx.stroke(); cx.globalAlpha = 1; }
+  if (G.recallT >= 0) { const q = G.door ?? G.player, w = 44, x = Math.round(q.x - ox - w / 2), y = Math.round(q.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
+  if (G.minute > 0) { const x = Math.round(G.player.x - ox), y = Math.round(G.player.y - oy - 62), k = G.minute / MINUTE; cx.lineWidth = 5; cx.strokeStyle = PAL.ink; cx.beginPath(); cx.arc(x, y, 9, 0, TAU); cx.stroke(); cx.lineWidth = 3; cx.strokeStyle = '#ff5a5a'; cx.beginPath(); cx.arc(x, y, 9, -Math.PI / 2, -Math.PI / 2 + TAU * k); cx.stroke(); text(cx, String(Math.ceil(G.minute)), x, y + 4, '#fff', { align: 'c', font: 'small' }); }
   if (playerState.charge > 0.12) { const w = 26, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 6); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = playerState.charge >= 1 ? '#ffd75e' : PAL.amber; cx.fillRect(x, y, w * playerState.charge, 2); }
 }
 /** Marks for what is off the side of the screen. They keep to an oval, clear of the corners and of thumbs. */
@@ -578,11 +587,12 @@ export function render(dt: number): void {
   for (const k of G.pickups) list.push({ y: k.y, f: () => { shadow(k.x - ox, k.y - oy, 5, 2, 0.25); draw(cx, `icons_${k.id === 'credits' ? 36 : iconOf(k.id)}`, k.x - ox, k.y - oy - 9 - k.z + (k.z ? 0 : Math.round(Math.sin(G.time * 4 + k.x) * 1.4)), { scale: 0.62, alpha: k.t > 230 ? 0.5 : undefined }); } });
   if (decoy) { const q = decoy.a, w = Math.sin(q.t * 26) * 0.14; list.push({ y: q.y, f: () => { shadow(q.x - ox, q.y - oy, 8, 3, 0.3); draw(cx, 'keep_59', q.x - ox + Math.round(Math.sin(q.t * 9) * 3), q.y - oy, { scale: 0.56, rot: w, flip: Math.floor(q.t * 2.2) % 2 === 0 }); } }); }
   if (G.portal) { const q = G.portal; list.push({ y: q.y - 6, f: () => portalArt(q.x, q.y, q.closing ? 1 - clamp((q.t - 0.6) * 1.6, 0, 1) : clamp(q.t * 2.6, 0, 1)) }); }
-  if (G.recallT >= 0) { const q = G.player; list.push({ y: q.y - 8, f: () => portalArt(q.x, q.y - 4, clamp(G.recallT / recallTime(), 0, 1)) }); }
+  if (G.door) { const q = G.door, k = q.open ? 1 + Math.sin(G.time * 5) * 0.02 : clamp(0.12 + 0.88 * (G.recallT / recallTime()), 0, 1), end = q.open ? Math.min(1, (DOOR.life - q.t) / 2.5) : 1; list.push({ y: q.y - 6, f: () => portalArt(q.x, q.y, k * (0.3 + 0.7 * Math.max(0, end))) }); }
   list.sort((a, b) => a.y - b.y);
   for (const l of list) l.f();
   shots();
   shield();
+  if (G.door && !G.door.open) thread(G.door);
   effects(false);
   // Ordinary weather is lit like everything else. A squall comes between you and it.
   const blowing = G.kind === 'world' && gust.v > 0.15; if (!blowing) weather(dt);

@@ -1,5 +1,6 @@
 // Relics: old, odd things from under the ruins. Wear three at a time.
-export interface RelicDef { id: string; name: string; icon: number; desc: string; lore: string }
+/** `legend`: made once, by one person, and got in one way. Never dug up, never sold. */
+export interface RelicDef { id: string; name: string; icon: number; desc: string; lore: string; legend?: true }
 const R: [string, string, string, string][] = [
   ['tooth', 'Wolf Tooth', '+12% melee damage.', 'Biscuit once buried one just like it in your best shoe.'],
   ['eye', 'Glass Eye', 'Player critical chance rises from 8% to 17%.', 'It turns to the door just before a knock.'],
@@ -39,5 +40,9 @@ const R: [string, string, string, string][] = [
   ['compass', 'Little Compass', 'Points towards an undiscovered landmark.', 'The needle’s worn a circle through the word NORTH.'],
 ];
 export const RELICS: RelicDef[] = R.map(([id, name, desc, lore], icon) => ({ id, name, desc, lore, icon }));
-export const RELIC: Record<string, RelicDef> = Object.fromEntries(RELICS.map((r) => [r.id, r]));
+/** Only ever given to you by somebody. Their pictures come after the ordinary ones. */
+export const GIVEN: RelicDef[] = [
+  { id: 'minute', name: 'The Borrowed Minute', icon: 65, desc: 'A killing blow gives you five more seconds. Defeat an enemy in them, or badly hurt a guardian, and you live. Once per world visit.', lore: 'The red hand’s the only one that still moves. It’s in no hurry.', legend: true },
+];
+export const RELIC: Record<string, RelicDef> = Object.fromEntries([...RELICS, ...GIVEN].map((r) => [r.id, r]));
 export const WORN = 3;

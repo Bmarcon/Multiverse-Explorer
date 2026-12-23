@@ -10,7 +10,7 @@ import { h } from './core.ts';
 
 const DEF: [Btn, number, number, number, string][] = [
   // id, offset from the corner in units, radius, label
-  ['light', 62, 66, 37, 'Hit'], ['heavy', 146, 48, 28, 'Heavy'], ['special', 128, 122, 28, 'Special'], ['dodge', 50, 152, 28, 'Roll'], ['shield', 216, 54, 29, 'Field'], ['item', 200, 124, 22, 'Item'], ['swap', 116, 186, 20, 'Swap'], ['aid', 178, 184, 23, 'Ask'], ['interact', 48, 222, 27, 'Use'],
+  ['light', 62, 66, 37, 'Hit'], ['heavy', 146, 48, 28, 'Heavy'], ['special', 128, 122, 28, 'Special'], ['dodge', 50, 152, 28, 'Roll'], ['shield', 216, 54, 29, 'Field'], ['item', 200, 124, 22, 'Item'], ['swap', 116, 186, 20, 'Swap'], ['aid', 178, 184, 23, 'Ask'], ['interact', 48, 222, 27, 'Use'], ['rift', 252, 112, 24, 'Rift'],
 ];
 const els = new Map<Btn, HTMLElement>();
 let base: HTMLElement, nub: HTMLElement;
@@ -42,7 +42,7 @@ export function updateTouch(): void {
   for (const [id, e] of els) e.classList.toggle('dn', input.held(id));
   const sv = G.save, w = S.weaponOf(sv), next = sv.hands.filter(Boolean).length > 1 ? sv.hands[[1, 2].map((i) => (sv.hand + i) % 3).find((i) => sv.hands[i])!] : null, t = G.target, garage = G.atPeace, v = aidView();
   if (v) els.get('aid')!.style.setProperty('--k', `${Math.round((1 - v.left) * 100)}%`);
-  const k = [w?.id, sv.quick, next, !!t, t?.actor ? 'a' : 'p', garage, G.cds.special > 0, v?.id, !!v?.left].join();
+  const k = [w?.id, sv.quick, next, !!t, t?.actor ? 'a' : 'p', garage, G.cds.special > 0, G.cds.rift > 0, !!sv.up.blink, !!sv.up.trap, v?.id, !!v?.left].join();
   if (k === key) return;
   key = k;
   const set = (id: Btn, src: string, show = true) => { const e = els.get(id)!; e.classList.toggle('none', !show); const i = e.querySelector('img')!; if (src) i.src = src; };
@@ -50,6 +50,7 @@ export function updateTouch(): void {
   set('heavy', spriteUrl('fx_1'), !garage && !!w); set('special', spriteUrl('fx_7'), !garage && !!w); set('dodge', spriteUrl('fx_13'));
   set('shield', spriteUrl('icons_55'), !garage); set('item', sv.quick ? spriteUrl(`icons_${ITEMS[sv.quick]!.icon}`) : '', !!sv.quick);
   set('swap', next ? spriteUrl(`weapons_${WEAPONS[next]!.icon}`) : '', !!next && !garage); set('interact', spriteUrl(t?.actor ? 'icons_49' : t?.building ? 'icons_37' : 'icons_47'), !!t);
+  set('rift', spriteUrl('icons_136'), !garage && !!sv.up.blink); els.get('rift')!.classList.toggle('cool', !!sv.up.trap && G.cds.rift > 0);
   els.get('special')!.classList.toggle('cool', G.cds.special > 0);
   set('aid', v ? spriteUrl(rect('po_' + v.portrait) ? 'po_' + v.portrait : 'po_scholar') : '', !!v);
   if (v) { const e = els.get('aid')!; e.querySelector('span')!.textContent = v.who === 'dog' ? 'Follow' : v.name; e.querySelector('img')!.style.filter = v.hue ? `hue-rotate(${v.hue * 0.5}deg)` : ''; e.classList.toggle('wait', v.left > 0); }

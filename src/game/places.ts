@@ -1,19 +1,21 @@
 // Every place you can stand: garage, Citadel, numbered worlds, and the rooms inside their buildings.
 import { audio } from '../engine/audio.ts';
-import { TAU } from '../engine/math.ts';
+import { TAU, dist } from '../engine/math.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 import { FlowField, GameMap, TILE, T_GROUND, T_LIQUID, T_PATH, type Building, type Prop } from '../world/map.ts';
 import { generate, carve } from '../world/gen.ts';
 import { dungeon } from '../world/dungeon.ts';
 import { profile } from '../world/profile.ts';
 import { addPet, dressEgg } from './pets.ts';
-import { makePeople, type Person } from '../world/people.ts';
+import { makePeople, steady, type Person } from '../world/people.ts';
 import { ITEMS } from '../content/items.ts';
 import { Actor } from './actor.ts';
 import { clearTimers, later, resetCombat } from './combat.ts';
 import { makeCompanion, makeDog, makeFolk, dog } from './folk.ts';
 import { makeFoe } from './foes.ts';
 import { G } from './game.ts';
+import { DOOR, doorSpot } from './gun.ts';
+import { hint } from '../story/lib.ts';
 import { checkClears, setRoster, placeQuestProps, refreshFetch } from './quests.ts';
 import * as S from './state.ts';
 import { setSwap } from './talk.ts';
@@ -224,7 +226,7 @@ export function enterCitadel(): void {
 
 export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
   const prof = G.profile(seed), map = generate(profile(seed, G.save.zero));
-  return { map, people: prof.authored ? story.people(seed, map) : makePeople(prof, map) };
+  return { map, people: prof.authored ? story.people(seed, map) : steady(makePeople(prof, map)) };
 }
 const rosters = new Map<string, Person[]>();
 /** Everyone who comes from a world, whether or not they are there now. */
@@ -347,10 +349,11 @@ export async function travel(to: number): Promise<void> {
   try {
     const p = G.player;
     const px = G.kind === 'garage' ? 359 : p.x, py = G.kind === 'garage' ? 112 : p.y;
-    if (G.kind !== 'garage') { G.portal = { x: px, y: py, t: 0, closing: false }; }
+    const at = G.door; G.door = null; G.recallT = -1;
+    if (G.kind !== 'garage') { G.portal = at ? { x: at.x, y: at.y, t: 1, closing: false } : { x: px, y: py, t: 0, closing: false }; if (at) p.alpha = 0; }
     G.ringOpen = true;
     G.sfx('portalOpen');
-    await wait(0.55);
+    await wait(at ? 0.2 : 0.55);
     G.sfx('portal');
     await G.ui.fade(true, '#c9fff4');
     if (to === GARAGE) enterGarage(); else if (to === CITADEL) enterCitadel(); else enterWorld(to);
@@ -376,15 +379,34 @@ export function canRecall(): boolean {
 /** Starts opening a door home, or to any other seed. */
 export function startRecall(to: number = GARAGE): void {
   if (!canRecall()) return;
-  G.recallTo = to; G.recallT = 0; G.sfx('portalOpen');
+  G.recallTo = to; G.recallT = 0; G.door = { ...doorSpot(), to, t: 0, open: false, clear: false };
+  const p = G.player; p.face(G.door.x, G.door.y); if (p.act === 'idle') p.start('shoot', 0.25); G.shake(2, -p.fx, -p.fy); G.sfx('foldShot'); G.sfx('portalOpen');
+}
+/** Lets go of it, whether it had finished opening or not. */
+export function closeDoor(): void {
+  const q = G.door; G.recallT = -1; G.recallTo = -1; G.door = null;
+  if (q) { G.sfx('fold', q.x, q.y); G.addFx({ sprite: 'fx_12', x: q.x, y: q.y - 24, dur: 0.35, scale: 1.1, grow: -1 }); }
 }
 export function updateRecall(dt: number): void {
-  if (G.recallT < 0) return;
-  // The door only opens where it could still have been started. A scene, a fall or a locked place closes it.
-  if (G.busy || G.dead || G.d?.flags.norecall || (G.kind !== 'world' && G.kind !== 'citadel')) { G.recallT = -1; G.recallTo = -1; return; }
-  G.recallT += dt;
-  if (Math.random() < 0.5) G.sparks(G.player.x, G.player.y - 10, 1, '#4fe8d0', 60, -90);
-  if (G.recallT >= recallTime()) { G.recallT = -1; void travel(G.recallTo); }
+  const q = G.door, p = G.player;
+  if (!q) { G.recallT = -1; return; }
+  // It only opens where it could still have been fired. A scene, a fall or a locked place closes it.
+  if (G.dead || G.d?.flags.norecall || (G.kind !== 'world' && G.kind !== 'citadel') || G.busy && !q.open) { G.recallT = -1; G.recallTo = -1; G.door = null; return; }
+  if (G.busy) return;                                                       // talking to somebody. It will wait
+  const d = dist(p.x, p.y, q.x, q.y);
+  if (!q.open) {
+    G.recallT += dt;
+    if (d > 190) { closeDoor(); G.toast('Too far away to hold it open', 62); return; }
+    if (Math.random() < 0.5) G.sparks(q.x, q.y - 10, 1, '#4fe8d0', 60, -90);
+    if (G.recallT >= recallTime()) { G.recallT = -1; q.open = true; q.clear = d > DOOR.reach + 6; G.sfx('pulse', q.x, q.y); hint('door', 'Walk into the doorway to go through, or walk away and it’ll close', 62); }
+    return;
+  }
+  q.t += dt;
+  if (Math.random() < 0.2) G.sparks(q.x + (Math.random() - 0.5) * 20, q.y - 14, 1, '#4fe8d0', 30, -60);
+  if (q.t > DOOR.life || d > DOOR.far) { closeDoor(); return; }
+  // If it opened round your feet, you have to mean it.
+  if (!q.clear) { if (d > DOOR.reach + 6) q.clear = true; return; }
+  if (Math.abs(p.x - q.x) < DOOR.reach && Math.abs(p.y - q.y) < DOOR.reach) void travel(q.to);
 }
 
 // ---- losing a fight ------------------------------------------------------------------------------------------

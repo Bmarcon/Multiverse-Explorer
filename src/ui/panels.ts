@@ -8,7 +8,7 @@ import { POI_NAME } from '../content/voices.ts';
 import { UPGRADES, WEAPONS, WEAPON_LIST, MAX_MK, mkCost, mkMul } from '../content/weapons.ts';
 import { BIOMES, BIOME_INFO, LAWS, DIVERGENCES, MAX_SEED, type WorldProfile } from '../world/profile.ts';
 import { TILE, T_LIQUID, T_PATH } from '../world/map.ts';
-import { RELICS, WORN } from '../content/relics.ts';
+import { GIVEN, RELIC, RELICS, WORN } from '../content/relics.ts';
 import { giveRelic, pickRelic, wear } from '../game/relics.ts';
 import { itemReady, tryUse } from '../game/combat.ts';
 import { G } from '../game/game.ts';
@@ -24,6 +24,7 @@ import { called, keeps } from '../game/home.ts';
 import { atlas, entry, search, type Entry } from '../game/atlas.ts';
 import { follow, following, tasks } from '../game/track.ts';
 import { plot } from '../game/story.ts';
+import { pages } from '../story/mysteries/index.ts';
 import { photo } from './photo.ts';
 import { heading, tools } from './worlds.ts';
 import { layoutTouch, refreshTouch } from './touch.ts';
@@ -90,6 +91,7 @@ function journalPane(box: HTMLElement): void {
   box.replaceChildren(h('div', { class: 'scroll journal' }, h('h3', {}, 'The man in grey'), h('div', { class: 'obj' }, h('p', {}, o?.text ?? 'The door’s shut. See who’s calling.'), way(null, !on)),
     h('div', { class: 'digits' }, ...s.digits.map((d) => h('b', { class: d === null ? 'no' : '' }, d === null ? '?' : String(d)))), h('p', { class: 'fine' }, s.digits.every((d) => d !== null) ? 'His home address' : s.digits.some((d) => d !== null) ? 'His home address · fill in all five places' : 'Five digits to find. Each clue has its own place.'),
     ...(q.length ? [h('h3', {}, 'Open tasks'), ...q.map((x) => h('div', { class: 'task' + (x.ready ? ' ready' : '') + (x === on || x.id === on?.id ? ' on' : '') }, h('div', {}, h('h4', {}, x.title), h('p', {}, x.goal), h('p', { class: 'fine' }, x.note)), way(x.id, x.id === on?.id)))] : []),
+    ...pages(s).flatMap((m, i) => [i ? null : h('h3', {}, 'Mysteries'), h('div', { class: 'myst' + (m.end ? ' done' : '') }, h('h4', {}, m.title), h('ul', {}, ...m.lines.map((t) => h('li', {}, t))), m.end ? h('p', { class: 'fine' }, m.end) : m.nudge ? h('p', { class: 'fine nudge' }, m.nudge) : null)]),
     ...(jots.length ? [h('h3', {}, 'Notes on worlds'), ...jots.map((w) => h('p', { class: 'note' }, h('b', {}, `${called(w.seed)} · ${w.seed}`), w.note!))] : []),
     ...(s.evidence.length ? [h('h3', {}, 'Evidence'), h('ul', {}, ...s.evidence.map((e) => h('li', {}, evidenceText(e))))] : []), h('h3', {}, 'Field notes'), ...[...s.journal].reverse().map((n) => h('p', { class: 'note' }, h('b', {}, `Day ${n.day + 1}`), n.text)), s.journal.length ? null : empty('Nothing written yet.')));
   });
@@ -117,9 +119,9 @@ export function optionsPane(box: HTMLElement, close?: () => void): void {
       step('Music', Math.round(s.music * 100) + '%', () => (s.music = c(s.music - 0.1, 0, 1)), () => (s.music = c(s.music + 0.1, 0, 1))), step('Sounds', Math.round(s.sfx * 100) + '%', () => (s.sfx = c(s.sfx - 0.1, 0, 1)), () => (s.sfx = c(s.sfx + 0.1, 0, 1))),
       step('Difficulty', { story: 'Story', normal: 'Normal', hard: 'Hard' }[s.difficulty], () => cyc(-1), () => cyc(1)), step('Text speed', { 0.6: 'Slow', 1: 'Normal', 1.8: 'Fast', 6: 'Instant' }[String(s.textSpeed)] ?? 'Normal', () => { const T = [0.6, 1, 1.8, 6]; s.textSpeed = T[Math.max(0, T.indexOf(s.textSpeed) - 1)]!; }, () => { const T = [0.6, 1, 1.8, 6]; s.textSpeed = T[Math.min(3, T.indexOf(s.textSpeed) + 1)]!; }),
       step('Screen shake', Math.round(s.shake * 100) + '%', () => (s.shake = c(s.shake - 0.25, 0, 1.5)), () => (s.shake = c(s.shake + 0.25, 0, 1.5))), step('Button size', Math.round(s.buttons * 100) + '%', () => (s.buttons = c(s.buttons - 0.1, 0.7, 1.4)), () => (s.buttons = c(s.buttons + 0.1, 0.7, 1.4))),
-      flag('Left-handed buttons', s.left, () => (s.left = !s.left)), flag('Vibration', s.haptics, () => (s.haptics = !s.haptics)), flag('Hints', s.hints, () => (s.hints = !s.hints)),
+      flag('Left-handed buttons', s.left, () => (s.left = !s.left)), flag('Vibration', s.haptics, () => (s.haptics = !s.haptics)), flag('Hints', s.hints, () => (s.hints = !s.hints)), flag('Reduce flashing', s.calm, () => (s.calm = !s.calm)),
       platform() !== 'android' ? h('div', { class: 'opt-row' }, h('span', {}, 'Full screen'), button('Toggle', toggleFullscreen, { cls: 'mini wide' })) : null,
-      h('details', { class: 'keys' }, h('summary', { 'data-f': 1 }, 'Controls'), h('table', {}, ...[['', 'Keyboard and mouse', 'Controller'], ['Move', 'WASD or arrows', 'Left stick'], ['Light attack', 'J or left click', 'X'], ['Heavy (hold)', 'K or right click', 'Y'], ['Special', 'Q or L', 'RB'], ['Roll, hold to run', 'Space', 'B'], ['Forcefield (hold)', 'Shift', 'LT'], ['Quick item', 'F', 'RT'], ['Swap weapon', 'X', 'LB'], ['Ask your companion', 'C', 'D-pad'], ['Talk, use', 'E', 'A'], ['Portal gun', 'R', 'Left stick click'], ['Menu / map', 'Tab / M', 'Right stick click / Back'], ['Photo mode', 'P', 'On the map page']].map((r, i) => h('tr', {}, ...r.map((t) => h(i ? 'td' : 'th', {}, t)))))),
+      h('details', { class: 'keys' }, h('summary', { 'data-f': 1 }, 'Controls'), h('table', {}, ...[['', 'Keyboard and mouse', 'Controller'], ['Move', 'WASD or arrows', 'Left stick'], ['Light attack', 'J or left click', 'X'], ['Heavy (hold)', 'K or right click', 'Y'], ['Special', 'Q or L', 'RB'], ['Roll, hold to run', 'Space', 'B'], ['Rift step (tap), trap (hold)', 'V', 'LT and X'], ['Forcefield (hold)', 'Shift', 'LT'], ['Quick item', 'F', 'RT'], ['Swap weapon', 'X', 'LB'], ['Ask your companion', 'C', 'D-pad'], ['Talk, use', 'E', 'A'], ['Portal gun', 'R', 'Left stick click'], ['Menu / map', 'Tab / M', 'Right stick click / Back'], ['Photo mode', 'P', 'On the map page']].map((r, i) => h('tr', {}, ...r.map((t) => h(i ? 'td' : 'th', {}, t)))))),
       close && G.save ? h('div', { class: 'acts end' }, button('Save now', () => G.persist(false)), button('Save and return to title', () => { close(); leave(false); }), platform() !== 'web' ? button('Save and exit', () => leave(true)) : null) : null));
   });
   show();
@@ -132,9 +134,9 @@ export const setLeave = (f: typeof leave) => { leave = f; };
 function relicPane(box: HTMLElement): void {
   let sel = G.save.worn[0] ?? G.save.relics[0] ?? '';
   const show = (): void => redraw(box, () => {
-    const s = G.save, r = RELICS.find((q) => q.id === sel);
-    box.replaceChildren(s.relics.length ? h('div', { class: 'cols' }, h('div', { class: 'left' }, h('h3', {}, 'Worn', h('small', {}, `${s.worn.length}/${WORN}. A fourth replaces the oldest.`)), h('div', { class: 'hands3' }, ...Array.from({ length: WORN }, (_, i) => RELICS.find((q) => q.id === s.worn[i])).map((q) => h('button', { class: 'cell wide ' + (q && q.id === sel ? 'sel' : ''), 'data-f': 1, disabled: !q, on: () => { sel = q!.id; audio.sfx('ui'); show(); } }, q ? icon(64 + q.icon, 1) : null, h('small', {}, q?.name ?? 'Empty')))),
-      h('h3', {}, 'Found', h('small', {}, `${s.relics.length}/${RELICS.length}`)), h('div', { class: 'grid relics' }, ...RELICS.map((q) => { const own = s.relics.includes(q.id); return h('button', { class: `cell ${q.id === sel ? 'sel' : ''} ${s.worn.includes(q.id) ? 'quick' : ''} ${own ? '' : 'unknown'}`, 'data-f': 1, disabled: !own, title: own ? q.name : 'Undiscovered', on: () => { sel = q.id; audio.sfx('ui'); show(); } }, icon(64 + q.icon, 1)); }))),
+    const s = G.save, r = RELIC[sel];
+    box.replaceChildren(s.relics.length ? h('div', { class: 'cols' }, h('div', { class: 'left' }, h('h3', {}, 'Worn', h('small', {}, `${s.worn.length}/${WORN}. A fourth replaces the oldest.`)), h('div', { class: 'hands3' }, ...Array.from({ length: WORN }, (_, i) => RELIC[s.worn[i] ?? '']).map((q) => h('button', { class: 'cell wide ' + (q && q.id === sel ? 'sel' : ''), 'data-f': 1, disabled: !q, on: () => { sel = q!.id; audio.sfx('ui'); show(); } }, q ? icon(64 + q.icon, 1) : null, h('small', {}, q?.name ?? 'Empty')))),
+      h('h3', {}, 'Found', h('small', {}, `${RELICS.filter((q) => s.relics.includes(q.id)).length}/${RELICS.length}`)), h('div', { class: 'grid relics' }, ...[...RELICS, ...GIVEN.filter((q) => s.relics.includes(q.id))].map((q) => { const own = s.relics.includes(q.id); return h('button', { class: `cell ${q.id === sel ? 'sel' : ''} ${s.worn.includes(q.id) ? 'quick' : ''} ${own ? '' : 'unknown'}`, 'data-f': 1, disabled: !own, title: own ? q.name : 'Undiscovered', on: () => { sel = q.id; audio.sfx('ui'); show(); } }, icon(64 + q.icon, 1)); }))),
       h('div', { class: 'right' }, r ? h('div', { class: 'detail' }, h('div', { class: 'big' }, icon(64 + r.icon, 2)), h('h4', {}, r.name), h('p', {}, r.desc), h('p', { class: 'fine' }, r.lore), h('div', { class: 'acts' }, button(s.worn.includes(r.id) ? 'Take it off' : 'Wear it', () => { wear(r.id); audio.sfx('craft', 0.6); show(); }, { cls: 'lit' }))) : null)) : empty('Look under ruins, win hard arena bouts or ask at a market. Wear up to three.'));
   });
   show();

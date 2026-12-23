@@ -56,6 +56,8 @@ export function mementoes(s: S.Save): Memento[] {
   if (q.greyDead) add('button', 15, 'Coat button', 'It was on the step. Grey, four holes, a bit of thread. You’ve put it where you’ll have to look at it.');
   if (q.ending === 'walk') add('tin', 13, 'Tin of addresses', 'Four hundred and eleven, in order. You started with the one who wore a bell.');
   else if (q.greyHome) add('tin', 13, 'Tin of addresses', 'It lives next to the sofa now, open, with a pen in it.');
+  const my = s.myst ?? {};
+  if (my.corin?.done) add('corin', 122, 'The other cup', 'He carried it through eight worlds and never used it. He says it’s yours. It’s got a chip in it now, so he must have meant it.');
   if (q.ending === 'stay') add('nail', 35, 'Bent nail', 'It did four hundred and thirteen marks. It was quite a good nail when you started.');
   return out;
 }
