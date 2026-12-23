@@ -3,6 +3,7 @@ import { audio } from '../engine/audio.ts';
 import { damp, dist, TAU } from '../engine/math.ts';
 import { store, vibrate } from '../engine/storage.ts';
 import { ITEMS } from '../content/items.ts';
+import type { Force } from '../content/forces.ts';
 import type { Status } from '../content/weapons.ts';
 import { FlowField, GameMap, TILE, type Building, type Prop } from '../world/map.ts';
 import { profile, type WorldProfile, rareOf, secretOf, secretly, type Rare } from '../world/profile.ts';
@@ -25,7 +26,7 @@ export interface Ui {
   hud(): void;
   modal(): boolean;
 }
-export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; team: 'player' | 'foe'; sprite: number; r: number; pierce: number; hit: Set<number>; status?: [Status, number]; home?: boolean; back?: Actor; t: number; boom?: number; tint?: string; from?: Actor; root?: boolean; orbit?: number; z: number; proof?: boolean; on?: (a: Actor) => void }
+export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; team: 'player' | 'foe'; sprite: number; r: number; pierce: number; hit: Set<number>; status?: [Status, number]; home?: boolean; back?: Actor; t: number; boom?: number; tint?: string; from?: Actor; /** What it does to things, when that isn’t what your weapon does. */ by?: Force; heavy?: boolean; root?: boolean; orbit?: number; z: number; proof?: boolean; on?: (a: Actor) => void }
 export interface Zone { x: number; y: number; r: number; life: number; max: number; kind: 'fire' | 'acid' | 'frost' | 'hush'; team: 'player' | 'foe'; dmg: number; tick: number }
 export interface Tele { shape: 'circle' | 'line' | 'cone'; x: number; y: number; r: number; ang: number; w: number; t: number; dur: number; foe: boolean; by?: Actor }
 export interface Wave { x: number; y: number; r: number; speed: number; max: number; dmg: number; hit: boolean; status?: [Status, number]; color: string }
@@ -62,8 +63,8 @@ export class Game {
   slow = 0;                                                // seconds of slowed time left
   minute = 0; minuteHurt = 0;                              // the Borrowed Minute: what is left of it, and what a guardian has taken in it
   deep: { poi: string; pi: number; depth: number; order: number[]; levers: number; lit: number[]; boss: string; seen: Set<number> } | null = null;
-  buffs = { stim: 0, cell: 0, stew: 0, dash: 0, cover: 0 };
-  cds = { special: 0, item: 0, aid: 0, rift: 0 };
+  buffs = { stim: 0, cell: 0, stew: 0, dash: 0, cover: 0, phase: 0 };
+  cds = { special: 0, item: 0, aid: 0, rift: 0, tool: 0 };
   target: { prop?: Prop; actor?: Actor; building?: Building; label: string; run?: () => void } | null = null;
   inside: { seed: number; building: Building; back: { x: number; y: number } } | null = null;
   boss: Actor | null = null;

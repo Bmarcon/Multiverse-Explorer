@@ -12,6 +12,14 @@ import type { Actor } from './actor.ts';
 import { did } from './deeds.ts';
 import { G } from './game.ts';
 import * as S from './state.ts';
+import { JOB_ASK, JOB_COOK, JOB_DONE, TWIST, type Twist } from '../content/jobs.ts';
+import { DISHES, GROWN } from '../content/kitchen.ts';
+import type { Trait } from '../content/voices.ts';
+import { altName } from '../world/variants.ts';
+import { later } from './combat.ts';
+import { makeFoe } from './foes.ts';
+
+const wait = (t: number): Promise<void> => new Promise((ok) => G.waits.push({ t, ok }));
 
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
 export const questId = (seed: number, who: string) => `${seed}:${who}`;
@@ -52,17 +60,21 @@ export function offer(p: Person): { q: S.Quest; ask: string } | null {
   const s = p.quest;
   if (!s) return null;
   const r = new Rng(hash32(G.seed, hash32(p.x | 0, 77))), T = QUEST_TEXT[s.kind], poi = outdoors().pois.find((o) => o.tag === s.poi), d = G.danger;
-  const item = s.item ? ITEMS[s.item]!.name.toLowerCase() : s.enemy ? ENEMIES[s.enemy]!.name : '';
-  const where = poi ? POI_NAME[poi.kind]! : '';
-  const f = (t: string) => t.replace('{n}', String(s.n ?? '')).replace('{item}', item).replace('{who}', s.to ? nameOf(s.to) : '').replace('{where}', where).replace('{seed}', String(s.seed ?? ''));
-  const goal = { fetch: `Bring ${item} × ${s.n} to ${p.name}`, hunt: `Hunt ${item} × ${s.n}`, deliver: `Deliver the parcel to ${s.to ? nameOf(s.to) : ''}`, find: `Search by the ${where}`, clear: `Clear the ${where}`, courier: `Deliver the letter on ${s.seed}`, thief: `Question ${(s.suspects ?? []).map(nameOf).join(', ')} about the fund` }[s.kind];
+  // In the made-up worlds, it’s asked for in their own voice, and some of it turns out not to be that simple. On dice of its own.
+  const own2 = !G.prof!.authored && !LOCAL_JOBS[questId(G.seed, p.id)], R = new Rng(hash32(G.seed, hash32(p.x | 0, 0x70b5))), voice = R.pick(p.traits), want = own2 && s.kind === 'fetch' ? R.weighted<string>([['', 6], ['crop', 2.5], ['dish', 1.5]]) : '';
+  const swap = want === 'crop' ? { id: R.pick(GROWN.filter((g) => g.days)).id, n: R.int(2, 4) } : want === 'dish' ? { id: R.pick(DISHES.filter((q) => q.of.length)).id, n: 1 } : null, thing = swap?.id ?? s.item, many = swap?.n ?? s.n;
+  const others = G.people.filter((q) => q.id !== p.id && q.job !== 'child' && here(q.id)), kinds: Record<string, Twist | ''> = { fetch: others.length && want !== 'dish' ? 'half' : '', hunt: 'last', deliver: 'refuse', find: 'read', courier: 'reply', clear: 'toll', thief: '' }, twist = own2 && R.chance(0.45) ? kinds[s.kind] || undefined : undefined;
+  const item = thing ? ITEMS[thing]!.name.toLowerCase() : s.item ? ITEMS[s.item]!.name.toLowerCase() : s.enemy ? ENEMIES[s.enemy]!.name : '';
+  const where = poi ? altName(poi.alt) ?? POI_NAME[poi.kind]! : '';
+  const f = (t: string) => { const u = t.replaceAll('{n}', String(many ?? '')).replaceAll('{item}', item).replaceAll('{who}', s.to ? nameOf(s.to) : '').replaceAll('{where}', where).replaceAll('{seed}', String(s.seed ?? '')); return u.replace(/(^|[.?!…] )([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()); };
+  const goal = { fetch: `Bring ${item} × ${many} to ${p.name}`, hunt: `Hunt ${item} × ${s.n}`, deliver: `Deliver the parcel to ${s.to ? nameOf(s.to) : ''}`, find: `Search by the ${where}`, clear: `Clear the ${where}`, courier: `Deliver the letter on ${s.seed}`, thief: `Question ${(s.suspects ?? []).map(nameOf).join(', ')} about the fund` }[s.kind];
   const worth = { fetch: 1, hunt: 1.2, deliver: 0.6, find: 1, clear: 1.8, courier: 1.8, thief: 1.2 }[s.kind];
   const items = [{ id: r.pick(['medgel', 'stim', 'battery', 'lens', 'alloy', 'circuit', 'cell', 'rift']), n: r.int(1, 2) }];
   // The draw is made either way, so that a job with words of its own pays what it always paid.
-  const drawn = r.pick(T.ask), own = LOCAL_JOBS[questId(G.seed, p.id)], ask = f(own?.ask ?? drawn);
+  const drawn = r.pick(T.ask), own = LOCAL_JOBS[questId(G.seed, p.id)], ask = f(own?.ask ?? (own2 ? (swap ? R.pick(JOB_COOK[want as 'dish' | 'crop']) : JOB_ASK[s.kind][voice]) : drawn));
   return {
     ask,
-    q: { id: questId(G.seed, p.id), seed: G.seed, who: p.id, whoName: p.name, kind: s.kind, title: own?.title ?? T.title, text: ask, goal, item: s.item, enemy: s.enemy, need: s.n ?? 1, have: 0, poi: s.poi, to: s.to, toName: s.to ? nameOf(s.to) : undefined, toSeed: s.seed, suspects: s.suspects, culprit: s.culprit, clues: 0, state: 'active', reward: { credits: Math.round((16 + d * 9) * worth), items, rel: 22, fame: Math.round((3 + d) * worth) } },
+    q: { ...(own2 ? { voice } : {}), ...(twist ? { twist } : {}), id: questId(G.seed, p.id), seed: G.seed, who: p.id, whoName: p.name, kind: s.kind, title: own?.title ?? T.title, text: ask, goal, item: thing, enemy: s.enemy, need: many ?? 1, have: 0, poi: s.poi, to: s.to, toName: s.to ? nameOf(s.to) : undefined, toSeed: s.seed, suspects: s.suspects, culprit: s.culprit, clues: 0, state: 'active', reward: { credits: Math.round((16 + d * 9) * worth), items, rel: 22, fame: Math.round((3 + d) * worth) } },
   };
 }
 export function accept(q: S.Quest): void {
@@ -103,13 +115,39 @@ export function complete(q: S.Quest, a?: Actor): void {
   if (q.kind !== 'bounty') did(G.save, q.seed, 'task', q.who);
   if (q.kind !== 'bounty') S.log(G.save, `Helped ${q.whoName} in ${G.profile(q.seed).name} with “${q.title}”.`);
 }
-export const doneLine = (q: S.Quest) => (q.kind === 'bounty' ? pick(THANKS) : (LOCAL_JOBS[questId(q.seed, q.who)]?.title === q.title ? LOCAL_JOBS[questId(q.seed, q.who)]! : QUEST_TEXT[q.kind]).done);
+export const doneLine = (q: S.Quest) => (q.kind === 'bounty' ? pick(THANKS) : q.voice && JOB_DONE[q.voice as Trait] ? JOB_DONE[q.voice as Trait][q.id.length % 2]! : (LOCAL_JOBS[questId(q.seed, q.who)]?.title === q.title ? LOCAL_JOBS[questId(q.seed, q.who)]! : QUEST_TEXT[q.kind]).done);
 
+/** What the rest of them were running away from. */
+function biggest(q: S.Quest, a: Actor): void {
+  q.turned = 1; q.need++; q.goal = 'And the one they were running from'; G.toast(TWIST.last[q.id.length % 2]!, 52); const x = a.x, y = a.y, seed = G.seed;
+  later(1.4, () => { if (G.seed !== seed || G.kind !== 'world') { return; } const f = G.map.nearestFree(x + 90, y - 40, 9), b = makeFoe(q.enemy!, f.x, f.y, { tag: 'last', elite: true }); b.scale *= 1.35; b.maxHp = b.hp = Math.round(b.hp * 1.8); b.aggro = true; b.cd = 1.4; G.sfx('alert', f.x, f.y); G.shake(5); G.addFx({ sprite: 'fx_13', x: f.x, y: f.y - 6, dur: 0.6, scale: 1.4, grow: 0.5 }); });
+}
+/** Halfway through handing it over. True if there’s more to it, and it isn’t finished yet. */
+export async function more(q: S.Quest, a: Actor, say: (t: string, e?: number) => Promise<void>): Promise<boolean> {
+  if (!q.twist || q.turned && q.twist !== 'read' && q.twist !== 'reply') return false; const k = q.id.length % 2, r = q.reward;
+  if (q.twist === 'half') {
+    if (G.seed !== q.seed) return false;
+    const to = G.people.find((p) => p.id !== q.who && p.job !== 'child' && here(p.id)); if (!to) return false; q.turned = 1; S.take(G.save, q.item!, q.need); await say(TWIST.half.ask[k]!.replace('{who}', to.name)); r.credits = Math.round(r.credits * 1.5); r.rel += 6;
+    Object.assign(q, { kind: 'deliver', state: 'active', to: to.id, toName: to.name, title: TWIST.half.title, goal: TWIST.half.goal.replace('{who}', to.name), have: 0, need: 1 }); S.mem(G.d!, q.who).quest = 'active'; G.award('parcel', 1); G.toast(`Second half · ${to.name}`, 38); return true;
+  }
+  if (q.twist === 'toll') {
+    q.turned = 1; const c = await G.ui.choose([{ t: TWIST.toll.a, tag: 'heart' }, { t: TWIST.toll.b, tag: 'coin' }, { t: TWIST.toll.c, tag: 'fear' }], TWIST.toll.ask), n = 40 + G.danger * 12; await say([TWIST.toll.ra, TWIST.toll.rb, TWIST.toll.rc][Math.max(0, c)]!);
+    if (c <= 0) { r.rel += 14; r.fame += 4; for (const p of G.people) S.addRel(S.mem(G.d!, p.id), 5); } else { G.gain('credits', c === 1 ? Math.round(n / 3) : n); r.rel -= c === 1 ? 4 : 16; }
+  }
+  if (q.twist === 'read') await say(q.turned === 2 ? TWIST.read.yes : TWIST.read.no);
+  if (q.twist === 'reply') { await G.ui.say(null, TWIST.reply[k]!); r.rel += 6; } void a;
+  return false;
+}
+/** They won’t have it. What you say next is up to you. */
+export async function refused(q: S.Quest, m: S.PersonMem, say: (t: string, e?: number) => Promise<void>): Promise<void> {
+  if (q.twist !== 'refuse' || q.turned) return; q.turned = 1; const T = TWIST.refuse; await say(T.say[q.id.length % 2]!, 46); const c = await G.ui.choose([{ t: T.c, tag: 'heart' }, { t: T.b, tag: 'talk' }, { t: T.a, tag: 'coin' }]);
+  if (c === 2) { await say(T.ra); G.award('sv_' + (G.prof?.biome ?? 'meadow'), 1); q.reward.rel -= 8; } else if (c === 1) await say(T.rb); else { await say(T.rc, 44); S.addRel(m, 8); q.reward.rel += 10; q.reward.fame += 3; }
+}
 export function onKill(a: Actor): void {
   const id = a.def?.id;
   for (const q of G.save.quests) {
     if (q.state !== 'active') continue;
-    if ((q.kind === 'hunt' || q.kind === 'bounty') && q.enemy === id && (q.kind === 'bounty' ? q.toSeed === undefined || q.toSeed === G.seed : q.seed === G.seed)) { q.have++; if (q.have >= q.need) setReady(q); else G.toast(`${ENEMIES[id!]!.name} · ${q.have}/${q.need}`, 53); }
+    if ((q.kind === 'hunt' || q.kind === 'bounty') && q.enemy === id && (q.kind === 'bounty' ? q.toSeed === undefined || q.toSeed === G.seed : q.seed === G.seed)) { q.have++; if (q.have >= q.need && q.twist === 'last' && !q.turned) biggest(q, a); else if (q.have >= q.need) setReady(q); else G.toast(`${ENEMIES[id!]!.name} · ${q.have}/${q.need}`, 53); }
   }
   checkClears();
 }
@@ -126,9 +164,13 @@ export function placeQuestProps(): void {
     add('clue:' + d.id, G.map.centre.x + Math.cos(a) * k, G.map.centre.y + Math.sin(a) * k * 0.85, d.clueLabel, { clue: d.id });
   }
 }
+async function peek(q: S.Quest): Promise<void> {
+  q.turned = 1; await wait(0.5); const c = await G.ui.choose([{ t: TWIST.read.a, tag: 'heart' }, { t: TWIST.read.b, tag: 'ask' }], TWIST.read.ask); if (c !== 1) { q.reward.rel += 10; return; }
+  q.turned = 2; const n = findSeed(new Rng(hash32(q.seed, 0x4ead)), { poi: 'fireside' }); await G.ui.say(null, TWIST.read.line[q.id.length % 2]!.replace('{seed}', String(n))); G.ui.endTalk(); G.save.marks[n] = 'Written inside a keepsake'; if (!G.save.dialled.includes(n)) G.save.dialled.push(n); G.toast(`Added seed ${n}`, 62);
+}
 export function useClue(p: Prop): string | null {
   const d = p.data ?? {};
-  if (d.find) { const q = G.save.quests.find((x) => x.id === d.find); G.award('keepsake', 1); if (q) setReady(q); }
+  if (d.find) { const q = G.save.quests.find((x) => x.id === d.find); G.award('keepsake', 1); if (q) { setReady(q); if (q.twist === 'read' && !q.turned) void peek(q); } }
   if (d.clue) { G.d!.clues[d.clue as string] = 1; S.log(G.save, `A clue to “${DISPUTES.find((x) => x.id === d.clue)!.title}”.`); }
   G.d!.opened[p.tag!] = 1;
   G.map.removeProp(p);

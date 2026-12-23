@@ -7,6 +7,8 @@ import { BRAZIER_SIDE, CARRIAGES, FIRESIDE, FORTUNES, LOGS_WRECK, PLINTHS, STATU
 import { POI_NAME } from '../content/voices.ts';
 import { BIOME_INFO, LAWS, findSeed, type TipQuery } from '../world/profile.ts';
 import { TILE, type Prop } from '../world/map.ts';
+import { themeOf } from '../world/themes.ts';
+import { dimLamps, leverUnder, underBanner } from './under.ts';
 import type { Actor } from './actor.ts';
 import { blast, later } from './combat.ts';
 import { crewOf } from './crew.ts';
@@ -14,10 +16,12 @@ import { activeCompanion } from './folk.ts';
 import { deepKey, makeFoe } from './foes.ts';
 import { did } from './deeds.ts';
 import { G } from './game.ts';
-import { caravanStock, extraTargets, loot, propHooks, spill } from './interact.ts';
+import { caravanStock, extraTargets, loot, propHooks, spill, version } from './interact.ts';
 import { enterUnder, leaveRoom, travel, wait } from './places.ts';
 import { giveRelic, pickRelic } from './relics.ts';
 import * as S from './state.ts';
+import { sentence } from './surveybook.ts';
+import { spy } from './surveys.ts';
 
 const say = (t: string) => G.ui.say(null, t.replaceAll('{n}', G.save.name));
 const today = () => S.day(G.save);
@@ -41,7 +45,7 @@ const SIGHT: Record<string, Sight> = {
     if (c < 0 || c >= floors.length) return;
     G.sfx('door');
     await blackout(() => enterUnder(tag, i, floors[c]!));
-    G.ui.banner(floors[c] === 1 ? 'The Underway' : `The Underway · floor ${floors[c]}`, 'One stair beneath a thousand skies');
+    underBanner(floors[c]!);
   },
   async arena(p) {
     if (bout) { await say('Bout in progress'); return; }
@@ -125,8 +129,9 @@ const SIGHT: Record<string, Sight> = {
   },
   async observatory(p) {
     if (spent(p.tag!)) { await say('Fog on the lens. Try again tomorrow.'); return; }
-    const r = new Rng(hash32(G.seed, today() * 31 + 7)), near = Array.from({ length: 3 }, () => Math.max(1, G.seed + r.int(-60, 60) || 5)).filter((s, i, l) => s !== G.seed && s !== G.save.zero && l.indexOf(s) === i);
-    const c = await G.ui.choose([...near.map((s) => ({ t: `${s} · ${about(s)}`, tag: 'ask' })), { t: 'Leave the eyepiece', tag: 'bye' }], 'Through the glass, numbers hung like stars. One has a cloud moving across it.');
+    const r = new Rng(hash32(G.seed, today() * 31 + 7)), spied = spy(), near = Array.from({ length: 3 }, () => Math.max(1, G.seed + r.int(-60, 60) || 5)).filter((s, i, l) => s !== G.seed && s !== G.save.zero && l.indexOf(s) === i);
+    const c = await G.ui.choose([...near.map((s) => ({ t: `${s} · ${about(s)}`, tag: 'ask' })), ...(spied ? [{ t: `Look for “${sentence(spied.q.of).toLowerCase().slice(0, 48)}…”`, tag: 'quest' }] : []), { t: 'Leave the eyepiece', tag: 'bye' }], 'Through the glass, numbers hung like stars. One has a cloud moving across it.');
+    if (spied && c === near.length) { G.d!.opened[p.tag!] = today() + 1; await say('You think about it as hard as you can and turn the wheel. The glass goes past it, stops, and comes back.'); mark(spied.n, 'Fits what the survey desk asked for'); return; }
     if (c < 0 || c >= near.length) return;
     G.d!.opened[p.tag!] = today() + 1; mark(near[c]!, `Telescope reading · ${about(near[c]!)}`);
   },
@@ -147,7 +152,7 @@ const SIGHT: Record<string, Sight> = {
   },
   async dish(p) {
     if (spent(p.tag!)) { await say('Just the patter of grit against the dish.'); return; }
-    const hits = (await G.ui.open('timing', { title: 'Tune the receiver', hint: 'Stop in the bright band. Three tries.', rounds: 3, zone: 0.2, speed: 1.1, icon: 62 })) as number;
+    const hits = (await G.ui.open('tune', { title: 'Tune the receiver', hint: 'Make your wave lie on top of the grey one.', icon: 251 })) as number;
     G.d!.opened[p.tag!] = today() + 2;
     if (!hits) { await say('Whale song. A score at half-time. Someone whispering, “Am I on?”'); return; }
     const r = new Rng(hash32(G.seed, today() + 0xd15)), Q: [TipQuery, string][] = hits >= 3 ? [[{ poi: 'ruins', minRich: 1.3 }, '“Stairs open again. Bring a coat and a big bag.”'], [{ law: 'bounty' }, 'A miner laughing between shovelfuls. “Two for every one!”'], [{ poi: 'vault', minRich: 1.4 }, 'A vault keeper rehearsing a combination under their breath.']] : [[{ state: 'thriving' }, 'Dance music. “Plenty of room, bring your friends.”'], [{ poi: 'market' }, 'A market caller trying to get a bid on a hat.'], [{ res: 'rift' }, 'A crystal singing in tune with the gun.']];
@@ -203,9 +208,9 @@ export async function fireside(): Promise<void> {
 }
 
 // ---- the ring ------------------------------------------------------------------------------------------------
-let bout: { x: number; y: number; tag: string; wave: number; of: number; stake: number; hard: boolean; foes: Actor[]; t: number } | null = null;
+let bout: { duel?: boolean; x: number; y: number; tag: string; wave: number; of: number; stake: number; hard: boolean; foes: Actor[]; t: number } | null = null;
 G.hooks.end.push(() => { bout = null; });
-function startBout(p: Prop, of: number, stake: number, hard: boolean): void { bout = { x: p.x, y: p.y + 70, tag: p.tag!, wave: 0, of, stake, hard, foes: [], t: 1.2 }; G.sfx('quest'); G.ui.banner('First bell', `Win ${of} rounds. Stay inside the chalk.`); }
+export function startBout(p: Prop, of: number, stake: number, hard: boolean, duel = false): void { bout = { duel, x: p.x, y: p.y + 70, tag: p.tag!, wave: 0, of, stake, hard, foes: [], t: 1.2 }; G.sfx('quest'); G.ui.banner(duel ? 'En garde' : 'First bell', duel ? 'Just the two of you. Stay inside the chalk.' : `Win ${of} rounds. Stay inside the chalk.`); }
 function tickBout(dt: number): void {
   const b = bout; if (!b) return;
   if (G.kind !== 'world' || G.dead) { bout = null; return; }
@@ -221,6 +226,7 @@ function tickBout(dt: number): void {
   b.wave++; b.t = 1.4;
   const w = BIOME_INFO[G.prof!.biome].wild, n = 2 + Math.floor(b.wave / 2) + (G.danger > 5 ? 1 : 0), pool = b.hard ? [...w, 'raider', 'gunner', 'gearling'] : w;
   b.foes = Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU + b.wave, q = G.map.nearestFree(b.x + Math.cos(a) * 130, b.y + Math.sin(a) * 90, 9), f = makeFoe(pool[(i + b.wave) % pool.length]!, q.x, q.y, { tag: 'arena', elite: b.hard && i === 0 && b.wave > 2 }); f.aggro = true; f.cd = 0.8 + i * 0.3; G.addFx({ sprite: 'fx_13', x: q.x, y: q.y - 6, dur: 0.4, scale: 0.9, grow: 0.5 }); return f; });
+  if (b.duel) { for (const f of b.foes) f.gone = true; const q = G.map.nearestFree(b.x + 110, b.y, 9), f = makeFoe('raider', q.x, q.y, { tag: 'arena', elite: true }); f.maxHp = f.hp = Math.round(f.maxHp * 2.2); f.aggro = true; f.cd = 1.2; b.foes = [f]; }
   if (b.wave > 1) G.toast(`Round ${b.wave}/${b.of}`, 52);
 }
 
@@ -243,7 +249,7 @@ const gateOpen = () => Array.from({ length: G.deep!.levers }, (_, i) => i).every
 function openGate(quiet = false): void { for (const p of G.map.props) if (!p.gone && /^gate/.test(p.tag ?? '')) { G.map.removeProp(p); if (!quiet) G.sparks(p.x, p.y - 20, 14, '#8a8098', 90); } if (!quiet) { G.shake(8); G.sfx('door'); G.toast('Stone slides against stone', 56); } }
 function reward(): void {
   const m = G.map, { x, y } = m.centre, d = G.d!, k = deepKey('reliquary'), q = G.deep!;
-  if (!m.byTag.get(k)) m.add({ sprite: d.opened[k] ? 'pr_common_3' : 'pr_deep_14', x, y: y - 40, bw: 44, bh: 18, kind: 'use', tag: k, label: d.opened[k] ? undefined : 'Reliquary', light: { r: 130, c: '#ffd36b', dy: -20 } });
+  if (!m.byTag.get(k)) m.add({ sprite: d.opened[k] ? 'pr_common_3' : `pr_${themeOf(G.prof!).id}_14`, x, y: y - 40, bw: 44, bh: 18, kind: 'use', tag: k, label: d.opened[k] ? undefined : 'Reliquary', light: { r: 130, c: '#ffd36b', dy: -20 } });
   if (!m.byTag.get('down')) { m.add({ sprite: 'pr_extra_15', x: x + 90, y: y + 34, bw: 0, bh: 0, floor: true, kind: 'use', tag: 'down', label: `Descend to floor ${q.depth + 1}`, light: { r: 60, c: '#4fe8d0', dy: -20 } }); m.add({ sprite: 'pr_extra_14', x: x - 90, y: y + 34, bw: 44, bh: 16, kind: 'use', tag: 'up', label: 'Return to the surface', light: { r: 120, c: '#fff0cc', dy: -30 } }); }
   for (const p of m.props) if (p.bw && !p.gone && (p.tag === 'up' || p.tag === k)) m.block(p);
   const f = m.nearestFree(G.player.x, G.player.y, 8); G.player.x = f.x; G.player.y = f.y;
@@ -251,10 +257,11 @@ function reward(): void {
 async function useUnder(p: Prop): Promise<boolean> {
   const q = G.deep!, d = G.d!, tag = p.tag ?? '', k = deepKey(tag);
   if (tag === 'up') { await blackout(() => { G.busy--; leaveRoom(); G.busy++; }); return true; }
-  if (tag === 'down') { const n = q.depth + 1; await blackout(() => enterUnder(q.poi, q.pi, n)); G.ui.banner(`The Underway · floor ${n}`, n === 10 ? 'The stone marked nine is blank' : ['Frost on the walls', 'Older brickwork', 'Your steps grow faint', 'Beyond the last survey'][n % 4]); return true; }
+  if (tag === 'down') { const n = q.depth + 1; await blackout(() => enterUnder(q.poi, q.pi, n)); G.ui.banner(`${themeOf(G.prof!).name} · floor ${n}`, n === 10 ? 'The stone marked nine is blank' : ['Frost on the walls', 'Older brickwork', 'Your steps grow faint', 'Beyond the last survey'][n % 4]); return true; }
   if (/^lever/.test(tag)) {
     if (!p.label) return true;
-    d.opened[k] = 1; p.label = undefined; p.light = { r: 110, c: '#66ffe3', dy: -20 }; G.sfx('upgrade'); G.sparks(p.x, p.y - 14, 16, '#4fe8d0', 80, -20);
+    if (leverUnder()) { await say('It’s under three feet of water, and so is your arm. Wait for the tide to go out.'); return true; }
+    dimLamps(); d.opened[k] = 1; p.label = undefined; p.light = { r: 110, c: '#66ffe3', dy: -20 }; G.sfx('upgrade'); G.sparks(p.x, p.y - 14, 16, '#4fe8d0', 80, -20);
     const n = Array.from({ length: q.levers }, (_, i) => i).filter((i) => d.opened[deepKey('lever' + i)]).length;
     if (n >= q.levers) openGate(); else G.toast(`Stones pressed · ${n}/${q.levers}`, 56);
     return true;
@@ -300,7 +307,7 @@ async function fish(): Promise<void> {
     G.sfx('throw'); G.addFx({ sprite: 'fx_14', x, y, dur: 0.5, scale: 0.4, grow: 0.4 });
     await wait(frog ? 0.5 : 0.8 + Math.random() * 1.2);
     G.sfx('alert'); p.emote(47, 0.9); G.addFx({ sprite: 'fx_14', x, y, dur: 0.5, scale: 0.6, grow: 0.6 });
-    const hits = (await G.ui.open('timing', { title: 'A bite!', hint: 'Pull when the needle enters the bright band.', rounds: 3, zone: frog ? 0.3 : 0.2, speed: 1.2 + Math.random() * 0.5, icon: 115 })) as number;
+    const hits = (await G.ui.open('reel', { title: 'A bite!', hint: 'Hold to wind in, let go to give it line. Stay on the fish.', pull: 0.8 + Math.random() * 0.5 + (G.night ? 0.15 : 0), size: frog ? 0.42 : 0.3, icon: 115 })) as number;
     if (!hits) { await say('You reel in a very clean hook.'); return; }
     const r = Math.random() * (frog ? 0.75 : 1), night = G.night, id = hits >= 3 && r < 0.07 ? 'goldfish' : hits >= 3 && (night || G.prof?.hush) && r < 0.24 ? 'ghostfish' : hits >= 2 && r < 0.4 ? (Math.random() < 0.5 ? 'oddfish' : 'eel') : r > 0.93 && !frog ? 'boot' : 'fish';
     G.award(id, id === 'fish' ? hits : 1); const f = G.save.codex.fish; f[id] = (f[id] ?? 0) + 1;
@@ -335,6 +342,7 @@ export function initSights(): void {
     }
     const f = SIGHT[poi.kind];
     if (!f) return false;
+    if (poi.alt && await version.f(p, poi, !G.d!.opened[tag])) return true;
     if (S.note(G.save, 'sights', poi.kind)) G.fame(1);
     await f(p, !G.d!.opened[tag], i);
     return true;

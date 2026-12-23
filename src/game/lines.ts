@@ -11,7 +11,7 @@ import { enterGarage, roster } from './places.ts';
 import * as S from './state.ts';
 import { goods, word, type StockLine } from './talk.ts';
 
-const GOODS: Record<string, [string, string]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'herb'], fungal: ['gel', 'herb'], glass: ['lens', 'copper'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'], neon: ['circuit', 'battery'], reef: ['lens', 'gel'], autumn: ['ember', 'resin'], sky: ['cloth', 'copper'], bloom: ['resin', 'herb'], bone: ['bone', 'ichor'] };
+export const GOODS: Record<string, [string, string]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'herb'], fungal: ['gel', 'herb'], glass: ['lens', 'copper'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'], neon: ['circuit', 'battery'], reef: ['lens', 'gel'], autumn: ['ember', 'resin'], sky: ['cloth', 'copper'], bloom: ['resin', 'herb'], bone: ['bone', 'ichor'] };
 export const ROOM = 3, ROOM_MAST = 5, EVERY = 3;
 const links = (s = G.save): S.Link[] => s.links ?? [];
 /** The other end of every line out of a town. */

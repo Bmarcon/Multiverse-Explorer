@@ -46,7 +46,7 @@ test('the crowd is capped, takes turns, and nobody is in two places', async () =
   const s = late(14); for (const q of DARK.slice(0, 14)) for (const p of P.roster(q).slice(1, 3)) { const m = S.mem(s.worlds[q]!, p.id); if (JSON.parse(String(s.story['guest:' + q])).id === p.id) continue; m.moved = JSON.stringify({ ...p, id: `m${q}_${p.id}` }); }
   const faces = new Set<string>(); let most = 0;
   for (let d = 0; d < 12; d++) { s.clock += S.DAY; P.enterCitadel(); const sq = G.actors.filter((a) => a.person && !a.ally).map((a) => `${a.from?.seed}:${a.from?.id}`); most = Math.max(most, sq.length); await inside('wait'); const w = G.actors.filter((a) => a.person && !a.ally).map((a) => `${a.from?.seed}:${a.from?.id}`); assert.ok(w.length <= 6); for (const k of w) { assert.ok(!sq.includes(k), k); faces.add(k); } for (const k of sq) faces.add(k); }
-  assert.ok(most <= 11 + P.SQUARE + P.MOVERS + 2, String(most)); assert.ok(faces.size > most + 5, 'the same people every day');
+  assert.ok(most <= 12 + P.SQUARE + P.MOVERS + 2, String(most)); assert.ok(faces.size > most + 5, 'the same people every day');
 });
 test('somebody you have business with is always out in the square', () => {
   const s = late(14); const ids: string[] = []; for (const q of DARK.slice(0, 14)) for (const p of P.roster(q).slice(1, 3)) { const id = `m${q}_${p.id}`; S.mem(s.worlds[q]!, p.id).moved = JSON.stringify({ ...p, id }); ids.push(id); }

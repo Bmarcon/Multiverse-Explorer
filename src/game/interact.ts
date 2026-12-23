@@ -3,7 +3,9 @@ import { dist } from '../engine/math.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 import { ITEMS } from '../content/items.ts';
 import { LONELY_LOGS, MONOLITH, POI_NAME } from '../content/voices.ts';
-import type { Prop } from '../world/map.ts';
+import { isHoard } from '../world/dungeon.ts';
+import type { Poi, Prop } from '../world/map.ts';
+import { altName } from '../world/variants.ts';
 import type { Actor } from './actor.ts';
 import { witness, witnesses, activeCompanion } from './folk.ts';
 import { did } from './deeds.ts';
@@ -90,7 +92,7 @@ export async function useProp(p: Prop): Promise<void> {
     if (tag === 'board' || tag === 'bounty') { await G.ui.open('board', { bounty: tag === 'bounty' }); return; }
     if (tag === 'satchel') { try { const q = JSON.parse(d.flags.satchel as string) as { items: S.Slot[] }; const left: S.Slot[] = []; for (const i of q.items) { const n = G.gain(i.id, i.n); if (n) left.push({ id: i.id, n }); } if (left.length) d.flags.satchel = JSON.stringify({ x: p.x, y: p.y, items: left }); else { delete d.flags.satchel; G.map.removeProp(p); } } catch { delete d.flags.satchel; G.map.removeProp(p); } return; }
     if (tag.startsWith('search:')) return void (await search(p));
-    if (p.kind === 'chest') { d.opened[tag] = 1; p.sprite = p.sprite === 'pr_common_2' || p.sprite === 'pr_deep_14' ? 'pr_common_3' : 'pr_common_1'; p.label = undefined; G.sfx('open'); spill(loot(tag, p.n ?? 1), p.x, p.y + 8); return; }
+    if (p.kind === 'chest') { d.opened[tag] = 1; p.sprite = p.sprite === 'pr_common_2' || isHoard(p.sprite) ? 'pr_common_3' : 'pr_common_1'; p.label = undefined; G.sfx('open'); spill(loot(tag, p.n ?? 1), p.x, p.y + 8); return; }
     const poi = G.map.pois.find((q) => q.tag === tag);
     if (/^poi\d+p\d$/.test(tag)) return void (await pylon(p));
     if (poi) await landmark(p, poi.kind, today);
@@ -133,7 +135,8 @@ async function pylon(p: Prop): Promise<void> {
 }
 const FROM = () => ({ x: G.map.centre.x, y: G.map.centre.y });
 async function landmark(p: Prop, kind: string, today: number): Promise<void> {
-  const d = G.d!, tag = p.tag!, s = G.save, first = !d.opened[tag];
+  const d = G.d!, tag = p.tag!, s = G.save, first = !d.opened[tag], alt = G.map.pois.find((q) => q.tag === tag);
+  if (alt?.alt && await version.f(p, alt, first)) return;
   switch (kind) {
     case 'crash': if (!first) { await say('A tidy row of screws exactly where you left it.'); return; } d.opened[tag] = 1; await say(['A single seat. Harness unbuckled from inside. A little warmth in the cushion.', 'Last log entry. “They look just like us. Taking the helmet off to say hello.”'][G.seed % 2]!); spill([{ id: 'circuit', n: 1 + (G.danger > 4 ? 1 : 0) }, { id: 'battery', n: 2 }, { id: 'copper', n: 3 }, { id: 'scrap', n: 3 }], p.x, p.y); G.fame(2); return;
     case 'shrine': {
@@ -198,10 +201,12 @@ async function choose(away: boolean): Promise<number | null> {
   if (lastDoor(to)) { const c = await G.ui.choose([{ t: 'Enter Seed Zero', tag: 'fear' }, { t: 'Keep preparing', tag: 'bye' }], zeroNote()); G.ui.endTalk(); if (c !== 0) return null; }
   return to;
 }
+/** The other kinds of each landmark. variants.ts knows what they do, and says whether that was all of it. */
+export const version = { f: async (_p: Prop, _q: Poi, _first: boolean): Promise<boolean> => false };
 /** Walking near a landmark is enough to put it on the map. */
 export function discover(): void {
   if (G.kind !== 'world' || !G.d) return;
-  for (const q of G.map.pois) if (!G.d.found.includes(q.tag) && dist(q.x, q.y, G.player.x, G.player.y) < 170) { G.d.found.push(q.tag); G.toast(`Found · ${POI_NAME[q.kind]}`, 43); G.sfx('quest'); }
+  for (const q of G.map.pois) if (!G.d.found.includes(q.tag) && dist(q.x, q.y, G.player.x, G.player.y) < 170) { G.d.found.push(q.tag); G.toast(`Found · ${altName(q.alt) ?? POI_NAME[q.kind]}`, 43); G.sfx('quest'); }
 }
 export function updatePickups(dt: number): void {
   const p = G.player;

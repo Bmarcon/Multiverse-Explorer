@@ -2,13 +2,17 @@
 import { EV } from '../content/evidence.ts';
 import { ITEMS, type Cost, type Recipe } from '../content/items.ts';
 import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
+import { FIND, FIT_COST, MAX_SLOTS, slotsAt } from '../content/finds.ts';
+import { DISH, MEAL_HOURS, type Meal } from '../content/kitchen.ts';
+import { isTool } from '../content/tools.ts';
+import { mendSurveys, type Surveys } from './surveybook.ts';
 import type { Tier } from '../content/voices.ts';
 import type { QuestKind } from '../world/people.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 import { DEED_MAX, isDeed, type Deed } from './deeds.ts';
 
 export interface Slot { id: string; n: number }
-export interface WeaponInst { id: string; mk: number }
+export interface WeaponInst { id: string; mk: number; /** Finds bolted to it, in the order they went on. */ mods?: string[] }
 export interface PersonMem {
   rel: number; fear: number; met?: boolean; talkDay?: number; giftDay?: number; saw?: number; silenced?: boolean; grudge?: boolean; locked?: boolean;
   dead?: boolean; away?: boolean; tip?: boolean; sided?: 'with' | 'against' | 'both'; quest?: 'active' | 'ready' | 'done' | 'failed'; asked?: boolean; stole?: boolean; truth?: boolean; moved?: string; card?: string; anchor?: boolean;
@@ -34,6 +38,8 @@ export const SHOW_MAX = 9, LOTS_MAX = 24, HUNTS_MAX = 16, MUSEUM_MAX = 60, NOTED
 export interface Quest {
   id: string; seed: number; who: string; whoName: string; kind: QuestKind | 'bounty'; title: string; text: string; goal: string;
   item?: string; enemy?: string; need: number; have: number; poi?: string; to?: string; toName?: string; toSeed?: number; suspects?: string[]; culprit?: string; clues?: number;
+  /** Whose way of asking it is, what turns out to be the matter with it, and whether that’s happened yet. */
+  voice?: string; twist?: string; turned?: number;
   state: 'active' | 'ready' | 'done' | 'failed'; reward: { credits: number; items: Slot[]; rel: number; fame: number };
 }
 export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; named?: boolean; story?: string; pitch: number; hue?: number }
@@ -74,6 +80,14 @@ export interface Save {
   lots?: Record<string, { w: string; p: number; d: number }>;
   /** Cards Pell has written, in the order he wrote them. */
   museum?: string[];
+  /** What the survey desk has asked for, and what came of it. */
+  survey?: Surveys;
+  /** The last thing you ate that did anything, and the minute it wears off. */
+  meal?: { id: Meal; until: number };
+  /** The beds in the yard: what is in each, and the day it went in. */
+  beds?: ({ id: string; day: number } | null)[];
+  /** Numbers somebody sent you a card from, so that each is only opened once. */
+  cards?: string[];
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
 }
@@ -90,7 +104,7 @@ const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [],
 export const wears = (s: Save, id: string) => s.worn.includes(id) || (!!s.active && s.crew.some((c) => c.gift === id && `${c.seed}:${c.id}` === s.active));
 /** Adds to a codex list once. True when it is new. */
 export function note(s: Save, list: 'laws' | 'biomes' | 'peoples' | 'sights' | 'rare' | 'origins' | 'read' | 'secret', id: string): boolean { const l = (s.codex[list] ??= []); if (l.includes(id)) return false; l.push(id); return true; }
-export const BAG = 10, CASE = 32;
+export const BAG = 10, CASE = 32, BEDS_MAX = 6, CARDS_MAX = 60;
 export const DAY = 1440, SAID_MAX = 300;
 
 const slots = (n: number): (Slot | null)[] => Array.from({ length: n }, () => null);
@@ -104,7 +118,7 @@ export function newSave(slot: number, name: string, look: Save['look'], born: nu
     v: 1, slot, name, look, born, playtime: 0, clock: 19 * 60, hp: 100, energy: 100, credits: 0, fame: 0,
     bag: slots(BAG), locker: [], weapons: [], hands: [null, null, null], hand: 0, quick: null, up: {},
     where: { kind: 'garage', seed: -1 }, worlds: {}, dialled: [], marks: {}, quests: [], crew: [], active: null, dog: false,
-    act: 0, story: {}, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [], plain: [],
+    act: 0, story: { v15: 1 }, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [], plain: [],
   };
 }
 export const zeroDigit = (s: Save, i: number) => Number(String(s.zero)[i]);
@@ -144,7 +158,7 @@ export function take(s: Save, id: string, n: number, locker = false): boolean {
   return true;
 }
 /** The quick slot follows the bag. Call it after anything leaves. */
-export function fixQuick(s: Save): void { if (!s.quick || !count(s, s.quick)) s.quick = s.bag.find((x) => x && ITEMS[x.id]!.kind === 'use')?.id ?? null; }
+export function fixQuick(s: Save): void { if (isTool(s.quick) && s.up[s.quick]) return; if (!s.quick || !count(s, s.quick)) s.quick = s.bag.find((x) => x && ITEMS[x.id]!.kind === 'use')?.id ?? null; }
 export const canPay = (s: Save, c: Cost, locker = true) => Object.entries(c).every(([id, n]) => (locker ? countAll(s, id) : count(s, id)) >= n);
 export function pay(s: Save, c: Cost, locker = true): boolean {
   if (!canPay(s, c, locker)) return false;
@@ -212,10 +226,32 @@ export function buyUpgrade(s: Save, id: string): string | null {
 export const scanLevel = (s: Save) => (s.up.scan5 ? 5 : s.up.scan4 ? 4 : s.up.scan3 ? 3 : s.up.scan2 ? 2 : s.up.scan1 ? 1 : 0);
 export const maxHp = (s: Save) => 100 + (s.up.suit1 ? 25 : 0) + (s.up.suit2 ? 35 : 0) + (s.up.suit3 ? 45 : 0) + (renown(s) - 1) * 5 + (wears(s, 'globe') ? 30 : 0);
 export const maxEnergy = (s: Save) => 100 + (s.up.cap1 ? 30 : 0) + (s.up.cap2 ? 40 : 0) + (wears(s, 'fuse') ? 25 : 0);
+/** What the Exchange has been told it needs, so far. Kept with the story because it is one. */
+export const exStage = (s: Save): number => Number(s.story.ex ?? 0);
 export const armour = (s: Save) => 1 - (s.up.suit2 ? 0.1 : 0) - (s.up.suit3 ? 0.12 : 0);
 
 /** Damage over time grows gently with danger. */
 export const dmgSelf = (danger: number) => 0.8 + danger * 0.08;
+
+// ---- finds, fitted -----------------------------------------------------------
+export const slotsOf = (s: Save, w: WeaponInst): number => Math.min(MAX_SLOTS, slotsAt(w.mk, !!s.story.exlong));
+/** What is fitted to whatever is in your hand. */
+export const fitted = (s: Save, id: string): boolean => !!weaponOf(s)?.mods?.includes(id);
+export function fit(s: Save, weapon: string, id: string): string | null {
+  const w = s.weapons.find((x) => x.id === weapon); if (!w || !FIND[id]) return 'Nothing to fit';
+  if (w.mods?.includes(id)) return 'Already on there';
+  if ((w.mods?.length ?? 0) >= slotsOf(s, w)) return 'No room on it';
+  if (count(s, id) < 1) return 'You haven’t got one spare';
+  if (!pay(s, FIT_COST)) return 'Parts missing';
+  take(s, id, 1); (w.mods ??= []).push(id); return null;
+}
+export function unfit(s: Save, weapon: string, id: string): string | null {
+  const w = s.weapons.find((x) => x.id === weapon), i = w?.mods?.indexOf(id) ?? -1; if (!w || i < 0) return 'Not on there';
+  w.mods!.splice(i, 1); if (!w.mods!.length) delete w.mods; give(s, id, 1); return null;
+}
+/** One meal at a time. The last one you had is the one that counts. */
+export const ate = (s: Save, id: Meal): boolean => s.meal?.id === id && s.meal.until > s.clock;
+export function eat(s: Save, id: Meal): void { s.meal = { id, until: s.clock + MEAL_HOURS * 60 }; retune(s); }
 
 // ---- renown ----------------------------------------------------------------
 export const FAME_AT = [0, 25, 70, 140, 240, 370, 530, 720, 940, 1200];
@@ -237,7 +273,7 @@ export function tier(m: PersonMem): Tier {
 export const TIER_LABEL: Record<Tier, string> = { hostile: 'Hostile', cold: 'Cold', wary: 'Wary', friendly: 'Friendly', trusted: 'Trusted', bound: 'Bound' };
 /** What the relics you wear do to every deal and every kindness. */
 export const tune = { rel: 1, price: 1 };
-export function retune(s: Save): void { const c = wears(s, 'coin'); tune.rel = c ? 1.25 : 1; tune.price = c ? 0.88 : 1; }
+export function retune(s: Save): void { const c = wears(s, 'coin'); tune.rel = (c ? 1.25 : 1) * (ate(s, 'dine_pancake') ? 1.25 : 1); tune.price = c ? 0.88 : 1; }
 export function addRel(m: PersonMem, n: number): void {
   if (n > 0) n = Math.round(n * tune.rel);
   // A grudge halves kindness until it is repaired.
@@ -361,7 +397,11 @@ function mendSave(s: Save, slot?: number): Save {
   // Letters, keys and the collar once lay among the other things.
   s.bag.forEach((x, i) => { if (x && ITEMS[x.id]!.kind === 'key') { s.keys.push(x); s.bag[i] = null; } });
   const held = (x: Slot) => ITEMS[x.id]!.kind === 'key'; s.keys.push(...s.locker.filter(held)); s.locker = s.locker.filter((x) => !held(x));
-  s.weapons = (Array.isArray(s.weapons) ? s.weapons : []).filter((w, i, l) => isObj(w) && WEAPONS[w.id] && l.findIndex((q) => q?.id === w.id) === i); for (const w of s.weapons) w.mk = num(w.mk, 1, 1, MAX_MK);
+  s.weapons = (Array.isArray(s.weapons) ? s.weapons : []).filter((w, i, l) => isObj(w) && WEAPONS[w.id] && l.findIndex((q) => q?.id === w.id) === i); for (const w of s.weapons) {
+    w.mk = num(w.mk, 1, 1, MAX_MK);
+    // Anything that no longer fits goes back in your pocket, which is where it came from.
+    if (w.mods !== undefined) { const l = [...new Set(texts(w.mods))].filter((id) => FIND[id]), room = slotsAt(w.mk, !!s.story.exlong); for (const id of l.splice(room)) give(s, id, 1); if (l.length) w.mods = l; else delete w.mods; }
+  }
   s.hands = [0, 1, 2].map((i) => { const id = Array.isArray(s.hands) ? s.hands[i] : null; return id && s.weapons.some((w) => w.id === id) ? id : null; }); s.hand = num(s.hand, 0, 0, 2);
   s.worlds = Object.fromEntries(Object.entries(s.worlds).filter(([k, w]) => Number.isInteger(Number(k)) && isObj(w)).map(([k, w]) => [k, mendWorld(w as unknown as Raw, Number(k))]));
   s.quests = (Array.isArray(s.quests) ? s.quests : []).filter((q) => isObj(q) && typeof q.id === 'string' && Number.isInteger(q.seed) && isObj(q.reward)); for (const q of s.quests) { q.need = num(q.need, 1, 0); q.have = num(q.have, 0, 0); q.reward.credits = num(q.reward.credits, 0, 0); q.reward.rel = num(q.reward.rel, 0); q.reward.fame = num(q.reward.fame, 0); q.reward.items = solid(stacks(q.reward.items, [])); }
@@ -378,6 +418,12 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.links !== undefined) { const had = new Set<string>(); s.links = (Array.isArray(s.links) ? s.links : []).filter((l) => Array.isArray(l) && l.length === 3 && l.every((n) => typeof n === 'number' && Number.isFinite(n)) && l[0] < l[1] && s.lit.includes(l[0]) && s.lit.includes(l[1]) && !had.has(`${l[0]}:${l[1]}`) && !!had.add(`${l[0]}:${l[1]}`)).slice(0, LINKS_MAX); if (!s.links.length) delete s.links; }
   if (s.hunts !== undefined) { s.hunts = Object.fromEntries((isObj(s.hunts) ? Object.entries(s.hunts) : []).filter(([k, r]) => k.length <= 20 && isObj(r) && typeof (r as unknown as MystRec).at === 'number').slice(0, HUNTS_MAX).map(([k, r]) => [k, mendHunt(r as unknown as Raw)])); if (!Object.keys(s.hunts).length) delete s.hunts; }
   if (s.lots !== undefined) { s.lots = Object.fromEntries((isObj(s.lots) ? Object.entries(s.lots) : []).filter(([k, q]) => k.length <= 20 && isObj(q) && typeof q.w === 'string').slice(0, LOTS_MAX).map(([k, q]) => [k, { w: String(q.w).slice(0, 12), p: num(q.p, 0, 0), d: num(q.d, 0, 0) }])); if (!Object.keys(s.lots).length) delete s.lots; }
+  if (s.survey !== undefined) { const q = mendSurveys(s.survey); if (q) s.survey = q; else delete s.survey; }
+  if (s.meal !== undefined && !(isObj(s.meal) && DISH[s.meal.id as string] && Number.isFinite(s.meal.until))) delete s.meal;
+  if (s.beds !== undefined) { s.beds = (Array.isArray(s.beds) ? s.beds : []).slice(0, BEDS_MAX).map((b) => (isObj(b) && typeof b.id === 'string' && ITEMS[b.id] ? { id: b.id, day: num(b.day, 0) } : null)); if (!s.beds.length) delete s.beds; }
+  if (s.cards !== undefined) { s.cards = [...new Set(texts(s.cards).filter((c) => c.length <= 24))].slice(-CARDS_MAX); if (!s.cards.length) delete s.cards; }
+  // Places you had already been keep the landmarks you found there. Everywhere else gets whichever version it was always going to have.
+  if (!s.story.v15) { for (const w of Object.values(s.worlds)) if (w.visits > 0) w.flags.old = 1; s.story.v15 = 1; }
   if (s.museum !== undefined) { s.museum = [...new Set(texts(s.museum))].slice(0, MUSEUM_MAX); if (!s.museum.length) delete s.museum; }
   if (s.said !== undefined) { s.said = Object.fromEntries((isObj(s.said) ? Object.entries(s.said) : []).filter(([k, d]) => k.length <= 40 && typeof d === 'number' && Number.isFinite(d) && d !== 0).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a)).slice(0, SAID_MAX)); if (!Object.keys(s.said).length) delete s.said; }
   const c = isObj(s.codex) ? s.codex : {} as Save['codex']; s.codex = CODEX(); for (const k of ['kills', 'bosses', 'fish'] as const) if (isObj(c[k])) s.codex[k] = c[k]; for (const k of ['laws', 'biomes', 'peoples', 'sights', 'paid', 'rare', 'origins', 'read'] as const) s.codex[k] = texts(c[k]);
@@ -392,7 +438,7 @@ function mendSave(s: Save, slot?: number): Save {
   if (odd.length) s.unknown = odd; else delete s.unknown;
   // A kit was standing in a square when the game was closed. It comes home, once, and the door it held shut opens.
   for (const w of Object.values(s.worlds)) if (w.flags.siege) { delete w.flags.siege; delete w.flags.norecall; deliver(s, 'anchor', 1); }
-  if (typeof s.quick !== 'string' || !ITEMS[s.quick]) s.quick = null;
+  if (typeof s.quick !== 'string' || !ITEMS[s.quick] && !isTool(s.quick)) s.quick = null;
   fixQuick(s);
   s.hp = num(s.hp, maxHp(s), 1); s.energy = num(s.energy, maxEnergy(s), 0);
   return s;

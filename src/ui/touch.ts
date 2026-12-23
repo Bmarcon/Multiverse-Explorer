@@ -2,6 +2,7 @@
 import { input, STICK_R, type Btn } from '../engine/input.ts';
 import { rect, spriteUrl } from '../engine/gfx.ts';
 import { ITEMS } from '../content/items.ts';
+import { TOOLS, isTool } from '../content/tools.ts';
 import { WEAPONS } from '../content/weapons.ts';
 import { view as aidView } from '../game/aid.ts';
 import { G } from '../game/game.ts';
@@ -48,7 +49,7 @@ export function updateTouch(): void {
   const set = (id: Btn, src: string, show = true) => { const e = els.get(id)!; e.classList.toggle('none', !show); const i = e.querySelector('img')!; if (src) i.src = src; };
   set('light', w ? spriteUrl(`weapons_${WEAPONS[w.id]!.icon}`) : spriteUrl('icons_54'), !garage);
   set('heavy', spriteUrl('fx_1'), !garage && !!w); set('special', spriteUrl('fx_7'), !garage && !!w); set('dodge', spriteUrl('fx_13'));
-  set('shield', spriteUrl('icons_55'), !garage); set('item', sv.quick ? spriteUrl(`icons_${ITEMS[sv.quick]!.icon}`) : '', !!sv.quick);
+  set('shield', spriteUrl('icons_55'), !garage); set('item', sv.quick ? spriteUrl(`icons_${isTool(sv.quick) ? TOOLS[sv.quick].icon : ITEMS[sv.quick]!.icon}`) : '', !!sv.quick);
   set('swap', next ? spriteUrl(`weapons_${WEAPONS[next]!.icon}`) : w ? spriteUrl(`weapons_${WEAPONS[w.id]!.icon}`) : '', (!!next || !!w && G.prof?.rare === 'mirror') && !garage); set('interact', spriteUrl(t?.actor ? 'icons_49' : t?.building ? 'icons_37' : 'icons_47'), !!t);
   set('rift', spriteUrl('icons_136'), !garage && !!sv.up.blink); els.get('rift')!.classList.toggle('cool', !!sv.up.trap && G.cds.rift > 0);
   els.get('special')!.classList.toggle('cool', G.cds.special > 0);

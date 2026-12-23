@@ -29,6 +29,12 @@ import { initHunts } from '../../src/story/hunts/index.ts';
 import { initLives } from '../../src/story/lives/index.ts';
 import type { Actor } from '../../src/game/actor.ts';
 
+import { initSealed } from '../../src/game/sealed.ts';
+import { initSurveys } from '../../src/game/surveys.ts';
+import { initUnder } from '../../src/game/under.ts';
+import { initVariants } from '../../src/game/variants.ts';
+import { initYard } from '../../src/game/yard.ts';
+import { initDaily } from '../../src/game/daily.ts';
 export { G, S, P, Q, STORY, talkTo };
 export const heard: string[] = [], toasts: string[] = [];
 export let menu: string[] = [];
@@ -41,7 +47,7 @@ G.ui = {
   choose: async (o) => { menu = o.map((x) => x.t); const want = clicks.shift(); if (want === undefined) return o.length - 1; const i = o.findIndex((x) => x.t.includes(want) && !x.off); if (i < 0) throw new Error(`no choice "${want}" in ${JSON.stringify(o.map((x) => x.t + (x.off ? ' [off]' : '')))}`); return i; },
 };
 export const storyTick = initStory();
-initRelight(); initFavours(); initEchoes(); initAmbient(); initHome(); initEdges(); initTrack(); initAid(); initCompany(); initGun(); initMysteries(); initLines(); initLives(); initSquare(); initHunts(); initSecrets(); initEvening(); initSword(); initRare();
+initRelight(); initFavours(); initEchoes(); initAmbient(); initHome(); initEdges(); initTrack(); initAid(); initCompany(); initGun(); initMysteries(); initLines(); initLives(); initSquare(); initHunts(); initSecrets(); initEvening(); initSword(); initRare(); initSealed(); initSurveys(); initUnder(); initVariants(); initYard(); initDaily();
 G.hooks.kill.push(recordClear, onKill);
 export const disk = new Map<string, string>();
 export let full = false;
@@ -60,7 +66,7 @@ export const talk = async (a: Actor, ...picks: string[]) => { clicks.splice(0, 9
 /** Runs a scene to its end, letting every wait finish. */
 export async function finish<T>(f: Promise<T>): Promise<T> {
   let done = false; const g = f.finally(() => { done = true; }); g.catch(() => {});
-  for (let i = 0; i < 400 && !done; i++) { await new Promise((r) => setImmediate(r)); for (const w of G.waits.splice(0)) w.ok(); }
+  for (let i = 0; i < 400 && !done; i++) { await new Promise((r) => setImmediate(r)); for (const w of G.waits.splice(0)) w.ok(); for (const q of [G.player, ...G.actors]) if (q?.script) { const c = q.script; q.x = c.x; q.y = c.y; q.script = undefined; c.done(); } }
   if (!done) throw new Error('the scene never finished');
   return g;
 }

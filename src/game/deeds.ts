@@ -25,6 +25,8 @@ export function did(s: S.Save, seed: number, k: DeedKind, x?: string, at = now(s
   trim(l);
   if (now(s) - at < 0.02) told.f(seed, k, x);
 }
+/** Something was done here that people would want to tell somebody about. */
+export const guilty = (d?: S.WorldDelta): boolean => !!d?.deeds?.some((q) => q.k === 'theft' || q.k === 'attack' || q.k === 'kill' || q.k === 'rob' || q.k === 'fright');
 /** What a kindness counts for: the first three on any one day, and every day it was done. */
 const credit = (q: Deed): number => q.c ?? Math.min(q.n ?? 1, 3);
 const NEUTRAL: DeedKind[] = ['camp', 'respect', 'raidlost'], NAMELESS: DeedKind[] = ['theft', 'fright', 'attack', 'amend', 'spare', 'scrap', 'mend', 'cart', 'rob', 'raid', 'guardian'];
