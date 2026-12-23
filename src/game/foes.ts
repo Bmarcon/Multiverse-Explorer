@@ -7,6 +7,7 @@ import { Actor, move } from './actor.ts';
 import { blast, fair, hurt, later, rift, shoot, statuses } from './combat.ts';
 import { G, type Tele } from './game.ts';
 import * as S from './state.ts';
+import { rule } from './rare/rules.ts';
 import { hint } from '../story/lib.ts';
 
 export function makeFoe(id: string, x: number, y: number, o: { group?: number; tag?: string; elite?: boolean; danger?: number; name?: string } = {}): Actor {
@@ -207,6 +208,13 @@ function bossMove(a: Actor, t: Actor, d: number): void {
   a.pattern++;
 }
 
+/** They will come up to a light, and round it, and not into it. */
+function shy(a: Actor): void {
+  for (const l of rule.lights) {
+    const d = dist(a.x, a.y, l.x, l.y) || 1, r = l.r + a.r * 0.4; if (d > r + 8) continue;
+    const ux = (a.x - l.x) / d, uy = (a.y - l.y) / d, out = a.vx * ux + a.vy * uy, want = d < r ? 110 : 0; if (out < want) { a.vx += ux * (want - out); a.vy += uy * (want - out); } if (a.dashing) a.dashing = false;
+  }
+}
 const e0 = (a: Actor) => !!a.def?.boss || a.r > 15;                         // too big to be knocked anywhere
 // ---- every frame ----------------------------------------------------------------------------
 export function updateFoes(dt: number): void {
@@ -258,7 +266,7 @@ export function updateFoes(dt: number): void {
         a.guardX = undefined;
         if (a.modeT <= 0) { a.modeT = 1.5 + Math.random() * 3; const an = Math.random() * TAU, r = e.boss ? 0 : 20 + Math.random() * 50; a.tx = a.homeX + Math.cos(an) * r; a.ty = a.homeY + Math.sin(an) * r; }
         if (e.speed && dist(a.x, a.y, a.tx, a.ty) > 10 && dist(a.x, a.y, a.homeX, a.homeY) < 400) steer(a, a.tx, a.ty, e.speed * 0.4 * slow, dt, true); else if (dist(a.x, a.y, a.homeX, a.homeY) > 200) steer(a, a.homeX, a.homeY, e.speed * slow, dt, true); else stop(a, dt);
-        const sight = ((e.boss ? 190 : e.human ? 185 : 150) + a.level * 5) * (G.wears('moth') && !e.boss ? 0.65 : 1);
+        const sight = ((e.boss ? 190 : e.human ? 185 : 150) + a.level * 5) * (G.wears('moth') && !e.boss ? 0.65 : 1) * rule.sight;
         if (a.lostT <= 0 && far < sight && !(G.kind === 'world' && G.prof?.law === 'gentle' && !e.human && !e.boss && !e.hush) && !G.busy && !G.dead && G.map.clear(a.x, a.y, p.x, p.y)) alert(a);
       }
     } else {
@@ -287,6 +295,7 @@ export function updateFoes(dt: number): void {
       if (a.lostT > (e.boss ? 4 : 2.2)) { a.aggro = false; a.lostT = 2; a.act = 'idle'; a.queue.length = 0; if (!e.boss) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.3); a.emote(48, 1); }
       else if (!lost && far < 420) G.combatT = Math.max(G.combatT, 1.4);
     }
+    if (rule.lights.length && !a.human && (!e.boss || G.prof?.rare === 'midnight')) shy(a);
     move(G.map, a, (a.vx + a.kx) * dt, (a.vy + a.ky) * dt);
     a.kx = damp(a.kx, 0, 8, dt); a.ky = damp(a.ky, 0, 8, dt);
     if (a.moving) a.moveT += dt * Math.max(0.5, Math.hypot(a.vx, a.vy) / Math.max(30, e.speed));

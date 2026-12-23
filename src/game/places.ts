@@ -18,6 +18,7 @@ import { DOOR, doorSpot } from './gun.ts';
 import { hint } from '../story/lib.ts';
 import { checkClears, setRoster, placeQuestProps, refreshFetch } from './quests.ts';
 import * as S from './state.ts';
+import { plainRules, strangeSong } from './rare/rules.ts';
 import { setSwap } from './talk.ts';
 
 export const GARAGE = -1, CITADEL = -2;
@@ -138,7 +139,7 @@ function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: n
   G.inside = null; G.outside = null; G.deep = null; G.slow = 0;
   G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1; G.meter = null; G.look = null;
   if (kind === 'garage' || kind === 'citadel') G.gloom = 0;
-  clearTimers(); resetCombat(); audio.air({});
+  clearTimers(); resetCombat(); audio.air({}); plainRules();
   G.d = S.delta(G.save, seed);
   G.prof = seed >= 0 ? G.profile(seed) : null;
   const p = new Actor('player', G.save.look, x, y);
@@ -263,7 +264,7 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
     G.actors.push(a);
   }
   // On some arrivals somebody happens to be looking.
-  if (first && !prof.authored && people.length > 1 && r.chance(0.42)) {
+  if (first && !prof.authored && !prof.rare && people.length > 1 && r.chance(0.42)) {
     const w = G.actors.find((a) => a.person && !a.hidden && a.person.job !== 'child');
     if (w) { const q = map.nearestFree(map.spawn.x + 96, map.spawn.y - 70, 8); w.x = q.x; w.y = q.y; w.mem!.saw = 1; w.noticed = 30; w.face(map.spawn.x, map.spawn.y); w.mode = 'idle'; w.modeT = 14; later(1.6, () => { w.say('I could see right through you!', 3, 47); G.toast('Your arrival had a witness', 60); }); }
   }
@@ -274,10 +275,10 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
   G.hooks.enter.forEach((f) => f());
   songOf();
   // People you did not pay off talk. People who listen to them come looking.
-  if (s.heat >= 3 && !prof.authored && s.act >= 1) later(16 + Math.random() * 18, () => { if (G.kind === 'world' && G.seed === seed && !G.busy) hunters(); });
+  if (s.heat >= 3 && !prof.authored && !prof.rare && s.act >= 1) later(16 + Math.random() * 18, () => { if (G.kind === 'world' && G.seed === seed && !G.busy) hunters(); });
 }
 /** Every seed plays its biome's song in its own key. */
-export function songOf(): void { const p = G.prof!, d = G.d!; audio.play(d.flags.quiet ? 'quiet' : p.state === 'lonely' && !d.flags.lit ? (p.hush ? 'quiet' : 'lonely') : p.biome, p.seed); }
+export function songOf(): void { const p = G.prof!, d = G.d!, odd = strangeSong.f(); audio.play(odd && !d.flags.quiet ? odd : d.flags.quiet ? 'quiet' : p.state === 'lonely' && !d.flags.lit ? (p.hush ? 'quiet' : 'lonely') : p.biome, p.seed); }
 /** Crumb hears a door open before you do. */
 export const heardFirst = { f: (_x: number, _y: number): boolean => false };
 function hunters(warned = false): void {

@@ -247,5 +247,6 @@ export function seek(r: Rng, want: (p: WorldProfile) => boolean, lo = 1000, hi =
   return best;
 }
 /** Any number with a hand-written line of its own, story or not. */
+export const AUTHORED_SEEDS = Object.keys(AUTHORED).map(Number);
 export const isListed = (seed: number) => !!AUTHORED[seed];
 export const isAuthored = (seed: number) => !!AUTHORED[seed]?.authored;

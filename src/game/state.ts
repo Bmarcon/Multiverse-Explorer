@@ -89,7 +89,7 @@ export function newSave(slot: number, name: string, look: Save['look'], born: nu
     v: 1, slot, name, look, born, playtime: 0, clock: 19 * 60, hp: 100, energy: 100, credits: 0, fame: 0,
     bag: slots(BAG), locker: [], weapons: [], hands: [null, null, null], hand: 0, quick: null, up: {},
     where: { kind: 'garage', seed: -1 }, worlds: {}, dialled: [], marks: {}, quests: [], crew: [], active: null, dog: false,
-    act: 0, story: {}, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [],
+    act: 0, story: {}, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [], plain: [],
   };
 }
 export const zeroDigit = (s: Save, i: number) => Number(String(s.zero)[i]);
@@ -163,6 +163,7 @@ export const weaponOf = (s: Save): WeaponInst | null => s.weapons.find((w) => w.
 export function craftWeapon(s: Save, id: string): string | null {
   const w = WEAPONS[id]!;
   if (s.weapons.some((x) => x.id === id)) return 'Already in the case';
+  if (w.legend) return 'Nobody can make another';
   if (benchTier(s) < w.bench) return 'Upgrade your bench first';
   if (!canPay(s, w.cost)) return 'Parts missing';
   pay(s, w.cost);

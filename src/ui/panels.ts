@@ -14,6 +14,7 @@ import { itemReady, tryUse } from '../game/combat.ts';
 import { G } from '../game/game.ts';
 import { bounties, huntable, quarry, swapBounty, takeBounty, complete, tracked } from '../game/quests.ts';
 import * as S from '../game/state.ts';
+import { RARE, RARE_LIST } from '../game/rare/index.ts';
 import type { StockLine } from '../game/talk.ts';
 import { favourOf, favourReady } from '../game/favours.ts';
 import { lastDoor, zeroNote } from '../game/interact.ts';
@@ -155,6 +156,7 @@ function codexPane(box: HTMLElement): void {
       { id: 'laws', name: 'Local laws', have: c.laws.length, of: Object.keys(LAWS).length, pay: 200, body: h('p', { class: 'chips' }, ...Object.entries(LAWS).map(([k, l]) => h('span', { class: c.laws.includes(k) ? '' : 'no' }, c.laws.includes(k) ? l.label : '?'))) },
       { id: 'peoples', name: 'Peoples', have: Object.keys(PEOPLES).filter((k) => c.peoples.includes(k)).length, of: Object.keys(PEOPLES).length, pay: 200, body: h('div', { class: 'grid faces' }, ...Object.entries(PEOPLES).map(([k, [n, p]]) => h('div', { class: 'faced' + (c.peoples.includes(k) ? '' : ' unknown') }, portrait(p, 'sm'), h('small', {}, c.peoples.includes(k) ? n : '?')))) },
       { id: 'sights', name: 'Strange places', have: SIGHTS.filter((k) => c.sights.includes(k)).length, of: SIGHTS.length, pay: 300, body: h('p', { class: 'chips' }, ...SIGHTS.map((k) => h('span', { class: c.sights.includes(k) ? '' : 'no' }, c.sights.includes(k) ? POI_NAME[k]! : '?'))) },
+      { id: 'rare', name: 'Where the needle won’t settle', have: c.rare.length, of: RARE_LIST.length, pay: 400, body: h('div', { class: 'odds' }, ...RARE_LIST.map((r) => { const met = c.rare.includes(r.id), done = Object.values(s.worlds).some((w) => w.visits > 0 && w.flags[{ midnight: 'dawn', mirror: 'mirror', sleeping: 'woke' }[r.id]] || r.id === 'sleeping' && w.flags.sat); return h('div', { class: 'origin' + (met ? '' : ' unknown') }, h('h4', {}, met ? r.name : '?'), met ? h('p', {}, done ? r.after : r.page) : null); })) },
       { id: 'fish', name: 'Catches', have: FISH.filter((k) => c.fish[k]).length, of: FISH.length, pay: 120, body: h('div', { class: 'grid five' }, ...FISH.map((k) => h('div', { class: 'cell' + (c.fish[k] ? '' : ' unknown'), title: c.fish[k] ? ITEMS[k]!.name : '?' }, icon(ITEMS[k]!.icon, 1), c.fish[k] ? h('b', {}, String(c.fish[k])) : null))) },
     ];
     const worlds = Object.values(s.worlds).filter((w) => w.seed >= 0 && w.visits > 0).length, claim = (q: (typeof sets)[number]) => { const half = q.have * 2 >= q.of && !c.paid.includes(q.id + ':half'), all = q.have >= q.of && !c.paid.includes(q.id + ':all'); return half || all ? button(all && !half ? 'Complete this page for a relic' : `Halfway reward · ${q.pay} credits`, () => { if (half) { c.paid.push(q.id + ':half'); G.gain('credits', q.pay); G.fame(5); show(); } else { c.paid.push(q.id + ':all'); G.fame(15); const r = pickRelic(q.id.length, q.of); if (r) void giveRelic(r).then(() => { G.ui.endTalk(); show(); }); else { G.gain('credits', q.pay * 3); show(); } } }, { cls: 'lit' }) : null; };
@@ -198,7 +200,7 @@ function bench(): Promise<unknown> {
     };
     const row = (art: HTMLElement, name: string, note: string, cls = '') => h('button', { class: 'rowb ' + cls }, art, h('span', {}, name), h('small', {}, note));
     const done = (err: string | null, ok: string) => { if (err) { G.toast(err, 47); audio.sfx('uiBad'); } else { G.toast(ok, 53); audio.sfx('craft'); G.player.maxHp = S.maxHp(G.save); G.player.hp = Math.min(G.player.maxHp, G.player.hp + 25); } };
-    const weapons = (): void => two(WEAPON_LIST.map((w) => {
+    const weapons = (): void => two(WEAPON_LIST.filter((w) => !w.legend || G.save.weapons.some((x) => x.id === w.id)).map((w) => {
       const own = G.save.weapons.find((x) => x.id === w.id), locked = S.benchTier(G.save) < w.bench;
       return { key: w.id, row: row(sprite(`weapons_${w.icon}`, 0.5), w.name, own ? `Mark ${own.mk}` : locked ? 'Upgrade bench' : S.canPay(G.save, w.cost) ? 'Ready to build' : 'Parts missing', own ? 'own' : locked ? 'lock' : S.canPay(G.save, w.cost) ? 'can' : ''), detail: () => h('div', { class: 'detail' }, h('div', { class: 'big' }, sprite(`weapons_${w.icon}`, 1.4)), h('h4', {}, w.name, own ? pips(own.mk) : null), h('p', {}, w.desc), weaponStats(w.id, own?.mk ?? 1), own ? (own.mk < MAX_MK ? costRow(mkCost(w.id, own.mk)) : h('p', { class: 'fine' }, 'Fully upgraded')) : costRow(w.cost), h('div', { class: 'acts' }, own ? button(own.mk < MAX_MK ? `Upgrade to Mark ${own.mk + 1}` : 'Complete', () => { done(S.upgradeWeapon(G.save, w.id), `${w.name} improved`); redraw(box, weapons); }, { off: own.mk >= MAX_MK ? true : own.mk >= 2 + S.benchTier(G.save) ? 'Upgrade bench' : !S.canPay(G.save, mkCost(w.id, own.mk)) }) : button('Build', () => { done(S.craftWeapon(G.save, w.id), `Built ${w.name}`); redraw(box, weapons); }, { off: locked ? 'Upgrade bench' : !S.canPay(G.save, w.cost) }))) };
     }), weapons);
@@ -234,6 +236,7 @@ function dialPanel(away: boolean): Promise<number | 'citadel' | 'home' | undefin
       const n = Number(v), p = G.profile(n), w = s.worlds[n], L = scanLines(p, lv, !!w?.visits), e = entry(s, n);
       if (e.been) { read.append(heading(e)); L.shift(); }
       read.append(...(L.length ? [h('dl', {}, ...L.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]))] : [h('p', {}, 'Fit a scanner at the bench to see ahead.')]));
+      if (p.rare) read.prepend(h('p', { class: w?.visits ? 'odd' : 'warn odd' }, w?.visits ? RARE[p.rare].name : 'The needle won’t settle.'));
       if (w?.visits) read.append(h('p', { class: 'fine' }, `Previous visits · ${w.visits}`));
       if (s.marks[n]) read.append(h('p', { class: 'fine' }, s.marks[n]!));
       if (n === s.zero && !s.up.null) { read.append(h('p', { class: 'warn' }, s.digits.every((d) => d !== null) ? 'Install the Null Stabilizer at home.' : 'No foothold. The gun can’t open a door here.')); go.disabled = true; }

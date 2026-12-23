@@ -5,10 +5,11 @@ import { store, vibrate } from '../engine/storage.ts';
 import { ITEMS } from '../content/items.ts';
 import type { Status } from '../content/weapons.ts';
 import { FlowField, GameMap, TILE, type Building, type Prop } from '../world/map.ts';
-import { profile, type WorldProfile } from '../world/profile.ts';
+import { profile, type WorldProfile, rareOf, type Rare } from '../world/profile.ts';
 import type { Person } from '../world/people.ts';
 import { Actor } from './actor.ts';
 import * as S from './state.ts';
+import { rule } from './rare/rules.ts';
 
 export interface Speaker { name: string; portrait: string; pitch: number; actor?: Actor }
 export interface Choice { t: string; tag?: string; off?: string; v?: string }
@@ -75,14 +76,19 @@ export class Game {
   known: (sprite: string) => boolean = () => true;
   law(id: string): boolean { return this.prof?.law === id; }
   wears(id: string): boolean { return S.wears(this.save, id); }
-  get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
+  get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.rare === 'midnight') return 0; if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
   get night(): boolean { const h = this.hour; return h < 6 || h >= 20; }
   get danger(): number { return (this.prof?.danger ?? 1) + (this.kind === 'under' && this.deep ? (this.deep.depth - 1) * 1.5 : 0); }
-  private lit = new Map<number, WorldProfile>();
+  private lit = new Map<number, WorldProfile>(); private odd = new Map<number, Rare | null>(); private strange = new Map<number, WorldProfile>();
   /** A silent world that somebody answered has people in it again. */
   profile(seed: number): WorldProfile {
     const p = profile(seed, this.save?.zero ?? -1);
-    if (!this.save?.lit.includes(seed)) return p;
+    if (!this.save?.lit.includes(seed)) {
+      // The needle does not settle on some of them. One you knew before anybody had heard of such a thing stays as it was.
+      let k = this.odd.get(seed); if (k === undefined) this.odd.set(seed, (k = this.save && seed !== this.save.zero && !this.save.plain?.includes(seed) ? rareOf(seed) ?? null : null));
+      if (!k) return p;
+      let q = this.strange.get(seed); if (!q) this.strange.set(seed, (q = { ...p, rare: k })); return q;
+    }
     let q = this.lit.get(seed);
     if (!q) this.lit.set(seed, (q = { ...p, state: 'village', hush: false, people: 6 }));
     return q;
@@ -96,7 +102,7 @@ export class Game {
   sfx(name: Parameters<typeof audio.sfx>[0], x?: number, y?: number, pitch = 1): void {
     let v = 1;
     if (x !== undefined && this.player) v = Math.max(0, 1 - dist(x, y!, this.player.x, this.player.y) / 420);
-    audio.sfx(name, v, pitch);
+    audio.sfx(name, v, pitch); rule.noise?.(name, v);
   }
   sparks(x: number, y: number, n: number, color: string, sp = 90, g = 160, size = 2): void {
     for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random()); this.addFx({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, g, dur: 0.25 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), color }); }
@@ -199,7 +205,7 @@ export class Game {
     return store.write('save' + i, good);
   }
   /** Forgets the profiles worked out for one save. */
-  forget(): void { this.lit.clear(); }
+  forget(): void { this.lit.clear(); this.odd.clear(); this.strange.clear(); }
 
   explore(): void {
     if (!this.d || this.kind !== 'world') return;

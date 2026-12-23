@@ -49,7 +49,7 @@ export function updateTouch(): void {
   set('light', w ? spriteUrl(`weapons_${WEAPONS[w.id]!.icon}`) : spriteUrl('icons_54'), !garage);
   set('heavy', spriteUrl('fx_1'), !garage && !!w); set('special', spriteUrl('fx_7'), !garage && !!w); set('dodge', spriteUrl('fx_13'));
   set('shield', spriteUrl('icons_55'), !garage); set('item', sv.quick ? spriteUrl(`icons_${ITEMS[sv.quick]!.icon}`) : '', !!sv.quick);
-  set('swap', next ? spriteUrl(`weapons_${WEAPONS[next]!.icon}`) : '', !!next && !garage); set('interact', spriteUrl(t?.actor ? 'icons_49' : t?.building ? 'icons_37' : 'icons_47'), !!t);
+  set('swap', next ? spriteUrl(`weapons_${WEAPONS[next]!.icon}`) : w ? spriteUrl(`weapons_${WEAPONS[w.id]!.icon}`) : '', (!!next || !!w && G.prof?.rare === 'mirror') && !garage); set('interact', spriteUrl(t?.actor ? 'icons_49' : t?.building ? 'icons_37' : 'icons_47'), !!t);
   set('rift', spriteUrl('icons_136'), !garage && !!sv.up.blink); els.get('rift')!.classList.toggle('cool', !!sv.up.trap && G.cds.rift > 0);
   els.get('special')!.classList.toggle('cool', G.cds.special > 0);
   set('aid', v ? spriteUrl(rect('po_' + v.portrait) ? 'po_' + v.portrait : 'po_scholar') : '', !!v);

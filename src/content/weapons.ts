@@ -10,6 +10,8 @@ export interface WeaponDef {
   status?: [Status, number];
   special: { name: string; desc: string; cost: number; cd: number };
   cost: Cost; bench: number; tint: string;
+  /** There is one, and nobody can make another. */
+  legend?: boolean;
 }
 const W: WeaponDef[] = [
   { id: 'wrench', name: 'Pipe Wrench', icon: 0, kind: 'melee', desc: 'Still set to the nut that holds the ring together.', dmg: 13, rate: 0.32, reach: 44, arc: 1.9, heavy: 'Overhead slam', heavyMul: 2.3, energy: 0, special: { name: 'Loose Screws', desc: 'Spray seven hot screws in a fan.', cost: 24, cd: 3 }, cost: { screws: 6, scrap: 2 }, bench: 0, tint: '#cfd8dc' },
@@ -40,6 +42,7 @@ const W: WeaponDef[] = [
   { id: 'xbow', name: 'Clockwork Crossbow', icon: 31, kind: 'ranged', desc: 'Eleven clicks to wind. One to regret it.', dmg: 21, rate: 0.52, reach: 0, arc: 0, heavy: 'Three bolts', heavyMul: 1, shot: { speed: 620, life: 0.7, sprite: 14, pierce: 1 }, energy: 5, special: { name: 'Overwound', desc: 'Fire eleven bolts in rapid succession.', cost: 46, cd: 8 }, cost: { alloy: 3, screws: 20, circuit: 2 }, bench: 2, tint: '#ffd9a0' },
   { id: 'honey', name: 'Honey Mortar', icon: 28, kind: 'ranged', desc: 'A soft landing with a long recovery.', dmg: 30, rate: 0.95, reach: 0, arc: 0, heavy: 'Double comb', heavyMul: 1.2, shot: { speed: 220, life: 0.85, sprite: -113 }, energy: 10, special: { name: 'Bee Weather', desc: 'Bombard an area with seven slowing bursts.', cost: 50, cd: 10 }, cost: { resin: 10, sv_bloom: 1, alloy: 2, rift: 2 }, bench: 2, tint: '#ffcf4a' },
   { id: 'mooring', name: 'Ship\'s Anchor', icon: 29, kind: 'melee', desc: 'The ship went up when you picked it up.', dmg: 44, rate: 0.8, reach: 60, arc: 2.4, heavy: 'Drop it', heavyMul: 2.3, energy: 0, special: { name: 'All Hands', desc: 'Swing three times in a wide circle.', cost: 54, cd: 9 }, cost: { alloy: 6, chitin: 8, null: 1 }, bench: 3, tint: '#b8c8d8' },
+  { id: 'argument', name: 'The Argument', icon: 33, kind: 'ranged', legend: true, desc: 'Two barrels that have never once agreed.', dmg: 17, rate: 0.3, reach: 0, arc: 0, heavy: 'Both at once', heavyMul: 1.5, shot: { speed: 460, life: 0.8, sprite: 9 }, energy: 4, special: { name: 'The Last Word', desc: 'Each barrel tries to finish the conversation. Eight shots, each louder than the last.', cost: 48, cd: 9 }, cost: { rift: 4 }, bench: 3, tint: '#ff9a6a' },
 ];
 export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries(W.map((w) => [w.id, w]));
 export const WEAPON_LIST = W;

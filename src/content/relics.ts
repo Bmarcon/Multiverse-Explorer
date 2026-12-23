@@ -42,6 +42,8 @@ const R: [string, string, string, string][] = [
 export const RELICS: RelicDef[] = R.map(([id, name, desc, lore], icon) => ({ id, name, desc, lore, icon }));
 /** Only ever given to you by somebody. Their pictures come after the ordinary ones. */
 export const GIVEN: RelicDef[] = [
+  { id: 'lantern', name: 'The Other Lantern', icon: 64, desc: 'A wider light after dark and underground. Small creatures won’t step into it until you raise a hand.', lore: 'P.L. on the base, and under that, smaller, “not the good one”.' },
+  { id: 'coward', name: 'The Coward’s Shield', icon: 66, desc: 'Your forcefield costs more while you’re well and far less when you’re badly hurt. Below half health, you can run with it up.', lore: 'It’s only dented on the back.', legend: true },
   { id: 'minute', name: 'The Borrowed Minute', icon: 65, desc: 'A killing blow gives you five more seconds. Defeat an enemy in them, or badly hurt a guardian, and you live. Once per world visit.', lore: 'The red hand’s the only one that still moves. It’s in no hurry.', legend: true },
 ];
 export const RELIC: Record<string, RelicDef> = Object.fromEntries([...RELICS, ...GIVEN].map((r) => [r.id, r]));

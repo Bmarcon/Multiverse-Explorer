@@ -19,7 +19,7 @@ export interface Prop {
   floor?: boolean;                                        // drawn under everyone
   gone?: boolean;
   over?: { s: string; dx: number; dy: number; k?: number; flip?: boolean }[];   // pinned to the front of it
-  hue?: number; alpha?: number;
+  hue?: number; alpha?: number; rot?: number;
   building?: number;
   data?: Record<string, unknown>;
 }

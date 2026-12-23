@@ -9,6 +9,8 @@ import * as S from '../game/state.ts';
 import { BIOMES, BIOME_INFO, findSeed } from '../world/profile.ts';
 import type { Person } from '../world/people.ts';
 import { follow, rumour } from './mysteries/index.ts';
+import { mark } from './mysteries/lib.ts';
+import { hearsay } from '../game/rare/index.ts';
 import { M, by, cash, cast, evidence, hero, log, message, num, pay, pick, rel, scene, st, tell, whereIs, type Spot } from './lib.ts';
 
 const T = 32;
@@ -157,8 +159,9 @@ STORY.skiv = {
 };
 /** Everybody eats, and everybody talks while they do it. Sometimes there is a number in it. */
 const odd = (say: (t: string, emote?: number) => Promise<void>): Topic[] => {
-  const q = rumour(G.save); if (!q) return [];
-  return [{ t: 'Heard anything odd lately?', tag: 'ask', run: async () => { await say(q.t); follow(G.save, q); log(`Overheard at the counter. “${q.t}”`); } }];
+  const far = hearsay(G.save), odder: Topic[] = far ? [{ t: 'Know anywhere really strange?', tag: 'ask', run: async () => { await say(far.t); G.save.story['heard:' + far.kind] = 1; mark(far.seed, 'Ladle says it’s an odd one.'); log(`Overheard at the counter. “${far.t}”`); } }] : [];
+  const q = rumour(G.save); if (!q) return odder;
+  return [...odder, { t: 'Heard anything odd lately?', tag: 'ask', run: async () => { await say(q.t); follow(G.save, q); log(`Overheard at the counter. “${q.t}”`); } }];
 };
 STORY.ladle = {
   safe: true,

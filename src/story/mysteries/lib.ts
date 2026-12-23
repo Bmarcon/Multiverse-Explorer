@@ -7,7 +7,7 @@ import { G } from '../../game/game.ts';
 import { CITADEL } from '../../game/places.ts';
 import * as S from '../../game/state.ts';
 import type { Topic } from '../../game/talk.ts';
-import type { GameMap, Prop } from '../../world/map.ts';
+import { FlowField, type GameMap, type Prop } from '../../world/map.ts';
 import type { Person } from '../../world/people.ts';
 import { isAuthored, seek, type WorldProfile } from '../../world/profile.ts';
 
@@ -70,8 +70,19 @@ export const town = (p: WorldProfile, max = 5, min = 4): boolean => p.people >= 
 
 // ---- putting things down ---------------------------------------------------------------------------------------------
 type P2 = { x: number; y: number };
-/** Open ground near a point, or failing that anywhere a foot will go. A trail is never lost for want of room. */
-export function clear(x: number, y: number, gap = 40, far = 420): P2 { return spot(x, y, gap, far) ?? spot(x, y, 18, 700) ?? G.map.nearestFree(x, y, 10); }
+let walk: { m: GameMap; f: FlowField } | null = null;
+/** Can you get to within a step or two of here on foot from where you land? */
+export function canReach(x: number, y: number, near = 20): boolean {
+  if (walk?.m !== G.map) { walk = { m: G.map, f: new FlowField(G.map) }; walk.f.compute(G.map.spawn.x, G.map.spawn.y, 4000); }
+  for (const [dx, dy] of [[0, 0], [0, near], [near, 0], [-near, 0], [0, -near]] as const) if (walk.f.reach(x + dx, y + dy) !== 65535) return true;
+  return false;
+}
+/** Open ground near a point, or failing that anywhere a foot will go. A trail is never lost for want of room, or put across the water. */
+export function clear(x: number, y: number, gap = 40, far = 420): P2 {
+  const m = G.map; let q = spot(x, y, gap, far) ?? spot(x, y, 18, 700);
+  for (let i = 1; i < 7 && (!q || !canReach(q.x, q.y)); i++) { const k = i / 7; q = spot(x + (m.spawn.x - x) * k, y + (m.spawn.y - y) * k, Math.max(18, gap - i * 5), 200 + i * 40); }
+  return q && canReach(q.x, q.y) ? q : m.nearestFree(m.spawn.x + 40, m.spawn.y - 30, 10);
+}
 /** On the way in: between where you land and the middle of things. */
 export const onWay = (k = 0.4, gap = 44): P2 => { const m = G.map; return clear(m.spawn.x + (m.centre.x - m.spawn.x) * k, m.spawn.y + (m.centre.y - m.spawn.y) * k, gap); };
 export function lay(sprite: string, at: P2, o: Partial<Prop> = {}, does?: string | (() => Promise<void> | void)): Prop { const q = put(sprite, at, o, does); if (q.bw && q.bh) G.map.block(q); return q; }
