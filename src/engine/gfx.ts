@@ -30,6 +30,7 @@ export async function loadAtlas(json: AtlasJson, base: string, onStep: (done: nu
   F = json.f;
   let n = 0;
   await Promise.all(json.pages.map(async (p, i) => {
+    if (pages[i]) return onStep(++n, json.pages.length);
     let m = await loadImage(base + p);
     if (!copyable(m)) m = await loadImage(await embedded(p, base + p.replace('.png', '.js')));
     pages[i] = m; onStep(++n, json.pages.length); }));

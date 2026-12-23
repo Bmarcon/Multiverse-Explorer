@@ -7,16 +7,19 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 export const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
-export async function open(opt = {}) {
-  const srv = createServer((q, r) => { try { const p = q.url.split('?')[0], f = join(process.env.MVX_DIST ?? join(root, 'dist'), p === '/' ? 'index.html' : p); r.setHeader('content-type', type[extname(f)] ?? 'application/octet-stream'); r.end(readFileSync(f)); } catch { r.statusCode = 404; r.end(); } });
+/** `init` runs in the page before the game does, `without` names a file the server says it does not have, and `wait: false` returns before the title is up. */
+export async function open({ init, arg, without, wait = true, ...opt } = {}) {
+  const gone = { file: without };
+  const srv = createServer((q, r) => { try { const p = q.url.split('?')[0]; if (gone.file && p.includes(gone.file)) throw 0; const f = join(process.env.MVX_DIST ?? join(root, 'dist'), p === '/' ? 'index.html' : p); r.setHeader('content-type', type[extname(f)] ?? 'application/octet-stream'); r.end(readFileSync(f)); } catch { r.statusCode = 404; r.end(); } });
   await new Promise((ok) => srv.listen(0, ok));
   const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opt }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 700)));
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`missing file: ${r.status()} ${new URL(r.url()).pathname}`); });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
+  if (init) await page.addInitScript(init, arg);
   await page.goto(`http://localhost:${srv.address().port}/`);
-  await page.waitForFunction(() => window.MVX && document.querySelector('.title [data-f]'), null, { timeout: 20000 });
-  return { page, ctx, errors, close: async () => { await browser.close(); srv.close(); } };
+  if (wait) await page.waitForFunction(() => window.MVX && document.querySelector('.title [data-f]'), null, { timeout: 20000 });
+  return { page, ctx, errors, gone, close: async () => { await browser.close(); srv.close(); } };
 }
 /** Starts a new game through the real title screen. */
 export async function begin(page, name = 'Ryan') {
