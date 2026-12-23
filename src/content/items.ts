@@ -1,3 +1,5 @@
+import { FINDS } from './finds.ts';
+import { DISHES, GROWN } from './kitchen.ts';
 export type ItemKind = 'mat' | 'use' | 'gift' | 'key';
 export interface ItemDef { id: string; name: string; kind: ItemKind; icon: number; stack: number; price: number; desc: string }
 
@@ -71,6 +73,10 @@ const D: [string, string, ItemKind, number, number, number, string][] = [
   ['card', 'Teal Keycard', 'key', 42, 5, 0, 'A channel between numbers. The Citadel.'],
   ['parcel', 'Parcel', 'key', 38, 5, 0, 'Knotted twice for the journey.'],
   ['keepsake', 'Keepsake', 'key', 35, 5, 0, 'A small thing worn smooth on one side.'],
+  // What grows, what it turns into, and what is only ever found behind something.
+  ...GROWN.map((g) => [g.id, g.name, 'mat', g.icon, 30, g.price, g.desc] as [string, string, ItemKind, number, number, number, string]),
+  ...DISHES.map((q) => [q.id, q.name, 'use', q.icon, 5, q.price, `${q.desc} ${q.does}`] as [string, string, ItemKind, number, number, number, string]),
+  ...FINDS.map((f) => [f.id, f.name, 'key', f.icon, 9, 0, f.desc] as [string, string, ItemKind, number, number, number, string]),
 ];
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
   D.map(([id, name, kind, icon, stack, price, desc]) => [id, { id, name, kind, icon, stack, price, desc }]),

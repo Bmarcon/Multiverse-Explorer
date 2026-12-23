@@ -6,6 +6,9 @@ import { FlowField, GameMap, TILE, T_GROUND, T_LIQUID, T_PATH, type Building, ty
 import { generate, carve } from '../world/gen.ts';
 import { dungeon } from '../world/dungeon.ts';
 import { profile, type WorldProfile } from '../world/profile.ts';
+import { chamber, type Chamber } from '../world/chamber.ts';
+import { sealsOf } from '../world/sealed.ts';
+import { THEMES, themeOf } from '../world/themes.ts';
 import { addPet, dressEgg } from './pets.ts';
 import { makePeople, steady, type Person } from '../world/people.ts';
 import { ITEMS } from '../content/items.ts';
@@ -22,6 +25,8 @@ import { plainRules, strangeSong } from './rare/rules.ts';
 import { setSwap } from './talk.ts';
 
 export const GARAGE = -1, CITADEL = -2;
+/** What is laid over an ordinary world once it has been made, and what is waiting in a room that was shut. sealed.ts knows. */
+export const overlay = { f: (_m: GameMap, _p: WorldProfile, _d: S.WorldDelta): void => {}, room: (_c: Chamber): void => {} };
 /** The story module fills these in, so that places do not depend on the plot. */
 export const story = {
   people: (_seed: number, _m: GameMap): Person[] => [],
@@ -110,6 +115,7 @@ function citadelMap(): GameMap {
   at('lm_stall_lab', 30, 7.4, 108, 40, { light: { r: 120, c: '#66ffe3', dy: -50 } });
   at('lm_registry', 22.4, 15.4, 108, 26, { light: { r: 70, c: '#ffc36b', dy: -70 } });
   at('lm_notice', 37.6, 15.6, 60, 12, { kind: 'use', tag: 'bounty', label: 'Bounty board', light: { r: 60, c: '#ffc36b', dy: -40 } });
+  at('lm_v_desk', 37.4, 28.6, 84, 30, { kind: 'landmark', tag: 'desk', light: { r: 80, c: '#ffe9a8', dy: -40 } });
   at('lm_ring', 30, 42, 110, 24, { kind: 'use', tag: 'home', label: 'Go home', light: { r: 150, c: '#4fe8d0', dy: -60 } });
   for (const [x, y] of [[24, 34], [36, 34], [19, 19], [41, 19], [19, 29], [41, 29], [8, 27], [52, 27], [26, 13], [34, 13], [26, 38], [34, 38]] as const) at('pr_crystal_12', x, y, 10, 8, { kind: 'light', light: { r: 100, c: '#dfe9ff', dy: -44 } });
   for (const [x, y, s] of [[17, 15.6, 'crystal_13'], [43, 15.6, 'meadow_2'], [18, 33, 'crystal_14'], [42, 33, 'crystal_14'], [6.8, 24, 'crystal_13'], [53.4, 24, 'crystal_13'], [34.6, 40.6, 'verdant_2'], [25.4, 40.6, 'verdant_2'], [24, 9, 'crystal_13'], [36, 9, 'verdant_2']] as const) at('pr_' + s, x, y, 34, 14, { kind: 'deco' });
@@ -290,6 +296,7 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
   d.lastDay = today;
   if (!s.dialled.includes(seed)) s.dialled.push(seed);
   G.people = people;
+  overlay.f(map, prof, d);
   // What you changed last time.
   for (const [id, until] of Object.entries(d.gone)) { const q = map.props[Number(id)]; if (!q) continue; if (until !== -1 && until <= today) delete d.gone[Number(id)]; else map.removeProp(q); }
   for (const q of map.props) if (q.kind === 'chest' && q.tag && d.opened[q.tag]) { q.sprite = q.sprite === 'pr_common_2' ? 'pr_common_3' : 'pr_common_1'; q.label = undefined; }
@@ -375,13 +382,14 @@ const UNDER: Building = { i: -9, sprite: '', x: 0, y: 0, w: 0, doorX: 0, doorY: 
 export function enterUnder(poi: string, pi: number, depth: number): void {
   const seed = G.seed, prof = G.prof!, up = G.kind === 'world';
   const out = up ? { map: G.map, actors: G.actors.filter((a) => a !== G.player && !a.ally && !a.pet), people: G.people, pickups: G.pickups } : G.outside, back = up ? { x: G.player.x, y: G.player.y + 6 } : G.inside!.back, spawned = up ? new Set(G.spawned) : G.spawnedOut;
-  const D = dungeon(prof, pi, depth), m = D.map;
+  const C = poi.startsWith('seal') ? chamber(prof, pi, sealsOf(prof)[pi]!) : null, D = C ? { map: C.map, order: [], levers: 0, boss: '' } : dungeon(prof, pi, depth), m = D.map;
   setScene('under', seed, m, m.spawn.x, m.spawn.y);
   G.deep = { poi, pi, depth, order: D.order, levers: D.levers, lit: [], boss: D.boss, seen: new Set() };
   G.outside = out; G.spawnedOut = spawned; G.people = [];
   G.inside = { seed, building: UNDER, back };
   addCrew();
-  audio.play('deep', seed + depth);
+  audio.play(C ? THEMES[C.theme].song : themeOf(prof).song, seed + depth);
+  if (C) overlay.room(C);
   G.hooks.under.forEach((f) => f());
 }
 

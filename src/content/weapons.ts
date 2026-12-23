@@ -68,7 +68,7 @@ export function mkCost(id: string, mk: number): Cost {
 }
 
 // ---- things that are not weapons but get built the same way
-export interface UpgradeDef { id: string; name: string; group: 'gun' | 'suit' | 'garage'; desc: string; cost: Cost; credits: number; bench: number; needs?: string; icon: number; story?: string }
+export interface UpgradeDef { id: string; name: string; group: 'gun' | 'suit' | 'garage' | 'field'; desc: string; cost: Cost; credits: number; bench: number; needs?: string; icon: number; story?: string }
 export const UPGRADES: UpgradeDef[] = [
   { id: 'scan1', name: 'Spectrometer', group: 'gun', desc: 'See terrain, weather and signs of unusual local laws.', cost: { lens: 2, copper: 3 }, credits: 40, bench: 0, icon: 60 },
   { id: 'scan2', name: 'Census Coil', group: 'gun', desc: 'Estimate population, peoples and settlement type.', cost: { circuit: 2, copper: 4, lens: 1 }, credits: 90, bench: 1, needs: 'scan1', icon: 60 },
@@ -98,5 +98,16 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'tank', name: 'Aquarium', group: 'garage', desc: 'One of every fish you’ve caught. They bring their own water.', cost: { lens: 4, resin: 4, scrap: 4 }, credits: 40, bench: 0, needs: 'rod', icon: 116 },
   { id: 'cabinet', name: 'Display Cabinet', group: 'garage', desc: 'Nine places, behind glass, for relics and keepsakes.', cost: { scrap: 8, lens: 2, screws: 12 }, credits: 80, bench: 0, icon: 88 },
   { id: 'jukebox', name: 'Jukebox', group: 'garage', desc: 'Play the tune of any world you’ve been to.', cost: { circuit: 3, battery: 2, record: 1, lens: 1 }, credits: 120, bench: 1, icon: 29 },
+  // --- for getting into places. The Citadel hands out the drawings one survey at a time
+  { id: 'line', name: 'Rift Line', group: 'field', desc: 'Crosses gaps between mooring posts. In a fight, reels in anything light, or you to anything heavy.', cost: { copper: 6, cloth: 4, scrap: 3 }, credits: 0, bench: 0, icon: 192, story: 'plan_line' },
+  { id: 'coil', name: 'Heat Coil', group: 'field', desc: 'Melts doors of ice. In a fight, a burst of flame ahead of you.', cost: { ember: 3, copper: 5, battery: 1 }, credits: 60, bench: 0, icon: 193, story: 'plan_coil' },
+  { id: 'fork', name: 'Resonance Fork', group: 'field', desc: 'Shakes crystal apart. In a fight, shatters what’s chilled and leaves armour open.', cost: { alloy: 1, lens: 2, resin: 3 }, credits: 90, bench: 1, icon: 195, story: 'plan_fork' },
+  { id: 'phase', name: 'Phase Step', group: 'field', desc: 'Walks through walls that were never meant to be doors. In a fight, nothing can touch you for a second and a half.', cost: { rift: 2, circuit: 2, lens: 2 }, credits: 130, bench: 1, icon: 194, story: 'plan_phase' },
+  { id: 'hailer', name: 'Hailer', group: 'field', desc: 'Talks a veil of silence into leaving. In a fight, breaks a hush and staggers what’s made of it.', cost: { copper: 6, circuit: 2, ink: 1 }, credits: 160, bench: 1, icon: 196, story: 'plan_hailer' },
+  { id: 'line2', name: 'Longer Rope', group: 'field', desc: 'The line reaches half as far again, and stuns what it brings back.', cost: { cloth: 12, alloy: 3, rift: 2 }, credits: 260, bench: 2, needs: 'line', icon: 192, story: 'plan_line' },
+  { id: 'coil2', name: 'Second Winding', group: 'field', desc: 'The burst goes all the way round you, and hits much harder.', cost: { ember: 8, alloy: 3, battery: 4 }, credits: 300, bench: 2, needs: 'coil', icon: 193, story: 'plan_coil' },
+  { id: 'fork2', name: 'Longer Tines', group: 'field', desc: 'The note carries further, and armour stays open for longer.', cost: { alloy: 5, lens: 5, rift: 2 }, credits: 320, bench: 2, needs: 'fork', icon: 195, story: 'plan_fork' },
+  { id: 'phase2', name: 'The Other Half', group: 'field', desc: 'Stay out of reach for longer, and leave a cold place where you were.', cost: { rift: 6, ink: 3, circuit: 4 }, credits: 380, bench: 2, needs: 'phase', icon: 194, story: 'plan_phase' },
+  { id: 'hailer2', name: 'Louder', group: 'field', desc: 'It carries twice as far, and everybody on your side stands up straighter.', cost: { copper: 14, circuit: 5, ink: 3 }, credits: 380, bench: 2, needs: 'hailer', icon: 196, story: 'plan_hailer' },
 ];
 export const UPGRADE: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));

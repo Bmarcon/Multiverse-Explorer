@@ -349,6 +349,12 @@ function groundMarks(): void {
     const shape = (f: number) => { cx.beginPath(); if (t.shape === 'circle') cx.ellipse(x, y, t.r * f, t.r * 0.82 * f, 0, 0, TAU); else if (t.shape === 'cone') { cx.moveTo(x, y); cx.arc(x, y, t.r * f, t.ang - t.w / 2, t.ang + t.w / 2); cx.closePath(); } else { cx.save(); cx.translate(x, y); cx.rotate(t.ang); cx.rect(0, -t.w / 2, t.r * f, t.w); cx.restore(); } };
     shape(1); cx.fill(); if (t.foe) { cx.save(); shape(1); cx.clip(); cx.fillStyle = hatch(); cx.globalAlpha = 0.5; const R = t.r + 4; cx.fillRect(x - R, y - R, R * 2, R * 2); cx.restore(); shape(1); } cx.stroke(); cx.fillStyle = `rgba(${col},0.24)`; shape(k); cx.fill();
   }
+  // Lamps that are looking for somebody, and the tide.
+  for (const b of rule.beams) if (b.on) { const x = b.x - ox, y = b.y - oy - 30, g = cx.createRadialGradient(x, y, 4, x, y, b.len), c = b.hot > 0 ? '255,80,60' : '255,226,140'; g.addColorStop(0, `rgba(${c},0.5)`); g.addColorStop(1, `rgba(${c},0)`); cx.fillStyle = g; cx.beginPath(); cx.moveTo(x, y); cx.arc(x, y, b.len, b.ang - b.w / 2, b.ang + b.w / 2); cx.closePath(); cx.fill(); }
+  if (rule.tide > 0) {
+    cx.fillStyle = `rgba(46,132,168,${0.36 * rule.tide})`; cx.fillRect(0, 0, cv.width, cv.height); cx.fillStyle = `rgba(200,244,255,${0.34 * rule.tide})`;
+    for (let i = 0; i < 26; i++) { const X = ((((i * 97 - ox + Math.sin(G.time * 0.5 + i) * 14) % (cv.width + 40)) + cv.width + 40) % (cv.width + 40)) - 20, Y = ((((i * 61 - oy) % (cv.height + 20)) + cv.height + 20) % (cv.height + 20)) - 10; cx.fillRect(Math.round(X), Math.round(Y), 7 + (i % 4) * 3, 1); }
+  }
   for (const w of G.waves) { const x = w.x - ox, y = w.y - oy; cx.globalAlpha = 0.85 * (1 - w.r / w.max * 0.6); cx.strokeStyle = w.color; cx.lineWidth = 7; cx.beginPath(); cx.ellipse(x, y, w.r, w.r * 0.86, 0, 0, TAU); cx.stroke(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.beginPath(); cx.ellipse(x, y, w.r + 2, w.r * 0.86 + 2, 0, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
 }
 function effects(groundOnly: boolean): void {

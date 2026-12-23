@@ -1,4 +1,5 @@
 import { noise2 } from '../engine/rng.ts';
+import type { Site } from './sealed.ts';
 import type { Biome, PoiKind, WorldProfile } from './profile.ts';
 
 export const TILE = 32;
@@ -24,7 +25,7 @@ export interface Prop {
   data?: Record<string, unknown>;
 }
 export interface Building { i: number; sprite: string; x: number; y: number; w: number; doorX: number; doorY: number; role: string; interior: string; owner?: string; prop: number }
-export interface Poi { i: number; kind: PoiKind; x: number; y: number; r: number; tag: string; found?: boolean }
+export interface Poi { i: number; kind: PoiKind; x: number; y: number; r: number; tag: string; found?: boolean; /** Which version of itself it is, when it isn’t the usual one. */ alt?: string }
 export interface SpawnGroup { i: number; enemy: string; n: number; x: number; y: number; r: number; tag?: string; elite?: boolean }
 
 export class GameMap {
@@ -34,6 +35,8 @@ export class GameMap {
   props: Prop[] = [];
   buildings: Building[] = [];
   pois: Poi[] = [];
+  /** What is shut here, once it has been laid. */
+  sites: Site[] = [];
   groups: SpawnGroup[] = [];
   passive: { sprite: string; x: number; y: number }[] = [];
   spawn = { x: 0, y: 0 };

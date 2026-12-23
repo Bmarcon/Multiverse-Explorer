@@ -44,6 +44,7 @@ export class Actor {
   seen = false;                         // has already been introduced
   pale = false;                         // stands in the sun and leaves nothing on the ground
   guard = false;                        // nothing gets through until it leaves itself open
+  soak = 0; jolt = 0; steam = 0; shoved = 0; told = false; shattered = false;   // wet, lately shocked, lately steamed, still sliding, and has it been said what it’s made of
   pin = 0; expose = 0; steady = false; lure?: { at: Actor; t: number };
   onDeath?: () => void;
   strike?: () => void; dashX = 0; dashY = 0; dashing = false; yielded = false; stop?: number; held = false; foeT = 0; queue: (() => void)[] = []; script?: { x: number; y: number; speed: number; done: () => void };

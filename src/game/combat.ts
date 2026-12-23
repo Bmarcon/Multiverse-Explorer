@@ -1,38 +1,43 @@
 import { input } from '../engine/input.ts';
 import { angDiff, clamp, damp, dist, TAU } from '../engine/math.ts';
 import { material, type Material } from '../content/enemies.ts';
+import type { Force } from '../content/forces.ts';
 import { ITEMS } from '../content/items.ts';
 import { WEAPONS, mkMul, type Status, type WeaponDef } from '../content/weapons.ts';
 import { Actor, move } from './actor.ts';
 import { G, type Shot } from './game.ts';
+import { fade, felled, landed as after, mixed, plenty, useTool, weigh } from './match.ts';
+import { isTool } from '../content/tools.ts';
+import { rule } from './rare/rules.ts';
 import * as S from './state.ts';
 
 const P = { combo: 0, comboT: 0, regenWait: 0, shield: false, shieldT: 9, charge: 0, dodgeHeld: false, sprint: false, step: 0, burst: 0, burstT: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0, from: 0 };
 export const playerState = P;
-export const resetCombat = () => { Object.assign(P, { combo: 0, comboT: 0, regenWait: 0, shield: false, charge: 0, sprint: false, burst: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0 }); G.recallT = -1; G.door = null; G.minute = 0; G.buffs.stim = G.buffs.cell = G.buffs.stew = G.buffs.dash = G.buffs.cover = 0; };
+export const resetCombat = () => { Object.assign(P, { combo: 0, comboT: 0, regenWait: 0, shield: false, charge: 0, sprint: false, burst: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0 }); G.recallT = -1; G.door = null; G.minute = 0; G.buffs.stim = G.buffs.cell = G.buffs.stew = G.buffs.dash = G.buffs.cover = G.buffs.phase = 0; };
 const diffTaken = () => ({ story: 0.55, normal: 1, hard: 1.4 })[G.set.difficulty];
 const weapon = (): { def: WeaponDef; mul: number } | null => { const w = P.stow ? null : S.weaponOf(G.save); return w ? { def: WEAPONS[w.id]!, mul: mkMul(w.mk) * (G.buffs.stim > 0 ? 1.15 : 1) } : null; };
 export function spend(n: number, wait = 0.55): boolean { if (G.save.energy < n) return false; G.save.energy -= n; P.regenWait = Math.max(P.regenWait, wait); return true; }
 
 // ---- hurting things -----------------------------------------------------------
 export function afflict(a: Actor, st: [Status, number] | undefined, force = false): void {
-  if (st && a === G.player && ((st[0] === 'burn' && G.wears('cinder')) || (st[0] === 'poison' && G.wears('gill')) || (st[0] === 'hush' && G.wears('bell')))) return;
+  if (st && a === G.player && ((st[0] === 'burn' && (G.wears('cinder') || S.ate(G.save, 'dine_stew'))) || (st[0] === 'poison' && (G.wears('gill') || S.ate(G.save, 'dine_noodle'))) || (st[0] === 'hush' && (G.wears('bell') || S.ate(G.save, 'dine_noodle'))))) return;
   if (st && a !== G.player && !force && G.wears('brooch')) st = [st[0], st[1] * 1.6];
   if (!st || a.dead) return;
   if (force || Math.random() < st[1]) {
-    const dur = { burn: 3, chill: 2.6, shock: 0.8, poison: 4.5, hush: 3 }[st[0]];
+    const dur = { burn: 3, chill: 2.6, shock: a === G.player && rule.tide > 0.5 ? 1.2 : 0.8, poison: 4.5, hush: 3 }[st[0]];
     a.st[st[0]] = Math.max(a.st[st[0]] ?? 0, a.def?.boss ? dur * 0.45 : dur);
+    mixed(a, st[0]);
   }
 }
 /** The portal gun’s other button. It lives in gun.ts, which needs everything in here. */
 export const rift = { f: (_dt: number, _mx: number, _my: number, _free: boolean): void => {}, unfold: (_a: Actor): void => {} };
-export interface Hit { proof?: boolean; from?: Actor; kx?: number; ky?: number; status?: [Status, number]; stagger?: number; pure?: boolean }
+export interface Hit { proof?: boolean; from?: Actor; kx?: number; ky?: number; status?: [Status, number]; stagger?: number; pure?: boolean; /** A slow one, with everything behind it. */ heavy?: boolean; own?: boolean; /** What sort of blow, when it isn’t your weapon’s own. */ by?: Force; worth?: number }
 export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (a.dead || a.gone || a.mode === 'inside' || a.away > 0) return;
   if (a === G.player) return hurtPlayer(dmg, h);
   if (a.downT > 0 || a.held) return;
   if (a.guard) { G.sfx('block', a.x, a.y, 1.2); G.sparks(a.x, a.y - 18, 5, '#ffd0ec', 110); a.kx += (h.kx ?? 0) * 0.25; a.ky += (h.ky ?? 0) * 0.25; if (h.from === G.player) G.float(a.x, a.y - 44, 'Blocked', '#ffd0ec'); return; }
-  if (h.from === G.player) dmg *= edge(a);
+  if (h.from === G.player) { h = { ...h }; dmg = weigh(a, dmg * edge(a), h); } else if (h.from?.ally && S.ate(G.save, 'dine_dumpling')) dmg *= 1.25;
   if (a.expose > 0 && (h.from === G.player || h.from?.ally)) dmg *= a.def?.boss ? 1.2 : 1.35;
   if (G.law('brittle')) dmg *= 1.4;
   if (G.law('lowgrav')) { h = { ...h, kx: (h.kx ?? 0) * 1.9, ky: (h.ky ?? 0) * 1.9 }; }
@@ -46,7 +51,8 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   struck(a, h, crit);
   afflict(a, h.status);
   if (h.stagger && !a.def?.boss && a.act === 'wind') a.start('stun', h.stagger);
-  G.float(a.x, a.y - 34 * a.scale - a.hover, String(n), crit ? '#ffd75e' : a.team === 'player' ? '#ff8a80' : '#fff', crit);
+  G.float(a.x, a.y - 34 * a.scale - a.hover, String(n), crit ? '#ffd75e' : a.team === 'player' ? '#ff8a80' : (h.worth ?? 1) >= 1.2 ? '#c8ffb0' : (h.worth ?? 1) <= 0.85 ? '#b4b4c8' : '#fff', crit);
+  if (h.from === G.player) after(a, h, n, crit);
   if (h.from === G.player || h.from?.ally) { G.combatT = 5; a.aggro = true; a.lostT = 0; }
   if (G.minute > 0 && a.def?.boss && (G.minuteHurt += n) >= a.maxHp * 0.08) spare();
   // People give up before they die. What happens after that is a choice, made in words.
@@ -99,12 +105,12 @@ export function kill(a: Actor, from?: Actor): void {
   G.addFx({ sprite: a.def?.hush ? 'fx_6' : 'fx_13', x: a.x, y: a.y - 12, dur: 0.4, scale: a.def?.boss ? 2 : 0.8, grow: 0.8 });
   if (a.def?.boss) { G.shake(9); G.hitstop = 0.18; }
   if (a.def) {
-    const rich = (a.elite ? 1.4 : 1) * (G.wears('clover') ? 1.3 : 1) * (a.scale > 1.5 ? 1.6 : 1);
+    const rich = (a.elite ? 1.4 : 1) * (G.wears('clover') ? 1.3 : 1) * plenty() * (a.scale > 1.5 ? 1.6 : 1);
     for (let twice = G.law('bounty') ? 2 : 1; twice > 0; twice--) for (const [id, p, lo, hi] of a.def.drops) if (Math.random() < p * rich) G.drop(id, lo + Math.floor(Math.random() * (hi - lo + 1)), a.x, a.y);
     const cr = Math.round(a.def.credits * (0.8 + G.danger * 0.08) * (a.elite ? 2 : 1));
     if (cr && (a.human || a.def.boss || Math.random() < 0.4)) G.drop('credits', cr, a.x, a.y);
   }
-  if (from === G.player || from?.ally) finisher(a);
+  if (from === G.player || from?.ally) { finisher(a); felled(a); }
   a.onDeath?.();
   G.hooks.kill.forEach((k) => k(a));
   if (from === G.player || from?.ally) { G.save.kills++; if (G.wears('fork')) G.player.hp = Math.min(G.player.maxHp, G.player.hp + 3); }
@@ -115,7 +121,7 @@ const nerve = (): number => (G.wears('coward') ? 0.2 + 1.1 * (G.player.hp / G.pl
 function hurtPlayer(dmg: number, h: Hit): void {
   const p = G.player;
   if (G.dead || G.busy || (p.act === 'dodge' && p.actT < 0.24) || G.buffs.dash > 0) return;
-  let n = dmg * diffTaken() * S.armour(G.save) * (G.law('brittle') ? 1.25 : 1);
+  let n = dmg * diffTaken() * S.armour(G.save) * (S.ate(G.save, 'dine_pie') ? 0.86 : 1) * (G.law('brittle') ? 1.25 : 1);
   if (P.shield && !h.pure && !h.proof) {
     const win = G.save.up.field1 ? 0.26 : 0.18;
     if (P.shieldT < win) {
@@ -169,13 +175,13 @@ export const setPlayerDeath = (f: () => void) => { onPlayerDeath = f; };
 export const fair = (q: Actor): boolean => (q.ally || q.pet && q.tag === 'critter') && !q.downT;
 /** Everything the player's side may hit. Folk are only hit by melee aimed right at them. */
 export function foesNear(x: number, y: number, r: number): Actor[] { return G.actors.filter((a) => a.team === 'foe' && !a.dead && !a.gone && a.away <= 0 && dist(a.x, a.y - 8, x, y) < r + a.r); }
-export function blast(x: number, y: number, r: number, dmg: number, o: { status?: [Status, number]; team?: 'player' | 'foe'; push?: number; from?: Actor; force?: boolean } = {}): void {
+export function blast(x: number, y: number, r: number, dmg: number, o: { status?: [Status, number]; team?: 'player' | 'foe'; push?: number; from?: Actor; force?: boolean; heavy?: boolean; by?: Force } = {}): void {
   const foe = o.team === 'foe';
   for (const a of foe ? [G.player, ...G.actors.filter(fair)] : foesNear(x, y, r)) {
     const d = dist(a.x, a.y - 8, x, y);
     if (d > r + a.r) continue;
     const an = Math.atan2(a.y - y, a.x - x), k = o.push ?? 120;
-    hurt(a, dmg, { from: o.from ?? (foe ? undefined : G.player), kx: Math.cos(an) * k, ky: Math.sin(an) * k, status: o.status, stagger: 0.5 });
+    hurt(a, dmg, { from: o.from ?? (foe ? undefined : G.player), kx: Math.cos(an) * k, ky: Math.sin(an) * k, status: o.status, stagger: 0.5, heavy: o.heavy, by: o.by });
     if (o.force) afflict(a, o.status, true);
   }
 }
@@ -214,7 +220,7 @@ function aimAt(reach: number): void {
 export let mouseWorld = (): { x: number; y: number } => ({ x: G.player.x + G.player.fx * 50, y: G.player.y + G.player.fy * 50 });
 export const setMouseWorld = (f: typeof mouseWorld) => { mouseWorld = f; };
 
-function melee(def: WeaponDef, dmg: number, reach: number, arc: number, o: { push?: number; stagger?: number; force?: boolean } = {}): boolean {
+function melee(def: WeaponDef, dmg: number, reach: number, arc: number, o: { push?: number; stagger?: number; force?: boolean; heavy?: boolean } = {}): boolean {
   if (G.wears('tooth')) dmg *= 1.12;
   const p = G.player, face = Math.atan2(p.fy, p.fx);
   let any = false;
@@ -225,7 +231,7 @@ function melee(def: WeaponDef, dmg: number, reach: number, arc: number, o: { pus
     if (d > reach || (off > arc / 2 && d > 6)) continue;
     any = true;
     const k = o.push ?? 130;
-    hurt(a, dmg, { from: p, kx: p.fx * k, ky: p.fy * k, status: def.status, stagger: o.stagger ?? 0 });
+    hurt(a, dmg, { from: p, kx: p.fx * k, ky: p.fy * k, status: def.status, stagger: o.stagger ?? 0, heavy: o.heavy });
     if (o.force) afflict(a, def.status, true);
     else if (G.wears('cinder') && Math.random() < 0.14) afflict(a, ['burn', 1], true);
     G.addFx({ sprite: 'fx_14', x: a.x - p.fx * a.r * 0.6, y: a.y - 14 - a.hover, dur: 0.14, scale: 0.45, rot: Math.random() * 6 });
@@ -258,6 +264,7 @@ function fire(def: WeaponDef, dmg: number, ang: number, o: Partial<Shot> & { spe
   if (def.id === 'horn') o = { r: 15, ...o };
   return shoot({ ...m, ang: ang + (Math.random() - 0.5) * (s.spread ?? 0.03), speed: s.speed, life: s.life * (G.wears('spyglass') ? 1.33 : 1), dmg, team: 'player', sprite: s.sprite, pierce: s.pierce ?? 0, status: def.status, tint: def.tint, home: def.id === 'hive', back: BACK.has(def.id) ? G.player : undefined, r: BACK.has(def.id) ? 11 : def.id === 'ember' ? 9 : 6, ...o });
 }
+const quick = (): number => (S.fitted(G.save, 'fd_sky') ? 0.88 : 1);
 const faceAng = () => Math.atan2(G.player.fy, G.player.fx);
 
 /** One barrel is quick and direct. The other is slow, large and comes round the side. Every seventh pull they both go, and nobody was ready. */
@@ -276,7 +283,7 @@ function light(def: WeaponDef, mul: number): void {
     // An ordinary shot barely holds up the recharge, so a gun can keep going for as long as you can aim it.
     if (!spend(def.energy, 0.1)) { if (input.pressed('light')) G.sfx('uiBad'); return; }
     aimAt(260);
-    P.fireT = def.rate / (G.buffs.stim > 0 ? 1.25 : 1);
+    P.fireT = (def.rate / (G.buffs.stim > 0 ? 1.25 : 1)) * quick();
     p.start('shoot', 0.16);
     if (def.id === 'argument') { argue(def, def.dmg * mul); p.kx -= p.fx * 12; p.ky -= p.fy * 12; return; }
     for (let i = 0; i < (def.shot!.count ?? 1); i++) fire(def, def.dmg * mul, faceAng());
@@ -288,7 +295,7 @@ function light(def: WeaponDef, mul: number): void {
   aimAt(def.reach + 34);
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0;
   P.comboT = def.rate + 0.42;
-  p.start('light', def.rate / (G.buffs.stim > 0 ? 1.2 : 1));
+  p.start('light', (def.rate / (G.buffs.stim > 0 ? 1.2 : 1)) * quick());
   const lunge = P.combo === 2 ? 150 : 70;
   p.kx += p.fx * lunge; p.ky += p.fy * lunge;
   G.sfx('swing', undefined, undefined, 1 + P.combo * 0.08);
@@ -305,6 +312,7 @@ function heavy(def: WeaponDef, mul: number, charge: number): void {
   p.start('heavy', def.kind === 'melee' ? 0.46 : 0.3);
   G.sfx('swingHeavy');
   const an = faceAng(), m = muzzle(26);
+  const n0 = G.shots.length;
   switch (def.id) {
     case 'scatter': for (let i = 0; i < 14; i++) fire(def, d * 0.62, an); G.sfx('boom', undefined, undefined, 1.4); G.shake(6); p.kx -= p.fx * 240; p.ky -= p.fy * 240; break;
     case 'rang': fire(def, d, an - 0.5); fire(def, d, an); fire(def, d, an + 0.5); G.sfx('throw'); break;
@@ -328,6 +336,7 @@ function heavy(def: WeaponDef, mul: number, charge: number): void {
     case 'blade': G.addFx({ sprite: 'fx_0', x: p.x, y: p.y - 14, dur: 0.24, scale: 1.4, rot: an, tint: def.tint }); G.addFx({ sprite: 'fx_0', x: p.x, y: p.y - 14, dur: 0.24, scale: 1.4, rot: an + Math.PI, tint: def.tint }); break;
     default: break;
   }
+  for (const s of G.shots.slice(n0)) s.heavy = true;
   if (def.kind === 'melee') { p.actDur = 0.42; pendingHeavy = { def, d, x: m.x, y: m.y }; }
 }
 let pendingHeavy: { def: WeaponDef; d: number; x: number; y: number } | null = null;
@@ -339,13 +348,13 @@ function landHeavy(): void {
   if (def.id === 'wrench' || def.id === 'hammer' || def.id === 'mooring' || def.id === 'yesterday') {
     const r = def.id === 'yesterday' ? 50 : def.id === 'hammer' ? 84 : def.id === 'mooring' ? 96 : 42;
     if (def.id === 'yesterday' && foesNear(x, y, r).length) again(x, y, r, d);
-    blast(x, y, r, d, { push: 220 });
+    blast(x, y, r, d, { push: 220, heavy: true });
     G.addFx({ sprite: 'fx_13', x, y, dur: 0.32, scale: r / 46, grow: 0.5, ground: true });
     G.sfx('hitHeavy'); G.shake(def.id === 'hammer' ? 8 : 5); G.hitstop = 0.06;
     hitProps(x, y, r);
   } else {
     slash(def, 1.35, false);
-    melee(def, d, def.reach + 14, def.id === 'blade' ? TAU : def.arc + 0.5, { push: 230, stagger: 0.6, force: true });
+    melee(def, d, def.reach + 14, def.id === 'blade' ? TAU : def.arc + 0.5, { push: 230, stagger: 0.6, force: true, heavy: true });
     if (def.id === 'unfinished') wave(def, d);
     G.sfx('hitHeavy'); G.shake(4);
   }
@@ -356,7 +365,7 @@ const landed = (x: number, y: number, d: number) => { blows.push({ t: G.time, x,
 /** The same blow, in the same place, a second later. You see it hang there first. */
 function again(x: number, y: number, r: number, d: number): void {
   landed(x, y, d); ghost(x, y, 1, r);
-  later(1, () => { blast(x, y, r, d, { push: 160 }); G.addFx({ sprite: 'fx_13', x, y, dur: 0.36, scale: r / 44, grow: 0.6, ground: true, tint: '#8fc8ff' }); G.sfx('hitHeavy', x, y, 0.72); G.shake(4); hitProps(x, y, r); });
+  later(1, () => { blast(x, y, r, d, { push: 160, heavy: true }); G.addFx({ sprite: 'fx_13', x, y, dur: 0.36, scale: r / 44, grow: 0.6, ground: true, tint: '#8fc8ff' }); G.sfx('hitHeavy', x, y, 0.72); G.shake(4); hitProps(x, y, r); });
 }
 function ghost(x: number, y: number, dur: number, r: number): void {
   G.addFx({ sprite: 'fx_13', x, y, dur, scale: r / 34, grow: -0.45, ground: true, tint: '#8fc8ff' });
@@ -382,7 +391,7 @@ function special(def: WeaponDef, mul: number): void {
   if (G.cds.special > 0) return;
   if (!spend(def.special.cost)) { G.sfx('uiBad'); G.toast('Low energy', 56); return; }
   aimAt(260);
-  G.cds.special = def.special.cd * (G.wears('whet') ? 0.75 : 1);
+  G.cds.special = def.special.cd * (G.wears('whet') ? 0.75 : 1) * (S.fitted(G.save, 'fd_city') ? 2 / 3 : 1) * (S.ate(G.save, 'dine_skewer') ? 0.8 : 1);
   p.start('special', 0.4);
   const an = faceAng(), dm = def.dmg * mul;
   G.shake(4);
@@ -456,7 +465,7 @@ export function useItem(id: string): boolean {
     case 'stim': s.energy = S.maxEnergy(s); G.buffs.stim = 8; G.sfx('heal'); G.float(p.x, p.y - 46, 'Faster!', '#ffd75e'); break;
     case 'cell': G.buffs.cell = 8; s.energy = Math.min(S.maxEnergy(s), s.energy + 30); G.sfx('shieldUp'); break;
     case 'smoke': for (const a of G.hostiles()) { if (a.def?.boss) a.cd = 2; else { a.aggro = false; a.lostT = 6; a.act = 'idle'; } } for (let i = 0; i < 9; i++) G.addFx({ sprite: 'fx_13', x: p.x + (Math.random() - 0.5) * 80, y: p.y - 10 + (Math.random() - 0.5) * 50, dur: 1.2 + Math.random(), scale: 1, grow: 0.8 }); G.combatT = 0; G.sfx('acid'); break;
-    case 'bang': shoot({ ...muzzle(), ang: faceAng(), speed: 230, life: 0.55, dmg: 46 + S.renown(s) * 7, team: 'player', sprite: -24, boom: 72, r: 8 }); G.sfx('throw'); break;
+    case 'bang': shoot({ ...muzzle(), ang: faceAng(), speed: 230, life: 0.55, dmg: 46 + S.renown(s) * 7, team: 'player', sprite: -24, boom: 72, r: 8, by: 'heat' }); G.sfx('throw'); break;
     case 'lure': { const x = p.x + p.fx * 80, y = p.y + p.fy * 80; for (const a of G.hostiles()) if (!a.human && !a.def?.boss && dist(a.x, a.y, p.x, p.y) < 320) { a.guardX = x; a.guardY = y; a.lostT = 7; a.aggro = false; } G.addFx({ sprite: 'icons_25', x, y, dur: 7, scale: 0.8 }); G.sfx('throw'); break; }
     case 'fish': if (p.hp >= p.maxHp) { G.toast('Already at full health', 44); return false; } heal(20); break;
     case 'eel': s.energy = S.maxEnergy(s); G.sfx('zap'); G.float(p.x, p.y - 46, 'Charged!', '#9fd8ff'); break;
@@ -475,19 +484,21 @@ export const itemReady = (): boolean => G.cds.item <= 0 || !G.inCombat();
 export function tryUse(id: string): boolean { if (!itemReady() || !useItem(id)) return false; G.cds.item = 0.6; return true; }
 
 // ---- the player, every frame -------------------------------------------------------
-const rollCost = () => (G.wears('feather') ? 8 : 16);
+const rollCost = () => (G.wears('feather') ? 8 : 16) * (S.ate(G.save, 'dine_jelly') ? 0.5 : 1);
 export function updatePlayer(dt: number, interact: () => boolean): void {
   const p = G.player, s = G.save, I = input, w = weapon();
-  for (const k of ['stim', 'cell', 'dash', 'cover'] as const) G.buffs[k] = Math.max(0, G.buffs[k] - dt);
+  for (const k of ['stim', 'cell', 'dash', 'cover', 'phase'] as const) G.buffs[k] = Math.max(0, G.buffs[k] - dt);
   if (G.buffs.stew > 0) { G.buffs.stew -= dt; p.hp = Math.min(p.maxHp, p.hp + 3.5 * dt); }
   G.cds.special = Math.max(0, G.cds.special - dt * (s.up.cap2 ? 1.2 : 1));
-  G.cds.item = Math.max(0, G.cds.item - dt);
+  G.cds.item = Math.max(0, G.cds.item - dt); G.cds.tool = Math.max(0, G.cds.tool - dt);
+  p.alpha = G.buffs.phase > 0 ? 0.45 + Math.sin(G.time * 14) * 0.12 : 1;
+  if (S.ate(s, 'dine_soup') && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 1.1 * dt);
   if (G.wears('stone') && !G.inCombat() && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 1.5 * dt);
   tickMinute(dt); if (G.dead) return;
   P.comboT -= dt; P.fireT -= dt; P.stun -= dt;
   p.hurtT = Math.max(0, p.hurtT - dt);
   P.regenWait -= dt;
-  if (P.regenWait <= 0 && !P.shield) s.energy = Math.min(S.maxEnergy(s), s.energy + (s.up.cap2 ? 30 : 21) * dt * (p.st.hush ? 0.4 : 1) * (G.inCombat() ? 1 : 1.6));
+  if (P.regenWait <= 0 && !P.shield) s.energy = Math.min(S.maxEnergy(s), s.energy + (s.up.cap2 ? 30 : 21) * dt * (S.ate(s, 'dine_fizz') ? 1.5 : 1) * (p.st.hush ? 0.4 : 1) * (G.inCombat() ? 1 : 1.6));
   for (let i = timers.length - 1; i >= 0; i--) { const q = timers[i]; if (!q) continue; q.t -= dt; if (q.t <= 0) { timers.splice(i, 1); q.f(); } }
 
   let mx = I.move.x, my = I.move.y;
@@ -505,6 +516,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
       if (P.shield) { P.shieldT += dt; if (G.buffs.cell <= 0) s.energy -= (s.up.field1 ? 5.5 : 8.5) * (G.wears('halo') ? 0.67 : 1) * nerve() * dt; P.regenWait = 0.4; }
       if (I.pressed('interact') && interact()) { /* handled */ }
       else if (I.pressed('swap')) { P.swapT = 0.001; P.from = s.hand; if (!P.stow) cycle(1); }
+      else if (I.pressed('item') && isTool(s.quick)) useTool(s.quick);
       else if (I.pressed('item') && G.cds.item <= 0) { if (s.quick) tryUse(s.quick); else G.toast('Set a quick item first', 48); }
       else if (I.pressed('dodge') && spend(rollCost())) {
         P.shield = false; P.charge = 0;
@@ -533,10 +545,10 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
     if (p.act === 'heavy' && !p.hitDone && p.actT > 0.2) { p.hitDone = true; landHeavy(); }
     if (p.actT >= p.actDur) { p.act = 'idle'; p.actT = 0; }
   }
-  if (P.burst > 0) { P.burstT -= dt; if (P.burstT <= 0 && w) { P.burst--; P.burstT = 0.07; fire(w.def, w.def.dmg * w.mul * 1.15, faceAng() + (P.burst - 1) * 0.05); G.sfx('shoot'); } }
+  if (P.burst > 0) { P.burstT -= dt; if (P.burstT <= 0 && w) { P.burst--; P.burstT = 0.07; fire(w.def, w.def.dmg * w.mul * 1.15, faceAng() + (P.burst - 1) * 0.05, { heavy: true }); G.sfx('shoot'); } }
 
   // Movement.
-  let sp = 108 * (G.wears('boots') ? 1.12 : 1) * (G.law('swift') ? 1.15 : 1) * (G.buffs.stim > 0 ? 1.2 : 1) * (p.st.chill ? 0.62 : 1) * (p.st.hush ? 0.85 : 1);
+  let sp = 108 * (G.wears('boots') ? 1.12 : 1) * (G.law('swift') ? 1.15 : 1) * (G.buffs.stim > 0 ? 1.2 : 1) * (S.ate(s, 'dine_tea') ? 1.1 : 1) * (p.st.chill ? 0.62 : 1) * (p.st.hush ? 0.85 : 1);
   if (P.sprint) sp *= 1.55;
   if (P.shield) sp *= G.wears('coward') && p.hp < p.maxHp * 0.5 ? 1.05 : 0.5;
   if (p.act === 'charge') sp *= 0.55;
@@ -571,6 +583,7 @@ export function cycle(d: number): void {
 }
 
 export function statuses(a: Actor, dt: number): void {
+  if (a.soak || a.jolt || a.steam || a.shoved) fade(a, dt);
   let dot = 0;
   for (const k of Object.keys(a.st) as Status[]) { a.st[k]! -= dt; if (a.st[k]! <= 0) delete a.st[k]; else if (k === 'burn') dot += 5; else if (k === 'poison') dot += 3.2; else if (k === 'hush' && a === G.player) dot += 1.2; }
   if (dot) {
@@ -603,7 +616,7 @@ export function updateShots(dt: number): void {
         if (s.on) { s.life = 0; s.on(a); break; }
         if (s.boom) { s.life = 0; break; }
         const v = Math.hypot(s.vx, s.vy) || 1;
-        hurt(a, s.dmg * (G.wears('spyglass') ? 1 + Math.min(0.25, s.t * 0.3) : 1), { from: s.from ?? p, kx: (s.vx / v) * 70, ky: (s.vy / v) * 70, status: s.status });
+        hurt(a, s.dmg * (G.wears('spyglass') ? 1 + Math.min(0.25, s.t * 0.3) : 1), { from: s.from ?? p, kx: (s.vx / v) * 70, ky: (s.vy / v) * 70, status: s.status, by: s.by, heavy: s.heavy });
         if (s.root) a.start('stun', a.def?.boss ? 0.8 : 2.4);
         if (s.pierce-- <= 0) { s.life = 0; break; }
       }
@@ -622,7 +635,7 @@ export function updateShots(dt: number): void {
     }
     if (s.life <= 0 && s.boom) {
       G.addFx({ sprite: s.sprite === 10 ? 'fx_5' : 'fx_2', x: s.x, y: s.y - 8, dur: 0.38, scale: s.boom / 34, grow: 0.35 });
-      blast(s.x, s.y, s.boom, s.dmg, { status: s.status, team: s.team, from: s.team === 'player' ? p : undefined });
+      blast(s.x, s.y, s.boom, s.dmg, { status: s.status, team: s.team, from: s.team === 'player' ? p : undefined, by: s.by, heavy: s.heavy });
       if (s.sprite === 10) G.zones.push({ x: s.x, y: s.y, r: s.boom * 0.8, life: 4, max: 4, kind: 'acid', team: s.team, dmg: s.dmg * 0.3, tick: 0 });
       else hitProps(s.x, s.y, s.boom);
       G.sfx('boom', s.x, s.y); G.shake(5);
@@ -634,7 +647,7 @@ export function updateShots(dt: number): void {
     if (z.tick > 0) continue;
     z.tick = 0.5;
     const st: [Status, number] = z.kind === 'fire' ? ['burn', 0.6] : z.kind === 'acid' ? ['poison', 0.6] : z.kind === 'frost' ? ['chill', 1] : ['hush', 0.8];
-    if (z.team === 'player') blast(z.x, z.y, z.r, z.dmg, { status: st, push: 0 });
+    if (z.team === 'player') blast(z.x, z.y, z.r, z.dmg, { status: st, push: 0, by: z.kind === 'fire' ? 'heat' : z.kind === 'acid' ? 'acid' : z.kind === 'frost' ? 'cold' : 'null' });
     else if (dist(p.x, p.y, z.x, z.y) < z.r + 2) hurtPlayer(z.dmg, { status: st });
   }
   G.zones = G.zones.filter((z) => z.life > 0);

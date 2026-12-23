@@ -7,6 +7,8 @@ import { BRAZIER_SIDE, CARRIAGES, FIRESIDE, FORTUNES, LOGS_WRECK, PLINTHS, STATU
 import { POI_NAME } from '../content/voices.ts';
 import { BIOME_INFO, LAWS, findSeed, type TipQuery } from '../world/profile.ts';
 import { TILE, type Prop } from '../world/map.ts';
+import { themeOf } from '../world/themes.ts';
+import { dimLamps, leverUnder, underBanner } from './under.ts';
 import type { Actor } from './actor.ts';
 import { blast, later } from './combat.ts';
 import { crewOf } from './crew.ts';
@@ -18,6 +20,8 @@ import { caravanStock, extraTargets, loot, propHooks, spill } from './interact.t
 import { enterUnder, leaveRoom, travel, wait } from './places.ts';
 import { giveRelic, pickRelic } from './relics.ts';
 import * as S from './state.ts';
+import { sentence } from './surveybook.ts';
+import { spy } from './surveys.ts';
 
 const say = (t: string) => G.ui.say(null, t.replaceAll('{n}', G.save.name));
 const today = () => S.day(G.save);
@@ -41,7 +45,7 @@ const SIGHT: Record<string, Sight> = {
     if (c < 0 || c >= floors.length) return;
     G.sfx('door');
     await blackout(() => enterUnder(tag, i, floors[c]!));
-    G.ui.banner(floors[c] === 1 ? 'The Underway' : `The Underway · floor ${floors[c]}`, 'One stair beneath a thousand skies');
+    underBanner(floors[c]!);
   },
   async arena(p) {
     if (bout) { await say('Bout in progress'); return; }
@@ -125,8 +129,9 @@ const SIGHT: Record<string, Sight> = {
   },
   async observatory(p) {
     if (spent(p.tag!)) { await say('Fog on the lens. Try again tomorrow.'); return; }
-    const r = new Rng(hash32(G.seed, today() * 31 + 7)), near = Array.from({ length: 3 }, () => Math.max(1, G.seed + r.int(-60, 60) || 5)).filter((s, i, l) => s !== G.seed && s !== G.save.zero && l.indexOf(s) === i);
-    const c = await G.ui.choose([...near.map((s) => ({ t: `${s} · ${about(s)}`, tag: 'ask' })), { t: 'Leave the eyepiece', tag: 'bye' }], 'Through the glass, numbers hung like stars. One has a cloud moving across it.');
+    const r = new Rng(hash32(G.seed, today() * 31 + 7)), spied = spy(), near = Array.from({ length: 3 }, () => Math.max(1, G.seed + r.int(-60, 60) || 5)).filter((s, i, l) => s !== G.seed && s !== G.save.zero && l.indexOf(s) === i);
+    const c = await G.ui.choose([...near.map((s) => ({ t: `${s} · ${about(s)}`, tag: 'ask' })), ...(spied ? [{ t: `Look for “${sentence(spied.q.of).toLowerCase().slice(0, 48)}…”`, tag: 'quest' }] : []), { t: 'Leave the eyepiece', tag: 'bye' }], 'Through the glass, numbers hung like stars. One has a cloud moving across it.');
+    if (spied && c === near.length) { G.d!.opened[p.tag!] = today() + 1; await say('You think about it as hard as you can and turn the wheel. The glass goes past it, stops, and comes back.'); mark(spied.n, 'Fits what the survey desk asked for'); return; }
     if (c < 0 || c >= near.length) return;
     G.d!.opened[p.tag!] = today() + 1; mark(near[c]!, `Telescope reading · ${about(near[c]!)}`);
   },
@@ -243,7 +248,7 @@ const gateOpen = () => Array.from({ length: G.deep!.levers }, (_, i) => i).every
 function openGate(quiet = false): void { for (const p of G.map.props) if (!p.gone && /^gate/.test(p.tag ?? '')) { G.map.removeProp(p); if (!quiet) G.sparks(p.x, p.y - 20, 14, '#8a8098', 90); } if (!quiet) { G.shake(8); G.sfx('door'); G.toast('Stone slides against stone', 56); } }
 function reward(): void {
   const m = G.map, { x, y } = m.centre, d = G.d!, k = deepKey('reliquary'), q = G.deep!;
-  if (!m.byTag.get(k)) m.add({ sprite: d.opened[k] ? 'pr_common_3' : 'pr_deep_14', x, y: y - 40, bw: 44, bh: 18, kind: 'use', tag: k, label: d.opened[k] ? undefined : 'Reliquary', light: { r: 130, c: '#ffd36b', dy: -20 } });
+  if (!m.byTag.get(k)) m.add({ sprite: d.opened[k] ? 'pr_common_3' : `pr_${themeOf(G.prof!).id}_14`, x, y: y - 40, bw: 44, bh: 18, kind: 'use', tag: k, label: d.opened[k] ? undefined : 'Reliquary', light: { r: 130, c: '#ffd36b', dy: -20 } });
   if (!m.byTag.get('down')) { m.add({ sprite: 'pr_extra_15', x: x + 90, y: y + 34, bw: 0, bh: 0, floor: true, kind: 'use', tag: 'down', label: `Descend to floor ${q.depth + 1}`, light: { r: 60, c: '#4fe8d0', dy: -20 } }); m.add({ sprite: 'pr_extra_14', x: x - 90, y: y + 34, bw: 44, bh: 16, kind: 'use', tag: 'up', label: 'Return to the surface', light: { r: 120, c: '#fff0cc', dy: -30 } }); }
   for (const p of m.props) if (p.bw && !p.gone && (p.tag === 'up' || p.tag === k)) m.block(p);
   const f = m.nearestFree(G.player.x, G.player.y, 8); G.player.x = f.x; G.player.y = f.y;
@@ -251,10 +256,11 @@ function reward(): void {
 async function useUnder(p: Prop): Promise<boolean> {
   const q = G.deep!, d = G.d!, tag = p.tag ?? '', k = deepKey(tag);
   if (tag === 'up') { await blackout(() => { G.busy--; leaveRoom(); G.busy++; }); return true; }
-  if (tag === 'down') { const n = q.depth + 1; await blackout(() => enterUnder(q.poi, q.pi, n)); G.ui.banner(`The Underway · floor ${n}`, n === 10 ? 'The stone marked nine is blank' : ['Frost on the walls', 'Older brickwork', 'Your steps grow faint', 'Beyond the last survey'][n % 4]); return true; }
+  if (tag === 'down') { const n = q.depth + 1; await blackout(() => enterUnder(q.poi, q.pi, n)); G.ui.banner(`${themeOf(G.prof!).name} · floor ${n}`, n === 10 ? 'The stone marked nine is blank' : ['Frost on the walls', 'Older brickwork', 'Your steps grow faint', 'Beyond the last survey'][n % 4]); return true; }
   if (/^lever/.test(tag)) {
     if (!p.label) return true;
-    d.opened[k] = 1; p.label = undefined; p.light = { r: 110, c: '#66ffe3', dy: -20 }; G.sfx('upgrade'); G.sparks(p.x, p.y - 14, 16, '#4fe8d0', 80, -20);
+    if (leverUnder()) { await say('It’s under three feet of water, and so is your arm. Wait for the tide to go out.'); return true; }
+    dimLamps(); d.opened[k] = 1; p.label = undefined; p.light = { r: 110, c: '#66ffe3', dy: -20 }; G.sfx('upgrade'); G.sparks(p.x, p.y - 14, 16, '#4fe8d0', 80, -20);
     const n = Array.from({ length: q.levers }, (_, i) => i).filter((i) => d.opened[deepKey('lever' + i)]).length;
     if (n >= q.levers) openGate(); else G.toast(`Stones pressed · ${n}/${q.levers}`, 56);
     return true;

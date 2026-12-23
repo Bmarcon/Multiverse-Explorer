@@ -82,7 +82,7 @@ test('big ones mind less', () => {
   w = with_('runa', true); b = foe(120, 0, 'colossus'); foe(100); foe(90); aid.ask(); run(0.8); assert.ok((b.lure?.t ?? 0) <= 1.5);
   w = with_('sable'); b = foe(120, 0, 'colossus'); b.cd = 99; aid.ask(); run(0.5); assert.ok(b.lure && b.lure.t <= 1.2); run(1.4); assert.equal(b.lure, undefined, 'he has seen a crab before'); assert.ok(aid.decoy);
   with_('thessaly'); b = foe(120, 0, 'colossus'); b.def = { ...b.def! }; b.start('wind', 1); b.actT = 0.2; assert.equal(interrupt(b, 1.2), true); assert.ok(b.act === 'stun' && b.actDur <= 0.6, 'early, and not for long'); b.start('wind', 1); b.actT = 0.7; assert.equal(interrupt(b, 1.2), false, 'too late'); b.actT = 0.1; b.steady = true; assert.equal(interrupt(b, 1.2), false, 'some things cannot be called back');
-  Math.random = () => 0.5; try { with_('juno'); b = foe(120, 0, 'colossus'); let h = b.hp; hurt(b, 100, { from: G.player }); const plain = h - b.hp; aid.ask(); h = b.hp; hurt(b, 100, { from: G.player }); assert.equal(h - b.hp, Math.round(plain * 1.2)); } finally { Math.random = keep; } void w;
+  Math.random = () => 0.5; try { with_('juno'); b = foe(120, 0, 'colossus'); let h = b.hp; hurt(b, 100, { from: G.player }); const plain = h - b.hp; aid.ask(); h = b.hp; hurt(b, 100, { from: G.player }); assert.ok(Math.abs(h - b.hp - plain * 1.2) <= 1.2, 'rounded once at each end'); } finally { Math.random = keep; } void w;
 });
 test('fights that end in words are left to end in words', () => {
   for (const id of Object.keys(HOME)) {

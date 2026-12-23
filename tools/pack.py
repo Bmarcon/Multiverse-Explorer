@@ -31,8 +31,8 @@ BOSS_C, BOSS_D = 'leviathan mascot stormroc honeyqueen'.split(), 'onilord ossuar
 LMX = {'a': 'ruins arena balloon statue', 'b': 'skull wreck train circus', 'c': 'observatory clock treehouse dish', 'd': 'arch fireside market hand'}
 PO_D = 'biscuit crumb greycry quiet hero_sad hero_angry hero_smile herof_sad herof_angry herof_smile machine radio computer mask ilse_smile pip_scared'.split()
 DIRS = {'s': 'south', 'e': 'east', 'n': 'north', 'w': 'west', 'se': 'south-east', 'sw': 'south-west', 'ne': 'north-east', 'nw': 'north-west'}
-BIOMES = 'frost ash verdant fungal glass drowned meadow crystal city neon reef autumn sky bloom bone citadel zero deep'.split()
-LAND = [b for b in BIOMES if b not in ('citadel', 'zero', 'deep')]
+BIOMES = 'frost ash verdant fungal glass drowned meadow crystal city neon reef autumn sky bloom bone citadel zero deep ice fire water roots works crypt loft'.split()
+LAND = [b for b in BIOMES if b not in ('citadel', 'zero', 'deep', 'ice', 'fire', 'water', 'roots', 'works', 'crypt', 'loft')]
 
 sprites, anims, missing = {}, {}, []
 def load(name):
@@ -93,6 +93,8 @@ for b in LAND:
     for i in range(3): put(f'bd_{b}_{i}', load(f'bd_{b}_{i}_0')); put(f'tr_{b}_{i}', load(f'tr_{b}_{i}_0'))
     for i in range(16): put(f'pr_{b}_{i}', load(f'pr_{b}_{i}'))
 for i in range(16): put(f'pr_common_{i}', load(f'pr_common_{i}')); put(f'pr_deep_{i}', load(f'pr_deep_{i}'))
+for k in 'ice fire water roots works crypt loft'.split():                                     # one set of furniture for each kind of underground
+    for i in range(16): put(f'pr_{k}_{i}', load(f'pr_{k}_{i}'))
 for k, L in LMX.items():
     for i, n in enumerate(L.split()): put(f'lm_{n}', load(f'lmx_{k}_{i}'))
 for f in sorted(glob.glob(os.path.join(RAW, 'lm_*_0.png'))):
@@ -103,7 +105,7 @@ for k in ('lm_den', 'lm_fountain'):
 def centred(name, im):
     if im is None: missing.append(name); return
     b = im.getbbox(); put(name, im, ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2))
-for i in range(64): centred(f'icons_{i}', load(f'icons_{i}')); centred(f'icons_{64 + i}', load(f'icons2_{i}')); centred(f'icons_{128 + i}', load(f'icons3_{i}'))
+for i in range(64): centred(f'icons_{i}', load(f'icons_{i}')); centred(f'icons_{64 + i}', load(f'icons2_{i}')); centred(f'icons_{128 + i}', load(f'icons3_{i}')); centred(f'icons_{192 + i}', load(f'icons4_{i}'))
 for i in range(16): centred(f'weapons_{16 + i}', load(f'weapons2_{i}')); centred(f'weapons_{32 + i}', load(f'weapons3_{i}')); put(f'pr_extra_{i}', load(f'pr_extra_{i}'))
 for i in range(16): put(f'pr_echo_{i}', load(f'pr_echo_{i}')); put(f'pr_home_{i}', load(f'pr_home_{i}')); put(f'pr_tale_{i}', load(f'pr_tale_{i}'))
 for i in range(32): put(f'pr_myst_{i}', load(f'pr_myst_{i}'))

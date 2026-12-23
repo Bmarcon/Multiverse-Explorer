@@ -2,6 +2,7 @@
 import { Rng, hash32 } from '../engine/rng.ts';
 import { APEX, BROOD } from '../content/enemies.ts';
 import { BIOME_INFO, type WorldProfile } from './profile.ts';
+import { themeOf } from './themes.ts';
 import { FlowField, GameMap, TILE, T_GROUND, T_LIQUID, T_PATH, type Prop } from './map.ts';
 
 export type RoomKind = 'start' | 'fight' | 'lever' | 'braziers' | 'treasure' | 'rest' | 'lore' | 'trap' | 'boss';
@@ -11,7 +12,9 @@ export interface Dungeon { map: GameMap; rooms: DRoom[]; boss: string; levers: n
 const GX = 17, GY = 14;
 const BOSSES = ['clockwork', 'mirror', 'ossuary', 'onilord', 'mascot', 'choirmother', 'rimeback', 'slagking', 'colossus', 'honeyqueen', 'anchorcrab', 'wyrm'];
 export const deepDanger = (p: WorldProfile, depth: number) => p.danger + (depth - 1) * 1.5;
-export const bossOf = (p: WorldProfile, poi: number, depth: number) => { const r = new Rng(hash32(p.seed, hash32(poi + 11, 0x0b05))); const first = r.pick(['clockwork', 'mirror', APEX[p.biome]!]); return depth === 1 ? first : BOSSES[(BOSSES.indexOf(first) + 12 + depth * 5) % BOSSES.length]!; };
+export const bossOf = (p: WorldProfile, poi: number, depth: number) => { const r = new Rng(hash32(p.seed, hash32(poi + 11, 0x0b05))); const t = themeOf(p), first = r.pick(t.bosses.length ? t.bosses : ['clockwork', 'mirror', APEX[p.biome]!]); return depth === 1 ? first : BOSSES[(BOSSES.indexOf(first) + 12 + depth * 5) % BOSSES.length]!; };
+/** The chest in any set of furniture. */
+export const isHoard = (sprite: string): boolean => /^pr_(deep|ice|fire|water|roots|works|crypt|loft)_14$/.test(sprite);
 
 /** Draws floor plans until one of them is sound: every room open, and only one way to the last one. */
 export function dungeon(p: WorldProfile, poi: number, depth: number): Dungeon {
@@ -28,8 +31,8 @@ function sound(d: Dungeon): boolean {
 }
 function plan(p: WorldProfile, poi: number, depth: number, salt: number): Dungeon {
   const root = new Rng(hash32(p.seed, hash32(poi + 1, depth * 977 + 5 + salt * 7919))), r = root.fork('plan');
-  const cols = depth > 3 ? 5 : 4, rowsN = depth > 5 ? 4 : 3, m = new GameMap('under', cols * GX + 6, rowsN * GY + 8, 'deep');
-  m.profile = p; m.dark = 0.6;
+  const cols = depth > 3 ? 5 : 4, rowsN = depth > 5 ? 4 : 3, m = new GameMap('under', cols * GX + 6, rowsN * GY + 8, themeOf(p).id), T = themeOf(p);
+  m.profile = p; m.dark = T.dark;
   m.terr.fill(T_LIQUID);
   // Rooms sit on a loose grid. A random spanning tree joins them, and a loop or two keeps it from being a list.
   const at = (c: number, w: number) => w * cols + c, rooms: DRoom[] = [];
@@ -65,9 +68,9 @@ function plan(p: WorldProfile, poi: number, depth: number, salt: number): Dungeo
 
   let gi = 0;
   const fr = root.fork('fill'), taken: { x: number; y: number }[] = [], K = (q: DRoom) => ({ x: q.cx * TILE, y: q.cy * TILE });
-  const add = (n: number, x: number, y: number, bw: number, bh: number, o: Partial<Prop> = {}) => { taken.push({ x, y }); return m.add({ sprite: `pr_deep_${n}`, x, y, bw, bh, kind: 'deco', ...o }); };
+  const add = (n: number, x: number, y: number, bw: number, bh: number, o: Partial<Prop> = {}) => { taken.push({ x, y }); return m.add({ sprite: `pr_${T.id}_${n}`, x, y, bw, bh, kind: 'deco', ...o }); };
   const group = (enemy: string, n: number, x: number, y: number, rad: number, o: { tag?: string; elite?: boolean } = {}) => m.groups.push({ i: gi++, enemy, n, x, y, r: rad, ...o });
-  const wild = BIOME_INFO[p.biome].wild, pool = [...wild, ...wild, 'gearling', 'gearling', ...(p.hush || p.drawn || depth > 2 ? ['shade', 'shadeling'] : ['shadeling']), ...(depth > 3 ? ['hushhound'] : [])];
+  const wild = BIOME_INFO[p.biome].wild, own = T.wild.length ? T.wild : ['gearling'], pool = [...wild, ...wild, own[0]!, own[1] ?? own[0]!, ...(p.hush || p.drawn || depth > 2 ? ['shade', 'shadeling'] : ['shadeling']), ...(depth > 3 ? ['hushhound'] : [])];
   const boss = bossOf(p, poi, depth), order = fr.shuffle([0, 1, 2]);
   const pack = (q: DRoom, n: number, elite = false) => { const c = K(q); group(fr.pick(pool), n, c.x + fr.range(-40, 40), c.y + fr.range(-20, 20), 70, { elite }); };
   let lv = 0;
@@ -79,26 +82,26 @@ function plan(p: WorldProfile, poi: number, depth: number, salt: number): Dungeo
         m.add({ sprite: 'pr_extra_14', x, y: y - 26, bw: 44, bh: 16, kind: 'use', tag: 'up', label: depth > 1 ? 'Climb out' : 'Go up', light: { r: 120, c: '#fff0cc', dy: -30 } });
         break;
       case 'lever':
-        add(13, x, y, 40, 18, { kind: 'use', tag: `lever${lv++}`, label: 'Press the stone', light: { r: 70, c: '#4fe8d0', dy: -20 } });
+        add(13, x, y, 40, 18, { kind: 'use', tag: `lever${lv++}`, label: 'Press the stone', light: { r: 70, c: T.glow, dy: -20 } });
         pack(q, 3, depth > 1); break;
       case 'braziers': {
         // Three braziers and a stone that says which order. Get it wrong and the dark answers.
-        for (let i = 0; i < 3; i++) add(12, x + (i - 1) * 74, y + (i === 1 ? -34 : 4), 26, 14, { kind: 'use', tag: `brazier${i}`, label: 'Light brazier', sprite: 'pr_deep_12', data: { brazier: i }, light: undefined });
+        for (let i = 0; i < 3; i++) add(12, x + (i - 1) * 74, y + (i === 1 ? -34 : 4), 26, 14, { kind: 'use', tag: `brazier${i}`, label: 'Light brazier', sprite: `pr_${T.id}_12`, data: { brazier: i }, light: undefined });
         add(14, x, y + 66, 44, 18, { kind: 'landmark', tag: 'sealed', label: undefined }); break;
       }
       case 'treasure':
         add(14, x, y, 44, 18, { kind: 'chest', tag: `hoard${q.i}`, label: 'Open', n: 2, light: { r: 80, c: '#ffd36b', dy: -18 } });
         for (const s of [-1, 1]) add(4, x + s * 70, y - 26, 34, 14); pack(q, 2, true); break;
       case 'rest':
-        m.add({ sprite: 'lm_fireside', x, y: y - 8, bw: 74, bh: 30, kind: 'use', tag: 'rest', label: 'Rest here', light: { r: 170, c: '#ff9a4a', dy: -24, flicker: true } });
-        add(5, x - 82, y - 30, 24, 10, { light: { r: 60, c: '#4fe8d0', dy: -14 } }); break;
+        m.add({ sprite: 'lm_fireside', x, y: y - 8, bw: 74, bh: 30, kind: 'use', tag: 'rest', label: 'Rest here', light: { r: 170, c: T.lamp, dy: -24, flicker: true } });
+        add(5, x - 82, y - 30, 24, 10, { light: { r: 60, c: T.glow, dy: -14 } }); break;
       case 'lore':
-        add(7, x, y - 14, 30, 16, { kind: 'use', tag: `lore${q.i}`, label: 'Read the plinth', light: { r: 90, c: '#66ffe3', dy: -34 } });
+        add(7, x, y - 14, 30, 16, { kind: 'use', tag: `lore${q.i}`, label: 'Read the plinth', light: { r: 90, c: T.glow, dy: -34 } });
         for (const s of [-1, 1]) add(3, x + s * 84, y + 10, 52, 22); break;
       case 'boss':
-        for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) add(i * j > 0 ? 2 : 0, x + i * (W - 44), y + j * (H - 50) + 10, 24, 14, { light: { r: 90, c: '#4fe8d0', dy: -40 } });
+        for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) add(i * j > 0 ? 2 : 0, x + i * (W - 44), y + j * (H - 50) + 10, 24, 14, { light: { r: 90, c: T.glow, dy: -40 } });
         group(boss, 1, x, y, 4, { tag: 'deepboss' }); break;
-      case 'trap': for (let i = 0; i < 4; i++) m.vents.push({ x: x + fr.range(-W * 0.6, W * 0.6), y: y + fr.range(-H * 0.5, H * 0.5), t: i * 0.7 }); add(9, x, y, 34, 16, { kind: 'node', res: 'rift', n: 2, label: 'Harvest', tag: `ore${q.i}`, light: { r: 70, c: '#4fe8d0', dy: -18 } }); break;
+      case 'trap': for (let i = 0; i < 4; i++) m.vents.push({ x: x + fr.range(-W * 0.6, W * 0.6), y: y + fr.range(-H * 0.5, H * 0.5), t: i * 0.7 }); add(9, x, y, 34, 16, { kind: 'node', res: 'rift', n: 2, label: 'Harvest', tag: `ore${q.i}`, light: { r: 70, c: T.glow, dy: -18 } }); break;
       default: pack(q, 2 + Math.min(2, Math.floor(depth / 2)) + (fr.chance(0.4) ? 1 : 0), fr.chance(0.12 * depth)); if (fr.chance(0.4)) pack(q, 2);
     }
     // Rubble and lights, kept off the middle so there is room to fight.
@@ -106,7 +109,7 @@ function plan(p: WorldProfile, poi: number, depth: number, salt: number): Dungeo
       const a = fr.range(0, 6.28), X = x + Math.cos(a) * W * fr.range(0.62, 0.86), Y = y + Math.sin(a) * H * fr.range(0.62, 0.84);
       if (m.terrainAt(X, Y) !== T_GROUND || taken.some((o) => Math.hypot(o.x - X, o.y - Y) < 54) || Math.abs(X - x) < 50 || Math.abs(Y - y) < 44) continue;
       const n = fr.weighted([[0, 3], [1, 3], [4, 3], [5, 4], [6, 1], [8, 3], [10, 2], [12, 3], [2, 1], [11, 1]] as const);
-      add(n, X, Y, n === 5 || n === 8 ? 0 : 28, n === 5 || n === 8 ? 0 : 14, n === 12 ? { light: { r: 120, c: '#ff9a4a', dy: -34, flicker: true } } : n === 5 ? { light: { r: 56, c: '#4fe8d0', dy: -14 } } : {});
+      add(n, X, Y, n === 5 || n === 8 ? 0 : 28, n === 5 || n === 8 ? 0 : 14, n === 12 ? { light: { r: 120, c: T.lamp, dy: -34, flicker: true } } : n === 5 ? { light: { r: 56, c: T.glow, dy: -14 } } : {});
       i++;
     }
   }
@@ -119,9 +122,11 @@ function plan(p: WorldProfile, poi: number, depth: number, salt: number): Dungeo
   while (!wall(lo - 1) && lo > (across ? gy : gx) - 6) lo--;
   while (!wall(hi + 1) && hi < (across ? gy : gx) + 6) hi++;
   const cx = across ? gx * TILE : ((lo + hi) / 2) * TILE, cy = across ? ((lo + hi) / 2) * TILE : gy * TILE, span = (hi - lo + 1.4) * TILE, step = across ? 34 : 50, side = Math.max(1, Math.round((span / step - 1) / 2));
-  for (let j = -side; j <= side; j++) m.add({ sprite: j ? 'pr_deep_11' : 'pr_deep_15', x: cx + (across ? 0 : j * step), y: cy + 14 + (across ? j * step : 0), bw: 0, bh: 0, kind: j ? 'deco' : 'use', tag: j ? `gate${j + side + 10}` : 'gate1', ...(j ? {} : { label: 'Sealed gate', light: { r: 90, c: '#4fe8d0', dy: -30 } }) });
+  for (let j = -side; j <= side; j++) m.add({ sprite: j ? `pr_${T.id}_11` : `pr_${T.id}_15`, x: cx + (across ? 0 : j * step), y: cy + 14 + (across ? j * step : 0), bw: 0, bh: 0, kind: j ? 'deco' : 'use', tag: j ? `gate${j + side + 10}` : 'gate1', ...(j ? {} : { label: 'Sealed gate', light: { r: 90, c: T.glow, dy: -30 } }) });
   // The pieces above are what you see. This is what actually stops you, wall to wall.
   m.add({ sprite: 'none', x: cx, y: cy + (across ? span / 2 : 16), bw: across ? 44 : span, bh: across ? span : 36, kind: 'deco', tag: 'gate0' });
+  // The foundry breathes in time. These are laid after everything else, on dice of their own.
+  if (T.id === 'fire') { const v = root.fork('beat'); m.vents.length = 0; for (const q of rooms) if (!['start', 'rest', 'braziers'].includes(q.kind)) for (let i = 0; i < (q.kind === 'boss' ? 6 : 4); i++) m.vents.push({ x: q.cx * TILE + v.range(-0.7, 0.7) * q.hw * TILE, y: q.cy * TILE + v.range(-0.6, 0.6) * q.hh * TILE, t: 0 }); }
   m.centre = K(last);
   m.rebuildSolid();
   const s = m.nearestFree(m.spawn.x, m.spawn.y, 9);

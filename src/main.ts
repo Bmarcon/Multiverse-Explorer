@@ -10,6 +10,9 @@ import { updateFolk } from './game/folk.ts';
 import { G } from './game/game.ts';
 import { dial, openGun, discover, findTarget, interact, updatePickups } from './game/interact.ts';
 import { initSights } from './game/sights.ts';
+import { initSealed } from './game/sealed.ts';
+import { initSurveys } from './game/surveys.ts';
+import { initUnder } from './game/under.ts';
 import { initEvents, startEvent } from './game/events.ts';
 import { findSeed, matches, profile } from './world/profile.ts';
 import { Rng } from './engine/rng.ts';
@@ -239,7 +242,7 @@ async function boot(): Promise<void> {
   setMarker((a) => { const p = a.person!, q = a.from && questOf(a.from); if (a.ally || a.tag === 'crew') { if (asks(a)) return 49; if (a.ally) return 0; const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (local(a) && canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
   G.hooks.kill.push(recordClear, onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`${a.def.name} studied · +8% damage`, 60); } if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
-  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany(); initGun(); initMysteries(); initLines(); lives.initLives(); square.initSquare(); hunts.initHunts(); secret.initSecrets(); evening.initEvening(); initSword(); initRare();
+  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany(); initGun(); initMysteries(); initLines(); lives.initLives(); square.initSquare(); hunts.initHunts(); secret.initSecrets(); evening.initEvening(); initSword(); initRare(); initUnder(); initSurveys(); initSealed();
   G.known = (n) => !!rect(n);
   setPlayerDeath(() => void die());
   setObjective(objective as never);
