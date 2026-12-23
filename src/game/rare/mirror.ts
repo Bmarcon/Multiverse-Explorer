@@ -35,7 +35,7 @@ function watch(m: Me): void {
   m.last = k; m.lastT = p.actT; if (!fresh) return;
   const w = S.weaponOf(G.save); if (!w) return;
   m.fought = true; m.calm = 0;
-  if (m.open > 0 || m.did.length > 3 || m.did.length && G.time - m.did.at(-1)!.t < 0.3) return;
+  if (m.open > 0 || m.did.length > 3 || m.did.length && G.time - m.did[m.did.length - 1]!.t < 0.3) return;
   m.did.push({ t: G.time, x: p.x, y: p.y, big: k === 'heavy' || k === 'special', shot: WEAPONS[w.id]!.kind === 'ranged', fx: p.fx, fy: p.fy, warned: false });
 }
 /** It does what you did, to where you were. If you are not there any more, it is wide open. */

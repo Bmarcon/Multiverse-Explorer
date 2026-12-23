@@ -5,7 +5,7 @@ export type DeedKind = 'task' | 'raid' | 'raidlost' | 'cart' | 'rob' | 'mend' | 
 export interface Deed { k: DeedKind; d: number; n?: number; x?: string }
 export const DEED_MAX = 24;
 const KINDS: Record<DeedKind, number> = { task: 1, raid: 3, raidlost: 0, cart: 2, rob: -2, mend: 1, scrap: -0.5, dispute: 1, theft: -1.5, fright: -1, attack: -3, kill: -6, spare: 1, amend: 2.5, guardian: 2, lit: 4, camp: 0, respect: 0, story: 0 };
-export const isDeed = (x: unknown): x is Deed => { const q = x as Deed; return !!q && typeof q === 'object' && typeof q.k === 'string' && Object.hasOwn(KINDS, q.k) && typeof q.d === 'number' && Number.isFinite(q.d) && (q.x === undefined || typeof q.x === 'string') && (q.n === undefined || typeof q.n === 'number' && Number.isFinite(q.n)); };
+export const isDeed = (x: unknown): x is Deed => { const q = x as Deed; return !!q && typeof q === 'object' && typeof q.k === 'string' && Object.prototype.hasOwnProperty.call(KINDS, q.k) && typeof q.d === 'number' && Number.isFinite(q.d) && (q.x === undefined || typeof q.x === 'string') && (q.n === undefined || typeof q.n === 'number' && Number.isFinite(q.n)); };
 /** Story milestones that a place has reason to be glad of. */
 const GLAD: Record<string, number> = { boiler: 4, quiet: 4, vancedead: 4, third: 4, thessaly: 2, oom: -1, route: 2, wyrm: 2 };
 

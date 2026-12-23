@@ -223,6 +223,8 @@ export const RENOWN_NAME = ['Unknown', 'A Whisper', 'Recognised', 'Familiar', 'T
 
 // ---- worlds and people --------------------------------------------------------
 export const day = (s: Save) => Math.floor(s.clock / DAY);
+/** Numbered worlds you have set foot in. The Citadel and places you have only heard of are kept in the same list. */
+export const visited = (s: Save): number => Object.values(s.worlds).filter((w) => w.seed >= 0 && w.visits > 0).length;
 export function delta(s: Save, seed: number): WorldDelta {
   return (s.worlds[seed] ??= { seed, visits: 0, firstDay: day(s), lastDay: day(s), gone: {}, opened: {}, cleared: {}, people: {}, disputes: {}, clues: {}, flags: {}, seen: '', found: [], deeds: [] });
 }
@@ -329,14 +331,15 @@ function mendLife(x: Raw): LifeRec { const r: LifeRec = { id: x.id as string, at
 /** The parts without which there is no game to go back to. Anything else can be mended. */
 const sound = (o: Raw): boolean => Array.isArray(o.bag) && isObj(o.worlds) && isObj(o.story) && typeof o.act === 'number' && typeof o.clock === 'number' && isObj(o.where) && ['garage', 'citadel', 'world'].includes(o.where.kind as string) && Number.isInteger(o.where.seed)
   && Number.isInteger(o.zero) && /^[1-9]\d{4}$/.test(String(o.zero)) && Array.isArray(o.digits) && o.digits.length === 5 && o.digits.every((d) => d === null || (Number.isInteger(d) && d >= 0 && d <= 9));
-export type Reading = { state: 'ok'; save: Save } | { state: 'corrupt' } | { state: 'newer' };
+/** `failed` is a file that looks whole and that this machine still could not get through. The fault is taken to be ours, not the file's. */
+export type Reading = { state: 'ok'; save: Save } | { state: 'corrupt' } | { state: 'newer' } | { state: 'failed' };
 /** Reads a save file, and says why when it cannot. */
 export function readSave(t: string, slot?: number): Reading {
   let o: unknown; try { o = JSON.parse(t); } catch { return { state: 'corrupt' }; }
   if (!isObj(o)) return { state: 'corrupt' };
   if (typeof o.v === 'number' && o.v > 1) return { state: 'newer' };
   if (o.v !== 1 || !sound(o)) return { state: 'corrupt' };
-  try { return { state: 'ok', save: mendSave(o as unknown as Save, slot) }; } catch { return { state: 'corrupt' }; }
+  try { return { state: 'ok', save: mendSave(o as unknown as Save, slot) }; } catch { return { state: 'failed' }; }
 }
 export function decode(t: string | null, slot?: number): Save | null { if (!t) return null; const q = readSave(t, slot); return q.state === 'ok' ? q.save : null; }
 function mendSave(s: Save, slot?: number): Save {
