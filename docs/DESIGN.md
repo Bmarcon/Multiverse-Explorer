@@ -79,6 +79,15 @@ The portal gun can also be dialled out in the field, so a trip may cross several
   seeds and found one where it does.
 * Authored seeds: 3, 47, 112, 808, 2600, the player's personal Seed Zero, plus small secrets such
   as 0, 42, 404, 777 and 1337.
+* **Rare worlds.** About one number in 150 breaks a rule. The number decides, on a stream of its own, and the
+  world underneath is the one it always had. Each kind is one file in `src/game/rare/` that lays things over the
+  map and changes `rule`, which the rest of the game reads. There are three: Midnight, Mirror and Sleeping. Each has
+  somebody in it, a new way to play for a quarter of an hour, and something to decide. A number a save already
+  knew before 1.3 never turns into one.
+* **Mysteries.** Six stories with no quest arrow, in `src/story/mysteries/`. Each describes itself: which worlds suit its
+  hook, what it lays down, what the journal may say, and one nudge if you’re stuck. They start after the first visit to
+  the Citadel, one at a time, in an order settled with the save. The journal only ever holds what you’ve seen. A number
+  you’re handed goes on the dial. A number you work out doesn’t. A wrong answer costs nothing but another look.
 
 ## 6. People
 
@@ -128,17 +137,26 @@ raising it at the last moment reflects shots and staggers), **Item** quick slot.
 Running away is a real choice: enemies have leashes, sprinting breaks aggro, smoke breaks it at
 once, and an emergency recall fires the portal gun if you survive the channel.
 
-Status effects: burn, chill, shock, poison, hush. Every enemy attack has a visible wind-up.
+Status effects: burn, chill, shock, poison, hush. Every enemy attack has a visible wind-up: a ring that closes over
+the attacker, and a hatched mark on the ground where it’ll land. Nothing depends on colour or sound alone. Hits
+answer by what they land on, and Options can turn flashing and shake down.
 
-**Weapons (12):** pipe wrench, nail driver, shock baton, frost saw, ember thrower, gravity hammer,
+**The portal gun fights too**, once it’s been fitted at the bench. Tap to step through a short portal, never into a
+wall or anywhere you couldn’t have walked to. Hold to fold one foe away for a few seconds. Step through a shot at the
+last moment and it goes back. The same gun, away from home, fires its doorway onto the ground in front of you: walk in, or walk off.
+
+**The first weapons (12):** pipe wrench, nail driver, shock baton, frost saw, ember thrower, gravity hammer,
 acid sprayer, crystal blade, rail lens, rift disc, swarm hive, null cleaver. Each upgrades to Mk V.
+
+**Legendary pieces (5):** three weapons and two things to wear. Each was made once, has one way to come by it, and does
+something nothing else does. None can be built, bought or dropped, and none has a random number on it. They can stand in the cabinet.
 
 **Bosses:** Rimeback, Marrow Vance, the Choirmother, Warden, Grey, Glass Wyrm, the Quiet.
 
 ## 8. Making things
 
 * Inventory: **ten slots**, stacking. Weapons live in a **separate case**; three are at hand.
-  A locker in the garage holds the overflow.
+  A locker in the garage holds the overflow. Both can be sorted, and the quick item keeps its place. A weapon is shown beside the one in your hand.
 * Materials: screws, scrap plate, copper wire, circuit, battery cell, glass lens, cloth, herbs,
   ember / frost / rift crystal, resin, ichor, gel, venom, chitin, bone, alloy, void ink, null shard.
 * Consumables: medgel, stim soda, shield cell, smoke flask, bang jar, lure, antitoxin, hot stew.
@@ -203,13 +221,16 @@ tests        determinism, persistence, economy, a bot that finishes the story
 | Peoples | 16, in 13 trades, with 10 temperaments, ties to each other, and memories |
 | Disagreements | 16, each with two sides and a third answer that has to be found |
 | Creatures | 44, and 18 big ones |
-| Weapons | 27, each with a light, a heavy and a special of its own |
-| Relics | 36. Three can be worn |
+| Weapons | 30, each with a light, a heavy and a special of its own. Three of them are legendary |
+| Relics | 36 to dig up, and 5 that are only ever given, two of them legendary. Three can be worn |
+| Mysteries | 6, four of them with two ways to end |
+| Rare worlds | 3 kinds, about one number in 150 |
+| Pages on creatures | 62, filled in by what you’ve fought |
 | Strange places | 16, from a tent with a circus in it to a carriage on no railway |
 | Ways a place shows what you did | 15, most in three stages, and a hand-made set for each of the five story worlds |
 | Keepsakes | One for each story, one for each of the 15 countries, six more kinds from worlds that won’t forget you, and one from each of 10 temperaments who moves in |
 | Things companions can do | 4, each better after their errand, and Crumb’s nose |
-| Things companions remark on | 113 between the four of them. Nobody mentions what they weren’t there for |
+| Things companions remark on | 137 between the four of them. Nobody mentions what they weren’t there for |
 | Conversations between companions | 34, in 10 pairs, Crumb included |
 
 **Under the ruins.** Old stairways lead down through generated floors with levers, braziers, a guardian on each, and a relic behind it. Floors keep going.

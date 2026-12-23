@@ -47,3 +47,20 @@ World records use the existing `flags`, `opened` and `clues`.
 - “Before the Citadel is open” means before you have first stood in it.
 - “No quest arrow for deductions” also covers the dial: a number a clue gives you in full is written on the dial, and a number you have to work out is not.
 - Mystery people who come home with you are not companions. They have a place at the Citadel.
+
+## What changed on the way
+
+- **Resistances.** The game has no elemental ones, so the creature pages don’t invent any. “Resists” says only what is true: what wears off sooner, what can’t be moved, what can’t be folded away.
+- **Creature pages are worked out from what the creatures do**, not written by hand, so they can’t go out of date.
+- **One thing at a time.** A new mystery never starts in a world where another already has something laid down.
+- **Nobody is remembered twice.** People from the mysteries keep one memory, and the notebook and the photo board say where they really are.
+- **A second world of a kind you’ve been to** is still that kind of place, with its own small ending, but the person you met in the first one isn’t in it.
+
+## Mended along the way
+
+- On an upright phone, a long title wrapped to the left, over the goal and the hints.
+- Arrow keys and the controller could land on things inside a folded page of the notebook.
+
+## Left for later
+
+Not in this update: Still, Backwards, Flooded and Endless Road, bounties with names, and secret numbers. A rare world is one file in `src/game/rare/` and a word in `Rare`. A mystery is one file in `src/story/mysteries/`. A legendary piece is a line in `legends.ts` and one place that gives it. `story.setradio` is the radio on the shelf, for the next update to speak through.
