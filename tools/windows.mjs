@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ELECTRON = '45.8.2', root = join(dirname(fileURLToPath(import.meta.url)), '..'), v = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const cache = process.env.ELECTRON_CACHE ?? join(homedir(), '.cache/multiverse-electron'), base = `https://github.com/electron/electron/releases/download/v${ELECTRON}/`;
-const has = (c) => !spawnSync(c, ['--version'], { stdio: 'ignore' }).error, run = (c, a, cwd) => { const r = spawnSync(c, a, { cwd, stdio: ['ignore', 'ignore', 'inherit'] }); if (r.error || r.status) throw r.error ?? new Error(`${c} failed`); };
+const has = (c) => !spawnSync(c, ['--version'], { stdio: 'ignore' }).error, run = (c, a, cwd) => { const r = spawnSync(c, a, { cwd, stdio: ['ignore', 'ignore', 'inherit'] }); if (r.error || r.status !== 0) throw r.error ?? new Error(`${c} failed`); };
 
 /** Downloads a release file once, and checks it against the list of checksums Electron publishes beside it. */
 export async function fetchElectron(name) {
