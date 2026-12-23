@@ -73,7 +73,7 @@ test('Thessaly stops what has not landed', () => {
 });
 test('Juno’s mark is worth a third, and wears off', () => {
   const keep = Math.random; Math.random = () => 0.5; try {
-    with_('juno'); const f = foe(60), g = foe(140, 40), dmg = (q: Actor) => { const h = q.hp; hurt(q, 100, { from: G.player }); return h - q.hp; }, plain = dmg(f); aid.ask(); assert.ok(f.expose > 0); assert.equal(g.expose, 0); assert.equal(dmg(f), Math.round(plain * 1.35)); hurt(f, 1); run(6.2); assert.equal(f.expose, 0); assert.equal(dmg(f), plain);
+    with_('juno'); const f = foe(60), g = foe(140, 40), dmg = (q: Actor) => { const h = q.hp; hurt(q, 100, { from: G.player }); return h - q.hp; }, plain = dmg(f); aid.ask(); assert.ok(f.expose > 0); assert.equal(g.expose, 0); assert.ok(G.save.codex.read.includes(f.def!.id), 'and it’s in the codex'); assert.equal(dmg(f), Math.round(plain * 1.35)); hurt(f, 1); run(6.2); assert.equal(f.expose, 0); assert.equal(dmg(f), plain);
     with_('juno', true); const l = [foe(60), foe(140, 40), foe(-90)]; aid.ask(); assert.ok(l.every((q) => q.expose > 0), 'all of them, once she has the street names');
   } finally { Math.random = keep; }
 });

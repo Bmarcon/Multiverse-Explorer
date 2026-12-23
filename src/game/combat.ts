@@ -256,7 +256,7 @@ function fire(def: WeaponDef, dmg: number, ang: number, o: Partial<Shot> & { spe
   if (def.id === 'honey') o = { boom: 58, r: 9, ...o };
   if (def.id === 'bubble') o = { r: 9, ...o };
   if (def.id === 'horn') o = { r: 15, ...o };
-  return shoot({ ...m, ang: ang + (Math.random() - 0.5) * (s.spread ?? 0.03), speed: s.speed, life: s.life * (G.wears('glass') ? 1.33 : 1), dmg, team: 'player', sprite: s.sprite, pierce: s.pierce ?? 0, status: def.status, tint: def.tint, home: def.id === 'hive', back: BACK.has(def.id) ? G.player : undefined, r: BACK.has(def.id) ? 11 : def.id === 'ember' ? 9 : 6, ...o });
+  return shoot({ ...m, ang: ang + (Math.random() - 0.5) * (s.spread ?? 0.03), speed: s.speed, life: s.life * (G.wears('spyglass') ? 1.33 : 1), dmg, team: 'player', sprite: s.sprite, pierce: s.pierce ?? 0, status: def.status, tint: def.tint, home: def.id === 'hive', back: BACK.has(def.id) ? G.player : undefined, r: BACK.has(def.id) ? 11 : def.id === 'ember' ? 9 : 6, ...o });
 }
 const faceAng = () => Math.atan2(G.player.fy, G.player.fx);
 
@@ -603,7 +603,7 @@ export function updateShots(dt: number): void {
         if (s.on) { s.life = 0; s.on(a); break; }
         if (s.boom) { s.life = 0; break; }
         const v = Math.hypot(s.vx, s.vy) || 1;
-        hurt(a, s.dmg * (G.wears('glass') ? 1 + Math.min(0.25, s.t * 0.3) : 1), { from: s.from ?? p, kx: (s.vx / v) * 70, ky: (s.vy / v) * 70, status: s.status });
+        hurt(a, s.dmg * (G.wears('spyglass') ? 1 + Math.min(0.25, s.t * 0.3) : 1), { from: s.from ?? p, kx: (s.vx / v) * 70, ky: (s.vy / v) * 70, status: s.status });
         if (s.root) a.start('stun', a.def?.boss ? 0.8 : 2.4);
         if (s.pierce-- <= 0) { s.life = 0; break; }
       }

@@ -81,7 +81,7 @@ async function take(a: Actor, r: Rec): Promise<void> {
   await say('Isn’t it quiet, off.'); await say('I’ll want my good coat.', 44); G.ui.endTalk(); await G.ui.fade(true); await tell('She goes through first. You can hear her on the other side, telling somebody he’s got thin.'); a.gone = true; await G.ui.fade(false);
   r.d.owed = 1; done(r, 'away');
 }
-async function glass(say: (t: string, e?: number) => Promise<void>, r: Rec): Promise<void> { r.d.owed = 0; if (G.save.relics.includes('glass')) return; await say('You have this. I’ve looked through it every night, and I’ve found what I was looking for.'); await giveRelic('glass'); }
+async function glass(say: (t: string, e?: number) => Promise<void>, r: Rec): Promise<void> { r.d.owed = 0; if (G.save.relics.includes('spyglass')) return; await say('You have this. I’ve looked through it every night, and I’ve found what I was looking for.'); await giveRelic('spyglass'); }
 function done(r: Rec, how: string): void { finish(r, how); rel(CITADEL, 'nela', 40); rel(CITADEL, 'tolland', 40); G.save.helped++; G.fame(10); G.persist(); log(how === 'home' ? `There’s a ship in the desert in ${G.prof!.name}. It’s where it’s supposed to be.` : 'Nela Tolland’s gone to sea. The lamp’s off. She said to leave it off.'); }
 STORY.nela = {
   plain: true, safe: true,

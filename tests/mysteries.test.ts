@@ -150,7 +150,7 @@ for (const [how, pick, half] of [['home', 'Shine it', false], ['away', 'Come wit
   P.enterWorld(B); await use('A ship'); await use('Ship’s log'); await talk(who('tolland'), 'What if nobody'); assert.equal(r().at, 2); if (half) s = await reload(); await talk(who('tolland'));
   P.enterWorld(L); await talk(who('nela'), 'Give me a day'); assert.ok(!r().done); await talk(who('nela'), pick); assert.equal(r().done, how);
   if (how === 'away') { assert.ok(!G.person('nela') || G.person('nela')!.gone); s = await reload(); assert.ok(!G.person('nela')); P.enterWorld(B); await talk(who('tolland')); }
-  assert.ok(s.relics.includes('glass')); P.enterWorld(how === 'home' ? L : B); for (const w of ['nela', 'tolland']) await talk(who(w)); P.enterWorld(how === 'home' ? B : L); assert.ok(!G.person('tolland')); s = await reload(); assert.equal(s.myst!.light!.done, how);
+  assert.ok(s.relics.includes('spyglass')); P.enterWorld(how === 'home' ? L : B); for (const w of ['nela', 'tolland']) await talk(who(w)); P.enterWorld(how === 'home' ? B : L); assert.ok(!G.person('tolland')); s = await reload(); assert.equal(s.myst!.light!.done, how);
 });
 for (const [how, pick, half] of [['together', 'Throw it', true], ['alone', 'Leave them', false]] as const) test(`The Other You, ${how}`, async () => {
   let s = start(P.GARAGE, 0, half ? 71 : 72); if (half) { s.dog = true; } begin(s, 'other', hookFor('other', 6)); const r = () => s.myst!.other!;

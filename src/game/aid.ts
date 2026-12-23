@@ -88,7 +88,7 @@ const DO: Record<string, (a: Actor, better: boolean) => void> = {
   // She has seen how it stands.
   juno: (a, better) => {
     const p = G.player, l = awake().sort((x, y) => (x.def!.boss ? -1e4 : 0) - (y.def!.boss ? -1e4 : 0) || (x.elite ? -90 : 0) + dist(x.x, x.y, p.x, p.y) - (y.elite ? -90 : 0) - dist(y.x, y.y, p.x, p.y));
-    for (const f of better ? l : l.slice(0, 1)) { f.expose = 6; G.addFx({ sprite: 'icons_5', x: f.x, y: f.y - 24, dur: 0.5, scale: 1.4, grow: -0.9 }); }
+    for (const f of better ? l : l.slice(0, 1)) { f.expose = 6; if (f.def && ENEMIES[f.def.id] && !f.person && S.note(G.save, 'read', f.def.id)) G.toast(`${f.def.name} · Juno’s notes are in the codex`, 127); G.addFx({ sprite: 'icons_5', x: f.x, y: f.y - 24, dur: 0.5, scale: 1.4, grow: -0.9 }); }
     if (l[0]) a.face(l[0].x, l[0].y); G.sfx('perfect', a.x, a.y, 1.3);
   },
 };
