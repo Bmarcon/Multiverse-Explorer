@@ -268,7 +268,7 @@ export function enterHall(h: Hall, dress: (m: GameMap) => Person[]): void {
 export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
   const prof = G.profile(seed), map = generate(prof.secret ? prof : profile(seed, G.save.zero));
   if (prof.secret) return { map, people: story.secret(prof, map) };
-  return { map, people: prof.authored ? story.people(seed, map) : steady(makePeople(prof, map)) };
+  return { map, people: prof.authored ? story.people(seed, map) : steady(makePeople(prof, map), G.save.zero) };
 }
 const rosters = new Map<string, Person[]>();
 /** Everyone who comes from a world, whether or not they are there now. */
