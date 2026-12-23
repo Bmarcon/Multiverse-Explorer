@@ -19,7 +19,7 @@ export const fill = (t: string) => t.replaceAll('{n}', G.save.name);
 export function makeFolk(p: Person, x = p.x, y = p.y): Actor {
   const a = new Actor('folk', p.sprite, x, y);
   a.person = p;
-  a.from = S.origin(G.save, G.seed, p.id);
+  a.from = p.from ?? S.origin(G.save, G.seed, p.id);
   a.mem = S.mem(a.from.seed === G.seed ? G.d! : S.delta(G.save, a.from.seed), a.from.id);
   a.hue = p.hue ?? 0;
   a.maxHp = a.hp = 40 + p.danger * 9;

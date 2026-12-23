@@ -12,6 +12,7 @@ import { activeCompanion, dog, walkTo, witness } from './folk.ts';
 import { makeFoe, strikeAt } from './foes.ts';
 import { did } from './deeds.ts';
 import { G } from './game.ts';
+import { rule } from './rare/rules.ts';
 import { caravanStock, extraTargets, loot, propHooks, spill } from './interact.ts';
 import * as S from './state.ts';
 
@@ -137,7 +138,7 @@ async function meetSelf(a: Actor): Promise<void> {
   } finally { G.ui.endTalk(); G.busy--; }
 }
 function tickEvents(dt: number): void {
-  if (G.kind !== 'world' || !G.prof) return;
+  if (G.kind !== 'world' || !G.prof || rule.strange) return;
   if (G.gloom > 0) G.gloom -= dt;
   if (G.prof.law === 'storm') { storm -= dt; if (storm <= 0) { storm = 3.5 + Math.random() * 4; const foe = G.hostiles().find((a) => dist(a.x, a.y, G.player.x, G.player.y) < 300), at = foe && Math.random() < 0.4 ? foe : nearby(Math.random() * 120); strikeAt(at.x, at.y, 38, 1.1, 10 + G.danger * 2.4); if (foe && at === foe) later(1.1, () => blast(at.x, at.y, 38, 26 + G.danger * 5, { team: 'player', status: ['shock', 0.6] })); } }
   if (lead) {

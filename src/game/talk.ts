@@ -38,7 +38,7 @@ export async function talkTo(a: Actor): Promise<void> {
     if (r === 'end') return;
     if (r !== 'menu') await hello(a, say, st);
     m.met = true;
-    m.card = JSON.stringify({ n: p.name, p: p.portrait, d: p.danger, j: p.title ?? JOBS[p.job]?.label ?? 'Traveller', t: p.traits.map((t) => TRAIT_LABEL[t]) });
+    m.card = JSON.stringify({ n: p.name, p: p.portrait, d: p.danger, j: p.title ?? JOBS[p.job]?.label ?? 'Traveller', t: p.traits.map((t) => TRAIT_LABEL[t]), ...(a.from?.seed === -2 && G.seed >= 0 ? { w: G.seed } : {}) });
     if (m.talkDay !== S.day(s)) { m.talkDay = S.day(s); S.addRel(m, p.traits.includes('warm') ? 4 : 2); }
     for (;;) {
       refreshFetch();                                                       // what you carry may have changed since

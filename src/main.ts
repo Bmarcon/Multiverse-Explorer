@@ -24,6 +24,12 @@ import * as amb from './game/ambient.ts';
 import { initAmbient } from './game/ambient.ts';
 import * as home from './game/home.ts';
 import './story/echoes.ts';
+import { initMysteries } from './story/mysteries/index.ts';
+import * as myst from './story/mysteries/index.ts';
+import { initSword } from './story/sword.ts';
+import * as rare from './game/rare/index.ts';
+import { initRare } from './game/rare/index.ts';
+import { initGun } from './game/gun.ts';
 import { initPets } from './game/pets.ts';
 import * as aid from './game/aid.ts';
 import * as co from './game/company.ts';
@@ -63,7 +69,7 @@ function step(dt: number): void {
       if (input.pressed('menu') || input.pressed('pause')) { void ui.open('menu', input.pressed('pause') ? 7 : 0).then(afterMenu); }
       else if (input.pressed('map')) void ui.open('menu', 2).then(afterMenu);
       else if (input.pressed('photo')) void ui.open('photo');
-      else if (input.pressed('recall')) { if (G.recallT >= 0) G.recallT = -1; else void openGun(); }
+      else if (input.pressed('recall')) { if (G.recallT >= 0) places.closeDoor(); else void openGun(); }
     }
     for (let i = G.waits.length - 1; i >= 0; i--) { const w = G.waits[i]!; w.t -= dt; if (w.t <= 0) { G.waits.splice(i, 1); w.ok(); } }
     if (G.portal) { G.portal.t += dt; if (G.portal.closing && G.portal.t > 1.4) G.portal = null; }
@@ -85,6 +91,7 @@ function world(dt: number): void {
   if (G.busy === 0) p.t += dt;
   G.combatT = Math.max(0, G.combatT - dt);
   p.flash = Math.max(0, p.flash - dt);
+  if (G.look && looking(dt)) return;
   if (!G.busy && !G.dead) updatePlayer(dt, interact);
   else { p.moving = false; if (p.script) scripted(dt); playerState.shield = false; }
   G.refreshFlow(dt);
@@ -107,6 +114,12 @@ function world(dt: number): void {
   for (const f of G.hooks.tick) f(dt);
   G.autosaveT += dt;
   if (G.autosaveT > 45 && !G.inCombat() && !G.busy) G.persist();
+}
+/** A moment to see what has just stood up. Any button gets on with it. */
+function looking(dt: number): boolean {
+  const l = G.look!, went = 1.25 - l.t; l.t -= dt;
+  if (l.t <= 0 || l.a.gone || l.a.dead || G.busy || G.dead || went > 0.25 && (['light', 'heavy', 'special', 'dodge', 'shield', 'interact', 'rift', 'recall', 'item'] as const).some((b) => input.pressed(b))) { G.look = null; if (G.cam.focus === l.a) G.cam.focus = null; return false; }
+  G.cam.focus = l.a; l.a.t += dt; G.updateCam(dt); for (const t of G.texts) t.t += dt; return true;
 }
 /** The player can be walked about by a scene too. */
 function scripted(dt: number): void { const p = G.player, s = p.script!, d = Math.hypot(s.x - p.x, s.y - p.y); if (d < 5) { p.script = undefined; p.moving = false; s.done(); return; } p.face(s.x, s.y); p.x += ((s.x - p.x) / d) * s.speed * dt; p.y += ((s.y - p.y) / d) * s.speed * dt; p.moving = true; p.moveT += (dt * s.speed) / 100; }
@@ -203,7 +216,7 @@ async function boot(): Promise<void> {
   setMarker((a) => { const p = a.person!, q = a.from && questOf(a.from); if (a.ally || a.tag === 'crew') { if (asks(a)) return 49; if (a.ally) return 0; const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (local(a) && canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
   G.hooks.kill.push(recordClear, onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`${a.def.name} studied · +8% damage`, 60); } if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
-  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany();
+  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany(); initGun(); initMysteries(); initSword(); initRare();
   G.known = (n) => !!rect(n);
   setPlayerDeath(() => void die());
   setObjective(objective as never);
@@ -233,7 +246,7 @@ async function boot(): Promise<void> {
   // Closing the window is held back only when the last save did not go through.
   window.addEventListener('beforeunload', (e) => { if (!running || left) return; if (!G.busy) G.persist(); if (!G.unsaved) return; e.preventDefault(); if (platform() === 'desktop') void unsaved(() => { left = true; running = false; quitApp(); }); });
   document.getElementById('boot')!.classList.add('gone');
-  Object.assign(globalThis, { MVX: { G, S, hurt, input, places, quests, ui, talkTo, step, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile, deeds, echoes, home, aid, co, amb, edges } });
+  Object.assign(globalThis, { MVX: { G, S, rare, hurt, input, places, quests, ui, talkTo, step, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile, deeds, echoes, home, aid, co, amb, edges, myst } });
   title();
   requestAnimationFrame(loop);
 }

@@ -7,12 +7,14 @@ import { WEAPONS } from '../content/weapons.ts';
 import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
 import { decoy } from './aid.ts';
-import { playerState, setMouseWorld } from './combat.ts';
+import { MINUTE, playerState, setMouseWorld } from './combat.ts';
 import { edges } from './edges.ts';
 import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
 import { homeFlash, homeThing, homeWalls } from './homeart.ts';
 import { G } from './game.ts';
+import { rule } from './rare/rules.ts';
+import { DOOR, HOLD } from './gun.ts';
 import { recallTime } from './places.ts';
 import * as S from './state.ts';
 
@@ -212,26 +214,27 @@ function drawProp(p: Prop): void {
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
   const l = lean.get(p);
-  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { rot: l?.k, flip: p.flip, scale: p.scale, alpha: near ? 0.5 : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
+  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { rot: l?.k ?? p.rot, flip: p.flip, scale: p.scale, alpha: near ? 0.5 : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
   if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip });
   if (p.tag && G.kind === 'garage') homeThing(cx, p, x, y);
 }
 const isChar = (s: string) => has(`ch_${s}_s`);
 function drawActor(a: Actor): void {
   if (a.gone || a.hidden) return;
-  const x = Math.round(a.x - ox), y = Math.round(a.y - oy), S0 = a.scale * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
+  let x = Math.round(a.x - ox), y = Math.round(a.y - oy); const S0 = a.scale * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
   let alpha = a.alpha;
   if (a.dead) alpha *= Math.max(0, 1 - a.modeT * 2.2);
-  if (me && a.hurtT > 0 && Math.floor(G.time * 18) % 2) alpha *= 0.55;
+  if (me && a.hurtT > 0) alpha *= G.set.calm ? 0.75 : Math.floor(G.time * 18) % 2 ? 0.55 : 1;
   if (a.downT > 0) alpha *= 0.65;
-  shadow(x, y - 1, (isChar(a.sprite) ? 11 : a.r * 1.05) * S0, (isChar(a.sprite) ? 4.5 : a.r * 0.4) * S0, 0.28 * alpha);
-  const flash = a.flash > 0 ? '#ffffff' : a.st.chill ? '#8fdcff' : a.st.burn ? '#ff9a4a' : a.st.poison ? '#a5e65a' : a.st.hush && !a.def?.hush ? '#6a6a88' : undefined, flashA = a.flash > 0 ? 0.85 : 0.28;
+  if (!a.pale) shadow(x, y - 1, (isChar(a.sprite) ? 11 : a.r * 1.05) * S0, (isChar(a.sprite) ? 4.5 : a.r * 0.4) * S0, 0.28 * alpha);
+  if (a.hitT > 0) { const k = a.hitT * (a.def?.boss ? 2 : a.r > 15 ? 3 : 5); x += Math.round(a.hx * k); y += Math.round(a.hy * k * 0.6); }
+  const flash = a.flash > 0 ? '#ffffff' : a.st.chill ? '#8fdcff' : a.st.burn ? '#ff9a4a' : a.st.poison ? '#a5e65a' : a.st.hush && !a.def?.hush ? '#6a6a88' : a.guard ? '#ff9ad8' : undefined, flashA = a.flash > 0 ? (G.set.calm ? 0.3 : 0.85) : 0.28;
   if (!isChar(a.sprite)) { creature(a, x, y, S0, alpha, flash, flashA); return; }
   const n = a.sprite, up = Math.abs(a.fy) > Math.abs(a.fx) * 1.05, d = a.pet || Math.abs(a.fx) < 0.01 && Math.abs(a.fy) < 0.01 ? dir8(a.fx, a.fy) : dir8(a.fx, a.fy);
   let name = `ch_${n}_${d}`, flip = false, by = 0;
   const side = up ? (a.fy < 0 ? 'n' : 's') : 'e', left = side === 'e' && a.fx < 0;
   if (a.pet && !a.moving && a.act === 'idle' && frames(`sit_${n}`) && G.kind === 'garage') { name = `sit_${n}#${Math.floor(G.time * 5) % frames(`sit_${n}`)}`; }
-  else if (me && (a.act === 'light' || a.act === 'heavy' || a.act === 'special' || a.act === 'shoot')) {
+  else if ((me || a.tag === 'reflection') && (a.act === 'light' || a.act === 'heavy' || a.act === 'special' || a.act === 'shoot')) {
     const w = S.weaponOf(G.save), k = w && WEAPONS[w.id]!.kind === 'ranged' ? 'aim' : 'atk', c = frames(`${k}_${n}_${side}`);
     if (c) { name = `${k}_${n}_${side}#${Math.min(c - 1, Math.floor((a.actT / a.actDur) * c))}`; flip = left; }
   } else if (a.moving || (me && a.act === 'dodge')) {
@@ -239,12 +242,12 @@ function drawActor(a: Actor): void {
     if (c) { name = `wk_${n}_${dd}#${Math.floor(a.moveT * 11) % c}`; flip = (me && dd === d.replace('w', 'e') ? d.includes('w') : left); }
     else by = -Math.abs(Math.round(Math.sin(a.moveT * 9) * 2));
   }
-  let rot = 0, sy = 1;
+  let rot = !me && a.hitT > 0 && !a.dead ? a.hx * a.hitT * 0.14 : 0, sy = 1;
   if (a.downT > 0) rot = 1.45;
   if (me && a.act === 'dodge') { rot = (a.actT / a.actDur) * TAU * (a.fx < 0 ? -1 : 1); by = -14; }
   if (a.hop > 0) by = -Math.abs(Math.round(Math.sin(a.hop * 13) * 4));
   if (a.act === 'wind') by = Math.floor(G.time * 24) % 2 ? 0 : -1;
-  const wpn = me ? weaponArt(a) : null;
+  const wpn = me || a.tag === 'reflection' ? weaponArt(a) : null;
   if (wpn && wpn.behind) wpn.draw(x, y);
   if (rot && me) { cx.save(); cx.translate(x, y - 20); cx.rotate(rot); draw(cx, name, 0, 20, { flip, scale: S0 * 0.92, alpha, hue: a.hue }); cx.restore(); }
   else if (!a.moving && a.act === 'idle' && !rot && S0 === 1 && !a.pet) breathe(name, x, y + by, flip, alpha, a.hue, (G.time * 1.1 + a.t) % 2 > 1.35, flash, flashA);
@@ -269,8 +272,8 @@ const TILT: Record<string, number> = { spear: 0.78, katana: 0.74, scythe: 0.8, t
 function weaponArt(a: Actor): { behind: boolean; draw: (x: number, y: number) => void } | null {
   if (G.kind === 'garage') return null;
   const w = S.weaponOf(G.save);
-  if (!w || a.act === 'dodge' || playerState.shield) return null;
-  const def = WEAPONS[w.id]!, busy = a.act !== 'idle' || G.inCombat() || playerState.charge > 0, art = `weapons_${def.icon}`;
+  if (!w || a.act === 'dodge' || playerState.stow || playerState.shield && a === G.player) return null;
+  const def = WEAPONS[w.id]!, busy = a !== G.player || a.act !== 'idle' || G.inCombat() || playerState.charge > 0, art = `weapons_${def.icon}`;
   if (!busy) return null;
   let an = Math.atan2(a.fy, a.fx), r = 13;
   const t = a.actDur ? a.actT / a.actDur : 1;
@@ -299,7 +302,7 @@ function creature(a: Actor, x: number, y: number, s: number, alpha: number, flas
     if (c) n = `${b}_mv#${Math.floor((a.moving ? a.moveT * 11 : G.time * 5 + a.t * 3)) % c}`;
     else if (a.moving) by -= Math.abs(Math.round(Math.sin(a.moveT * 10) * 2.4)); else sy = 1 + Math.sin(G.time * 2.4 + a.t) * 0.02;
   }
-  if (boss && a.enraged && !flash) { flash = a.def!.hush ? '#ffffff' : '#ff5a3a'; flashA = 0.1 + Math.sin(G.time * 8) * 0.08; }
+  if (boss && a.enraged && !flash) { flash = a.def!.hush ? '#ffffff' : '#ff5a3a'; flashA = G.set.calm ? 0.12 : 0.1 + Math.sin(G.time * 8) * 0.08; }
   draw(cx, n, x, y + by, { flip, scale: s * (a.passive ? 0.8 : 1), sx, sy, alpha, flash, flashA });
 }
 
@@ -308,11 +311,28 @@ function shots(): void {
   for (const s of G.shots) {
     const x = Math.round(s.x - ox), y = Math.round(s.y - s.z - oy), an = Math.atan2(s.vy, s.vx);
     shadow(x, y + s.z, 4, 2, 0.2);
+    if (s.proof) { cx.save(); cx.translate(x, y); cx.rotate(s.t * 3); cx.strokeStyle = PAL.ink; cx.lineWidth = 4; cx.strokeRect(-9, -9, 18, 18); cx.strokeStyle = '#fff6e0'; cx.lineWidth = 2; cx.strokeRect(-9, -9, 18, 18); cx.rotate(Math.PI / 4); cx.strokeRect(-9, -9, 18, 18); cx.restore(); }
     if (s.sprite === 16) { const r = s.r > 12 ? 11 : 6 + Math.sin(G.time * 9 + s.vx) * 1; cx.globalAlpha = 0.35; cx.fillStyle = '#a9e9ff'; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); cx.globalAlpha = 0.95; cx.strokeStyle = '#e8fbff'; cx.lineWidth = 1; cx.stroke(); cx.fillStyle = '#ffffff'; cx.fillRect(Math.round(x - r * 0.45), Math.round(y - r * 0.5), 2, 2); cx.globalAlpha = 1; }
     else if (s.sprite < 0) draw(cx, `icons_${-s.sprite}`, x, s.back ? y : y - Math.sin(Math.min(1, s.t * 2) * Math.PI) * 18, { rot: s.t * 9, scale: 0.7 });
     else if (s.sprite === 14) { cx.save(); cx.translate(x, y); cx.rotate(an); cx.fillStyle = PAL.ink; cx.fillRect(-6, -2, 13, 4); cx.fillStyle = s.tint ?? '#ffe9b8'; cx.fillRect(-5, -1, 11, 2); cx.restore(); }
     else if (s.sprite === 15) draw(cx, 'weapons_15', x, y + Math.round(Math.sin(s.t * 30) * 2), { scale: 0.32, flip: s.vx < 0 });
     else draw(cx, `fx_${s.sprite}`, x, y, { rot: s.sprite === 3 || s.sprite === 7 ? s.t * 12 : SHOT_ANG.has(s.sprite) ? an : 0, scale: s.sprite === 0 ? 0.8 : s.sprite === 3 ? 0.42 : s.r > 8 ? 0.62 : 0.42, flash: s.team === 'foe' && s.tint ? s.tint : undefined, flashA: 0.4 });
+  }
+}
+/** Danger is striped as well as red. */
+let hatched: CanvasPattern | null = null;
+function hatch(): CanvasPattern {
+  if (hatched) return hatched;
+  const c = document.createElement('canvas'), q = c.getContext('2d')!; c.width = c.height = 8; q.fillStyle = 'rgba(255,240,220,0.75)'; for (let i = 0; i < 8; i++) { q.fillRect(i, 7 - i, 1, 1); q.fillRect((i + 1) % 8, 7 - i, 1, 1); }
+  return (hatched = cx.createPattern(c, 'repeat')!);
+}
+/** A ring that closes on whoever is about to strike, and a dotted line to whoever they are aiming at. */
+function warnings(): void {
+  for (const a of G.actors) {
+    if (a.team !== 'foe' || a.dead || a.gone || a.hidden || a.act !== 'wind') continue;
+    const k = Math.min(1, a.actT / Math.max(0.01, a.actDur)), x = Math.round(a.x - ox), y = Math.round(a.y - oy - a.hover - (a.def?.boss ? 26 : 16) * a.scale), r = a.r * a.scale * 0.6 + 12 + (1 - k) * 22;
+    cx.lineWidth = 3; cx.strokeStyle = 'rgba(20,12,30,0.75)'; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.stroke(); cx.lineWidth = 1.5; cx.strokeStyle = '#fff6e0'; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.stroke();
+    if (a.aims && !a.aims.gone) { const q = a.aims, dx = q.x - a.x, dy = q.y - 10 - (a.y - 12), n = Math.floor(Math.hypot(dx, dy) / 9); cx.fillStyle = '#fff6e0'; for (let i = 2; i < n; i++) { const f = (i + (G.time * 6) % 1) / n; cx.globalAlpha = 0.25 + k * 0.5; cx.fillRect(Math.round(a.x + dx * f - ox), Math.round(a.y - 12 + dy * f - oy), 2, 2); } cx.globalAlpha = 1; }
   }
 }
 function groundMarks(): void {
@@ -327,7 +347,7 @@ function groundMarks(): void {
     const x = t.x - ox, y = t.y - oy, k = t.t / t.dur, col = t.foe ? '255,70,60' : '79,232,208';
     cx.fillStyle = `rgba(${col},0.16)`; cx.strokeStyle = `rgba(${col},${0.5 + k * 0.4})`; cx.lineWidth = 1.5;
     const shape = (f: number) => { cx.beginPath(); if (t.shape === 'circle') cx.ellipse(x, y, t.r * f, t.r * 0.82 * f, 0, 0, TAU); else if (t.shape === 'cone') { cx.moveTo(x, y); cx.arc(x, y, t.r * f, t.ang - t.w / 2, t.ang + t.w / 2); cx.closePath(); } else { cx.save(); cx.translate(x, y); cx.rotate(t.ang); cx.rect(0, -t.w / 2, t.r * f, t.w); cx.restore(); } };
-    shape(1); cx.fill(); cx.stroke(); cx.fillStyle = `rgba(${col},0.24)`; shape(k); cx.fill();
+    shape(1); cx.fill(); if (t.foe) { cx.save(); shape(1); cx.clip(); cx.fillStyle = hatch(); cx.globalAlpha = 0.5; const R = t.r + 4; cx.fillRect(x - R, y - R, R * 2, R * 2); cx.restore(); shape(1); } cx.stroke(); cx.fillStyle = `rgba(${col},0.24)`; shape(k); cx.fill();
   }
   for (const w of G.waves) { const x = w.x - ox, y = w.y - oy; cx.globalAlpha = 0.85 * (1 - w.r / w.max * 0.6); cx.strokeStyle = w.color; cx.lineWidth = 7; cx.beginPath(); cx.ellipse(x, y, w.r, w.r * 0.86, 0, 0, TAU); cx.stroke(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.beginPath(); cx.ellipse(x, y, w.r + 2, w.r * 0.86 + 2, 0, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
 }
@@ -338,6 +358,11 @@ function effects(groundOnly: boolean): void {
     if (f.sprite) draw(cx, f.sprite, x, y, { rot: f.rot, flip: f.flip, scale: Math.max(0.05, (f.scale ?? 1) + (f.grow ?? 0) * k), alpha: k < 0.5 ? 1 : (1 - k) * 2, flash: f.tint, flashA: 0.45 });
     else { const s = Math.max(1, Math.round(f.size * (1 - k * 0.6))); cx.globalAlpha = 1 - k * k; cx.fillStyle = f.color; cx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); cx.globalAlpha = 1; }
   }
+}
+/** The gun is holding it open until it stays open by itself. */
+function thread(q: { x: number; y: number }): void {
+  const p = G.player, x0 = p.x + p.fx * 12, y0 = p.y - 15, x1 = q.x, y1 = q.y - 34, n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4);
+  cx.fillStyle = '#9ff5e4'; for (let i = 0; i <= n; i++) { const k = i / n, w = Math.sin(k * 9 + G.time * 22) * 3 * Math.sin(k * Math.PI); cx.globalAlpha = 0.55 + 0.35 * Math.sin(i * 0.9 - G.time * 20); cx.fillRect(Math.round(x0 + (x1 - x0) * k - ox), Math.round(y0 + (y1 - y0) * k + w - oy), 2, 2); } cx.globalAlpha = 1;
 }
 function portalArt(x: number, y: number, k: number): void {
   const c = frames('portal'); if (!c || k <= 0.02) return;
@@ -413,8 +438,22 @@ function glow(c: string): HTMLCanvasElement {
   for (let i = 0; i < 9; i++) { x.globalAlpha = 0.16; x.fillStyle = c; x.beginPath(); x.arc(64, 64, 63 * (1 - i / 9), 0, TAU); x.fill(); }
   glows.set(c, g); return g;
 }
+/** Whatever is out there, you can see it looking. */
+function eyes(): void {
+  for (const f of G.actors) {
+    if (f.team !== 'foe' || f.dead || f.gone || f.hidden || inLight(f)) continue; if ((G.time * 0.7 + f.t) % 3.1 < 0.12) continue;
+    const x = Math.round(f.x - ox), y = Math.round(f.y - oy - (isChar(f.sprite) ? 34 : f.def?.sprite === 'shadeling' ? 40 : 22) * f.scale - f.hover); cx.fillStyle = f.aggro ? '#ffb08a' : '#c9d6ff'; cx.fillRect(x - 5, y, 3, 2); cx.fillRect(x + 3, y, 3, 2);
+  }
+}
+const inLight = (a: Actor) => Math.hypot(a.x - G.player.x, a.y - G.player.y) < rule.lamp * 0.8 || rule.lights.some((l) => Math.hypot(a.x - l.x, a.y - l.y) < l.r + 24);
+/** Too big to belong to the ground, or to be hit from it. */
+function overhead(): void {
+  const b = rule.big; if (!b) return; const x = Math.round(b.x - ox), y = Math.round(b.y - oy), k = 1 - Math.min(0.55, b.h / 420), beat = 1 + Math.sin(G.time * 5) * 0.05 * Math.min(1, b.h / 60);
+  shadow(x, y, 96 * k, 34 * k, 0.42 * b.a); draw(cx, 'lm_sleeper', x, y - b.h, { scale: b.s * beat, flip: b.flip, alpha: b.a });
+}
 export function darkness(): { a: number; c: string } {
   const m = G.map;
+  if (rule.dark && G.kind === 'world') return rule.dark;
   if (G.kind === 'garage') return indoors();
   if (m.dark >= 0) return { a: m.dark, c: '18,10,34' };
   if (G.kind === 'citadel') return { a: 0.34, c: '14,14,48' };
@@ -429,9 +468,11 @@ function lighting(): void {
   lx.globalCompositeOperation = 'copy'; lx.fillStyle = `rgba(${c},${a})`; lx.fillRect(0, 0, W, H);
   lx.globalCompositeOperation = 'destination-out';
   const list: [number, number, number, string][] = [], add = (x: number, y: number, r: number, col: string) => { const X = x - ox, Y = y - oy; if (X > -r && Y > -r && X < W + r && Y < H + r) list.push([X, Y, r, col]); };
-  for (const q of panes) add(q.x, q.y, q.r, '#ffcf75');
-  for (const p of G.map.props) if (p.light && !p.gone) add(p.x, p.y + (p.light.dy ?? 0), p.light.r * (p.light.flicker ? 0.95 + Math.sin(G.time * 11 + p.x) * 0.04 + Math.sin(G.time * 23 + p.y) * 0.025 : 1), p.light.c);
-  add(G.player.x, G.player.y - 16, 84, '#ffe2b0');
+  if (!rule.shut) for (const q of panes) add(q.x, q.y, q.r, '#ffcf75');
+  for (const p of G.map.props) if (p.light && !p.gone && !(rule.shut && p.kind === 'building')) add(p.x, p.y + (p.light.dy ?? 0), p.light.r * (p.light.flicker ? 0.95 + Math.sin(G.time * 11 + p.x) * 0.04 + Math.sin(G.time * 23 + p.y) * 0.025 : 1), p.light.c);
+  add(G.player.x, G.player.y - 16, rule.lamp, '#ffe2b0');
+  // In a dark as thick as that one, a light has to be held up twice.
+  if (a > 0.7) for (const q of [...list]) list.push(q);
   for (const s of G.shots) add(s.x, s.y - s.z, 30, s.team === 'foe' ? '#ff9a7a' : '#9ff5e4');
   for (const z of G.zones) if (z.kind === 'fire') add(z.x, z.y, z.r * 2, '#ff8a3a');
   if (G.portal) add(G.portal.x, G.portal.y - 40, 130, '#4fe8d0');
@@ -472,7 +513,8 @@ function bubble(a: Actor): void {
 function labels(): void {
   for (const a of G.actors) {
     if (a.gone || a.dead || a.hidden) continue;
-    if (a.team === 'foe' && !a.def?.boss && (a.hp < a.maxHp || a.aggro)) { const w = a.elite ? 34 : 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - (isChar(a.sprite) ? 52 : 40) * a.scale - a.hover); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = '#5a2a34'; cx.fillRect(x, y, w, 3); cx.fillStyle = a.elite ? '#ffb45e' : '#ef5b5b'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 3); }
+    if (G.prof?.rare === 'midnight' && rule.dark && a.team === 'foe' && !inLight(a)) continue;
+    if (a.team === 'foe' && !a.def?.boss && a.tag !== 'reflection' && (a.hp < a.maxHp || a.aggro)) { const w = a.elite ? 34 : 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - (isChar(a.sprite) ? 52 : 40) * a.scale - a.hover); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = '#5a2a34'; cx.fillRect(x, y, w, 3); cx.fillStyle = a.elite ? '#ffb45e' : '#ef5b5b'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 3); }
     if (a.team === 'foe' && (a.expose > 0 || a.pin > 0)) { const top = Math.round(a.y - oy - (a.def?.boss ? 104 : isChar(a.sprite) ? 66 : 54) * a.scale - a.hover), x = Math.round(a.x - ox); if (a.expose > 0) draw(cx, 'icons_5', x + (a.pin > 0 ? 8 : 0), top + 8, { scale: 0.42 + Math.sin(G.time * 7) * 0.05, alpha: Math.min(1, a.expose) }); if (a.pin > 0) draw(cx, 'weapons_14', x - (a.expose > 0 ? 8 : 0), Math.round(a.y - oy) + 3, { scale: 0.4, rot: 1.1, alpha: Math.min(1, a.pin * 2) }); }
     if (a.ally && G.inCombat()) { const w = 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - 52); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = '#7de08a'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 2); }
     if (a.person && (a.team === 'folk' || a.ally) && !a.bubble && !G.inCombat() && a !== G.talking) { const q = marker(a); if (q) draw(cx, `icons_${q}`, a.x - ox, a.y - oy - (G.target?.actor === a && !G.busy ? 82 : 58) + Math.round(Math.sin(G.time * 3) * 2), { scale: 0.6 }); }
@@ -493,7 +535,10 @@ function labels(): void {
     }
   }
   for (const f of G.texts) text(cx, f.text, f.x - ox, f.y - oy - f.t * 26 - (f.big ? 4 : 0), f.color, { align: 'c', font: f.big ? 'body' : 'small', alpha: clamp(2.2 - f.t * 2.4, 0, 1) });
-  if (G.recallT >= 0) { const w = 44, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
+  if (G.door && !G.busy) { const q = G.door; text(cx, q.to === -1 ? 'Home' : q.to === -2 ? 'The Citadel' : `Seed ${q.to}`, q.x - ox, q.y - oy - 92, PAL.teal, { align: 'c', font: 'small' }); }
+  if (playerState.rift > 0.1) { const x = Math.round(G.player.x - ox), y = Math.round(G.player.y - oy - 20), k = Math.min(1, playerState.rift / HOLD); cx.lineWidth = 3; cx.strokeStyle = PAL.teal; cx.globalAlpha = 0.9; cx.beginPath(); cx.arc(x, y, 24, -Math.PI / 2, -Math.PI / 2 + TAU * k); cx.stroke(); cx.globalAlpha = 1; }
+  if (G.recallT >= 0) { const q = G.door ?? G.player, w = 44, x = Math.round(q.x - ox - w / 2), y = Math.round(q.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
+  if (G.minute > 0) { const x = Math.round(G.player.x - ox), y = Math.round(G.player.y - oy - 62), k = G.minute / MINUTE; cx.lineWidth = 5; cx.strokeStyle = PAL.ink; cx.beginPath(); cx.arc(x, y, 9, 0, TAU); cx.stroke(); cx.lineWidth = 3; cx.strokeStyle = '#ff5a5a'; cx.beginPath(); cx.arc(x, y, 9, -Math.PI / 2, -Math.PI / 2 + TAU * k); cx.stroke(); text(cx, String(Math.ceil(G.minute)), x, y + 4, '#fff', { align: 'c', font: 'small' }); }
   if (playerState.charge > 0.12) { const w = 26, x = Math.round(G.player.x - ox - w / 2), y = Math.round(G.player.y - oy + 6); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = playerState.charge >= 1 ? '#ffd75e' : PAL.amber; cx.fillRect(x, y, w * playerState.charge, 2); }
 }
 /** Marks for what is off the side of the screen. They keep to an oval, clear of the corners and of thumbs. */
@@ -561,7 +606,8 @@ export function render(dt: number): void {
   frameNo++;
   if (fitted !== G.map && (wasRoom || G.kind === 'interior')) { resize(true); G.snapCam(); } wasRoom = G.kind === 'interior';
   zoom = damp(zoom, 1, 5, dt); if (Math.abs(zoom - 1) < 0.003) zoom = 1;
-  const sh = G.cam.shake, qx = G.cam.x - view.w / 2 + (sh ? (Math.random() - 0.5) * sh : 0), qy = G.cam.y - view.h / 2 + (sh ? (Math.random() - 0.5) * sh : 0);
+  for (const a of G.actors) if (a.hitT > 0) a.hitT = Math.max(0, a.hitT - dt * 7);
+  const sh = G.cam.shake * 0.7, qx = G.cam.x + G.cam.kx - view.w / 2 + (sh ? (Math.random() - 0.5) * sh : 0), qy = G.cam.y + G.cam.ky - view.h / 2 + (sh ? (Math.random() - 0.5) * sh : 0);
   ox = Math.floor(qx); oy = Math.floor(qy);
   const px = (qx - ox) * view.css, py = (qy - oy) * view.css;
   cv.style.transform = `translate(${-px}px,${-py}px)${zoom !== 1 ? ` scale(${zoom})` : ''}`;
@@ -578,22 +624,25 @@ export function render(dt: number): void {
   for (const k of G.pickups) list.push({ y: k.y, f: () => { shadow(k.x - ox, k.y - oy, 5, 2, 0.25); draw(cx, `icons_${k.id === 'credits' ? 36 : iconOf(k.id)}`, k.x - ox, k.y - oy - 9 - k.z + (k.z ? 0 : Math.round(Math.sin(G.time * 4 + k.x) * 1.4)), { scale: 0.62, alpha: k.t > 230 ? 0.5 : undefined }); } });
   if (decoy) { const q = decoy.a, w = Math.sin(q.t * 26) * 0.14; list.push({ y: q.y, f: () => { shadow(q.x - ox, q.y - oy, 8, 3, 0.3); draw(cx, 'keep_59', q.x - ox + Math.round(Math.sin(q.t * 9) * 3), q.y - oy, { scale: 0.56, rot: w, flip: Math.floor(q.t * 2.2) % 2 === 0 }); } }); }
   if (G.portal) { const q = G.portal; list.push({ y: q.y - 6, f: () => portalArt(q.x, q.y, q.closing ? 1 - clamp((q.t - 0.6) * 1.6, 0, 1) : clamp(q.t * 2.6, 0, 1)) }); }
-  if (G.recallT >= 0) { const q = G.player; list.push({ y: q.y - 8, f: () => portalArt(q.x, q.y - 4, clamp(G.recallT / recallTime(), 0, 1)) }); }
+  if (G.door) { const q = G.door, k = q.open ? 1 + Math.sin(G.time * 5) * 0.02 : clamp(0.12 + 0.88 * (G.recallT / recallTime()), 0, 1), end = q.open ? Math.min(1, (DOOR.life - q.t) / 2.5) : 1; list.push({ y: q.y - 6, f: () => portalArt(q.x, q.y, k * (0.3 + 0.7 * Math.max(0, end))) }); }
   list.sort((a, b) => a.y - b.y);
   for (const l of list) l.f();
   shots();
   shield();
+  if (G.door && !G.door.open) thread(G.door);
+  overhead();
   effects(false);
   // Ordinary weather is lit like everything else. A squall comes between you and it.
   const blowing = G.kind === 'world' && gust.v > 0.15; if (!blowing) weather(dt);
-  lighting(); if (blowing) weather(dt);
+  lighting(); if (rule.dark && G.prof?.rare === 'midnight') eyes(); if (blowing) weather(dt);
   if (G.kind === 'garage') homeFlash(cx, W, H);
   if (star.t >= 0 && G.kind === 'world') wish(W, H);
   if (G.kind === 'world' && (G.prof?.hush || G.d?.flags.quiet)) { cx.globalCompositeOperation = 'saturation'; cx.globalAlpha = G.d?.flags.quiet ? 0.75 : 0.5; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }
   if (G.lens) return;
+  warnings();
   labels();
   offscreen();
-  if (G.player.hp < G.player.maxHp * 0.28 && !G.dead) { cx.globalAlpha = 0.18 + Math.sin(G.time * 5) * 0.08; cx.strokeStyle = '#ff3a3a'; cx.lineWidth = 14; cx.strokeRect(0, 0, W, H); cx.globalAlpha = 1; }
+  if (G.player.hp < G.player.maxHp * 0.28 && !G.dead) { cx.globalAlpha = G.set.calm ? 0.2 : 0.18 + Math.sin(G.time * 5) * 0.08; cx.strokeStyle = '#ff3a3a'; cx.lineWidth = 14; cx.strokeRect(0, 0, W, H); cx.globalAlpha = 1; }
 }
 let iconOf: (id: string) => number = () => 0;
 export const setIconOf = (f: typeof iconOf) => { iconOf = f; };

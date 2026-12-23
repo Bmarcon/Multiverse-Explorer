@@ -13,8 +13,8 @@ Somebody stepped into your garage, killed your dog, and vanished. You build a po
 
 | Where | How |
 | --- | --- |
-| Android 8 or newer | Copy `MultiverseExplorer-1.2.0.apk` to the phone, open it, and allow installing from that source when Android asks. |
-| Windows 10 or 11 | Unzip `MultiverseExplorer-1.2.0-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
+| Android 8 or newer | Copy `MultiverseExplorer-1.3.0.apk` to the phone, open it, and allow installing from that source when Android asks. |
+| Windows 10 or 11 | Unzip `MultiverseExplorer-1.3.0-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
 
 Neither version uses the internet. The Android app does not even hold the permission for it.
 
@@ -29,14 +29,19 @@ Neither version uses the internet. The Android app does not even hold the permis
 | Roll, or hold to sprint | Space | B | Roll |
 | Forcefield | Shift | LT | Field |
 | Use item | F | RT | Item |
-| Swap weapon | X | LB | Swap |
+| Swap weapon (hold to put it away) | X | LB | Swap |
 | Talk, open, use | E | A | Amber button |
 | Portal gun: go home, or dial another world | R | L3 | Portal button |
+| Portal gun in a fight, once fitted: tap to step, hold to fold | V | LT + X | Rift |
 | Ask your companion for help | C | D-pad, any direction | Their picture |
 | Notebook, map | Tab, M | Start, Back | Buttons at the top |
 | Photo mode | P | On the map page | On the map page |
 
 Raise the forcefield just before a blow lands and it costs almost nothing, and staggers whoever swung.
+
+Away from home the portal gun fires a doorway onto the ground in front of you. Walk through it to go, or walk away and it closes.
+
+The bag and the shelves have a Sort button. The case, the bench and the shops show a weapon beside the one in your hand. The creatures page in the notebook fills in as you fight them, or as Juno reads them.
 
 Every menu can be used from a controller, including the ones you write in: it gets letters to choose from. Photo mode hides everything but the picture and holds the moment still. Take the picture with your device’s own screenshot.
 
@@ -57,7 +62,7 @@ Tests:
 
 ```
 npm run check        # types
-npm test             # world generation, saves, items, people, quests, fights, dungeons, written content, and what places remember
+npm test             # world generation, saves, items, people, quests, fights, dungeons, written content, what places remember, and shutting the game in the middle of things
 SOAK=40 node --test tests/soak.test.ts   # forty careless players at random, instead of six
 npm run e2e          # plays it in a browser: all three endings, every strange place, phones, a folding phone
 npm run e2e -- only=story            # just the jobs with this in their name
@@ -80,12 +85,12 @@ The browser tests use the Playwright version pinned in `package.json`. After `np
 | `src/engine` | Drawing, input, sound (all of it synthesised), saving, seeded random numbers |
 | `src/world` | A number goes in; a map, its people, and their quarrels come out. The same number always gives the same world |
 | `src/content` | What there is and what people say: items, weapons, enemies, relics, voices, events, companions' stories |
-| `src/game` | Fighting, talking, quests, dungeons, events, relighting, what places remember (`deeds.ts`, `echoes.ts`), the garage (`home.ts`), companions (`aid.ts`, `company.ts`) |
-| `src/story` | The main story, from the garage to the three endings |
+| `src/game` | Fighting, talking, quests, dungeons, events, relighting, what places remember (`deeds.ts`, `echoes.ts`), the garage (`home.ts`), companions (`aid.ts`, `company.ts`), the portal gun (`gun.ts`), worlds that break the rules (`rare/`) |
+| `src/story` | The main story, from the garage to the three endings, and the mysteries (`mysteries/`) |
 | `src/ui` | Menus, conversation, touch controls |
 | `art/raw`, `tools/pack.py` | The original pictures and the script that packs them |
 | `android`, `desktop` | The two shells around the game |
 | `docs/DESIGN.md` | The design, including the whole story. It gives everything away |
-| `docs/updates` | What each update set out to do, and what it did |
+| `docs/updates` | What each update set out to do, and what it did. `SPOILERS-2.md` is what it says it is |
 
 Pictures were made with PixelLab. Fonts are Pixelify Sans, VT323, Silkscreen and Jersey 10, under the SIL Open Font License (`web/fonts`).

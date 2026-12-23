@@ -1,4 +1,6 @@
 // The garage, as it fills up. All of it is worked out from the save each time you walk in: nothing is placed, and nothing can be lost.
+import { WEAPONS } from '../content/weapons.ts';
+import { ORIGIN } from '../content/legends.ts';
 import { hash32, hashStr } from '../engine/rng.ts';
 import { audio } from '../engine/audio.ts';
 import { dist } from '../engine/math.ts';
@@ -56,6 +58,12 @@ export function mementoes(s: S.Save): Memento[] {
   if (q.greyDead) add('button', 15, 'Coat button', 'It was on the step. Grey, four holes, a bit of thread. You’ve put it where you’ll have to look at it.');
   if (q.ending === 'walk') add('tin', 13, 'Tin of addresses', 'Four hundred and eleven, in order. You started with the one who wore a bell.');
   else if (q.greyHome) add('tin', 13, 'Tin of addresses', 'It lives next to the sofa now, open, with a pen in it.');
+  const my = s.myst ?? {};
+  if (my.corin?.done) add('corin', 122, 'The other cup', 'He carried it through eight worlds and never used it. He says it’s yours. It’s got a chip in it now, so he must have meant it.');
+  if (my.village?.done) add('village', 75, 'Postcard of a gate', my.village.done === 'together' ? '“All through. Come for bread. O., P., F. and W.” There’s a fifth name in pencil.' : 'It’s from Wren. “They’ve all written back. Mr. Finch corrected my spelling.”');
+  if (my.light?.done) add('light', 95, 'Drawing of a lighthouse', my.light.done === 'home' ? 'Nela did it. She’s put a ship in. She’s never had to draw one before, and it’s got too many windows.' : 'Nela did it from memory, from the boat. She’s left the lamp off.');
+  if (my.other?.done) add('other', 77, 'Bald tennis ball', 'They posted it through your door. “One throw left in it,” says the label. You haven’t.');
+  if (my.post?.done) add('post', 79, 'Bundle of letters', 'Six years of them, both ways, in one ribbon. You read them like they asked. They’re mostly about haddock.');
   if (q.ending === 'stay') add('nail', 35, 'Bent nail', 'It did four hundred and thirteen marks. It was quite a good nail when you started.');
   return out;
 }
@@ -84,10 +92,11 @@ export const keeps = (s: S.Save): Memento[] => [...mementoes(s), ...souvenirs(s)
 /** Kinds of thing that can stand in the cabinet. Later finds only need a line here. */
 export const SHOWN: Record<string, (s: S.Save, id: string) => { sprite: string; name: string; note: string } | undefined> = {
   r: (s, id) => { const q = RELIC[id]; return q && s.relics.includes(id) ? { sprite: `icons_${64 + q.icon}`, name: q.name, note: q.lore } : undefined; },
+  w: (s, id) => { const w = WEAPONS[id], o = ORIGIN[id]; return w?.legend && o && s.weapons.some((q) => q.id === id) ? { sprite: `weapons_${w.icon}`, name: w.name, note: o.lore } : undefined; },
   k: (s, id) => { const q = keeps(s).find((x) => x.id === id); return q && { sprite: `keep_${q.art}`, name: q.name, note: q.note }; },
 };
 export const shown = (s: S.Save, key: string) => { const i = key.indexOf('.'); return SHOWN[key.slice(0, i)]?.(s, key.slice(i + 1)); };
-export const showable = (s: S.Save): string[] => [...s.relics.map((id) => `r.${id}`), ...mementoes(s).map((q) => `k.${q.id}`), ...souvenirs(s).map((q) => `k.${q.id}`)];
+export const showable = (s: S.Save): string[] => [...s.weapons.filter((w) => WEAPONS[w.id]?.legend).map((w) => `w.${w.id}`), ...s.relics.map((id) => `r.${id}`), ...mementoes(s).map((q) => `k.${q.id}`), ...souvenirs(s).map((q) => `k.${q.id}`)];
 /** Puts it in or takes it out. False when there is no room. */
 export function display(s: S.Save, key: string): boolean {
   const l = (s.show ??= []).filter((k) => shown(s, k)); s.show = l;
@@ -112,6 +121,8 @@ const KNOWN: Record<string, (s: S.Save) => string> = {
   '-1:dot': () => 'Next door’s kitchen. She’s talking. She talked through the whole roll.',
   '-1:greyman': () => 'You used the timer. You’re both in it. It took you a moment to work out which was which.',
   '-2:nine': () => 'Nine asked for a copy, and for a form to say so.',
+  '-2:aurel': (s) => (s.myst?.post?.done === 'met' ? 'He’s in the middle of saying something. You can see her hand, taking the sugar away.' : 'He’s holding up an envelope. He wanted the stamp in.'),
+  '-2:bettany': (s) => (s.myst?.post?.done === 'met' ? 'She told you she’d blinked. She made you do it again. She’s blinked.' : 'She’s by the post box, with one arm round it.'),
   '-2:ixi': () => 'Four eyes. You’ve only ever got three of them open at once.',
 };
 function lineFor(s: S.Save, o: S.Origin, m: S.PersonMem, name: string, job: string): string {
@@ -132,16 +143,16 @@ function lineFor(s: S.Save, o: S.Origin, m: S.PersonMem, name: string, job: stri
 }
 /** Everyone you have come to know, once each, wherever they are living now. */
 export function album(s: S.Save): Photo[] {
-  const seen = new Map<string, { o: S.Origin; m: S.PersonMem; c: { n: string; p: string; j: string } }>();
+  const seen = new Map<string, { o: S.Origin; m: S.PersonMem; c: { n: string; p: string; j: string; w?: number } }>();
   for (const w of Object.values(s.worlds)) for (const [id, m] of Object.entries(w.people)) {
     if (!m.card || !m.met && !m.dead) continue;
     const o = S.origin(s, w.seed, id), k = `${o.seed}:${o.id}`, was = seen.get(k), home = o.seed === w.seed && o.id === id;
     if (was && !home) { if (m.dead && !was.m.dead) was.m = { ...was.m, dead: true }; continue; }
-    seen.set(k, { o, m: was?.m.dead ? { ...m, dead: true } : m, c: JSON.parse(m.card) as { n: string; p: string; j: string } });
+    seen.set(k, { o, m: was?.m.dead ? { ...m, dead: true } : m, c: JSON.parse(m.card) as { n: string; p: string; j: string; w?: number } });
   }
   const crew = (o: S.Origin) => (S.crewAt(s, o) ? 1 : 0);
   return [...seen.entries()].sort(([a, x], [b, y]) => crew(y.o) - crew(x.o) || y.m.rel - x.m.rel || (a < b ? -1 : 1))
-    .map(([key, { o, m, c }]) => ({ key, seed: o.seed, name: c.n, portrait: c.p, job: c.j, dead: !!m.dead, line: lineFor(s, o, m, c.n, c.j), where: o.seed >= 0 ? `${called(o.seed)} · ${o.seed}` : o.seed === -2 ? 'The Citadel' : 'Home' }));
+    .map(([key, { o, m, c }]) => ({ key, seed: o.seed, name: c.n, portrait: c.p, job: c.j, dead: !!m.dead, line: lineFor(s, o, m, c.n, c.j), where: (c.w ?? o.seed) >= 0 ? `${called(c.w ?? o.seed)} · ${c.w ?? o.seed}` : o.seed === -2 ? 'The Citadel' : 'Home' }));
 }
 
 // ---- weather -------------------------------------------------------------------------------------------------------------------

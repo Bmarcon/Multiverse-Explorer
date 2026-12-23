@@ -17,6 +17,10 @@ import { initCompany } from '../../src/game/company.ts';
 import { initEdges } from '../../src/game/edges.ts';
 import { initTrack } from '../../src/game/track.ts';
 import '../../src/story/echoes.ts';
+import { initSword } from '../../src/story/sword.ts';
+import { initRare } from '../../src/game/rare/index.ts';
+import { initGun } from '../../src/game/gun.ts';
+import { initMysteries } from '../../src/story/mysteries/index.ts';
 import type { Actor } from '../../src/game/actor.ts';
 
 export { G, S, P, Q, STORY, talkTo };
@@ -31,7 +35,7 @@ G.ui = {
   choose: async (o) => { menu = o.map((x) => x.t); const want = clicks.shift(); if (want === undefined) return o.length - 1; const i = o.findIndex((x) => x.t.includes(want) && !x.off); if (i < 0) throw new Error(`no choice "${want}" in ${JSON.stringify(o.map((x) => x.t + (x.off ? ' [off]' : '')))}`); return i; },
 };
 export const storyTick = initStory();
-initRelight(); initFavours(); initEchoes(); initAmbient(); initHome(); initEdges(); initTrack(); initAid(); initCompany();
+initRelight(); initFavours(); initEchoes(); initAmbient(); initHome(); initEdges(); initTrack(); initAid(); initCompany(); initGun(); initMysteries(); initSword(); initRare();
 G.hooks.kill.push(recordClear, onKill);
 export const disk = new Map<string, string>();
 export let full = false;
@@ -40,7 +44,7 @@ export const fillDisk = (on: boolean) => { full = on; };
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { if (full) throw new Error('QuotaExceededError'); disk.set(k, String(v)); }, removeItem: (k: string) => { disk.delete(k); } } });
 
 export function start(seed: number, slot = 0, born = 123456789): S.Save {
-  G.save = S.newSave(slot, 'Test', 'hero', born); Object.assign(G.save.story, { gun: 1, dead: 1 }); G.save.act = 2;
+  G.forget(); G.save = S.newSave(slot, 'Test', 'hero', born); Object.assign(G.save.story, { gun: 1, dead: 1 }); G.save.act = 2;
   G.busy = 0; G.dead = false; G.waits = []; clicks.length = heard.length = toasts.length = 0; menu = [];
   if (seed === P.GARAGE) P.enterGarage(); else if (seed === P.CITADEL) P.enterCitadel(); else P.enterWorld(seed);
   return G.save;

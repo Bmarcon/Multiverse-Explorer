@@ -8,6 +8,10 @@ import { STORY, type StockLine, type Topic } from '../game/talk.ts';
 import * as S from '../game/state.ts';
 import { BIOMES, BIOME_INFO, findSeed } from '../world/profile.ts';
 import type { Person } from '../world/people.ts';
+import { follow, rumour } from './mysteries/index.ts';
+import { mark } from './mysteries/lib.ts';
+import { swordMagda, swordOtt } from './sword.ts';
+import { hearsay } from '../game/rare/index.ts';
 import { M, by, cash, cast, evidence, hero, log, message, num, pay, pick, rel, scene, st, tell, whereIs, type Spot } from './lib.ts';
 
 const T = 32;
@@ -154,12 +158,18 @@ STORY.skiv = {
     return out;
   },
 };
+/** Everybody eats, and everybody talks while they do it. Sometimes there is a number in it. */
+const odd = (say: (t: string, emote?: number) => Promise<void>): Topic[] => {
+  const far = hearsay(G.save), odder: Topic[] = far ? [{ t: 'Know anywhere really strange?', tag: 'ask', run: async () => { await say(far.t); G.save.story['heard:' + far.kind] = 1; mark(far.seed, 'Ladle says it’s an odd one.'); log(`Overheard at the counter. “${far.t}”`); } }] : [];
+  const q = rumour(G.save); if (!q) return odder;
+  return [...odder, { t: 'Heard anything odd lately?', tag: 'ask', run: async () => { await say(q.t); follow(G.save, q); log(`Overheard at the counter. “${q.t}”`); } }];
+};
 STORY.ladle = {
   safe: true,
   greet: () => (Math.random() < 0.5 ? 'Sit where I can see your face. It’s how I season things.' : undefined),
   topics: (a) => {
     const s = G.save, say = by(a), today = S.day(s);
-    return [shop('ladle', 'What’s cooking?'), { t: 'Eat here · 6 credits', tag: 'heart', off: cash(6), run: async () => {
+    return [shop('ladle', 'What’s cooking?'), ...odd(say), { t: 'Eat here · 6 credits', tag: 'heart', off: cash(6), run: async () => {
       pay(6); G.player.hp = G.player.maxHp; s.energy = S.maxEnergy(s); G.buffs.stew = 30; G.sfx('heal');
       const people = Object.entries(s.worlds).flatMap(([k, w]) => Object.entries(w.people).filter(([, m]) => m.met && !m.dead && m.rel >= 30).map(([id, m]) => ({ seed: Number(k), id, m })));
       const q = people[(today * 7) % Math.max(1, people.length)], card = q?.m.card ? (JSON.parse(q.m.card) as { n: string }).n : null;
@@ -172,7 +182,7 @@ STORY.magda = {
   safe: true,
   greet: () => (num('magdaMet') ? undefined : ((st().magdaMet = 1), 'Loose thumb. If your grip goes white before the swing, you’ll drop the thing after.')),
   topics: (a) => {
-    const say = by(a), s = st(), out = [shop('magda')];
+    const say = by(a), s = st(), out = [shop('magda'), ...swordMagda(a)];
     out.push({ t: 'How do I take on the big ones?', tag: 'ask', run: async () => { await say(['Watch the ground. See where the blow will land? Make them pay for hitting dirt.', 'Raise your field just before impact. A shot goes back. A fist goes numb.', 'If a wind-up gives you time, put a heavy blow into it. Give them something to think about.', 'And leave yourself a way out. I’ve sold weapons to nineteen heroes. I’m still here.'][num('magdaTip') % 4]!); s.magdaTip = num('magdaTip') + 1; } });
     if (M(CITADEL, 'magda').rel >= 30 && !s.magdaGift) out.push({ t: 'What happened between you and Ott?', tag: 'heart', run: async () => { await say('My brother pays out bounties. I used to sell the blades. One day he brought one back with a name on it I knew.', 45); await say('This baton was waiting for the same customer. Take it. I’m tired of moving it to dust.'); s.magdaGift = 1; if (!S.addWeapon(G.save, 'baton')) G.award('alloy', 4); else G.toast('Shock Baton in your case', 56); } });
     return out;
@@ -183,7 +193,7 @@ STORY.kesh = {
   greet: () => (Math.random() < 0.5 ? 'See that wear on the handle? Costs extra. Somebody kept reaching for it.' : undefined),
   topics: (a) => {
     const say = by(a), s = st(), n = num('keshSeeds'), price = 30 + n * 12;
-    return [shop('kesh'), { t: `Buy a seed tip · ${price} credits`, tag: 'coin', off: cash(price), run: async () => {
+    return [shop('kesh'), ...(M(CITADEL, 'ladle').dead ? odd(say) : []), { t: `Buy a seed tip · ${price} credits`, tag: 'coin', off: cash(price), run: async () => {
       pay(price);
       const r = new Rng(hash32(G.save.born, 900 + n)), d = Math.min(9, S.renown(G.save) + 2), b = BIOMES[(n * 5 + G.save.born) % BIOMES.length]!;
       const Q = [{ minRich: 1.4, maxDanger: d }, { poi: 'vault' as const, maxDanger: d }, { biome: b, maxDanger: d }, { state: 'thriving' as const }, { res: 'rift', maxDanger: d }, { echo: 'loved' as const, maxDanger: d }], q = Q[n % Q.length]!;
@@ -199,6 +209,7 @@ STORY.ott = {
   topics: (a) => {
     const say = by(a), s = G.save, k = 30 + s.heat * 25, out: Topic[] = [{ t: 'Show me the bounties', tag: 'quest', run: async () => { await G.ui.open('board', { bounty: true }); } }];
     out.push({ t: `Call off the hunters · ${k} credits`, tag: 'coin', off: s.heat > 0 ? cash(k) : 'No hunters on your trail', run: async () => { pay(k); s.heat = 0; await say('Can’t find a file on you. Never seen you in my life. Next.'); G.toast('Nobody’s on your trail', 55); } });
+    out.push(...swordOtt(a));
     out.push({ t: 'Who pays for these?', tag: 'ask', run: async () => { await say(G.save.act >= 4 ? 'Fellow in grey bought every contract on the voiceless for a year. Always a day behind the first sighting.' : 'Folk who’d like to sleep with the window open again. Folk who’d like their neighbours gone. Same handwriting sometimes.'); } });
     return out;
   },

@@ -45,7 +45,7 @@ export function push(m: Modal): () => void {
   let open = true;
   return () => { if (!open) return; open = false; const i = stack.indexOf(m); if (i >= 0) stack.splice(i, 1); m.el.remove(); input.consume('light', 'heavy', 'interact', 'ok', 'back', 'pause', 'dodge', 'menu', 'map', 'aid'); };
 }
-const foci = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-f]')].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null);
+const foci = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-f]')].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null && (e.tagName === 'SUMMARY' || !e.closest('details:not([open])')));
 export function focusFirst(el: HTMLElement): void { const l = foci(el), t = l.find((e) => e.dataset.first) ?? l[0]; t?.focus({ preventScroll: false }); }
 function moveFocus(el: HTMLElement, dx: number, dy: number): void {
   const l = foci(el), cur = document.activeElement as HTMLElement;

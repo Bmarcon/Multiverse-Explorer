@@ -5,15 +5,16 @@ import { G } from './game.ts';
 import { mendQuests } from './quests.ts';
 import { roster } from './places.ts';
 import * as S from './state.ts';
+import { rareOf } from '../world/profile.ts';
 
 /** Forgets everything that was only happening, so that none of it reaches the next save. What must be paid back is already written in the file. */
 export function endSession(): void {
   for (const f of G.hooks.end) f();
   clearTimers();
-  if (G.player) resetCombat(); else { G.recallT = -1; G.buffs = { stim: 0, cell: 0, stew: 0, dash: 0, cover: 0 }; }
+  if (G.player) resetCombat(); else { G.recallT = -1; G.door = null; G.buffs = { stim: 0, cell: 0, stew: 0, dash: 0, cover: 0 }; }
   Object.assign(playerState, { shieldT: 9, dodgeHeld: false, step: 0, burstT: 0 });
-  Object.assign(G, { waits: [], busy: 0, dead: false, talking: null, liveScene: false, ringOpen: false, hitstop: 0, slow: 0, combatT: 0, gloom: 0, autosaveT: 0, recallTo: -1, portal: null, meter: null, boss: null, target: null, deep: null, inside: null, outside: null, spawnedOut: null, shots: [], zones: [], teles: [], waves: [], fx: [], pickups: [], texts: [], actors: [], people: [], unsaved: false });
-  G.cds.special = G.cds.item = G.cds.aid = 0; G.spawned.clear(); G.cam.focus = null; G.cam.shake = 0;
+  Object.assign(G, { waits: [], busy: 0, dead: false, talking: null, liveScene: false, ringOpen: false, hitstop: 0, slow: 0, minute: 0, combatT: 0, gloom: 0, autosaveT: 0, recallTo: -1, portal: null, look: null, meter: null, boss: null, target: null, deep: null, inside: null, outside: null, spawnedOut: null, shots: [], zones: [], teles: [], waves: [], fx: [], pickups: [], texts: [], actors: [], people: [], unsaved: false });
+  G.cds.special = G.cds.item = G.cds.aid = G.cds.rift = 0; G.spawned.clear(); G.cam.focus = null; G.cam.shake = 0;
   G.forget();
 }
 type Face = { id: string; name: string; sprite: string; species: string; traits: readonly string[]; job: string; pitch: number; story?: string };
@@ -27,6 +28,8 @@ function fold(h: S.PersonMem, o: S.PersonMem): void {
 }
 /** Repairs that need the world itself to be looked at, done once a save has been read. */
 export function mend(s: S.Save): void {
+  // From before some numbers were strange. Anywhere you have been, been sent or been told about stays exactly as you knew it.
+  if (s.plain === undefined) s.plain = [...new Set([...Object.keys(s.worlds), ...Object.keys(s.marks), ...s.dialled, ...s.quests.flatMap((q) => [q.seed, q.toSeed ?? q.seed]), ...s.crew.flatMap((c) => (c.favour ? [c.favour] : []))].map(Number))].filter((n) => rareOf(n)).slice(0, S.PLAIN_MAX);
   // Citadel neighbours and visitors used to be remembered as if they were somebody new.
   const there = s.worlds[-2]?.people ?? {};
   const home = (id: string) => { const o = S.origin(s, -2, id); if (o.seed === -2 || !there[id]) return; fold(S.mem(S.delta(s, o.seed), o.id), there[id]!); delete there[id]; };

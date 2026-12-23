@@ -78,7 +78,7 @@ function tick(dt: number): void {
   const P = G.player, near = dist(P.x, P.y, q.p.x, q.p.y) < 190, foes = G.hostiles().filter((a) => a.tag === 'relight');
   q.charge += dt * (near ? 1.35 : 0.25);
   // Anything that reaches the anchor leans on it.
-  const on = foes.filter((a) => dist(a.x, a.y, q.p.x, q.p.y) < 46).length;
+  const on = foes.filter((a) => a.away <= 0 && dist(a.x, a.y, q.p.x, q.p.y) < 46).length;
   if (on) { q.hp -= dt * on * 3.2; if (Math.random() < dt * 5) G.sparks(q.p.x, q.p.y - 24, 4, '#ef5b5b', 70); } else q.hp = Math.min(100, q.hp + dt * 1.2);
   q.p.light = { r: 90 + q.charge * 2.4 + Math.sin(G.time * 5) * 6, c: q.hp < 35 ? '#ef5b5b' : '#ffd98a', dy: -24 };
   G.meter = { label: q.hp < 35 ? 'Clear the anchor!' : near ? 'The signal’s growing' : 'Move closer to the light', v: q.charge / 100, bad: q.hp < 35 };

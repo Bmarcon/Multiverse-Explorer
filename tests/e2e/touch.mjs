@@ -6,7 +6,7 @@ const PART = process.env.PART, SEEDS = (process.env.SEEDS ?? '3,1008').split(','
 const pick = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SIZES);
 /** Runs in the page: problems with whatever is on the screen now. */
 const look = () => {
-  const out = [], W = innerWidth, H = innerHeight, seen = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 0 && r.height > 0; };
+  const out = [], W = innerWidth, H = innerHeight, seen = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 0 && r.height > 0 && e.checkVisibility(); };
   const name = (e) => `${e.className || e.tagName} "${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 34)}"`;
   const scroller = (e) => { for (let p = e.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY + getComputedStyle(p).overflowX)) return p; return null; };
   for (const e of document.querySelectorAll('#ui button, #ui [data-f], #ui summary')) {

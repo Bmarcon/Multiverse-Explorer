@@ -34,7 +34,7 @@ export const mind = (): Mood => look;
 export function spot(x: number, y: number, gap = 40, far = 300): P2 | null {
   const m = G.map, ok = (X: number, Y: number) => {
     if (X < 70 || Y < 70 || X > m.pw - 70 || Y > m.ph - 70 || m.blocked(X, Y, 14) || dist(X, Y, m.spawn.x, m.spawn.y) < 64) return false;
-    for (const b of m.buildings) if (dist(X, Y, b.doorX, b.doorY + 14) < 46 || Math.abs(X - b.x) < b.w / 2 + 18 && Y < b.y + 10 && Y > b.y - 205) return false;
+    for (const b of m.buildings) if (dist(X, Y, b.doorX, b.doorY + 14) < 46 || Math.abs(X - b.x) < b.w / 2 + Math.max(18, gap * 0.7) && Y < b.y + 10 && Y > b.y - 205) return false;
     for (const q of m.props) if (!q.gone && !q.floor && q.kind !== 'building' && Math.abs(q.x - X) < gap + q.bw / 2 && Math.abs(q.y - Y) < gap * 0.7 + q.bh / 2) return false;
     // Nothing is put where a tree or a tower would stand in front of it.
     for (const q of m.props) if (!q.gone && q.y > Y && q.y - Y < 120 && (q.sprite.startsWith('tr_') && Math.abs(q.x - X) < 52 || q.sprite.startsWith('lm_') && Math.abs(q.x - X) < q.bw / 2 + 24)) return false;

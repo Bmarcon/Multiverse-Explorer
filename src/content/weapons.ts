@@ -10,6 +10,8 @@ export interface WeaponDef {
   status?: [Status, number];
   special: { name: string; desc: string; cost: number; cd: number };
   cost: Cost; bench: number; tint: string;
+  /** There is one, and nobody can make another. */
+  legend?: boolean;
 }
 const W: WeaponDef[] = [
   { id: 'wrench', name: 'Pipe Wrench', icon: 0, kind: 'melee', desc: 'Still set to the nut that holds the ring together.', dmg: 13, rate: 0.32, reach: 44, arc: 1.9, heavy: 'Overhead slam', heavyMul: 2.3, energy: 0, special: { name: 'Loose Screws', desc: 'Spray seven hot screws in a fan.', cost: 24, cd: 3 }, cost: { screws: 6, scrap: 2 }, bench: 0, tint: '#cfd8dc' },
@@ -40,7 +42,21 @@ const W: WeaponDef[] = [
   { id: 'xbow', name: 'Clockwork Crossbow', icon: 31, kind: 'ranged', desc: 'Eleven clicks to wind. One to regret it.', dmg: 21, rate: 0.52, reach: 0, arc: 0, heavy: 'Three bolts', heavyMul: 1, shot: { speed: 620, life: 0.7, sprite: 14, pierce: 1 }, energy: 5, special: { name: 'Overwound', desc: 'Fire eleven bolts in rapid succession.', cost: 46, cd: 8 }, cost: { alloy: 3, screws: 20, circuit: 2 }, bench: 2, tint: '#ffd9a0' },
   { id: 'honey', name: 'Honey Mortar', icon: 28, kind: 'ranged', desc: 'A soft landing with a long recovery.', dmg: 30, rate: 0.95, reach: 0, arc: 0, heavy: 'Double comb', heavyMul: 1.2, shot: { speed: 220, life: 0.85, sprite: -113 }, energy: 10, special: { name: 'Bee Weather', desc: 'Bombard an area with seven slowing bursts.', cost: 50, cd: 10 }, cost: { resin: 10, sv_bloom: 1, alloy: 2, rift: 2 }, bench: 2, tint: '#ffcf4a' },
   { id: 'mooring', name: 'Ship\'s Anchor', icon: 29, kind: 'melee', desc: 'The ship went up when you picked it up.', dmg: 44, rate: 0.8, reach: 60, arc: 2.4, heavy: 'Drop it', heavyMul: 2.3, energy: 0, special: { name: 'All Hands', desc: 'Swing three times in a wide circle.', cost: 54, cd: 9 }, cost: { alloy: 6, chitin: 8, null: 1 }, bench: 3, tint: '#b8c8d8' },
+  { id: 'argument', name: 'The Argument', icon: 33, kind: 'ranged', legend: true, desc: 'Two barrels that have never once agreed.', dmg: 17, rate: 0.3, reach: 0, arc: 0, heavy: 'Both at once', heavyMul: 1.5, shot: { speed: 460, life: 0.8, sprite: 9 }, energy: 4, special: { name: 'The Last Word', desc: 'Each barrel tries to finish the conversation. Eight shots, each louder than the last.', cost: 48, cd: 9 }, cost: { rift: 4 }, bench: 3, tint: '#ff9a6a' },
+  { id: 'yesterday', name: 'Yesterday’s Hammer', icon: 32, kind: 'melee', legend: true, desc: 'Every heavy blow that lands comes down again a second later.', dmg: 22, rate: 0.52, reach: 48, arc: 2, heavy: 'Once, and again', heavyMul: 1.9, energy: 0, special: { name: 'Same Time Last Week', desc: 'Every blow you’ve landed in the last five seconds lands again.', cost: 40, cd: 9 }, cost: { alloy: 3 }, bench: 3, tint: '#a9d4ff' },
+  { id: 'unfinished', name: 'The Unfinished Sword', icon: 34, kind: 'melee', legend: true, desc: '', dmg: 9, rate: 0.36, reach: 42, arc: 1.7, heavy: '', heavyMul: 2, energy: 0, special: { name: '', desc: '', cost: 20, cd: 5 }, cost: { alloy: 3 }, bench: 3, tint: '#cfd8dc' },
 ];
+/** What the sword is, each time somebody has worked on it. */
+const FOLDS: Partial<WeaponDef>[] = [
+  { icon: 34, desc: 'It isn’t sharp. It’s hardly pointed.', dmg: 9, rate: 0.36, reach: 42, status: undefined, heavy: 'A good swing', heavyMul: 2, special: { name: 'Nearly', desc: 'Shove everything back. It isn’t ready for more.', cost: 18, cd: 4 }, tint: '#cfd8dc' },
+  { icon: 35, desc: 'There’s a line of frost where an edge ought to be.', dmg: 14, rate: 0.32, reach: 46, status: ['chill', 0.35], heavy: 'Cold wave', heavyMul: 2, special: { name: 'Cold Snap', desc: 'Freeze the ground round you. Nearby foes are stunned.', cost: 28, cd: 6 }, tint: '#a7e8ff' },
+  { icon: 36, desc: 'It’s heavier at certain times of day.', dmg: 18, rate: 0.31, reach: 48, status: ['chill', 0.3], heavy: 'Out and back', heavyMul: 2, special: { name: 'Undertow', desc: 'Drag foes in, then push the tide out through them.', cost: 34, cd: 7 }, tint: '#ffb0a0' },
+  { icon: 37, desc: 'It’s longer than it was. Nobody added anything.', dmg: 21, rate: 0.31, reach: 62, status: ['chill', 0.3], heavy: 'The long way', heavyMul: 2.1, special: { name: 'Rib Cage', desc: 'Bones come up in a ring and pin whatever’s in it.', cost: 38, cd: 7 }, tint: '#fff0c8' },
+  { icon: 38, desc: 'One corner’s been left rough. That’s on purpose.', dmg: 26, rate: 0.29, reach: 62, status: ['burn', 0.35], heavy: 'Out hot, back cold', heavyMul: 2.2, special: { name: 'All Hands', desc: 'Everybody who worked on it takes a turn.', cost: 48, cd: 9 }, tint: '#ffc36b' },
+];
+/** The one weapon that changes. `n` is how many times it has been through a fire. */
+export function fold(n: number): void { Object.assign(W.find((w) => w.id === 'unfinished')!, FOLDS[Math.max(0, Math.min(FOLDS.length - 1, n))]!); }
+fold(0);
 export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries(W.map((w) => [w.id, w]));
 export const WEAPON_LIST = W;
 export const MAX_MK = 5;
@@ -61,6 +77,12 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'scan5', name: 'Echo Reader', group: 'gun', desc: 'Learn what changed here and how they remember you.', cost: { rift: 4, ink: 2, circuit: 3 }, credits: 320, bench: 2, needs: 'scan4', icon: 62 },
   { id: 'recall1', name: 'Quick Recall', group: 'gun', desc: 'Open a field portal in 1.6 seconds instead of 3.2.', cost: { battery: 3, copper: 4 }, credits: 80, bench: 0, icon: 62 },
   { id: 'recall2', name: 'Steady Recall', group: 'gun', desc: 'Keep opening your portal through a hit.', cost: { rift: 3, alloy: 2 }, credits: 200, bench: 2, needs: 'recall1', icon: 62 },
+  { id: 'blink', name: 'Pocket Door', group: 'gun', desc: 'Step through a short portal, past enemies and shots. Further than a roll.', cost: { copper: 4, battery: 2, lens: 1 }, credits: 70, bench: 0, icon: 136 },
+  { id: 'blink2', name: 'Long Step', group: 'gun', desc: 'Step further, for less energy.', cost: { rift: 2, battery: 3, alloy: 1 }, credits: 160, bench: 1, needs: 'blink', icon: 136 },
+  { id: 'catch', name: 'Return Lens', group: 'gun', desc: 'Step through a shot at the last moment to send it back where you’re aiming. Catches what the forcefield can’t block.', cost: { lens: 3, rift: 1, circuit: 1 }, credits: 120, bench: 1, needs: 'blink', icon: 134 },
+  { id: 'catch2', name: 'Wide Lens', group: 'gun', desc: 'Catch shots from further away, and to either side.', cost: { lens: 5, rift: 2, alloy: 2 }, credits: 240, bench: 2, needs: 'catch', icon: 134 },
+  { id: 'trap', name: 'Rift Trap', group: 'gun', desc: 'Hold the same button to fold one enemy away for five seconds. They come back dizzy. Guardians only stagger.', cost: { rift: 2, circuit: 2, copper: 4 }, credits: 180, bench: 1, needs: 'blink', icon: 135 },
+  { id: 'trap2', name: 'Deep Fold', group: 'gun', desc: 'Keep them folded for eight seconds, and leave them open for longer when they’re back.', cost: { rift: 4, ink: 2, alloy: 2 }, credits: 300, bench: 2, needs: 'trap', icon: 135 },
   { id: 'null', name: 'Null Stabilizer', group: 'gun', desc: 'Give a portal a foothold at Seed Zero.', cost: { null: 3, rift: 5, alloy: 3 }, credits: 0, bench: 1, icon: 19, story: 'design' },
   { id: 'suit1', name: 'Padded Lining', group: 'suit', desc: 'Add 25 maximum health.', cost: { cloth: 6, resin: 3 }, credits: 0, bench: 0, icon: 44 },
   { id: 'suit2', name: 'Chitin Plates', group: 'suit', desc: 'Add 35 maximum health and reduce damage by 10%.', cost: { chitin: 8, resin: 4, screws: 10 }, credits: 0, bench: 1, needs: 'suit1', icon: 44 },

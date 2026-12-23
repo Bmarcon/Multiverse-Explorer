@@ -88,4 +88,4 @@ export function homeThing(cx: CanvasRenderingContext2D, p: Prop, x: number, y: n
   if (p.tag === 'cabinet') { const X = Math.round(x) - 21, Y = Math.round(y) - 62, at: [number, number][] = [[20, 25], [33, 21], [7, 24], [20, 39], [33, 35], [7, 38], [20, 52], [33, 48], [7, 51]]; room.show.forEach((s, i) => stand(cx, s, 11, X + at[i]![0], Y + at[i]![1])); }
 }
 /** The whole room, for an instant, when it lightens. */
-export function homeFlash(cx: CanvasRenderingContext2D, w: number, h: number): void { if (room.on && room.flash > 0) { cx.fillStyle = `rgba(226,236,255,${room.flash * 0.22})`; cx.fillRect(0, 0, w, h); } }
+export function homeFlash(cx: CanvasRenderingContext2D, w: number, h: number): void { if (room.on && room.flash > 0) { cx.fillStyle = `rgba(226,236,255,${room.flash * (G.set.calm ? 0.05 : 0.22)})`; cx.fillRect(0, 0, w, h); } }

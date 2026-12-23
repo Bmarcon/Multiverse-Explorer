@@ -59,6 +59,8 @@ export async function use(page, what, choices = [], ms = 60000) {
   }, what);
   if (ok) throw new Error(ok);
   await page.waitForTimeout(140);
+  // Children run about. Keep up with them, as a player would, until they are the one the button is for.
+  for (let i = 0; i < 20; i++) { const off = await page.evaluate((w) => { const G = MVX.G, a = G.person(w); if (!a || a.hidden || a.mode !== 'script' || G.busy || G.target?.actor === a) return false; const q = G.map.nearestFree(a.x + a.vx * 0.05, a.y + 14, 6); G.player.x = q.x; G.player.y = q.y; G.player.face(a.x, a.y); return true; }, what); if (!off) break; await page.waitForTimeout(30); }
   const tgt = await page.evaluate(() => MVX.G.target?.label ?? null);
   await page.keyboard.press('e');
   await talk(page, choices, ms);
@@ -83,3 +85,14 @@ export async function beat(page, test, choices = [], ms = 40000) {
   throw new Error('beat() timed out on ' + test);
 }
 export const state = (page) => page.evaluate(() => { const s = MVX.G.save; return { act: s.act, digits: s.digits, ev: s.evidence.length, goal: document.getElementById('goal').textContent, kind: MVX.G.kind, seed: MVX.G.seed, bag: s.bag.filter(Boolean).map((b) => b.id + b.n).join(' '), cr: s.credits, crew: s.crew.map((c) => c.name) }; });
+/** Waits for the doorway the gun fired to finish opening, then walks into it, with the keys or with a thumb on the stick. */
+export async function through(page, thumb = false) {
+  await page.waitForFunction(() => MVX.G.door?.open, null, { timeout: 9000 }); const was = await page.evaluate(() => MVX.G.seed);
+  for (let i = 0; i < 80; i++) {
+    const w = await page.evaluate(() => { const q = MVX.G.door, p = MVX.G.player; if (!q || MVX.G.busy) return null; MVX.G.player.hp = MVX.G.player.maxHp; return [q.x - p.x, q.y - p.y]; }); if (!w) break;
+    if (thumb) { await page.evaluate(([x, y]) => { const m = Math.hypot(x, y) || 1; Object.assign(MVX.input.stick, { active: true, x: x / m, y: y / m }); }, w); await page.waitForTimeout(60); continue; }
+    const keys = [Math.abs(w[0]) > 7 ? (w[0] > 0 ? 'd' : 'a') : '', Math.abs(w[1]) > 7 ? (w[1] > 0 ? 's' : 'w') : ''].filter(Boolean); for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(60); for (const k of keys) await page.keyboard.up(k);
+  }
+  if (thumb) await page.evaluate(() => Object.assign(MVX.input.stick, { active: false, x: 0, y: 0 }));
+  await page.waitForFunction((s) => MVX.G.seed !== s, was, { timeout: 8000 });
+}

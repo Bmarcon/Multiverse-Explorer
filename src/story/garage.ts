@@ -9,7 +9,7 @@ import { STORY } from '../game/talk.ts';
 import * as S from '../game/state.ts';
 import type { GameMap, Prop } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
-import { as, by, cast, extra, hero, hint, key, log, look, message, music, num, pick, rel, scene, st, tell, wait, walkTo, stroll } from './lib.ts';
+import { as, by, cast, extra, hero, hint, key, log, look, message, music, num, pick, rel, scene, st, tell, wait, walkTo, stroll, onCall } from './lib.ts';
 import { input } from '../engine/input.ts';
 
 const RING = { x: 359, y: 150 };
@@ -158,6 +158,10 @@ const MSG: Record<string, { from: string; p: string; pitch: number; t: string[] 
   pip: { from: 'Pip, radio', p: 'pip_scared', pitch: 1.5, t: PIP_CALL },
   juno: { from: 'Juno, 2600', p: 'juno', pitch: 1, t: ['Azar. One correction to my notes. Six lines to the same address still make one point. I went through quite a lot of wire proving that.', 'Listen for a promise. Someone can be very fond of you and still have no idea you’re going to call.', 'For the record, you can ask me too.'] },
   after2: { from: 'Registrar Nine', p: 'nine', pitch: 0.94, t: ['An address on my silent list has begun to ring. I have issued one anchor kit. Check your bag or the garage shelves.', 'Take it to the town centre at the number on your dial. Plant it outdoors. Stay close and keep the shades off until somebody answers.', 'I’ve put a hook up for a bell. I should be very pleased to use it.'] },
+  ines1: { from: 'Ines', p: 'ines', pitch: 1.65, t: ['Hello, is that the radio man? The lady on the phone says you’re not a number yet. She said to try again later. This is later.', 'I’m Ines. I’m seven. Gran’s radio’s gone wrong. It only does the sea.', 'I’m not allowed to say where I live. But it’s got numbers on the door, and it starts with a sixty-one. That’s not telling. That’s only the start.'] },
+  ines2: { from: 'Ines, again', p: 'ines', pitch: 1.65, t: ['It’s Ines again. She still says you’re not a number yet. I said, well, who’s this I’m ringing, then?', 'You can’t find us, can you? I went and looked. The next one’s come off the door, after the sixty-one. There’s just the paint where it was. It’s a round one. Like a mouth.', 'Is that your dog? Hello, dog.'] },
+  ines3: { from: 'Ines, whispering', p: 'ines', pitch: 1.65, t: ['It’s me. I’m whispering. Gran’s asleep, and she’s sad, and it’s because of the radio.', 'I’ll tell you the last one, but it’s a secret. It’s the same as me.', 'I only rang you because it says to. It’s on the back. It’s your number, in pencil. So you must’ve been here before. So why can’t you come again?'] },
+  ines4: { from: 'Ines, the good bit', p: 'ines', pitch: 1.65, t: ['(Music, and somebody’s gran, joining in on the ends of the lines.)', '…is it still on? Hello, dog. Did you hear the good bit?'] },
   after1: { from: 'Dot, about a visitor', p: 'dot', pitch: 1.12, t: ['A doctor from somewhere snowy came to see my radiator. She’s listening to it through a little trumpet.', 'It’s doing two knocks and a bang. She says that’s a very good sign. Send her round again.'] },
 };
 const KIT_WAITING = 'An address on my silent list has begun to ring. I’ve reserved a kit for you. Make room and return to the garage.';
@@ -186,7 +190,7 @@ function dotComesIn(): void {
 }
 /** Some calls were written down in advance. The rest are from places that changed while you were out. */
 const msg = (id: string) => MSG[id] ?? call(id);
-const play = async (id: string) => { const m = msg(id)!, v = as(m.from, m.p, m.pitch), t = id === 'after2' && S.owed(G.save, 'anchor') ? [KIT_WAITING, ...m.t.slice(1)] : m.t; G.sfx('dial'); for (const x of t) await v(x); };
+const play = async (id: string) => { const m = msg(id)!, v = as(m.from, m.p, m.pitch), t = id === 'after2' && S.owed(G.save, 'anchor') ? [KIT_WAITING, ...m.t.slice(1)] : m.t; G.sfx('dial'); for (const x of t) await v(x); for (const f of onCall) f(id); };
 
 // ---- Dot ---------------------------------------------------------------------------------------------
 STORY.dot = {
@@ -221,6 +225,9 @@ STORY.greyman = {
   safe: true, plain: true,
   greet: () => ['Shelf’s still level. I checked it with a marble. Lost the marble.', 'Dot gave me soup and a list of things wrong with her sink. I needed that list.', 'Eleven letters today. One asked if I remembered the colour of the lead. I did.', 'I’ve started asking before I fix things. Some of them are meant to lean.'][S.day(G.save) % 4],
   topics: (a) => { const say = by(a); return [
+    ...(G.save.myst?.other?.done ? [{ t: 'Was there a house with nobody in?', tag: 'ask' as const, run: async () => {
+      await say('There was one. The light was on. There was a wet bowl on the floor.', 45); await say('I stood there with the tin open. I waited an hour. I thought, they’ll be back. And I found I didn’t want to be there when they were.');
+      await say('The shelf was straight. I remember that. I didn’t hit my head.'); if (!st().greyout) { st().greyout = 1; await hero('She lived nine more years.'); await say('Did she?', 47); await tell('He gets the tin down. He finds the card without looking for it. He doesn’t cross it out. He writes NINE YEARS on it, and puts it at the front.'); } } }] : []),
     { t: 'Do you want to talk today?', tag: 'heart', run: async () => { await say(['I’d like to say no and still have you ask me tomorrow.', 'She used to nick the left sock. I spent a month sorting them before I realised there’s no such thing as a left sock. I just missed her.', 'I got a letter asking me never to write again. It took all morning to stop myself writing back to say I wouldn’t.'][Math.min(2, num('greyTalk'))]!, 45); st().greyTalk = num('greyTalk') + 1; rel(-1, 'greyman', 6); } },
     { t: 'I still haven’t forgiven you', tag: 'side', run: async () => { await say('I know. You don’t have to decide it again every morning.'); await say('Would you like the room to yourself for a bit?'); } },
   ]; },

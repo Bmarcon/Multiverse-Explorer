@@ -5,10 +5,11 @@ import { store, vibrate } from '../engine/storage.ts';
 import { ITEMS } from '../content/items.ts';
 import type { Status } from '../content/weapons.ts';
 import { FlowField, GameMap, TILE, type Building, type Prop } from '../world/map.ts';
-import { profile, type WorldProfile } from '../world/profile.ts';
+import { profile, type WorldProfile, rareOf, type Rare } from '../world/profile.ts';
 import type { Person } from '../world/people.ts';
 import { Actor } from './actor.ts';
 import * as S from './state.ts';
+import { rule } from './rare/rules.ts';
 
 export interface Speaker { name: string; portrait: string; pitch: number; actor?: Actor }
 export interface Choice { t: string; tag?: string; off?: string; v?: string }
@@ -24,7 +25,7 @@ export interface Ui {
   hud(): void;
   modal(): boolean;
 }
-export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; team: 'player' | 'foe'; sprite: number; r: number; pierce: number; hit: Set<number>; status?: [Status, number]; home?: boolean; back?: Actor; t: number; boom?: number; tint?: string; from?: Actor; root?: boolean; orbit?: number; z: number }
+export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; team: 'player' | 'foe'; sprite: number; r: number; pierce: number; hit: Set<number>; status?: [Status, number]; home?: boolean; back?: Actor; t: number; boom?: number; tint?: string; from?: Actor; root?: boolean; orbit?: number; z: number; proof?: boolean; on?: (a: Actor) => void }
 export interface Zone { x: number; y: number; r: number; life: number; max: number; kind: 'fire' | 'acid' | 'frost' | 'hush'; team: 'player' | 'foe'; dmg: number; tick: number }
 export interface Tele { shape: 'circle' | 'line' | 'cone'; x: number; y: number; r: number; ang: number; w: number; t: number; dur: number; foe: boolean; by?: Actor }
 export interface Wave { x: number; y: number; r: number; speed: number; max: number; dmg: number; hit: boolean; status?: [Status, number]; color: string }
@@ -48,13 +49,18 @@ export class Game {
   flow!: FlowField;
   flowT = 0;
   shots: Shot[] = []; zones: Zone[] = []; teles: Tele[] = []; waves: Wave[] = []; fx: Fx[] = []; pickups: Pickup[] = []; texts: FloatText[] = [];
-  cam = { x: 0, y: 0, shake: 0, lead: { x: 0, y: 0 }, focus: null as { x: number; y: number } | null };
+  cam = { x: 0, y: 0, shake: 0, kx: 0, ky: 0, lead: { x: 0, y: 0 }, focus: null as { x: number; y: number } | null };
   time = 0; hitstop = 0; combatT = 0; busy = 0; recallT = -1; recallTo = -1; portal: { x: number; y: number; t: number; closing: boolean } | null = null;
+  /** The doorway you fired. `t` counts from when it finished opening. */
+  door: { x: number; y: number; to: number; t: number; open: boolean; clear: boolean } | null = null;
+  /** Something big has just noticed you: a look at it, and its name. */
+  look: { a: Actor; t: number } | null = null;
   gloom = 0; meter: { label: string; v: number; bad?: boolean } | null = null;
   slow = 0;                                                // seconds of slowed time left
+  minute = 0; minuteHurt = 0;                              // the Borrowed Minute: what is left of it, and what a guardian has taken in it
   deep: { poi: string; pi: number; depth: number; order: number[]; levers: number; lit: number[]; boss: string; seen: Set<number> } | null = null;
   buffs = { stim: 0, cell: 0, stew: 0, dash: 0, cover: 0 };
-  cds = { special: 0, item: 0, aid: 0 };
+  cds = { special: 0, item: 0, aid: 0, rift: 0 };
   target: { prop?: Prop; actor?: Actor; building?: Building; label: string; run?: () => void } | null = null;
   inside: { seed: number; building: Building; back: { x: number; y: number } } | null = null;
   boss: Actor | null = null;
@@ -70,14 +76,19 @@ export class Game {
   known: (sprite: string) => boolean = () => true;
   law(id: string): boolean { return this.prof?.law === id; }
   wears(id: string): boolean { return S.wears(this.save, id); }
-  get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
+  get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.rare === 'midnight') return 0; if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
   get night(): boolean { const h = this.hour; return h < 6 || h >= 20; }
   get danger(): number { return (this.prof?.danger ?? 1) + (this.kind === 'under' && this.deep ? (this.deep.depth - 1) * 1.5 : 0); }
-  private lit = new Map<number, WorldProfile>();
+  private lit = new Map<number, WorldProfile>(); private odd = new Map<number, Rare | null>(); private strange = new Map<number, WorldProfile>();
   /** A silent world that somebody answered has people in it again. */
   profile(seed: number): WorldProfile {
     const p = profile(seed, this.save?.zero ?? -1);
-    if (!this.save?.lit.includes(seed)) return p;
+    if (!this.save?.lit.includes(seed)) {
+      // The needle does not settle on some of them. One you knew before anybody had heard of such a thing stays as it was.
+      let k = this.odd.get(seed); if (k === undefined) this.odd.set(seed, (k = this.save && seed !== this.save.zero && !this.save.plain?.includes(seed) ? rareOf(seed) ?? null : null));
+      if (!k) return p;
+      let q = this.strange.get(seed); if (!q) this.strange.set(seed, (q = { ...p, rare: k })); return q;
+    }
     let q = this.lit.get(seed);
     if (!q) this.lit.set(seed, (q = { ...p, state: 'village', hush: false, people: 6 }));
     return q;
@@ -86,11 +97,12 @@ export class Game {
   // ---- small helpers everyone uses
   toast(t: string, icon?: number): void { this.ui.toast(t, icon); }
   float(x: number, y: number, text: string, color = '#fff', big = false): void { this.texts.push({ text, x: x + (Math.random() - 0.5) * 8, y, t: 0, color, big }); if (this.texts.length > 40) this.texts.shift(); }
-  shake(n: number): void { this.cam.shake = Math.min(12, Math.max(this.cam.shake, n * this.set.shake)); if (n > 3) vibrate(Math.min(40, n * 5)); }
+  /** With a direction, the picture is knocked that way first. */
+  shake(n: number, dx = 0, dy = 0): void { this.cam.shake = Math.min(12, Math.max(this.cam.shake, n * this.set.shake)); if (dx || dy) { const k = Math.min(7, n * 1.1 * this.set.shake), m = Math.hypot(dx, dy); this.cam.kx = (dx / m) * k; this.cam.ky = (dy / m) * k; } if (n > 3) vibrate(Math.min(40, n * 5)); }
   sfx(name: Parameters<typeof audio.sfx>[0], x?: number, y?: number, pitch = 1): void {
     let v = 1;
     if (x !== undefined && this.player) v = Math.max(0, 1 - dist(x, y!, this.player.x, this.player.y) / 420);
-    audio.sfx(name, v, pitch);
+    audio.sfx(name, v, pitch); rule.noise?.(name, v);
   }
   sparks(x: number, y: number, n: number, color: string, sp = 90, g = 160, size = 2): void {
     for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random()); this.addFx({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, g, dur: 0.25 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), color }); }
@@ -146,7 +158,7 @@ export class Game {
     this.cam.x = damp(this.cam.x, tx, 7, dt);
     this.cam.y = damp(this.cam.y, ty, 7, dt);
     this.clampCam();
-    this.cam.shake = Math.max(0, this.cam.shake - dt * 22);
+    this.cam.shake = Math.max(0, this.cam.shake - dt * 22); this.cam.kx = damp(this.cam.kx, 0, 13, dt); this.cam.ky = damp(this.cam.ky, 0, 13, dt);
   }
   /** Somebody is taking a picture: no words, no marks, nothing moving. */
   lens = false;
@@ -193,7 +205,7 @@ export class Game {
     return store.write('save' + i, good);
   }
   /** Forgets the profiles worked out for one save. */
-  forget(): void { this.lit.clear(); }
+  forget(): void { this.lit.clear(); this.odd.clear(); this.strange.clear(); }
 
   explore(): void {
     if (!this.d || this.kind !== 'world') return;

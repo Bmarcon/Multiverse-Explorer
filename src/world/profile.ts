@@ -39,6 +39,7 @@ export interface WorldProfile {
   size: number;                     // tiles along each side
   authored?: string;
   hush?: boolean;                   // the Quiet has been here
+  rare?: Rare;                      // something is wrong here: laid over the world this number always had
   drawn?: 'hush';                   // laid out before anybody lived here: the map keeps its shape and its numbering
 }
 
@@ -204,8 +205,32 @@ export function matches(p: WorldProfile, q: TipQuery): boolean {
   return (!q.biome || p.biome === q.biome) && (!q.law || p.law === q.law) && (!q.seam || !!p.second) && (!q.state || p.state === q.state) && (!q.poi || p.pois.includes(q.poi)) && (!q.res || p.res.includes(q.res)) &&
     (!q.minRich || p.richness >= q.minRich) && (!q.maxDanger || p.danger <= q.maxDanger) && (!q.minDanger || p.danger >= q.minDanger) && (!q.echo || p.echo === q.echo) && (q.hush === undefined || !!p.hush === q.hush);
 }
-/** Finds a real seed with the promised property, so tips from people are always true. */
+// ---- the needle won't settle --------------------------------------------------------------------------
+export type Rare = 'midnight' | 'mirror' | 'sleeping';
+export const RARES: readonly Rare[] = ['midnight', 'mirror', 'sleeping'];
+/** Numbers that a mystery needs to be exactly what they are. */
+export const KEPT = new Set<number>([6107]);
+/** About one number in 150, settled by the number alone and on dice of its own. The world underneath is the one it always was. */
+export function rareOf(seed: number): Rare | undefined {
+  if (seed < 100 || AUTHORED[seed] || KEPT.has(seed)) return undefined;
+  const r = new Rng(hash32(seed, 0x4a7e)); if (!r.chance(1 / 118)) return undefined;
+  const p = profile(seed);
+  if (p.state === 'lonely') return p.hush ? undefined : 'mirror';
+  if (p.people < 4 || p.state === 'cartel') return r.chance(0.55) ? 'mirror' : undefined;
+  if (p.law === 'noon' || p.law === 'night') return 'sleeping';
+  return r.pick(RARES);
+}
+/** Finds a real seed with the promised property, so tips from people are always true. Never a rare one: those are a surprise, or they are asked for. */
 export function findSeed(r: Rng, q: TipQuery, lo = 1000, hi = 99999): number {
+  let s = findRaw(r, q, lo, hi);
+  // The search goes on with dice of its own, so that whatever the caller draws next is what it always was.
+  for (let i = 0; i < 8 && rareOf(s); i++) s = findRaw(new Rng(hash32(s, 0x5a17)), q, lo, hi);
+  return s;
+}
+/** Asks for a rare one on purpose. */
+export const findRare = (r: Rng, kind: Rare, want: (p: WorldProfile) => boolean = () => true, lo = 1000, hi = 99999): number => { for (let i = 0; i < 200000; i++) { const s = r.int(lo, hi); if (rareOf(s) === kind && want(profile(s))) return s; } return lo; };
+/** As it was before there were any rare worlds. Only for things made while a world is, which may not change. */
+export function findRaw(r: Rng, q: TipQuery, lo = 1000, hi = 99999): number {
   let best = r.int(lo, hi);
   for (let i = 0; i < 4000; i++) {
     const s = r.int(lo, hi);
@@ -215,4 +240,13 @@ export function findSeed(r: Rng, q: TipQuery, lo = 1000, hi = 99999): number {
   }
   return best;
 }
+/** The same search for anything that can be asked of a profile, for things that are not made while a world is. */
+export function seek(r: Rng, want: (p: WorldProfile) => boolean, lo = 1000, hi = 99999): number {
+  let best = r.int(lo, hi);
+  for (let i = 0; i < 12000; i++) { const s = r.int(lo, hi); if (AUTHORED[s] || rareOf(s)) continue; best = s; if (want(profile(s))) return s; }
+  return best;
+}
+/** Any number with a hand-written line of its own, story or not. */
+export const AUTHORED_SEEDS = Object.keys(AUTHORED).map(Number);
+export const isListed = (seed: number) => !!AUTHORED[seed];
 export const isAuthored = (seed: number) => !!AUTHORED[seed]?.authored;

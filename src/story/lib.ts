@@ -66,13 +66,15 @@ export const log = (t: string) => S.log(G.save, t);
 // ---- the answering machine --------------------------------------------------------------------
 export function message(id: string): void { const s = st(), l = String(s.inbox ?? '').split(',').filter(Boolean); if (l.includes(id) || String(s.heard ?? '').split(',').includes(id)) return; l.push(id); s.inbox = l.join(','); s.message = 1; }
 
+/** Told which call has just been listened to. */
+export const onCall: ((id: string) => void)[] = [];
 /** Adds a call to the saved ones without it ever ringing: it was heard as it happened. */
 export function heardLive(id: string): void { const s = st(), l = String(s.heard ?? '').split(',').filter(Boolean); if (!l.includes(id)) s.heard = [...l, id].join(','); }
 /** Somebody who has not died, whether or not you have met them. Reads the save without adding to it. */
 export const lives = (seed: number, id: string): boolean => !G.save.worlds[seed]?.people[id]?.dead;
 
 // ---- hints, in the language of whatever is in the player's hands ----------------------------------
-const KEY: Partial<Record<Btn, [string, string, string]>> = { light: ['J or left click', 'X', 'the red button'], heavy: ['K or right click', 'Y', 'Heavy'], dodge: ['Space', 'B', 'Roll'], shield: ['Shift', 'LT', 'Field'], interact: ['E', 'A', 'the amber button'], item: ['F', 'RT', 'Item'], recall: ['R', 'the left stick', 'the portal button'], menu: ['Tab', 'the right stick', 'the menu button'], special: ['Q', 'RB', 'Special'] };
+const KEY: Partial<Record<Btn, [string, string, string]>> = { light: ['J or left click', 'X', 'the red button'], heavy: ['K or right click', 'Y', 'Heavy'], dodge: ['Space', 'B', 'Roll'], shield: ['Shift', 'LT', 'Field'], interact: ['E', 'A', 'the amber button'], item: ['F', 'RT', 'Item'], swap: ['X', 'LB', 'the swap button'], recall: ['R', 'the left stick', 'the portal button'], rift: ['V', 'LT and X', 'Rift'], menu: ['Tab', 'the right stick', 'the menu button'], special: ['Q', 'RB', 'Special'] };
 export const key = (b: Btn) => KEY[b]![input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2];
 export function hint(id: string, t: string, icon = 48): void { if (!G.set.hints || st()['h_' + id]) return; st()['h_' + id] = 1; G.toast(t, icon); }
 

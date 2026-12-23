@@ -4,7 +4,8 @@ import { Rng, hashStr } from './rng.ts';
 export type Sfx =
   | 'step' | 'swing' | 'swingHeavy' | 'hit' | 'hitHeavy' | 'hurt' | 'kill' | 'shoot' | 'zap' | 'burn' | 'freeze' | 'acid' | 'boom' | 'rail'
   | 'shieldUp' | 'block' | 'perfect' | 'shieldBreak' | 'dodge' | 'pickup' | 'coin' | 'craft' | 'upgrade' | 'heal' | 'ui' | 'uiBack' | 'uiBad'
-  | 'open' | 'portal' | 'portalOpen' | 'dial' | 'talk' | 'quest' | 'level' | 'bark' | 'whine' | 'alert' | 'quiet' | 'door' | 'throw' | 'break' | 'kettle' | 'thunder' | 'growl' | 'pulse' | 'rustle';
+  | 'open' | 'portal' | 'portalOpen' | 'dial' | 'talk' | 'quest' | 'level' | 'bark' | 'whine' | 'alert' | 'quiet' | 'door' | 'throw' | 'break' | 'kettle' | 'thunder' | 'growl' | 'pulse' | 'rustle'
+  | 'blink' | 'catch' | 'fold' | 'foldShot' | 'unfold' | 'clank' | 'whirr' | 'hollow' | 'finish' | 'tick';
 
 export interface Song {
   root: number;            // midi note
@@ -43,6 +44,9 @@ export const SONGS: Record<string, Song> = {
   arena: { root: 52, scale: DORIAN, chords: C(0, 3, 4, 6), bpm: 128, lead: 'square', pad: 0.5, arp: 0.8, drums: 0.9, sparse: 0.3 },
   circus: { root: 55, scale: MAJOR, chords: C(0, 4, 0, 3), bpm: 126, lead: 'square', pad: 0.4, arp: 0.8, drums: 0.5, sparse: 0.15 },
   lonely: { root: 52, scale: MINOR, chords: C(0, 0, 5, 3), bpm: 56, lead: 'sine', pad: 0.7, arp: 0, drums: 0, sparse: 0.8, wind: 0.6 },
+  midnight: { root: 47, scale: MINOR, chords: C(0, 5, 0, 3), bpm: 60, lead: 'sine', pad: 1, arp: 0.25, drums: 0, sparse: 0.7, wind: 0.5 },
+  mirror: { root: 57, scale: [0, 2, 3, 6, 7, 8, 11], chords: C(0, 4, 0, 1), bpm: 80, lead: 'triangle', pad: 0.7, arp: 0.8, drums: 0.1, sparse: 0.55 },
+  sleeping: { root: 55, scale: MAJOR, chords: C(0, 3, 0, 4), bpm: 46, lead: 'sine', pad: 0.9, arp: 0.2, drums: 0, sparse: 0.7, wind: 0.2 },
   quiet: { root: 45, scale: PHRYG, chords: C(0, 1, 0, 1), bpm: 52, lead: 'sine', pad: 0.9, arp: 0, drums: 0, sparse: 0.85, wind: 0.8 },
   boss: { root: 50, scale: PHRYG, chords: C(0, 5, 1, 4), bpm: 138, lead: 'sawtooth', pad: 0.6, arp: 0.9, drums: 1, sparse: 0.25 },
   ending: { root: 57, scale: MAJOR, chords: C(0, 4, 5, 3), bpm: 68, lead: 'triangle', pad: 1, arp: 0.7, drums: 0, sparse: 0.3 },
@@ -335,6 +339,16 @@ export class Audio {
       case 'thunder': N(1.8, 260, 0.34, 'lowpass', 60); N(1.1, 180, 0.24, 'lowpass', 50, 0.5); T(58, 1.6, 'sine', 0.16, 30, 0.1); break;
       case 'growl': T(92, 0.55, 'sawtooth', 0.12, 70); T(97, 0.55, 'sawtooth', 0.1, 74, 0.03); N(0.5, 260, 0.14, 'lowpass'); break;
       case 'pulse': T(311, 0.8, 'sine', 0.2, 309); T(466, 0.9, 'triangle', 0.12, 462, 0.04); T(622, 1, 'sine', 0.1, 618, 0.08); break;
+      case 'blink': T(300, 0.12, 'sine', 0.2, 1500); N(0.12, 900, 0.2, 'bandpass', 3600); T(1500, 0.12, 'triangle', 0.1, 420, 0.07); break;
+      case 'catch': T(520, 0.1, 'triangle', 0.2, 1040); T(1040, 0.4, 'sine', 0.2, 1560, 0.06); N(0.18, 3000, 0.2, 'bandpass', 900, 0.05); break;
+      case 'foldShot': T(180, 0.22, 'sawtooth', 0.12, 620); T(900, 0.18, 'sine', 0.12, 300); break;
+      case 'fold': T(820, 0.42, 'sine', 0.2, 60); N(0.36, 2600, 0.24, 'bandpass', 180); break;
+      case 'unfold': T(70, 0.34, 'sine', 0.24, 720); N(0.26, 240, 0.24, 'bandpass', 2600); break;
+      case 'clank': T(1240, 0.12, 'square', 0.07, 1130); T(1870, 0.1, 'triangle', 0.1, 1760); N(0.05, 4200, 0.26); break;
+      case 'whirr': T(150, 0.12, 'sawtooth', 0.12, 330); N(0.08, 2600, 0.24, 'highpass'); T(2100, 0.05, 'square', 0.05, 900, 0.03); break;
+      case 'hollow': T(96, 0.26, 'sine', 0.3, 52); T(388, 0.22, 'sine', 0.08, 372); break;
+      case 'finish': T(130, 0.34, 'square', 0.16, 34); N(0.3, 1200, 0.4, 'lowpass', 120); T(660, 0.3, 'triangle', 0.1, 330, 0.02); break;
+      case 'tick': T(1500, 0.03, 'square', 0.09); N(0.02, 5000, 0.12); break;
       case 'break': N(0.2, 2100, 0.36, 'bandpass', 500); T(240, 0.1, 'square', 0.1, 90); break;
     }
   }
