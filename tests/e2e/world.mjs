@@ -1,6 +1,6 @@
 // Walks through the parts of the game that strangers' worlds are made of: every strange place, every event,
 // a whole dungeon floor, the relighting endgame, the panels. Usage: node tests/e2e/world.mjs [part ...]
-import { open, begin, talk, use, beat, travel } from './lib.mjs';
+import { open, begin, talk, use, beat, travel, few, wreck } from './lib.mjs';
 const PARTS = process.argv.slice(2).length ? process.argv.slice(2) : ['sights1', 'sights2', 'events', 'deep', 'relight', 'panels'];
 const ready = (page) => page.evaluate(() => { const G = MVX.G, s = G.save; G.set.textSpeed = 80; s.story.wire = s.story.coil = s.story.dead = s.story.gun = s.story.nine = s.story.ixi = s.story.citadel = 1; s.act = 2; s.credits = 5000; for (const [k, n] of [['rift', 5], ['circuit', 3], ['battery', 3], ['herb', 5], ['tea', 2], ['null', 1]]) MVX.S.give(s, k, n); s.up.rod = 1; });
 /** Presses the needle whenever one is on screen. */
@@ -121,10 +121,10 @@ const RUN = {
 };
 const one = async (part) => {
   const t0 = Date.now(), log = [], { page, errors, close } = await open(); let bad = '';
-  try { await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); await ready(page); await RUN[part](page, log); } catch (e) { bad = String(e.stack ?? e).slice(0, 500); await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/fail-${part}.png` }).catch(() => {}); }
+  try { await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); await ready(page); await RUN[part](page, log); } catch (e) { bad = String(e.stack ?? e).slice(0, 1200) + (await wreck()); await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/fail-${part}.png` }).catch(() => {}); }
   await close(); const ok = !bad && !errors.length;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${part} (${((Date.now() - t0) / 1000).toFixed(0)} s)\n  did: ${log.join(' | ')}${bad ? '\n  ' + bad : ''}${errors.length ? '\n  errors: ' + [...new Set(errors)].slice(0, 5).join('\n  ') : ''}`);
   return ok;
 };
-const res = await Promise.all(PARTS.map(one));
+const res = await few(PARTS, one);
 process.exit(res.every(Boolean) ? 0 : 1);

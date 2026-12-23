@@ -90,7 +90,7 @@ export const nest: Life = {
     const e = x.r.end; if (x.r.at < 1 && !e) return; const at = nearTown(x, 'nest', 430), id = NESTS[G.profile(x.seed).biome];
     if (e !== 'dead' && !x.f('dead')) x.lay('pr_extra_5', at, { bw: 44, bh: 16, label: e ? 'A nest, with a bucket' : 'A nest', scale: 1.2 }, () => tell(e || x.f('left') ? ['One egg, and it’s warm. The bucket’s been put over it the right way up for keeping rain off.', 'Somebody from town has left a second bucket. It’s in the wall already.'][S.day(x.s) % 2]! : 'Fence posts, half a cart and a good deal of somebody’s washing line, all woven in. Down in the middle there’s one egg, and there’s a bucket over it.'));
     else x.lay('pr_echo_13', at, { label: 'A nest, empty', light: { r: 40, c: '#ffb45e', dy: -10, flicker: true } }, 'Somebody’s taken it apart and put the fence back up. They’ve left flowers. They’ve left the bucket.');
-    if (e === 'left' || x.f('left') && !x.f('dead')) { const q = foot(at.x + 80, at.y + 20), a = new Actor('wild', ENEMIES[id]!.sprite, q.x, q.y); a.human = false; a.mode = 'script'; a.tag = 'lifebeast'; a.face(at.x, at.y); G.actors.push(a); beasts.push(a); }
+    if (e === 'left' || x.f('left') && !x.f('dead')) { const q = foot(at.x + 80, at.y + 20), a = new Actor('wild', ENEMIES[id]!.sprite, q.x, q.y); a.human = false; a.mode = 'script'; a.tag = 'lifebeast'; a.face(at.x, at.y); G.actors.push(a); beasts.push({ a, of: x.seed }); }
   },
   tick: (x) => {
     if (!x.here || G.kind !== 'world' || x.r.at !== 1 || x.f('left') || x.f('dead')) return;
@@ -114,8 +114,8 @@ export const nest: Life = {
   ends: { left: (x) => `Something enormous is nesting on the edge of ${x.town}, with a bucket. Raiders have stopped calling. ${x.n('a')} takes the long way to the well.`, dead: (x) => `I killed the thing that was nesting outside ${x.town}. They’d asked me to. Nobody said well done.` },
   now: (x) => (x.r.end === 'left' ? ['It snores. We’ve all started sleeping again. You wouldn’t think it’d work like that.', 'Raiders came. They got as far as the nest. They apologised to it.', 'We take it our leftovers. It leaves us boots.'] : ['It’s quiet out that side now. I keep listening for it.', 'We put the fence back.']),
 };
-let beasts: Actor[] = [];
-export const dropBeasts = (): void => { for (const a of beasts) a.gone = true; beasts = []; };
+let beasts: { a: Actor; of: number }[] = [];
+export const dropBeasts = (of?: number): void => { for (const x of beasts) if (of === undefined || x.of === of) x.a.gone = true; beasts = beasts.filter((x) => !x.a.gone); };
 
 /** One of them wiped their feet. */
 const fitch = (x: Cx): Person => cast('lf_fitch', 'Fitch', 'punk', 'guard', ['bitter', 'loyal'], 5, { x: 0, y: 0 }, 0, { story: 'lf_fitch', hue: 300, title: x.r.end ? `Night watch, ${x.town}` : 'With the raiders' });
@@ -171,7 +171,7 @@ export const step: Life = {
     const d = x.door('b');
     if (x.r.end) { x.lay('pr_tale_3', { x: d.x + 56, y: d.y + 6 }, { bw: 50, bh: 10, label: 'Three stools' }, `They live here now. The middle one’s got ${x.n('b')}’s cushion on it.`); return; }
     const b = x.who('b'); if (b) { b.hidden = true; b.mode = 'inside'; b.still = true; b.tag = 'in'; } const n = 4 - x.f('ca') - x.f('cc') - x.f('sat');
-    for (let i = 0; i < n; i++) { const a = stranger('shadeling', { x: d.x + Math.cos((i / n) * 3 + 0.2) * 52, y: d.y + 10 + Math.sin((i / n) * 3 + 0.2) * 26 }, { alpha: 0.75, human: false }); a.tag = 'lifedark'; beasts.push(a); }
+    for (let i = 0; i < n; i++) { const a = stranger('shadeling', { x: d.x + Math.cos((i / n) * 3 + 0.2) * 52, y: d.y + 10 + Math.sin((i / n) * 3 + 0.2) * 26 }, { alpha: 0.75, human: false }); a.tag = 'lifedark'; beasts.push({ a, of: x.seed }); }
     x.lay('', { x: d.x, y: d.y - 2 }, { label: 'A door nobody’s opened', bw: 0, bh: 0, light: { r: 60, c: '#1a1030', dy: -10 } }, () => sit(x));
   },
   topics: (x, a, say) => {
@@ -200,7 +200,7 @@ async function sit(x: Cx): Promise<void> {
   await scene(async () => {
     G.cam.focus = d; for (const [q, dx] of [[A, -40], [C, 40]] as const) if (q) { const t = G.map.nearestFree(d.x + dx, d.y + 22, 8); q.hidden = false; q.mode = 'script'; await walkTo(q, t.x, t.y, 130); q.face(d.x, d.y); }
     await a('This stool’s got a leg missing.'); await c('That’s a milking stool. It’s supposed to have three.'); await a('Three what?'); await c('LEGS.');
-    dropBeasts(); G.sfx('quiet'); await tell('There’s nothing round the house now but an ordinary afternoon.');
+    dropBeasts(x.seed); G.sfx('quiet'); await tell('There’s nothing round the house now but an ordinary afternoon.');
     if (me) { me.hidden = false; me.mode = 'script'; me.x = d.x; me.y = d.y + 4; me.face(d.x, d.y + 40); } G.sfx('door');
     const o = as(b.name, b.portrait, b.pitch, me); await o('Will you two keep it DOWN?', 46); await c('I’ve brought your sugar.'); await o('That’s a brick.', 45); await o('I wasn’t all right.'); await a('We know. Shove up.');
     for (const q of [A, C, me]) if (q) { q.mode = 'idle'; q.modeT = 6; } if (me) { me.still = false; me.tag = undefined; }

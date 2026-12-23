@@ -1,6 +1,6 @@
 // The same game on a phone, a phone held upright, a folding phone being opened, a tablet, and with a controller.
 //   node tests/e2e/devices.mjs [part ...]      SHOTS=dir keeps the screenshots
-import { open, begin, talk } from './lib.mjs';
+import { open, begin, talk, few, wreck } from './lib.mjs';
 const dir = process.env.SHOTS, touch = (width, height, deviceScaleFactor) => ({ viewport: { width, height }, deviceScaleFactor, isMobile: true, hasTouch: true });
 const need = (ok, why) => { if (!ok) throw new Error(why); };
 /** Real touch points through the browser, so that pointer events arrive the way a thumb makes them. */
@@ -65,10 +65,10 @@ const RUN = {
 const PARTS = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(RUN);
 const one = async (part) => {
   const t0 = Date.now(), log = [], { page, errors, close } = await open(RUN[part].opt), shot = async (k) => { if (dir) await page.screenshot({ path: `${dir}/dev-${k}.png` }); }; let bad = '';
-  try { if (RUN[part].opt.hasTouch) await shot(part + '-title'); await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); await RUN[part].f(page, log, shot); } catch (e) { bad = String(e.stack ?? e).slice(0, 500); await shot('FAIL-' + part); }
+  try { if (RUN[part].opt.hasTouch) await shot(part + '-title'); await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); await RUN[part].f(page, log, shot); } catch (e) { bad = String(e.stack ?? e).slice(0, 1200) + (await wreck()); await shot('FAIL-' + part); }
   await close(); const ok = !bad && !errors.length;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${part} (${((Date.now() - t0) / 1000).toFixed(0)} s) ${log.join(' | ')}${bad ? '\n  ' + bad : ''}${errors.length ? '\n  errors: ' + [...new Set(errors)].slice(0, 5).join('\n  ') : ''}`);
   return ok;
 };
-let ok = true; for (let i = 0; i < PARTS.length; i += 3) ok = (await Promise.all(PARTS.slice(i, i + 3).map(one))).every(Boolean) && ok;
+const ok = (await few(PARTS, one)).every(Boolean);
 process.exit(ok ? 0 : 1);

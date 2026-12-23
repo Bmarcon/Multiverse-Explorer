@@ -2,10 +2,11 @@
 import * as S from './state.ts';
 
 export type DeedKind = 'task' | 'raid' | 'raidlost' | 'cart' | 'rob' | 'mend' | 'scrap' | 'dispute' | 'theft' | 'fright' | 'attack' | 'kill' | 'spare' | 'amend' | 'guardian' | 'lit' | 'camp' | 'respect' | 'story';
-export interface Deed { k: DeedKind; d: number; n?: number; x?: string }
+/** `d` is the day, `n` how many times. An entry that stands for several days also has the last of them in `to`, and in `c` what it counts for if that is more than it looks. */
+export interface Deed { k: DeedKind; d: number; n?: number; x?: string; to?: number; c?: number }
 export const DEED_MAX = 24;
 const KINDS: Record<DeedKind, number> = { task: 1, raid: 3, raidlost: 0, cart: 2, rob: -2, mend: 1, scrap: -0.5, dispute: 1, theft: -1.5, fright: -1, attack: -3, kill: -6, spare: 1, amend: 2.5, guardian: 2, lit: 4, camp: 0, respect: 0, story: 0 };
-export const isDeed = (x: unknown): x is Deed => { const q = x as Deed; return !!q && typeof q === 'object' && typeof q.k === 'string' && Object.hasOwn(KINDS, q.k) && typeof q.d === 'number' && Number.isFinite(q.d) && (q.x === undefined || typeof q.x === 'string') && (q.n === undefined || typeof q.n === 'number' && Number.isFinite(q.n)); };
+export const isDeed = (x: unknown): x is Deed => { const q = x as Deed; return !!q && typeof q === 'object' && typeof q.k === 'string' && Object.prototype.hasOwnProperty.call(KINDS, q.k) && typeof q.d === 'number' && Number.isFinite(q.d) && (q.x === undefined || typeof q.x === 'string') && [q.n, q.to, q.c].every((v) => v === undefined || typeof v === 'number' && Number.isFinite(v)) && (q.to === undefined || q.to >= q.d && (q.n ?? 1) > 1) && (q.c === undefined || q.c >= 0); };
 /** Story milestones that a place has reason to be glad of. */
 const GLAD: Record<string, number> = { boiler: 4, quiet: 4, vancedead: 4, third: 4, thessaly: 2, oom: -1, route: 2, wyrm: 2 };
 
@@ -19,30 +20,43 @@ export function did(s: S.Save, seed: number, k: DeedKind, x?: string, at = now(s
   if (seed < 0) return;
   const l = (S.delta(s, seed).deeds ??= []);
   if (k === 'story' && l.some((q) => q.k === k && q.x === x)) return;
-  const e = l.find((q) => q.k === k && q.x === x && Math.floor(q.d) === Math.floor(at));
+  const e = l.find((q) => q.k === k && q.x === x && q.to === undefined && Math.floor(q.d) === Math.floor(at));
   if (e) e.n = (e.n ?? 1) + 1; else l.push(x === undefined ? { k, d: at } : { k, d: at, x });
   trim(l);
   if (now(s) - at < 0.02) told.f(seed, k, x);
 }
-/** A long history is told in fewer entries. Nothing that shows is thrown away while something that repeats is left. */
+/** What a kindness counts for: the first three on any one day, and every day it was done. */
+const credit = (q: Deed): number => q.c ?? Math.min(q.n ?? 1, 3);
+const NEUTRAL: DeedKind[] = ['camp', 'respect', 'raidlost'], NAMELESS: DeedKind[] = ['theft', 'fright', 'attack', 'amend', 'spare', 'scrap', 'mend', 'cart', 'rob', 'raid', 'guardian'];
+/** Two entries told as one: the first day, the last, how many, and what they were worth. Whoever it was latest is the name that is kept. */
+function join(a: Deed, b: Deed): Deed {
+  const n = (a.n ?? 1) + (b.n ?? 1), c = credit(a) + credit(b), d = Math.min(a.d, b.d), to = Math.max(a.to ?? a.d, b.to ?? b.d), x = b.x ?? a.x;
+  return { k: a.k, d, n, ...(x === undefined ? {} : { x }), ...(to > d ? { to } : {}), ...(c === Math.min(n, 3) ? {} : { c }) };
+}
+/** A long history is told in fewer entries, the oldest first. What changes nothing goes together before anything that people would remember, and nothing is thrown away while two of anything are left. */
 function trim(l: Deed[]): void {
+  const pair = (ok: (a: Deed, b: Deed) => boolean): boolean => { for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (l[i]!.k === l[j]!.k && l[i]!.k !== 'story' && ok(l[i]!, l[j]!)) { l[i] = join(l[i]!, l[j]!); l.splice(j, 1); return true; } return false; };
   while (l.length > DEED_MAX) {
-    let i = -1, j = -1;
-    for (let a = 0; a < l.length && i < 0; a++) if (l[a]!.k !== 'story') { const b = l.findIndex((q, k) => k > a && q.k === l[a]!.k && q.x === l[a]!.x); if (b > 0) { i = a; j = b; } }
-    for (let a = 0; a < l.length && i < 0; a++) if (['task', 'theft', 'fright', 'amend', 'attack', 'camp', 'scrap', 'mend', 'cart', 'rob', 'raid'].includes(l[a]!.k)) { const b = l.findIndex((q, k) => k > a && q.k === l[a]!.k); if (b > 0) { i = a; j = b; } }
-    if (i >= 0) { l[i]!.n = (l[i]!.n ?? 1) + (l[j]!.n ?? 1); l.splice(j, 1); } else l.splice(Math.max(0, l.findIndex((q) => q.k !== 'story')), 1);
+    // Three different kindnesses make a hero, and errands for different people are different. Three are always left.
+    const sorts = new Set(l.filter((q) => worth(q) > 0 && q.k !== 'amend').map(sort)).size;
+    if (pair((a) => NEUTRAL.includes(a.k)) || pair((a, b) => a.x === b.x) || pair((a) => NAMELESS.includes(a.k)) || sorts > 3 && pair((a) => a.k === 'task') || pair((a) => a.k === 'kill')) continue;
+    l.splice(Math.max(0, l.findIndex((q) => q.k !== 'story')), 1);
   }
 }
+/** The other way about: an entry that covers more than one day, as its first days and its last. */
+const spread = (l: readonly Deed[]): Deed[] => l.flatMap((q) => { if (q.to === undefined) return [q]; const { to, ...a } = q; return [{ ...a, n: (q.n ?? 1) - 1, c: credit(q) - 1 }, { ...a, d: to, n: 1, c: 1 }]; });
 
 // ---- what people make of you ---------------------------------------------------------------------------------
 export type Standing = 'feared' | 'wary' | 'stranger' | 'known' | 'welcome' | 'hero';
 const worth = (q: Deed): number => (q.k === 'story' ? GLAD[q.x ?? ''] ?? 0 : q.k === 'dispute' ? (q.x?.endsWith(':third') ? 2 : 1) : KINDS[q.k]);
+/** Kinds of kindness that are told apart. */
+const sort = (q: Deed): string => (q.k === 'task' || q.k === 'story' ? q.k + q.x : q.k);
 /** Standing once all of these have happened. Every sort of kindness counts, but only so far, so that it takes more than one errand run six times. */
 export function standing(l: readonly Deed[]): Standing {
   let good = 0, bad = 0, tasks = 0, dead = 0; const kinds = new Set<string>(), days = new Set<number>();
-  for (const q of l) {
+  for (const q of spread(l)) {
     const w = worth(q), n = q.n ?? 1;
-    if (w > 0) { if (q.k === 'task') { const a = Math.min(n, 6 - tasks); tasks += a; good += a; } else good += w * Math.min(n, 3); if (q.k !== 'amend') kinds.add(q.k === 'task' || q.k === 'story' ? q.k + q.x : q.k); }
+    if (w > 0) { if (q.k === 'task') { const a = Math.min(n, 6 - tasks); tasks += a; good += a; } else good += w * credit(q); if (q.k !== 'amend') kinds.add(sort(q)); }
     if (w < 0) { bad -= w * n; days.add(Math.floor(q.d)); if (q.k === 'kill') dead += n; }
   }
   const net = good - bad;
@@ -58,7 +72,7 @@ export interface Mood { standing: Standing; fear: Level; hero: Level }
 export const step = (days: number): Level => (days < 0 ? 0 : days >= 4.99 ? 3 : days >= 1.99 ? 2 : 1);
 /** Fear and fondness both take days to build and days to fade, so this walks through the record in order. */
 export function mood(l: readonly Deed[], t: number): Mood {
-  const e = l.filter((q) => q.d <= t).sort((a, b) => a.d - b.d);
+  const e = spread(l).filter((q) => q.d <= t).sort((a, b) => a.d - b.d);
   let fear = -1, hero = -1, st: Standing = 'stranger';
   for (let i = 0; i < e.length; i++) {
     st = standing(e.slice(0, i + 1));
@@ -75,7 +89,7 @@ export interface Change { k: ChangeKind; lvl: Level; x?: string; days: number }
 interface Who { id: string; dispute?: { id: string; side: 'a' | 'b'; other: string } }
 /** Everything ordinary that has changed in one world, by the deeds done there and who is left to have noticed. The hand-made worlds add their own on top. */
 export function changes(d: S.WorldDelta, t: number, people: readonly Who[]): Change[] {
-  const l = d.deeds ?? [], out: Change[] = [], here = (id: string) => { const m = d.people[id]; return people.some((p) => p.id === id) && !m?.dead && !m?.away && !m?.moved; };
+  const l = spread(d.deeds ?? []), out: Change[] = [], here = (id: string) => { const m = d.people[id]; return people.some((p) => p.id === id) && !m?.dead && !m?.away && !m?.moved; };
   if (!l.length) return out;
   const m = mood(l, t), town = people.length > 0, anyone = people.some((p) => here(p.id));
   const add = (k: ChangeKind, days: number, x?: string, lvl = step(days)) => { if (lvl) out.push({ k, lvl, days, ...(x === undefined ? {} : { x }) }); };
@@ -85,8 +99,8 @@ export function changes(d: S.WorldDelta, t: number, people: readonly Who[]): Cha
     const a = people.find((p) => p.dispute?.id === id && p.dispute.side === 'a'), b = people.find((p) => p.dispute?.id === id && p.dispute.side === 'b'), e = l.find((q) => q.k === 'dispute' && q.x === `${id}:${v}`);
     if (a && b && e && here(a.id) && here(b.id)) add(v === 'third' ? 'meal' : 'feud', t - e.d, `${id}:${v}`);
   }
-  const last = (k: DeedKind) => l.filter((q) => q.k === k && q.d <= t).sort((a, b) => b.d - a.d);
-  for (const q of last('kill').filter((q) => q.x && people.some((p) => p.id === q.x)).slice(0, 2)) add('grave', t - q.d, q.x);
+  const last = (k: DeedKind) => l.filter((q) => q.k === k && q.d <= t).sort((a, b) => b.d - a.d), once = (q: Deed, i: number, a: Deed[]) => a.findIndex((o) => o.x === q.x) === i;
+  for (const q of last('kill').filter((q) => q.x && people.some((p) => p.id === q.x)).filter(once).slice(0, 2)) add('grave', t - q.d, q.x);
   const won = last('raid')[0], lost = last('raidlost')[0];
   if (town && anyone && (won || lost)) { const w = !!won && (!lost || won.d >= lost.d); add(w ? 'watch' : 'raidlost', t - (w ? won! : lost!).d); }
   const cart = last('cart')[0], rob = last('rob')[0];
@@ -94,7 +108,7 @@ export function changes(d: S.WorldDelta, t: number, people: readonly Who[]): Cha
   const fix = last('mend')[0], scrap = last('scrap')[0];
   if (fix) add('mend', t - fix.d); else if (scrap) add('scrap', t - scrap.d);
   let n = 0;
-  for (const q of last('task')) if (q.x && here(q.x) && n < 2 && step(t - q.d) >= 2) { add('thanks', t - q.d, q.x); n++; }
+  for (const q of last('task').filter(once)) if (q.x && here(q.x) && n < 2 && step(t - q.d) >= 2) { add('thanks', t - q.d, q.x); n++; }
   const g = last('guardian')[0]; if (g) add('den', t - g.d);
   const c = [...last('camp'), ...(anyone ? [] : last('guardian')), ...(anyone ? [] : last('mend'))].sort((a, b) => a.d - b.d)[0]; if (c && !anyone) add('camp', t - c.d);
   const r = last('respect')[0]; if (r) add('tended', t - r.d, r.x);

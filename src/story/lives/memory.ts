@@ -3,7 +3,7 @@ import { G } from '../../game/game.ts';
 import * as S from '../../game/state.ts';
 import { profile, type Biome } from '../../world/profile.ts';
 import { by, hero, pick, scene, tell, walkTo } from '../lib.ts';
-import { link } from '../../game/lines.ts';
+import { link, local, number } from '../../game/lines.ts';
 import { abroad, parts, type Cx, type Life } from './lib.ts';
 
 /** Three people each have one line of the same conversation. */
@@ -19,8 +19,8 @@ export const half: Life = {
     if (x.is(a, 'a')) return [{ t: 'Say the sentence again', tag: 'ask', run: async () => { await say('“I only came over to say.” I’m not doing it with feeling. I don’t know what the feeling was.'); } }];
     if (x.is(a, 'b') && !x.f('gb')) return [{ t: 'Is there a sentence stuck in your head?', tag: 'ask', run: async () => { await say('Who told you? “If it’s about the ladder, keep it.”'); await say('I’m not cross when I say it. I’ve got my hand on the door. I don’t own a ladder.'); x.set('gb'); G.sfx('quest'); } }];
     if (x.is(a, 'c') && !x.f('gc')) return [{ t: 'Is there a sentence stuck in your head?', tag: 'ask', run: async () => { await say('Not a sentence. It’s a noise, through the wall. Somebody breathes in, like you do before you say the real thing.'); await say('Then nothing. I kept waiting for a door to shut. It didn’t.'); x.set('gc'); G.sfx('quest'); } }];
-    if (x.is(a, 'b') || x.is(a, 'c')) return [];
-    return [{ t: 'Is there a sentence stuck in your head?', tag: 'ask', run: async () => { await say(['“Is that the time?” It wasn’t, as it turned out.', 'Mine’s “back in a minute.” I’ve stopped saying it.', '“Pass the salt.” They’ve since passed it.'][Number(a.person!.id.slice(1)) % 3]!); } }];
+    if (x.is(a, 'b') || x.is(a, 'c') || !local(a)) return [];
+    return [{ t: 'Is there a sentence stuck in your head?', tag: 'ask', run: async () => { await say(['“Is that the time?” It wasn’t, as it turned out.', 'Mine’s “back in a minute.” I’ve stopped saying it.', '“Pass the salt.” They’ve since passed it.'][number(a) % 3]!); } }];
   },
   lay: (x) => {
     const q = x.by('a', 52, 4); x.lay('pr_life_2', q, { bw: 26, bh: 8, label: 'A ladder' }, () => tell(x.r.end ? `It’s back where it was. There’s a label on it now, in two sorts of handwriting. The first says ${x.n('b')}. The second says no it isn’t.` : `Leaning against ${x.n('a')}’s wall. There’s a name burnt into the top rung. ${x.n('b')}.`));
@@ -96,8 +96,8 @@ export const counting: Life = {
   seed: (x) => (x.f('met') ? x.seed : undefined),
   aim: (x) => (x.f('met') ? x.who('a') : undefined),
   topics: (x, a, say) => {
-    if (!x.here && x.s.lit.includes(G.seed) && !x.f('met')) return [{ t: 'Did you count, in the dark?', tag: 'ask', run: async () => {
-      if (!x.is(a, 'b2')) { await say(['Count what? I hummed. Ask anybody. They’d rather I’d counted.', 'I did the names of everybody’s dogs. Then I made some up.', 'No. I think I was on the stairs.'][(G.seed + Number(a.person!.id.slice(1))) % 3]!); return; }
+    if (!x.here && x.s.lit.includes(G.seed) && !x.f('met') && local(a)) return [{ t: 'Did you count, in the dark?', tag: 'ask', run: async () => {
+      if (!x.is(a, 'b2')) { await say(['Count what? I hummed. Ask anybody. They’d rather I’d counted.', 'I did the names of everybody’s dogs. Then I made some up.', 'No. I think I was on the stairs.'][(G.seed + number(a)) % 3]!); return; }
       await say('Evens. Who wants to know?', 47); await hero(`Somebody in ${x.town}. They did the odds.`); await say('They’re real.', 45); await say(`I’d got ${(x.f('n') + 1).toLocaleString('en-GB')} all ready. I was breathing in to say it, and there was a light, and everybody was shouting.`); await say('Tell them it from me. Then tell them to have a sit down.'); x.set('met'); G.sfx('quest');
     } }];
     if (x.here && x.is(a, 'a') && x.f('met')) return [{ t: 'I found your evens', tag: 'heart', run: async () => {

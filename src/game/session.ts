@@ -30,9 +30,9 @@ function fold(h: S.PersonMem, o: S.PersonMem): void {
 export function mend(s: S.Save): void {
   // From before some numbers were strange. Anywhere you have been, been sent or been told about stays exactly as you knew it.
   const knew = () => [...new Set([...Object.keys(s.worlds), ...Object.keys(s.marks), ...s.dialled, ...s.quests.flatMap((q) => [q.seed, q.toSeed ?? q.seed]), ...s.crew.flatMap((c) => (c.favour ? [c.favour] : []))].map(Number))];
-  if (s.plain === undefined) s.plain = knew().filter((n) => rareOf(n)).slice(0, S.PLAIN_MAX);
-  // The same again, for the numbers people tell each other. These go first, because there are only ever a handful.
-  if (!s.codex.secret) { s.plain = [...new Set([...knew().filter((n) => secretOf(n)), ...s.plain])].slice(0, S.PLAIN_MAX); s.codex.secret = []; }
+  if (s.plain === undefined) s.plain = knew().filter((n) => rareOf(n));
+  // The same again, for the numbers people tell each other.
+  if (!s.codex.secret) { s.plain = [...new Set([...knew().filter((n) => secretOf(n)), ...s.plain])]; s.codex.secret = []; }
   // Citadel neighbours and visitors used to be remembered as if they were somebody new.
   const there = s.worlds[-2]?.people ?? {};
   const home = (id: string) => { const o = S.origin(s, -2, id); if (o.seed === -2 || !there[id]) return; fold(S.mem(S.delta(s, o.seed), o.id), there[id]!); delete there[id]; };

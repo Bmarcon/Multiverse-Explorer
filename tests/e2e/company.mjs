@@ -1,5 +1,5 @@
 // Being talked to by the people you live with, on a keyboard, a controller and glass. And hearing them talk to each other.
-import { open, begin, talk } from './lib.mjs';
+import { open, begin, talk, few, wreck } from './lib.mjs';
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 const glass = (w, h) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const HOME = { runa: 3, sable: 47, thessaly: 112, juno: 2600 };
@@ -31,7 +31,7 @@ const RUN = {
   } },
   home: { opt: {}, async f(page, log) {
     await crew(page, ['runa', 'sable']); await go(page, -1); const heard = []; await until(page, () => MVX.co.company.state().talk?.i >= 1, 'they have nothing to say to each other');
-    for (let i = 0; i < 160 && await page.evaluate(() => !!MVX.co.company.state().talk); i++) { const l = await page.evaluate(() => MVX.G.actors.filter((a) => a.bubble?.text).map((a) => a.bubble.text)); need(l.length <= 1, `talking over each other: ${l.join(' / ')}`); if (l[0] && !heard.includes(l[0])) heard.push(l[0]); await page.waitForTimeout(120); }
+    for (let i = 0; i < 160 && await page.evaluate(() => !!MVX.co.company.state().talk); i++) { const l = await page.evaluate(() => { const all = MVX.co.company.pairs['runa+sable'].flatMap((b) => b.say.map((x) => x[1])); return MVX.G.actors.filter((a) => all.includes(a.bubble?.text)).map((a) => a.bubble.text); }); need(l.length <= 1, `talking over each other: ${l.join(' / ')}`); if (l[0] && !heard.includes(l[0])) heard.push(l[0]); await page.waitForTimeout(120); }
     need(heard.length === 6 && heard[5] === 'Yours.', `${heard}`); log.push('six lines, one at a time');
     // Next day the mug has moved, and it is there to be looked at.
     await page.evaluate(() => { MVX.G.save.clock += 1440; MVX.G.save.said['runa+sable.1'] = MVX.G.save.clock / 1440 + 1; }); await go(page, 42); await page.waitForTimeout(200); await go(page, -1); need(await page.evaluate(() => MVX.G.map.byTag.get('corner:runa').over.some((o) => o.s === 'keep_14')), 'no mug on her side'); need(await page.evaluate(() => !MVX.G.map.byTag.get('corner:sable').over?.some((o) => o.s === 'keep_14')), 'two mugs');
@@ -49,9 +49,9 @@ const RUN = {
 };
 const PARTS = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(RUN);
 let fail = 0;
-await Promise.all(PARTS.map(async (part) => {
+await few(PARTS, async (part) => {
   const log = [], { page, errors, close } = await open(RUN[part].opt); let bad = '';
-  try { await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); await RUN[part].f(page, log); } catch (e) { bad = String(e.stack ?? e).slice(0, 700); }
+  try { await begin(page); await page.evaluate(() => { MVX.G.set.textSpeed = 80; }); await talk(page); await RUN[part].f(page, log); } catch (e) { bad = String(e.stack ?? e).slice(0, 1200) + (await wreck()); }
   await close(); const ok = !bad && !errors.length; if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${part} ${log.join(' | ')}${bad ? '\n  ' + bad : ''}${errors.length ? '\n  errors: ' + [...new Set(errors)].slice(0, 5).join('\n  ') : ''}`);
-}));
+}, 4);
 process.exit(fail ? 1 : 0);

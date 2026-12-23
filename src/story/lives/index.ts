@@ -52,9 +52,9 @@ function lifeCall(id: string): { from: string; p: string; pitch: number; t: stri
 // ---- where you are ----------------------------------------------------------------------------------------------------------
 let now: Cx[] = [];
 const lay = (x: Cx) => { if (!G.d?.flags.quiet) LIFE[x.r.id]!.lay?.(x); };
-LAY.f = (x) => { dropBeasts(); lay(x); };
+LAY.f = (x) => { dropBeasts(x.seed); lay(x); };
 HERE.f = () => now;
-function arrive(): void { sweep(true); dropBeasts(); dropBand(); now = []; tidy(); if (G.kind !== 'world') return; now = all().filter((x) => (x.here || x.away) && x.r.end !== 'cut'); for (const x of now) lay(x); if (now.length) G.map.rebuildSolid(); }
+function arrive(): void { sweep(); dropBeasts(); dropBand(); now = []; tidy(); if (G.kind !== 'world') return; now = all().filter((x) => (x.here || x.away) && x.r.end !== 'cut'); for (const x of now) lay(x); if (now.length) G.map.rebuildSolid(); }
 let look = 0, busy = false;
 /** One new voice a day. Whoever wants to know if it's only them goes first, and everybody else can wait until tomorrow. */
 function tick(dt: number): void {
@@ -89,7 +89,7 @@ export function initLives(): void {
   calls.push(lifeCall, lineCall); more.push(openTasks);
   onCall.push((id) => { if (id.startsWith('n0|') && G.save.story.lines === 1) G.save.story.lines = 2; const m = /^l\|(\d+)$/.exec(id), r = m && G.save.lives?.[m[1]!]; if (r && m) { if (!r.at && !r.d.heard) r.d.heard = 1; if (!G.save.dialled.includes(Number(m[1]))) G.save.dialled.push(Number(m[1])); } });
   G.hooks.enter.push(arrive); G.hooks.tick.push(tick);
-  G.hooks.end.push(() => { sweep(true); dropBeasts(); dropBand(); now = []; look = 0; busy = false; });
+  G.hooks.end.push(() => { sweep(); dropBeasts(); dropBand(); now = []; look = 0; busy = false; });
   const was = word.topics; word.topics = (a, say) => [...topics(a, say), ...was(a, say)];
   const keep = guarded.f; guarded.f = (p) => G.kind === 'world' && now.some((x) => !x.r.end && x.r.at >= 1 && (x.here && PARTS.some((k) => x.r.d[k] === p.id) || x.away && x.r.d.b2 === p.id) && !p.from) || keep(p);
   needed.f = (o) => going().some((x) => x.seed === o.seed && PARTS.some((k) => x.r.d[k] === o.id) || x.to === o.seed && x.r.d.b2 === o.id);

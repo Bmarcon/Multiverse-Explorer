@@ -4,7 +4,7 @@ import { Rng, hash32 } from '../engine/rng.ts';
 import { ENEMIES, APEX } from '../content/enemies.ts';
 import { ITEMS } from '../content/items.ts';
 import { DISPUTES, LOCAL_JOBS, POI_NAME, QUEST_TEXT, THANKS } from '../content/voices.ts';
-import type { Person } from '../world/people.ts';
+import { letterFor, type Person } from '../world/people.ts';
 import { BIOME_INFO, findSeed, profile, type WorldProfile } from '../world/profile.ts';
 import type { Prop } from '../world/map.ts';
 import { generate } from '../world/gen.ts';
@@ -188,6 +188,10 @@ export function swapBounty(q: S.Quest): S.Quest | undefined {
 /** Finishes sentences that were cut short indoors, and finds letters that were taken with somebody else's. */
 export function mendQuests(s: S.Save): void {
   recount(s);
+  // Up to 1.4.0 a letter could be addressed to Seed Zero, where there is nobody to take it. The same letter goes to a real door instead.
+  for (const q of s.quests) if (q.kind === 'courier' && q.state === 'active' && q.toSeed === s.zero) {
+    const to = letterFor(s.zero, s.zero), again = (t: string) => String(t ?? '').split(String(s.zero)).join(String(to)); q.toSeed = to; q.goal = again(q.goal); q.text = again(q.text);
+  }
   for (const q of s.quests) if (q.poi && (q.state === 'active' || q.state === 'ready') && /\bthe $/.test(q.goal)) {
     const poi = generate(profile(q.seed, s.zero)).pois.find((p) => p.tag === q.poi), where = poi && POI_NAME[poi.kind]; if (!where) continue;
     q.goal += where; q.text = q.text.replace(/\bthe (?=[ .?!,])/, `the ${where}`);

@@ -27,7 +27,7 @@ All optional. Missing means none of it has happened.
 | `hunts` | One record per named bounty | 16 |
 | `lots` | What went to whom at the auction | 24 |
 | `codex.secret` | Secret places stood in | text list |
-| `plain` | Also holds secret numbers this save knew before 1.4 | 60, as before |
+| `plain` | Also holds secret numbers this save knew before 1.4 | All of them |
 | `story.*` | A few flat keys for gaps and one-off lines | as before |
 
 ## Where the brief and the code differ

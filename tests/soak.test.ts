@@ -54,7 +54,7 @@ async function scene(f: Promise<unknown>, r: Rng, steps: number, at: string): Pr
 }
 async function soak(go: number, days: number): Promise<number> {
   const r = new Rng(4000 + go), real = Math.random, was = G.ui.choose; Math.random = () => r.next(); let n = 0, step = 0;
-  G.ui.choose = async (o) => { const l = o.map((x, i) => (x.off ? -1 : i)).filter((i) => i >= 0); return l.length ? (r.chance(0.35) ? l.at(-1)! : r.pick(l)) : -1; };
+  G.ui.choose = async (o) => { const l = o.map((x, i) => (x.off ? -1 : i)).filter((i) => i >= 0); return l.length ? (r.chance(0.35) ? l[l.length - 1]! : r.pick(l)) : -1; };
   try {
     for (const f of G.hooks.end) f(); let s = open(P.GARAGE); clicks.length = 0; const did_: string[] = [];
     const go_ = (x: string) => { did_.push(x); if (did_.length > 14) did_.shift(); };

@@ -95,12 +95,18 @@ const TIPS: [TipQuery, string][] = [
   [{ res: 'rift', minRich: 1.3 }, 'Plenty of rift crystal there. The cargo sang all the way back.'],
   [{ state: 'cartel', minDanger: 6 }, 'Cartel territory. Take a weapon you know how to use.'],
 ];
+/** Where a letter goes if the address it was given is no good: somewhere rare, or this save's Seed Zero, where nobody has ever lived to open it. The same bad address always turns into the same good one. */
+export function letterFor(seed: number, zero = -1): number {
+  const state = profile(seed).state; let n = seed;
+  for (let i = 0; i < 8 && (n === zero || odd(n)); i++) n = findSeed(new Rng(hash32(n, 0x7e55)), { state });
+  return n;
+}
 /** Nobody sends you somewhere rare without knowing it. Done once the world is finished, because making it may not change. */
-export function steady(l: Person[]): Person[] {
+export function steady(l: Person[], zero = -1): Person[] {
   for (const p of l) {
     const t = p.tip, q = p.quest;
     if (t.seed !== undefined && odd(t.seed)) { const w = TIPS.find((x) => x[1] === t.text); if (w) p.tip = { ...t, seed: findSeed(new Rng(hash32(t.seed, 0x7e55)), w[0]) }; }
-    if (q?.kind === 'courier' && q.seed !== undefined && odd(q.seed)) p.quest = { ...q, seed: findSeed(new Rng(hash32(q.seed, 0x7e55)), { state: profile(q.seed).state }) };
+    if (q?.kind === 'courier' && q.seed !== undefined && (q.seed === zero || odd(q.seed))) p.quest = { ...q, seed: letterFor(q.seed, zero) };
   }
   return l;
 }

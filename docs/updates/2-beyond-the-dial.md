@@ -29,7 +29,7 @@ All optional. Missing means none of it has happened.
 | Field | What it is | Limit |
 |---|---|---|
 | `myst` | One record per mystery: stage, day it last moved, what has been found, small facts | 12 records, 40 finds, 24 facts |
-| `plain` | Rare numbers that this save knew before 1.3 | 60 |
+| `plain` | Rare numbers that this save knew before 1.3 | All of them. It was 60 until 1.4.0, which let later ones change |
 | `codex.rare`, `codex.origins` | Rare worlds stood in, histories read | text lists |
 | `story.*` | A few flat keys for gaps between hooks and one-off lines | as before |
 

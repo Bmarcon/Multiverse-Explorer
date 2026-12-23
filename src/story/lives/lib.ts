@@ -68,12 +68,12 @@ export class Cx {
   /** The same place for good. */
   site(k: string, find: () => P2): P2 { if (this.r.d[k + 'x'] === undefined) { const q = find(); this.r.d[k + 'x'] = Math.round(q.x); this.r.d[k + 'y'] = Math.round(q.y); } return { x: this.f(k + 'x'), y: this.f(k + 'y') }; }
   by(k: string, dx: number, dy: number, gap = 34): P2 { const q = this.door(k); return this.at(`${k}:${dx}:${dy}`, () => spot(q.x + dx, q.y + dy, gap, 180) ?? clear(q.x + dx, q.y + dy, 24)); }
-  lay(sprite: string, at: P2, o: Partial<Prop> = {}, does?: string | (() => Promise<void> | void)): Prop { const q = put(sprite, at, o, does); if (q.bw && q.bh) G.map.block(q); laid.push(q); return q; }
-  stand(p: Person, at: P2, face: P2 = G.player): Actor { const a = makeFolk(own(p), at.x, at.y); a.still = true; a.mode = 'idle'; a.tag = 'life'; a.homeX = at.x; a.homeY = at.y; a.face(face.x, face.y); G.actors.push(a); folk.push(a); return a; }
+  lay(sprite: string, at: P2, o: Partial<Prop> = {}, does?: string | (() => Promise<void> | void)): Prop { const q = put(sprite, at, o, does); if (q.bw && q.bh) G.map.block(q); laid.push({ q, of: this.seed }); return q; }
+  stand(p: Person, at: P2, face: P2 = G.player): Actor { const a = makeFolk(own(p), at.x, at.y); a.still = true; a.mode = 'idle'; a.tag = 'life'; a.homeX = at.x; a.homeY = at.y; a.face(face.x, face.y); G.actors.push(a); folk.push({ a, of: this.seed }); return a; }
   /** Somebody who lives here, sitting or standing where the story has them. */
   seat(k: string, at: P2, fx = 0, fy = 1): Actor | undefined { const id = this.p(k)?.id; return id ? seat(id, at.x, at.y, fx, fy) : undefined; }
-  /** Clears away everything this put down and puts down what belongs here now. */
-  redo(): void { sweep(); LAY.f(this); G.map.rebuildSolid(); }
+  /** Clears away everything this story put down, and nothing any other did, and puts down what belongs here now. */
+  redo(): void { sweep(this.seed); LAY.f(this); G.map.rebuildSolid(); }
   end(how: string): void {
     const s = G.save, L = LIFE[this.r.id]!; if (this.r.end) return;
     this.r.end = how; this.r.at = 99; this.r.day = S.day(s);
@@ -84,9 +84,16 @@ export class Cx {
 }
 export const LIFE: Record<string, Life> = {};
 export const LAY = { f: (_x: Cx): void => {} };
-let laid: Prop[] = [], folk: Actor[] = [];
+/** Each thing with the town whose story it belongs to. Two stories can be laid out in one world. */
+let laid: { q: Prop; of: number }[] = [], folk: { a: Actor; of: number }[] = [];
 const spots = new Map<string, P2>();
-export function sweep(all = false): void { for (const q of laid) if (!q.gone) { q.gone = true; if (q.tag) G.map.byTag.delete(q.tag); } for (const a of folk) a.gone = true; laid = []; folk = []; if (all) spots.clear(); }
+/** One town’s story, or without a number all of them, places and all. */
+export function sweep(of?: number): void {
+  const mine = (x: { of: number }) => of === undefined || x.of === of;
+  for (const { q } of laid.filter(mine)) if (!q.gone) { q.gone = true; if (q.tag && G.map.byTag.get(q.tag) === q) G.map.byTag.delete(q.tag); }
+  for (const { a } of folk.filter(mine)) a.gone = true;
+  laid = laid.filter((x) => !mine(x)); folk = folk.filter((x) => !mine(x)); if (of === undefined) spots.clear();
+}
 
 // ---- casting -------------------------------------------------------------------------------------------------------
 /** Somebody who lives here now, is alive, and has not already got a part. */
