@@ -9,7 +9,7 @@ import { giveRelic } from '../../game/relics.ts';
 import * as S from '../../game/state.ts';
 import { STORY } from '../../game/talk.ts';
 import { M, by, cast, hero, log, look, music, pick, rel, scene, tell, wait, walkTo } from '../lib.ts';
-import { clear, find, finish, knows, lay, mark, onWay, rec, stand, town, trail, type Mystery, type Rec } from './lib.ts';
+import { clear, find, finish, known, knows, lay, mark, onWay, rec, stand, town, trail, type Mystery, type Rec } from './lib.ts';
 
 const T = 32, ID = 'corin';
 const him = (x = 14.4 * T, y = 30.6 * T) => cast(ID, 'Corin Hask', ID, 'tinker', ['timid', 'warm'], 2, { x, y }, -1, { story: ID, still: true, title: 'Table by the window', likes: ['tea', 'stew', 'bread'], pitch: 0.96 });
@@ -61,7 +61,7 @@ async function quarterPast(a: Actor, q: Actor, r: Rec): Promise<void> {
       { t: '“There’s a city. The cook won’t let you eat alone.”', tag: 'heart', run: () => say('Is she strict about that?', 44) },
       { t: '“Home, mostly. You could come as far as the Citadel.”', tag: 'talk', run: () => say('Is there somewhere to sit? By a window. With people going past it.', 44) },
     ]);
-    find(r, 'past'); finish(r, 'saved'); rel(CITADEL, ID, 45); S.delta(G.save, CITADEL).people[ID]!.met = true;
+    find(r, 'past'); finish(r, 'saved'); rel(CITADEL, ID, 45); known(him());
     log('Quarter past four, and Corin Hask is still alive. He keeps telling me the time.');
     await walkTo(a, a.x + (G.map.spawn.x > a.x ? 90 : -90), a.y + 40, 60);
     G.sfx('portal', a.x, a.y); G.addFx({ sprite: 'fx_12', x: a.x, y: a.y - 14, dur: 0.7, scale: 1.3, grow: 0.6 }); a.gone = true;

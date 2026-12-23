@@ -105,7 +105,7 @@ STORY.posy = {
   before: async (a) => { if (!flag('posy')) { await first(a); return 'end'; } return round(a); },
   greet: () => ['Somebody knocked. I was in!', 'It’s twelve. Nearly time for tea.', 'I did the round with four people yesterday. We only needed the one pole. We took turns.', 'I’ve had soup every day. I don’t know how to make it stop.'][S.day(G.save) % 4],
   topics: (a) => { const say = by(a); return [
-    { t: 'Any sign of the sun?', tag: 'ask', run: () => say('Old Tam says it’s a bit less dark over the hill. Old Tam’s been saying that since Thursday.') },
+    { t: 'Any sign of the sun?', tag: 'ask', run: () => say('Mr. Peake says it’s a bit less dark over the hill. Mr. Peake’s been saying that since Thursday.') },
     ...(home() ? [{ t: 'Who’s that at your gate?', tag: 'heart' as const, run: async () => { await say('That’s my brother. Mum’s inside. She’s seen the string.', 44); await say('They’ve been able to see a town the whole time, from the hill. Only it had eight lamps. Ours has got nine. So they’d kept on looking.'); } }] : []),
   ]; },
 };

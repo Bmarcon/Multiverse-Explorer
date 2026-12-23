@@ -7,7 +7,7 @@ import * as S from '../../game/state.ts';
 import { STORY } from '../../game/talk.ts';
 import type { Person } from '../../world/people.ts';
 import { by, cast, hero, log, look, pick, rel, scene, tell, type Opt } from '../lib.ts';
-import { by2, find, finish, foot, knows, lay, mark, rec, site, stand, town, trail, type Mystery, type Rec } from './lib.ts';
+import { by2, find, finish, foot, known, knows, lay, mark, rec, site, stand, town, trail, type Mystery, type Rec } from './lib.ts';
 
 const ID = 'village';
 type Who = 'odile' | 'oake' | 'finch' | 'tansy' | 'wren';
@@ -32,7 +32,7 @@ async function copy(a: Actor, w: Who, k: number, r: Rec): Promise<void> {
   const say = by(a); for (const t of SAME[w]) await say(t);
   const n = (r.d['c' + k + w] = Number(r.d['c' + k + w] ?? 0) + 1);
   if (k > 0 && w !== REAL[k]) find(r, 'same');
-  if (n === 2) { await tell('You ask something else. You get the same two things, in the same order, with the same breath in between.'); if (k > 0) { await tell('The sun’s right behind them. There’s no shadow on the ground in front.'); find(r, 'shade'); } }
+  if (n === 2) { await tell('You ask something else. You get the same two things, in the same order, with the same breath in between.'); if (k > 0) { await tell('You look at the ground by their feet. There’s your shadow. There’s only yours.'); find(r, 'shade'); } }
 }
 // ---- the ones who answer ---------------------------------------------------------------------------------------------
 async function odile(a: Actor, r: Rec): Promise<void> {
@@ -109,7 +109,7 @@ async function truth(a: Actor, r: Rec): Promise<void> {
     await tell('She’s already looking for a pencil.');
   }
   await say('Have this. It’s off the gate. She gave it me to hold while she did the hinge.'); await giveRelic('fourway');
-  finish(r, i === 0 ? 'together' : 'apart'); rel(CITADEL, 'wren', 40); G.save.helped++; G.fame(10); G.persist();
+  finish(r, i === 0 ? 'together' : 'apart'); rel(CITADEL, 'wren', 40); REAL.forEach((w, k) => known(person(w, true, w === 'wren'), amble(r, i === 0 ? 3 : k))); G.save.helped++; G.fame(10); G.persist();
   log(i === 0 ? 'There’s one Little Amble now, and four people in it, and somebody at the gate.' : 'Four Little Ambles. The post’s got very good all of a sudden.');
 }
 STORY.amble = {

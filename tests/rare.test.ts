@@ -92,7 +92,7 @@ test('Mirror: put yours away and it puts its own away', async () => {
 const bang = (k: string, n = 1) => { for (let i = 0; i < n; i++) rule.noise!(k, 1); };
 test('Sleeping: walking is silent, a racket is not, and you can lose it', async () => {
   start(of('sleeping')); alone(); const p = G.player; frames(1); bang('step', 40); assert.equal(noisy(), 0); playerState.sprint = true; bang('step', 5); playerState.sprint = false; assert.ok(noisy() > 10); frames(4); assert.equal(noisy(), 0);
-  bang('boom', 4); assert.ok(hunted()); const from = { x: p.x, y: p.y }; p.hp = p.maxHp; const q = G.map.nearestFree(p.x + 260, p.y, 8); stand(q); frames(14); assert.equal(p.hp, p.maxHp, 'it goes where the noise was'); assert.equal(hunted(), null); void from;
+  bang('boom', 4); assert.ok(hunted()); const from = { x: p.x, y: p.y }; p.hp = p.maxHp; const q = G.map.nearestFree(p.x + 260, p.y, 8); stand(q); frames(17); assert.equal(p.hp, p.maxHp, 'it goes where the noise was'); assert.equal(hunted(), null); void from;
   bang('boom', 4); frames(9); assert.ok(p.hp < p.maxHp, 'stay where you were and it finds you'); assert.ok(p.hp > 0);
   bang('boom', 5); const b = G.map.buildings[0]!; P.enterRoom(b); frames(1); assert.equal(hunted(), null, 'it will not come in after you'); assert.ok(G.actors.every((a) => !a.person || a.team !== 'folk' || a.hidden || a.ally)); P.leaveRoom(); frames(1); assert.equal(hunted(), null);
 });

@@ -9,7 +9,7 @@ import * as S from '../../game/state.ts';
 import { STORY } from '../../game/talk.ts';
 import type { Prop } from '../../world/map.ts';
 import { by, cast, hero, log, look, pick, rel, scene, tell, wait } from '../lib.ts';
-import { by2, clear, find, finish, foot, knows, lay, rec, site, stand, trail, type Mystery, type Rec } from './lib.ts';
+import { by2, clear, find, finish, foot, known, knows, lay, rec, site, stand, trail, type Mystery, type Rec } from './lib.ts';
 
 const ID = 'light', first = (r: Rec) => r.seed ?? -9;
 export const shipSeed = (r: Rec): number => trail(ID, 1, (p) => (p.biome === 'reef' || p.biome === 'drowned') && p.danger <= 5 && !p.hush && p.state !== 'cartel', [first(r)]);
@@ -82,7 +82,7 @@ async function take(a: Actor, r: Rec): Promise<void> {
   r.d.owed = 1; done(r, 'away');
 }
 async function glass(say: (t: string, e?: number) => Promise<void>, r: Rec): Promise<void> { r.d.owed = 0; if (G.save.relics.includes('spyglass')) return; await say('You have this. I’ve looked through it every night, and I’ve found what I was looking for.'); await giveRelic('spyglass'); }
-function done(r: Rec, how: string): void { finish(r, how); rel(CITADEL, 'nela', 40); rel(CITADEL, 'tolland', 40); G.save.helped++; G.fame(10); G.persist(); log(how === 'home' ? `There’s a ship in the desert in ${G.prof!.name}. It’s where it’s supposed to be.` : 'Nela Tolland’s gone to sea. The lamp’s off. She said to leave it off.'); }
+function done(r: Rec, how: string): void { finish(r, how); rel(CITADEL, 'nela', 40); rel(CITADEL, 'tolland', 40); for (const p of [nela(), cap()]) known(p, how === 'home' ? first(r) : shipSeed(r)); G.save.helped++; G.fame(10); G.persist(); log(how === 'home' ? `There’s a ship in the desert in ${G.prof!.name}. It’s where it’s supposed to be.` : 'Nela Tolland’s gone to sea. The lamp’s off. She said to leave it off.'); }
 STORY.nela = {
   plain: true, safe: true,
   before: async (a) => { const r = rec(ID); if (r && !r.done) { await scene(async () => { look(a); await meetNela(a, r); }); return 'end'; } return undefined; },
@@ -103,7 +103,7 @@ STORY.tolland = {
         await hero('How long ago was that?'); await say('Eleven thousand, three hundred and twenty-two nights. I’ve been keeping a log.');
         await pick([{ t: '“You could just go ashore.”', tag: 'talk', run: () => say('Without a light? You’d never get a berth again. My sister’d never speak to me.') }, { t: '“What if nobody lights it?”', tag: 'heart', run: async () => { await say('She’ll light it. It’ll be something simple. She’ll have run out of matches.'); await say('She’ll be ever so worried.', 45); } }]);
         find(r, 'captain', 2);
-      } else await say('Eleven thousand, three hundred and twenty-two. Nothing yet. It’s early.');
+      } else await say('Nothing yet. It’s early.');
       await hero('Her light’s lit. I’ve seen it.'); await say('Then she’s got it pointing the wrong way. You tell her. Tell her I’m just here.');
     });
     return 'end';

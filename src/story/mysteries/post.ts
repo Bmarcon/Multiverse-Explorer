@@ -5,8 +5,8 @@ import { CITADEL } from '../../game/places.ts';
 import * as S from '../../game/state.ts';
 import { STORY } from '../../game/talk.ts';
 import type { Person } from '../../world/people.ts';
-import { by, cast, hero, log, look, M, pick, rel, scene, tell } from '../lib.ts';
-import { by2, find, finish, foot, knows, lay, mark, rec, site, stand, town, trail, type Mystery, type Rec } from './lib.ts';
+import { by, cast, hero, log, look, pick, rel, scene, tell } from '../lib.ts';
+import { by2, find, finish, foot, known, knows, lay, mark, rec, site, stand, town, trail, type Mystery, type Rec } from './lib.ts';
 
 const ID = 'post', T = 32, first = (r: Rec) => r.seed ?? -9;
 export const herSeed = (r: Rec): number => trail(ID, 1, (p) => town(p, 5), [first(r)]);
@@ -42,7 +42,7 @@ async function choose(a: Actor, r: Rec): Promise<void> {
     await say(him ? '“Dear Bettany. We haven’t met.” Oh, that’s good. That’s a good start.' : '“Dear Aurel. You don’t know me.” No. He does, though. That’s what’s so annoying.', 44);
   }
   await say(him ? 'You have these. They’re the ones I sent back. I’d like somebody to have read them.' : 'Take these. They’re the ones I wouldn’t open. I’ve opened them now. They’re mostly about haddock.');
-  finish(r, i === 0 ? 'met' : 'letters'); for (const k of ['aurel', 'bettany'] as const) { const p = k === 'aurel' ? aurel() : bettany(), m = M(CITADEL, k); m.met = true; m.card ??= JSON.stringify({ n: p.name, p: p.portrait, d: p.danger, j: p.title, t: [] }); rel(CITADEL, k, 40); }
+  finish(r, i === 0 ? 'met' : 'letters'); for (const k of ['aurel', 'bettany'] as const) { const p = k === 'aurel' ? aurel() : bettany(), at = i === 0 ? CITADEL : k === 'aurel' ? first(r) : herSeed(r); known(p, at); rel(CITADEL, k, 40); }
   G.toast('A bundle of letters · on your shelves', 60); G.save.helped++; G.fame(10); G.persist(); log(i === 0 ? 'Aurel Pym and Bettany Pym have met. They’d both like it known that they’re not married.' : 'The box is open at both ends. There was a letter in it before I’d got to the corner.');
 }
 const LETTER: Record<Side, string[]> = {
@@ -99,7 +99,7 @@ function corner(r: Rec, side: Side): void {
   lay(open || away ? 'pr_myst_1' : 'pr_myst_29', by2(c, 0, 10), { label: open || away ? 'Post box' : 'Post box, nailed shut', bw: 18, bh: 10 }, async () => {
     if (open) { await tell('Warm to the touch, somehow. If you put your ear to it there’s a shuffling, and then something drops, a very long way down.'); return; }
     if (away) { await tell('The nails are out. There’s a card in the slot. “Gone to tea.”'); return; }
-    await tell(his ? 'An old post box, with planks across it, and eleven nails. There’s one letter still stuck in the slot, half in and half out. “MRS. B. PYM, THE CORNER HOUSE.” Then a stamp. RETURN TO SENDER.' : 'The same post box. The same dent. The planks are neater. “MR. A. PYM, THE CORNER HOUSE. RETURN TO SENDER,” in red ink.');
+    await tell(his ? 'An old post box, with planks across it, and far more nails than it needs. There’s one letter still stuck in the slot, half in and half out. “MRS. B. PYM, THE CORNER HOUSE.” Then a stamp. RETURN TO SENDER.' : 'The same post box. The same dent. The planks are neater. “MR. A. PYM, THE CORNER HOUSE. RETURN TO SENDER,” in red ink.');
     if (his) find(r, 'box'); else find(r, 'box2');
   });
   lay('pr_myst_6', by2(c, his ? 72 : -72, -14), { label: 'A stone by the wall', bw: 18, bh: 8 }, async () => { await tell(his ? 'BETTANY PYM. SHE LEFT THE HALL LIGHT ON.' : 'AUREL PYM. HE DID TWO EGGS.'); await tell('Fresh flowers. It’s been six years, and they’re fresh.'); find(r, his ? 'stoneA' : 'stoneB'); });

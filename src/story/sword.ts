@@ -85,19 +85,19 @@ async function home(a: Actor): Promise<void> {
     look(a);
     if (a.person!.id === 'magda') {
       await say('Give it here.'); await tell('She turns it over, and counts the marks with her thumb. It takes her a while.');
-      await say('Six people. Six different people’s been at this.'); await say('There’s one side left to do. It’s a left-hander’s side.');
+      await say('That’s us, there. And then that’s somebody else. It goes on for ages, after us.'); await say('There’s one side left to do. It’s a left-hander’s side.');
     } else { await tell('He looks at it for a long time without taking it.'); await say('She kept it. She told me she’d sold it.', 45); await say('There’s one side left. It’s mine. I’d have to have somebody to hold it.'); }
     if (other) {
       const ott = by(other);
       await hero('I’ll get him.'); await say('I didn’t say that.'); G.ui.endTalk(); await G.ui.fade(true);
       const o = { x: other.x, y: other.y }, q = G.map.nearestFree(a.x + 34, a.y + 22, 8), me = G.map.nearestFree(a.x - 40, a.y + 30, 8); other.x = q.x; other.y = q.y; other.face(a.x, a.y); a.face(q.x, q.y); G.player.x = me.x; G.player.y = me.y; G.player.face(a.x, a.y); G.snapCam(); await G.ui.fade(false);
       await ott('I’ve got a queue.'); await say('Then hurry up.'); await tell('He sees what’s on the anvil.'); await ott('You said you’d sold it.'); await say('Nobody’d have it. Hold that end.', 45); await ott('You’re holding. I’m hitting. It’s my side.'); await say('It’s your side.');
-      await strikes(a); await tell('It’s eleven blows. Neither of them counts out loud. They both stop at the same one.');
+      await strikes(a); await tell('It’s seven blows. Neither of them counts out loud. They both stop at the same one.');
       await ott('That corner’s rough.'); await say('Leave it.'); await ott('It’d only take a minute.'); await say('Leave it, Ott. You can do it next week.', 44); await tell('He thinks about that. He puts the file back in her drawer, where it used to go.');
       rel(CITADEL, 'magda', 20); rel(CITADEL, 'ott', 20); st().swordKin = 1; void walkTo(other, o.x, o.y, 70);
     } else {
       await say(a.person!.id === 'magda' ? 'You’ll have to be him. Use your left.' : 'You’ll have to be her. Hold it as if you’re cross with it.'); await strikes(a);
-      await tell('It’s eleven blows. You’re not very good at it. You’re told so, after every one.'); await say('That corner’s rough.'); await hero('Shall I…?'); await say('No. Leave it. That’s where somebody else would’ve been.', 45); rel(CITADEL, a.person!.id, 25);
+      await tell('It’s seven blows. You’re not very good at it. You’re told so, after every one.'); await say('That corner’s rough.'); await hero('Shall I…?'); await say('No. Leave it. That’s where somebody else would’ve been.', 45); rel(CITADEL, a.person!.id, 25);
     }
     st().sword = 5; refold(); G.sfx('level'); G.addFx({ sprite: `weapons_${WEAPONS.unfinished!.icon}`, x: G.player.x, y: G.player.y - 60, vy: -10, dur: 2.4, scale: 1 }); G.ui.banner(WEAPONS.unfinished!.name, WEAPONS.unfinished!.desc);
     log('Everybody who’s ever worked on that sword has left a mark on it, and it’s got a corner that isn’t done. I’m told that’s on purpose.'); G.persist();

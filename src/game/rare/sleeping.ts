@@ -8,7 +8,7 @@ import { giveRelic } from '../relics.ts';
 import * as S from '../state.ts';
 import { STORY } from '../talk.ts';
 import { by, cast, hero, hint, log, look, pick, scene, tell, wait } from '../../story/lib.ts';
-import { clear, lay, onWay, stand } from '../../story/mysteries/lib.ts';
+import { clear, lay, onWay, site, stand } from '../../story/mysteries/lib.ts';
 import { songOf } from '../places.ts';
 import { flag, keepIn, locals, setFlag, theirs, type RareDef } from './lib.ts';
 import { rule } from './rules.ts';
@@ -70,7 +70,7 @@ async function awake(a: Actor): Promise<void> {
     await say('They’re asleep. Well. They were pretending. If you do it long enough it takes.');
     await pick([
       { t: '“Why?”', tag: 'ask', run: async () => { await say('Look behind the houses. Look quietly. It’s got a sheet of mine on it.'); } },
-      { t: '“Are you all right?”', tag: 'heart', run: async () => { await say('I’m the night watchman. It’s been one night for eleven years. I’ve had one biscuit.', 45); } },
+      { t: '“Are you all right?”', tag: 'heart', run: async () => { await say('I’m the night watchman. It’s been one night for fourteen years. I’ve had one biscuit.', 45); } },
     ]);
     await say('Walk. Don’t run. Don’t swing anything. If it hears you, go somewhere else and be quiet there.');
     setFlag('hobb');
@@ -162,7 +162,7 @@ export const sleeping: RareDef = {
     if (own) { lay('pr_myst_9', at, { bw: 20, bh: 6 }); const q = m.nearestFree(at.x - 26, at.y + 8, 8); stand(hobb(q.x, q.y), q); } else lay('pr_myst_9', at, { label: 'Empty chair', bw: 20, bh: 6 }, 'There’s a blanket folded on it, still warm. A note says, “My turn next. Go and look at its wing.”');
     if (over()) return;
     tuckIn();
-    const far = Math.atan2(m.centre.y - m.spawn.y, m.centre.x - m.spawn.x), n = clear(m.centre.x + Math.cos(far) * 420, m.centre.y + Math.sin(far) * 330, 120);
+    const n = site(230, 150, 1.6);
     const q = lay('lm_sleeper', n, { label: 'Something asleep', bw: 150, bh: 44, scale: 0.9 }, async () => {
       if (!flag('nest')) { await tell('It’s about the size of a church. It’s furry, and it’s got its wings folded round itself like a coat.'); await tell('One wing’s been bandaged. It’s been done with bedsheets, all different patterns, and they’re clean on.'); }
       await tell('You lift the edge of the last one. There’s new fur underneath. There’s been new fur for a while.'); setFlag('nest'); if (own && !flag('hobb')) await hero('Somebody’s been looking after it.');

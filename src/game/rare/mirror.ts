@@ -95,7 +95,7 @@ async function quiet(m: Me): Promise<void> {
     if (c === 1) { await wait(0.7); await say('Who are you?'); await tell('It waits. It would honestly like to know.'); await hero('I was hoping you’d go first.'); await wait(0.7); await say('I was hoping you’d go first.', 44); }
     if (c === 2) await tell('It holds out its hand. You’ve both gone for the right. You both swap. You both swap back.');
     await given();
-    await tell('Then it sits down on the grass, and looks at you, until you realise you’ve sat down first.');
+    await tell('Then it sits down on the ground, and looks at you, until you realise you’ve sat down first.');
     log(`Met myself in ${G.prof!.name}. I put mine down, and then I put mine down.`); over(m, 'peace');
   });
   a.gone = true; if (G.kind === 'world') resident(a.x, a.y);

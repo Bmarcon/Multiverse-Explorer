@@ -137,3 +137,7 @@ body.touching .mapside .btn,body.touching .mine .btn,body.touching .obj .btn,bod
 h3 .btn.mini,h3 button.mini{margin-left:auto;padding:2px 9px;min-height:0;font-size:.8em}
 .leaf{background:#3a2a3e;padding:7px 9px;margin-top:6px}.leaf p{margin:2px 0 5px}.cell.beast.sel{outline:2px solid var(--amber)}
 @media (max-width:560px) and (min-height:560px){.good:has(.size){grid-template-columns:auto 1fr}.good:has(.size) .acts{grid-column:1/-1;justify-self:end}}
+/* A long banner is centred when it wraps, and keeps clear of the goal and of whatever is being hinted at under it. */
+#banner b,#banner span{text-align:center;text-wrap:balance;max-width:94vw}
+@media (max-width:560px) and (min-height:560px){#banner{top:calc(190px + 34*var(--u) + var(--safe-t))}#banner b{font-size:2.1em}}
+@media (min-width:561px) and (min-height:561px){#banner{top:20%}}

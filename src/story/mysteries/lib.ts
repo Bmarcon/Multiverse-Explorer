@@ -5,6 +5,7 @@ import { put, spot } from '../../game/echoes.ts';
 import { makeFolk } from '../../game/folk.ts';
 import { G } from '../../game/game.ts';
 import { CITADEL } from '../../game/places.ts';
+import { TRAIT_LABEL } from '../../content/voices.ts';
 import * as S from '../../game/state.ts';
 import type { Topic } from '../../game/talk.ts';
 import { FlowField, type GameMap, type Prop } from '../../world/map.ts';
@@ -109,6 +110,8 @@ export function foot(x: number, y: number): P2 {
   for (let r = 0; r <= 260; r += 10) for (let i = 0, n = r ? 6 + Math.floor(r / 10) : 1; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.6, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r * 0.8; if (!G.map.blocked(X, Y, 8) && f.reach(X, Y) !== 65535 && !G.actors.some((q) => !q.gone && q.person && Math.hypot(q.x - X, q.y - Y) < 18)) return { x: X, y: Y }; }
   return G.map.nearestFree(x, y, 8);
 }
+/** They go in the notebook and on the board, with where they are to be found. */
+export function known(p: Person, seed = CITADEL): void { const m = S.mem(S.delta(G.save, CITADEL), p.id); m.met = true; m.card = JSON.stringify({ n: p.name, p: p.portrait, d: p.danger, j: p.title ?? 'Traveller', t: p.traits.map((t) => TRAIT_LABEL[t]), ...(seed >= 0 ? { w: seed } : {}) }); }
 /** Somebody from a mystery is one person wherever they are met, and is remembered at the Citadel. */
 export const own = (p: Person): Person => ({ ...p, from: { seed: CITADEL, id: p.id } });
 export function stand(p: Person, at: P2, face: P2 = G.player): Actor { const a = makeFolk(own(p), at.x, at.y); a.still = true; a.mode = 'idle'; a.tag = 'myst'; a.homeX = at.x; a.homeY = at.y; a.face(face.x, face.y); G.actors.push(a); return a; }

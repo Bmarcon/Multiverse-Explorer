@@ -43,7 +43,7 @@ Aurel Pym and Bettany Pym (two found worlds). Letters between them go into the s
 Ladle passes on one number for each kind (`findRare`, per save), after about fourteen worlds and then every seven. Posy, Hobb and the unique reward are in the first world of each kind you walk into; any later one has a note where they would have been, and pays in credits and Rift Glass.
 - **Midnight → The Other Lantern.** Light the eight lamps. Dark things won’t cross light. Posy stopped at the ninth lamp years ago because it was outside her own house and nobody was in. Light it with her.
 - **Mirror → The Argument.** It does what you did, a beat later, aimed at where you were. Make it swing at nothing, then hit it. Or hold swap: it can only hold what you hold.
-- **Sleeping → The Coward’s Shield.** The big one came down hurt eleven years ago and every noise woke it. The town lay down to give it quiet. Hobb ran, came back and has sat awake ever since. Ring the bell and it wakes healed and leaves; or let them sleep. He gives you the shield either way.
+- **Sleeping → The Coward’s Shield.** The big one came down hurt fourteen years ago and every noise woke it. The town lay down to give it quiet. Hobb ran, came back and has sat awake ever since. Ring the bell and it wakes healed and leaves; or let them sleep. He gives you the shield either way.
 
 ## Legendary
 - **The Unfinished Sword.** Magda has it under the counter, for nothing, if you ask what is under the counter. When it is hot a number shows in the steel. Three cold forges (found: frost, reef, bone), then home. Each changes the blade and its heavy: reach, returning wave, burning cut, all three. Magda started it with her brother Ott.
