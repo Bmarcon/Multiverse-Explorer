@@ -68,6 +68,8 @@ npm test             # world generation, saves, items, people, quests, fights, d
 SOAK=40 node --test tests/soak.test.ts   # forty careless players at random, instead of six
 npm run e2e          # plays it in a browser: all three endings, every strange place, phones, a folding phone
 npm run e2e -- only=story            # just the jobs with this in their name
+npm run e2e -- jobs=1                # one browser at a time, for a small or busy computer. MVX_JOBS=1 does the same for any one script
+node tests/e2e/recovery.mjs          # an old browser engine, a full disk, a failed restore, a picture that will not load
 node tests/e2e/touch.mjs             # presses everything with a finger on six screens, and looks for spills and loops
 node tests/e2e/lights.mjs             # lit towns, the Citadel’s halls, a named bounty and an evening in, on a forty-day save
 node tests/e2e/real.mjs              # the garage fight, tasks and lights, using only real buttons
@@ -76,6 +78,10 @@ node tests/e2e/apk.mjs               # plays the files inside the finished Andro
 node tests/e2e/frame.mjs             # plays the web copy inside an ordinary frame and a strict one
 xvfb-run -a node tests/e2e/desktop.mjs   # runs the desktop shell, saves, quits, and comes back
 ```
+
+A browser test that fails says where the game had got to: the seed, the act, the objective, what was open and the last few errors. Nothing is run a second time to make it pass, so a failure is always in the report.
+
+`tests/fixtures/worlds-1.1.0.json` is what every world looked like in 1.1.0. The tests stop if it is missing, and nothing here will make a new one.
 
 The browser tests use the Playwright version pinned in `package.json`. After `npm install`, run `npx playwright install chromium` once to download its browser.
 

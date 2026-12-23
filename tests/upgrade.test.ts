@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { G, P, S, disk, reload, start } from './help/play.ts';
 import { mend } from '../src/game/session.ts';
+import { standing } from '../src/game/deeds.ts';
 import { odd, profile, rareOf, secretOf } from '../src/world/profile.ts';
 
 const RARE: number[] = []; for (let n = 1000; RARE.length < 90; n++) if (rareOf(n) && !secretOf(n)) RARE.push(n);
@@ -27,8 +28,14 @@ test('a list with rubbish in it is tidied and not cut short', () => { const s = 
 
 // ---- whole saves, from every version that has been let out ----------------------------------------------------------------
 const file = (v: string) => readFileSync(new URL(`./fixtures/save-${v}.json`, import.meta.url), 'utf8');
-for (const [v, worlds, been] of [['1.1.0', 12, 11], ['1.3.0', 89, undefined]] as const) test(`a ${v} save opens, is counted right, and is the same after two more reloads`, async () => {
+for (const [v, worlds, been] of [['1.1.0', 12, 11], ['1.3.0', 89, undefined], ['1.4.0', 10, 10]] as const) test(`a ${v} save opens, is counted right, and is the same after two more reloads`, async () => {
   start(P.GARAGE); disk.clear(); disk.set('mvx.save0', file(v)); const q = G.slot(0); assert.equal(q.state, 'ok'); assert.equal(disk.get('mvx.save0'), file(v)); const s = G.save = q.save!, n = Object.values(s.worlds).filter((w) => w.seed >= 0); assert.equal(n.length, worlds); assert.equal(S.visited(s), n.filter((w) => w.visits > 0).length); if (been) assert.equal(S.visited(s), been);
   G.forget(); mend(s); const keep = () => ({ c: G.save.credits, bag: G.save.bag, k: G.save.locker, w: Object.keys(G.save.worlds).length, f: S.friends(G.save), crew: G.save.crew.map((x) => x.name), lit: G.save.lit, links: G.save.links, end: G.save.story.ending }), was = keep(); for (let i = 0; i < 2; i++) { P.enterGarage(); assert.equal(G.persist(), true); await reload(); assert.deepEqual(keep(), was); }
   for (const x of Object.values(G.save.worlds)) if (x.seed >= 1000 && x.visits && odd(x.seed) && G.save.plain!.includes(x.seed)) ordinary(x.seed);
+});
+test('a finished 1.4.0 save keeps its ending, its tasks, its promises and its good name', async () => {
+  start(P.GARAGE); disk.clear(); disk.set('mvx.save0', file('1.4.0')); const raw = JSON.parse(file('1.4.0')) as S.Save, s = G.save = G.slot(0).save!; G.forget(); mend(s);
+  const see = (q: S.Save) => ({ story: { ...q.story, crewfix: 1 }, digits: q.digits, zero: q.zero, act: q.act, up: q.up, quests: q.quests.map((x) => [x.kind, x.state, x.seed]), marks: q.marks, evidence: q.evidence, weapons: q.weapons, pledged: S.pledgedWorlds(q), names: Object.values(q.worlds).map((w) => [w.seed, standing(w.deeds ?? []), w.deeds?.length ?? 0]), people: Object.values(q.worlds).map((w) => Object.entries(w.people).map(([id, m]) => [id, m.rel, m.anchor, m.dead])) });
+  assert.equal(raw.story.ending, 'answered'); assert.equal(raw.quests.length, 4); assert.equal(S.pledgedWorlds(raw), 6); const was = see(raw);
+  for (let i = 0; i < 3; i++) { assert.deepEqual(see(G.save), was); P.enterGarage(); assert.equal(G.persist(), true); await reload(); }
 });
