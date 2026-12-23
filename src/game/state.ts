@@ -84,7 +84,7 @@ export const LIVES_MAX = 60, LINKS_MAX = 80;
 /** `at` counts stages; 0 is a hook that is out there and has not been found. `day` is when it last moved. */
 /** `d` is what the case cannot do without. `been` is only where you have already looked, newest last, and is the part that may be cut short. */
 export interface MystRec { at: number; day: number; seed?: number; found: string[]; done?: string; been?: number[]; d: Record<string, number | string> }
-export const MYST_MAX = 12, FOUND_MAX = 40, FACT_MAX = 24, BEEN_MAX = 24, PLAIN_MAX = 60;
+export const MYST_MAX = 12, FOUND_MAX = 40, FACT_MAX = 24, BEEN_MAX = 24;
 const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [], biomes: [], peoples: [], sights: [], paid: [], rare: [], origins: [], read: [], secret: [] });
 /** Worn by you, or lent by the friend who is walking beside you. */
 export const wears = (s: Save, id: string) => s.worn.includes(id) || (!!s.active && s.crew.some((c) => c.gift === id && `${c.seed}:${c.id}` === s.active));
@@ -372,7 +372,8 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.show !== undefined) s.show = [...new Set(texts(s.show))].slice(0, SHOW_MAX);
   if (s.track !== undefined && (typeof s.track !== 'string' || !s.track || s.track.length > 80)) delete s.track;
   if (s.myst !== undefined) { s.myst = Object.fromEntries((isObj(s.myst) ? Object.entries(s.myst) : []).filter(([k, r]) => k.length <= 20 && isObj(r) && typeof (r as unknown as MystRec).at === 'number').slice(0, MYST_MAX).map(([k, r]) => [k, mendMyst(r as unknown as Raw)])); if (!Object.keys(s.myst).length) delete s.myst; }
-  if (s.plain !== undefined) s.plain = (Array.isArray(s.plain) ? s.plain : []).filter((n) => Number.isInteger(n)).slice(0, PLAIN_MAX);
+  // Never cut short: each of these is a promise about one number. The list is only made longer by coming from an older version, so it does not grow.
+  if (s.plain !== undefined) s.plain = [...new Set((Array.isArray(s.plain) ? s.plain : []).filter((n) => Number.isInteger(n)))];
   if (s.lives !== undefined) { s.lives = Object.fromEntries((isObj(s.lives) ? Object.entries(s.lives) : []).filter(([k, r]) => s.lit.includes(Number(k)) && isObj(r) && typeof r.id === 'string' && r.id.length <= 20).slice(0, LIVES_MAX).map(([k, r]) => [k, mendLife(r as unknown as Raw)])); if (!Object.keys(s.lives).length) delete s.lives; }
   if (s.links !== undefined) { const had = new Set<string>(); s.links = (Array.isArray(s.links) ? s.links : []).filter((l) => Array.isArray(l) && l.length === 3 && l.every((n) => typeof n === 'number' && Number.isFinite(n)) && l[0] < l[1] && s.lit.includes(l[0]) && s.lit.includes(l[1]) && !had.has(`${l[0]}:${l[1]}`) && !!had.add(`${l[0]}:${l[1]}`)).slice(0, LINKS_MAX); if (!s.links.length) delete s.links; }
   if (s.hunts !== undefined) { s.hunts = Object.fromEntries((isObj(s.hunts) ? Object.entries(s.hunts) : []).filter(([k, r]) => k.length <= 20 && isObj(r) && typeof (r as unknown as MystRec).at === 'number').slice(0, HUNTS_MAX).map(([k, r]) => [k, mendHunt(r as unknown as Raw)])); if (!Object.keys(s.hunts).length) delete s.hunts; }
