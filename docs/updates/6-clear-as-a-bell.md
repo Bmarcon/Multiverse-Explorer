@@ -37,7 +37,9 @@ Nothing in the story has changed. This one went through the game as somebody new
 
 ## Nicer to look at
 
-- **Faces.** 42 people have more than one, and it follows the sign beside the line: glad, sad, angry, shocked or worried (`MOODS` in `src/ui/core.ts`, `po_<who>_<mood>` in `art/raw`). Anybody without that face keeps their own.
+- **Faces.** 218 new ones, for 80 people, and that’s nearly everybody. They follow the line: glad, sad, angry, shocked or worried (`MOODS` in `src/ui/core.ts`, `po_<who>_<mood>` in `art/raw`). A line’s sign with a minus in front of it changes the face and leaves the sign out. Anybody without that face keeps their own.
+- **Four more neighbours**: a sister, a reader, a guard and a traveller (`sister`, `reader`, `guardw`, `nomadw`). Sister Linnea finally looks like one.
+- **Names that suit people.** Names are dealt out by a world’s number without a look at who’s getting them, so there were owls called Woolsey and bearded men called Agnes. `suit` in `src/world/people.ts` puts that right once a town is finished, and sees that no two people share a name. Anybody in a town you’d already been to is still called what you know them by.
 - **Four more story pictures**: the first sight of the ash harbour, the choir and the empty street, and what the clinic finds in your blood.
 - Frames, buttons, tabs, bars and the New Game page, redrawn to fit a phone, a fold and a wide screen.
 - Lamps, windows, fires and signs glow after dark.
@@ -53,6 +55,8 @@ Nothing in the story has changed. This one went through the game as somebody new
 - Notices came up on top of the story pictures. They wait until the picture’s over now.
 - People who’d moved to the Citadel, or were visiting, couldn’t trade.
 - Changing weapon in the middle of a burst from the nail driver caused an error.
+- People whose clothes come in another colour had a face to match. A portrait’s skin is left alone now (`src/engine/hue.ts`).
+- On a short screen, half of what a weapon does was off the bottom of the page.
 - A few trees and six portraits had bits of their background left on them.
 
 ## New in the save
@@ -62,10 +66,11 @@ All optional. A save from any version since 1.1.0 opens.
 | Field | What it is | Limit |
 |---|---|---|
 | `story['h_l_…']` | Lessons you’ve had | 10 |
+| `worlds[n].flags.named`, `story.v16` | A town you’d been to before names were matched to faces, and that this has been seen to | 1 each |
 | `settings.text`, `settings.mini` | Text size, and the small map. Kept with the settings, not the save | – |
 
 ## Left alone
 
-- No world has moved. The prints from 1.1.0 still match.
+- No world has moved. The prints from 1.1.0 still match. A new town has the same people in the same places with the same jobs; it’s only what some of them are called, and which of two people does the job.
 - Nothing has been added to the story, and no ending is different.
 - The balance of fights. An ordinary player still wins the big ones, and still drops below half on the way.
