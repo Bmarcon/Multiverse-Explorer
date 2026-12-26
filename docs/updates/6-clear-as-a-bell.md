@@ -7,6 +7,7 @@ Nothing in the story has changed. This one went through the game as somebody new
 ## Easier to read
 
 - **One lettering.** The old one had letters that looked like each other. Everything is in Jersey 15 now, and the small words in the world itself are drawn by hand (`src/engine/glyphs.ts`). Options has a text size.
+- **Worlds with a rule of their own** say what it is when you land: “Things break easily here. Every hit does more harm, yours and theirs.” (`LAWS` in `src/world/profile.ts`)
 - **What people say.** Conversations, narration and notices were rewritten so that each line says one thing and follows from the last. Riddles are kept for the places that are meant to have them.
 - **More of it.** 500 new everyday lines: two more for each of the 34 ways history can have gone (`HISTORY_TALK`), and more for every kind of land, local law, people and trade, for family, friends and rivals (`TIE_TALK`), and for tips about other worlds (`TIP_WAYS`). Nobody says something you’ve just heard.
 - **Amounts** are written the way you’d say them: “3 glass lenses”, “some cloth” (`src/content/amounts.ts`). Jobs say what’s wanted, how many, who for and where.
@@ -29,6 +30,7 @@ Nothing in the story has changed. This one went through the game as somebody new
 - **Numbers over people’s heads** drift aside and fade sooner. Nobody you’ve brought with you offers a chat in the middle of a fight.
 - **A long list of replies** says when there’s more to it.
 - **Your own keys.** Options, under Controls, lets a keyboard player put anything on another key (`src/engine/keys.ts`). If there was something there already, the two change places. Every hint and label says the new one.
+- **Controllers by name.** Hints say Square on a PlayStation controller and ZL on a Switch one, and not just what an Xbox one would say (`src/engine/pads.ts`).
 - **Save battery**, in Options, draws 30 to 48 frames a second instead of as many as the screen can show.
 - **Mouse and keyboard together.** Swinging with J, K or L goes at the nearest enemy, and clicking goes at the pointer, whichever you used last. The pointer’s a crosshair over the game, and hides when it’s left alone.
 
@@ -44,13 +46,15 @@ Nothing in the story has changed. This one went through the game as somebody new
 - **Names that suit people.** Names are dealt out by a world’s number without a look at who’s getting them, so there were owls called Woolsey and bearded men called Agnes. `suit` in `src/world/people.ts` puts that right once a town is finished, and sees that no two people share a name. Anybody in a town you’d already been to is still called what you know them by.
 - **Four more story pictures**: the first sight of the ash harbour, the choir and the empty street, and what the clinic finds in your blood.
 - Frames, buttons, tabs, bars and the New Game page, redrawn to fit a phone, a fold and a wide screen.
-- Lamps, windows, fires and signs glow after dark.
+- **The ground.** It was one small tile laid in rows for ever, like wallpaper. Now it’s laid in drifts that don’t line up, some of it quieter than the rest, with flowers, pebbles, shells, leaves or embers about, depending on the country. Water and paths too. It’s only paint, so no world has moved (`src/game/floor.ts`).
+- Lamps, windows, fires and signs glow after dark, and the light fades out softly.
 - A vault shows how many of its pylons are awake, and stands open once you’ve been in.
 - The Citadel has things lying about in it, and people there stop and talk to each other.
 
 ## Mended
 
 - Something going wrong inside one frame froze the game for good. It carries on now, and says so if it keeps happening.
+- Walking stuttered in any world with a tint of its own, which is most of them. Every tile of every new stretch of ground was tinted separately. It’s painted first and tinted once now, and the ground ahead is painted a few thousandths of a second at a time. On a computer slowed down to a phone’s pace, the longest wait went from over a second to a twentieth of one.
 - Rain couldn’t be heard after coming out of a house.
 - One of the disagreements in town, about a portrait, had every part of it in the wrong place.
 - One click on the game made the J, K and L keys aim at the mouse pointer from then on.

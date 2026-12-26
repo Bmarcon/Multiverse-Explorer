@@ -51,6 +51,8 @@ const RUN = {
     await page.evaluate(() => { const p = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.PAD = p; navigator.getGamepads = () => [p]; });
     const down = (i, on) => page.evaluate(([k, v]) => { PAD.buttons[k].pressed = v; }, [i, on]); await field(page); await down(4, true); await page.waitForTimeout(60); await down(4, false); await page.waitForTimeout(100);
     await field(page); await down(6, true); await down(2, true); await page.waitForTimeout(70); await down(2, false); await until(page, moved, 'no step on the controller'); await field(page); await page.waitForTimeout(100); await page.evaluate(() => { MVX.G.player.fx = 1; MVX.G.player.fy = 0; }); await down(2, true); await until(page, () => WOLF.away > 0, 'no fold on the controller'); await down(2, false); log.push('step and fold');
+    const told = (t, id) => page.evaluate((q) => { PAD.id = q; MVX.G.set.hints = true; for (const k of Object.keys(MVX.G.save.story)) if (k.startsWith('h_l_')) delete MVX.G.save.story[k]; }, id).then(() => down(6, true)).then(() => page.waitForTimeout(60)).then(() => down(6, false)).then(() => until(page, (w) => document.querySelector('#lesson.on b')?.textContent === w, `${id} isn’t told to press ${t}`, t));
+    await field(page); await told('X', 'Xbox Wireless Controller'); await told('Square', 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'); await told('Y', 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)'); log.push('names');
   } },
   touch: { opt: glass(844, 390), async f(page, log) {
     for (const [w, h] of [[844, 390], [390, 844], [884, 1104], [667, 375], [360, 640]]) {

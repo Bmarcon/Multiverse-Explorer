@@ -1,5 +1,6 @@
 // Holding the moment. The interface gets out of the way, the view can be nudged, and the device takes the picture.
 import { input } from '../engine/input.ts';
+import { padName } from '../engine/pads.ts';
 import { clamp } from '../engine/math.ts';
 import { G } from '../game/game.ts';
 import { button, h, push } from './core.ts';
@@ -11,7 +12,7 @@ export function photo(): Promise<void> {
   return new Promise((ok) => {
     const at = { x: G.cam.x, y: G.cam.y, shake: G.cam.shake }, page = document.getElementById('game') as HTMLCanvasElement, say = h('p'), bar = h('div', { class: 'lensbar' }, say, button('Put it away', () => finish(), { cls: 'mini' })), el = h('div', { class: 'lens', role: 'dialog', 'aria-label': 'Photo mode' }, bar);
     let shown = 3.4, drag: { id: number; x: number; y: number; far: number } | null = null;
-    const words = () => { say.textContent = input.source === 'touch' ? 'Drag to frame it, then take a screenshot.' : input.source === 'pad' ? 'Stick to frame it, then take a screenshot. B when you’re done.' : 'Arrows or drag to frame it, then take a screenshot. Esc when you’re done.'; };
+    const words = () => { say.textContent = input.source === 'touch' ? 'Drag to frame it, then take a screenshot.' : input.source === 'pad' ? `Stick to frame it, then take a screenshot. ${padName('dodge', input.make)} when you’re done.` : 'Arrows or drag to frame it, then take a screenshot. Esc when you’re done.'; };
     const show = (t = 3.4) => { words(); shown = t; bar.classList.remove('gone'); };
     const move = (dx: number, dy: number) => { G.cam.x = clamp(G.cam.x + dx, at.x - LEAN, at.x + LEAN); G.cam.y = clamp(G.cam.y + dy, at.y - LEAN, at.y + LEAN); G.clampCam(); };
     const finish = () => { if (!G.lens) return; G.lens = false; document.body.classList.remove('lensed'); off(); Object.assign(G.cam, at); G.clampCam(); ok(); };

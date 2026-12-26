@@ -3,6 +3,7 @@ import { audio } from '../engine/audio.ts';
 import { image, spriteUrl, rect } from '../engine/gfx.ts';
 import { input, type Btn } from '../engine/input.ts';
 import { keyName } from '../engine/keys.ts';
+import { padName } from '../engine/pads.ts';
 import { angDiff } from '../engine/math.ts';
 import { ITEMS } from '../content/items.ts';
 import { WEAPONS } from '../content/weapons.ts';
@@ -235,9 +236,9 @@ export function buildHud(): void {
     q('aid'), q('lesson'), q('place'), q('sys', h('button', { class: 'sq', 'data-b': 'map', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'data-b': 'menu', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
 }
 /** What to press, as it’s written on whatever is in your hands. */
-const CAPS: Partial<Record<Btn, [pad: string, glass: string]>> = { light: ['X', 'Hit'], heavy: ['Y', 'Heavy'], dodge: ['B', 'Roll'], shield: ['LT', 'Shield'], special: ['RB', 'Special'], item: ['RT', 'Item'], swap: ['LB', 'Swap'], map: ['Back', 'Map'], menu: ['R3', 'Bag'] };
+const GLASS: Partial<Record<Btn, string>> = { light: 'Hit', heavy: 'Heavy', dodge: 'Roll', shield: 'Shield', special: 'Special', item: 'Item', swap: 'Swap', map: 'Map', menu: 'Bag' };
 export function cap(b: Btn): string {
-  const i = input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2, key = i ? CAPS[b]?.[i === 1 ? 0 : 1] ?? '' : keyName(b), side = i ? '' : b === 'light' ? 'left' : b === 'heavy' ? 'right' : '';
+  const own = input.source === 'keyboard', key = own ? keyName(b) : input.source === 'pad' ? padName(b, input.make) : GLASS[b] ?? '', side = !own ? '' : b === 'light' ? 'left' : b === 'heavy' ? 'right' : '';
   // Until they’ve used one or the other there’s no telling which hand is where.
   return !side ? key : input.mouse.used ? `${side[0]!.toUpperCase()}${side.slice(1)} click` : input.typed ? key : `${key} or ${side} click`;
 }
@@ -267,9 +268,9 @@ export function updateHud(dt: number): void {
   if (mini && !hide) drawMini(E.mini!.firstChild as HTMLCanvasElement, dt, o);
   const v = hide ? null : aidView();
   once('aid', v ? v.id : '', () => { E.aid!.classList.toggle('on', !!v); if (v) { const f = portrait(v.portrait, '', v.hue); E.aid!.replaceChildren(h('i'), f, h('b'), h('span', {}, v.name)); hudKey.aidk = ''; } });
-  if (v) { once('aidk', input.source, () => { const b = E.aid!.querySelector('b')!; b.className = input.source === 'pad' ? 'pad' : ''; b.textContent = input.source === 'pad' ? '' : 'C'; }); once('aidr', String(Math.ceil(v.left * 40)), () => { E.aid!.style.setProperty('--k', `${Math.round((1 - v.left) * 100)}%`); E.aid!.classList.toggle('wait', v.left > 0); }); }
+  if (v) { once('aidk', input.source + keyName('aid'), () => { const b = E.aid!.querySelector('b')!; b.className = input.source === 'pad' ? 'pad' : ''; b.textContent = input.source === 'pad' ? '' : keyName('aid'); }); once('aidr', String(Math.ceil(v.left * 40)), () => { E.aid!.style.setProperty('--k', `${Math.round((1 - v.left) * 100)}%`); E.aid!.classList.toggle('wait', v.left > 0); }); }
   const L = hide ? null : lesson();
-  once('lesson', L ? [L.id, L.ok, L.text, input.source, input.mouse.used, input.typed].join() : '', () => {
+  once('lesson', L ? [L.id, L.ok, L.text, cap(L.btn)].join() : '', () => {
     document.body.classList.toggle('teaching', !!L); E.lesson!.className = L ? 'on' + (L.ok ? ' ok' : '') : ''; if (L) E.lesson!.replaceChildren(h('b', {}, cap(L.btn)), h('span', {}, L.text));
     // With buttons on the glass, the button itself says so as well.
     for (const e of document.querySelectorAll('.teach')) e.classList.remove('teach'); if (L && !L.ok && input.source === 'touch') document.querySelector(`#touch .tb.${L.btn}, #sys [data-b="${L.btn}"]`)?.classList.add('teach');

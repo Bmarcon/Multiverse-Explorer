@@ -1,7 +1,8 @@
 // Bag, bench, dial, shops, boards, storage, map, journal and options.
 import { audio } from '../engine/audio.ts';
-import { input } from '../engine/input.ts';
+import { input, type Btn } from '../engine/input.ts';
 import { can, keyName, KEYS, moveKey, setKeys, type Movable } from '../engine/keys.ts';
+import { padName } from '../engine/pads.ts';
 import { platform, setHaptics, toggleFullscreen } from '../engine/storage.ts';
 import { GIFTS, ITEMS, RECIPES, type Cost } from '../content/items.ts';
 import { ENEMIES, APEX } from '../content/enemies.ts';
@@ -161,11 +162,11 @@ function controls(s: S.Settings, save: () => void, show: () => void): HTMLElemen
     hush = stop; window.addEventListener('keydown', hear, true); window.addEventListener('pointerdown', leave, true);
   };
   const cap = (what: string, b: Movable) => { const el = button(asking === b ? '…' : keyName(b), () => ask(b), { cls: 'mini key' + (asking === b ? ' lit ask' : '') }); el.setAttribute('aria-label', `${what}: ${keyName(b)}. Change it`); return el; };
-  const row = (what: string, l: Movable[], also: string, pad: string) => h('tr', {}, h('th', {}, what), h('td', {}, h('div', {}, ...l.map((b) => cap(what, b)), also ? h('small', {}, also) : null)), h('td', {}, pad));
+  const on = (b: Btn) => padName(b, input.make), row = (what: string, l: Movable[], also: string, pad: string) => h('tr', {}, h('th', {}, what), h('td', {}, h('div', {}, ...l.map((b) => cap(what, b)), also ? h('small', {}, also) : null)), h('td', {}, pad));
   box.append(h('p', { class: 'fine' }, asking ? 'Now press the key you’d like. Escape leaves it as it was.' : 'Choose a key to change it.'), h('table', {}, h('tr', {}, h('th', {}), h('td', {}, 'Keyboard and mouse'), h('td', {}, 'Controller')),
-    row('Move', ['up', 'left', 'down', 'right'], 'or the arrows', 'Left stick'), row('Light attack', ['light'], 'or left click', 'X'), row('Heavy (hold)', ['heavy'], 'or right click', 'Y'), row('Special', ['special'], KEYS.KeyL?.includes('special') && keyName('special') !== 'L' ? 'or L' : 'or middle click', 'RB'),
-    row('Roll, hold to run', ['dodge'], '', 'B'), row('Forcefield (hold)', ['shield'], '', 'LT'), row('Quick item', ['item'], '', 'RT'), row('Swap weapon', ['swap'], '', 'LB'), row('Talk, use', ['interact'], 'or Enter', 'A'), row('Portal gun', ['recall'], '', 'Left stick click'),
-    row('Rift step (tap), trap (hold)', ['rift'], '', 'LT and X'), row('Ask your companion', ['aid'], '', 'D-pad'), row('Notebook', ['menu'], '', 'Right stick click'), row('Map', ['map'], '', 'Back'), row('Photo mode', ['photo'], '', 'On the map page')));
+    row('Move', ['up', 'left', 'down', 'right'], 'or the arrows', 'Left stick'), row('Light attack', ['light'], 'or left click', on('light')), row('Heavy (hold)', ['heavy'], 'or right click', on('heavy')), row('Special', ['special'], KEYS.KeyL?.includes('special') && keyName('special') !== 'L' ? 'or L' : 'or middle click', on('special')),
+    row('Roll, hold to run', ['dodge'], '', on('dodge')), row('Forcefield (hold)', ['shield'], '', on('shield')), row('Quick item', ['item'], '', on('item')), row('Swap weapon', ['swap'], '', on('swap')), row('Talk, use', ['interact'], 'or Enter', on('interact')), row('Portal gun', ['recall'], '', 'Left stick click'),
+    row('Rift step (tap), trap (hold)', ['rift'], '', on('rift')), row('Ask your companion', ['aid'], '', 'D-pad'), row('Notebook', ['menu'], '', 'Right stick click'), row('Map', ['map'], '', on('map')), row('Photo mode', ['photo'], '', 'On the map page')));
   if (Object.keys(s.keys).length) box.append(h('div', { class: 'acts' }, button('Put every key back', () => { hush(); s.keys = setKeys({}); input.releaseAll(); save(); show(); }, { cls: 'mini wide' })));
   return box;
 }

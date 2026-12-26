@@ -239,6 +239,9 @@ tests        determinism, persistence, economy, a bot that finishes the story
 `src/engine/band.ts`. A song belongs to a place. A fight adds the parts marked `fight`, and a boss, the arena and the circus borrow the band
 and give it back. `src/engine/audio.ts` makes the short sounds, and puts rewards in the key of whatever’s playing.
 
+**The ground** is painted in squares of 512 pixels, a little ahead of the player and a few milliseconds a frame (`ahead` and `paint` in `src/game/render.ts`).
+Never set a canvas `filter` for more than one drawing at a time: it’s slow enough to see. How each country’s floor is laid, and what’s lying on it, is in `src/game/floor.ts`.
+
 **Light and clutter are laid on at draw time.** A world is the same for ever, down to its props, so nothing that only changes how it looks may
 be added when it’s generated. Glows after dark are in `src/game/render.ts` (`GLOWS`). What’s lying about at the Citadel is in
 `src/game/places.ts` (`CLUTTER`), and so is the face a vault shows (`vaultFace`).

@@ -4,12 +4,14 @@ import { noise2 } from '../engine/rng.ts';
 import { draw, frames, has, image, imageNow, rect, spriteUrl, text, textImg, viewFor, type View } from '../engine/gfx.ts';
 import { input } from '../engine/input.ts';
 import { keyName } from '../engine/keys.ts';
+import { padName } from '../engine/pads.ts';
 import { WEAPONS } from '../content/weapons.ts';
 import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
 import type { Act, Actor } from './actor.ts';
 import { decoy } from './aid.ts';
 import { MINUTE, playerState, setMouseWorld } from './combat.ts';
 import { edges } from './edges.ts';
+import { lay, wash } from './floor.ts';
 import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
 import { homeFlash, homeThing, homeWalls } from './homeart.ts';
@@ -52,34 +54,45 @@ export function resize(now = false): void {
 export const viewNow = () => view;
 
 // ---- ground ------------------------------------------------------------------------------------
+/** The square being painted ahead of time, a little in each frame. They all share the same few sheets of scrap paper, so there’s only ever one on the go. */
+let job: { k: string; it: Generator<void, void> } | null = null;
 function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
-  if (chunkMap !== m) { chunks.clear(); chunkMap = m; }
+  if (chunkMap !== m) { chunks.clear(); chunkMap = m; job = null; }
   const k = i + ',' + j, hit = chunks.get(k);
   if (hit) return hit;
-  if (chunks.size > 26) chunks.delete(chunks.keys().next().value!);
+  // Wanted now. Whatever was half done is finished first.
+  if (job) { while (!job.it.next().done); job = null; const done = chunks.get(k); if (done) return done; }
+  for (const it = paint(m, i, j); !it.next().done;);
+  return chunks.get(k)!;
+}
+/** Gets on with the nearest square that will be wanted soon, for a few thousandths of a second. */
+function ahead(m: GameMap, i0: number, j0: number, i1: number, j1: number): void {
+  if (!job) {
+    let best = 1e9, at: [number, number] | null = null; const px = G.player.x + G.player.fx * 160, py = G.player.y + G.player.fy * 160;
+    for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has(i + ',' + j)) { const d = Math.hypot((i + 0.5) * CH - px, (j + 0.5) * CH - py); if (d < best) { best = d; at = [i, j]; } }
+    if (!at) return; job = { k: at.join(), it: paint(m, at[0], at[1]) };
+  }
+  for (const until = performance.now() + 3.5; performance.now() < until;) if (job.it.next().done) { job = null; return; }
+}
+/** Paints one square, stopping for breath wherever it says `yield`. */
+function* paint(m: GameMap, i: number, j: number): Generator<void, void> {
   const c = document.createElement('canvas'), x = c.getContext('2d')!, r = rect('tiles_' + m.tiles)!, pg = atlasPage(r[0]), n = CH / TILE, raw = m.profile?.tint ?? 0, tint = m.tiles === 'fire' ? clamp(raw, -10, 10) : raw;  // lava is lava, wherever you are
   c.width = c.height = CH;
   if (tint) x.filter = `hue-rotate(${tint}deg)`;
-  if (m.organic) stitched(m, i, j, x);
+  // Painted first and tinted after, all at once, which is a great deal quicker than tinting every tile.
+  if (m.organic) { rawCv ??= scratch(); yield* stitched(m, i, j, rawCv.getContext('2d')!); x.drawImage(rawCv, 0, 0); }
   else for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
     const X = i * n + a, Y = j * n + b, q = [m.c(X, Y), m.c(X + 1, Y), m.c(X, Y + 1), m.c(X + 1, Y + 1)];
     if (X >= m.w || Y >= m.h || X < 0 || Y < 0) { x.fillStyle = '#000'; x.fillRect(a * TILE, b * TILE, TILE, TILE); continue; }
     const liq = q.includes(T_LIQUID), t = liq ? T_LIQUID : T_PATH, id = (q[0] === t ? 8 : 0) + (q[1] === t ? 4 : 0) + (q[2] === t ? 2 : 0) + (q[3] === t ? 1 : 0);
     x.drawImage(pg, r[1] + id * TILE, r[2] + (liq || id === 0 ? 0 : TILE), TILE, TILE, a * TILE, b * TILE, TILE, TILE);
   }
-  x.filter = 'none';
+  x.filter = 'none'; yield;
   // Broad light and dark patches stop the ground from reading as a grid.
   const s = (m.profile?.seed ?? 7) & 0xffff;
-  for (let b = 0; b < CH; b += 8) for (let a = 0; a < CH; a += 8) {
-    const v = noise2(s, (i * CH + a) / 150, (j * CH + b) / 130) * 0.65 + noise2(s + 5, (i * CH + a) / 46, (j * CH + b) / 40) * 0.35 - 0.5;
-    if (Math.abs(v) < 0.09) continue;
-    x.fillStyle = v < 0 ? '#1c1233' : '#fff3d0';
-    x.globalAlpha = Math.min(0.13, Math.abs(v) * 0.24);
-    x.fillRect(a, b, 8, 8);
-  }
-  x.globalAlpha = 1;
-  chunks.set(k, c);
-  return c;
+  wash(x, i * CH, j * CH, CH, (X, Y) => { const v = noise2(s, X / 150, Y / 130) * 0.65 + noise2(s + 5, X / 46, Y / 40) * 0.35 - 0.5, a = Math.min(0.15, Math.abs(v) * 0.3); return v < 0 ? [28, 18, 51, a] : [255, 243, 208, a]; });
+  if (chunks.size > 26) chunks.delete(chunks.keys().next().value!);
+  chunks.set(i + ',' + j, c);
 }
 const scratch = () => { const c = document.createElement('canvas'); c.width = c.height = CH; return c; };
 const seenCols = new Map<string, [string, string, string] | null>();
@@ -101,7 +114,7 @@ export function groundColours(m: GameMap): [string, string, string] | null {
   } catch { /* a page that will not let its pictures be read back */ }
   seenCols.set(k, out); return out;
 }
-let maskCv: HTMLCanvasElement | null = null, layCv: HTMLCanvasElement | null = null;
+let rawCv: HTMLCanvasElement | null = null, maskCv: HTMLCanvasElement | null = null, layCv: HTMLCanvasElement | null = null;
 const RIM: Record<string, { foam: string; bank: string }> = {
   frost: { foam: '#ffffff', bank: '#7fa6dc' }, ash: { foam: '#ffe27a', bank: '#1c0a10' }, glass: { foam: '#d8ffe9', bank: '#7c5638' }, fungal: { foam: '#d9b8ff', bank: '#101a2c' },
   drowned: { foam: '#e6fff6', bank: '#2b4038' }, crystal: { foam: '#ffe9ff', bank: '#2c1a44' }, zero: { foam: '#b9c4b4', bank: '#1c1a22' }, neon: { foam: '#7dfcff', bank: '#0c0a1c' },
@@ -109,19 +122,21 @@ const RIM: Record<string, { foam: string; bank: string }> = {
 };
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 /** Worlds with a seam are painted twice, once per side, and joined along a thin bright thread. */
-function stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D): void {
-  if (!m.tiles2) { organic(m, i, j, x, m.tiles); return; }
+function* stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D): Generator<void, void> {
+  if (!m.tiles2) { yield* organic(m, i, j, x, m.tiles); return; }
   const X0 = i * CH, Y0 = j * CH; let lo = 1e9, hi = -1e9;
   for (let b = 0; b <= CH; b += 32) for (let a = 0; a <= CH; a += 32) { const v = m.side(X0 + a, Y0 + b); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  if (hi < -0.25) { organic(m, i, j, x, m.tiles); return; }
-  if (lo > 0.25) { organic(m, i, j, x, m.tiles2); return; }
-  organic(m, i, j, x, m.tiles);
+  if (hi < -0.25) { yield* organic(m, i, j, x, m.tiles); return; }
+  if (lo > 0.25) { yield* organic(m, i, j, x, m.tiles2); return; }
+  yield* organic(m, i, j, x, m.tiles);
   secCv ??= scratch(); seamCv ??= scratch();
   const q = secCv.getContext('2d')!, z = seamCv.getContext('2d')!, mask = z.createImageData(CH, CH), line = z.createImageData(CH, CH), on = new Uint8Array(CH * CH);
   q.globalCompositeOperation = 'copy'; q.fillStyle = '#000'; q.fillRect(0, 0, CH, CH); q.globalCompositeOperation = 'source-over';
-  organic(m, i, j, q, m.tiles2);
+  yield* organic(m, i, j, q, m.tiles2); yield;
   for (let y = 0; y < CH; y += 2) for (let a = 0; a < CH; a += 2) if (m.side(X0 + a, Y0 + y) > 0) { const k = y * CH + a; on[k] = on[k + 1] = on[k + CH] = on[k + CH + 1] = 1; }
+  yield;
   for (let k = 0; k < CH * CH; k++) {
+    if (k % (CH * 64) === 0) yield;
     if (on[k]) mask.data[k * 4 + 3] = 255;
     const edge = on[k] !== on[k + 2] || on[k] !== on[k + CH * 2], near = on[k] !== on[k + 6] || on[k] !== on[k + CH * 6] || on[k] !== on[k - 6] || on[k] !== on[k - CH * 6];
     if (k % CH > CH - 8 || k > CH * (CH - 8) || k % CH < 8 || k < CH * 8) { if (!edge || k % CH > CH - 3 || k > CH * (CH - 3)) continue; }
@@ -135,15 +150,15 @@ function stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D)
 }
 let secCv: HTMLCanvasElement | null = null, seamCv: HTMLCanvasElement | null = null;
 /** Fills a chunk with ground, then lays paths and liquid over it along smooth, slightly ragged edges. */
-function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, tiles: string): void {
+function* organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, tiles: string): Generator<void, void> {
   const r = rect('tiles_' + tiles)!, pg = atlasPage(r[0]), sx = r[1], sy = r[2], n = CH / TILE, W = m.w + 1;
-  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) x.drawImage(pg, sx, sy, TILE, TILE, a * TILE, b * TILE, TILE, TILE);
+  const seed = m.profile?.seed ?? 7; lay(x, tiles, '', pg, sx, sy, seed, i * CH, j * CH, CH); yield;
   maskCv ??= scratch(); layCv ??= scratch();
   const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = CH + UP * 2;
   for (const t of [T_PATH, T_LIQUID]) {
     const f = m.field(t), on = new Uint8Array(R * R);
     let any = false;
-    for (let b = -1; b <= n; b++) for (let a = -1; a <= n; a++) {
+    for (let b = -1; b <= n; b++) { if (any) yield; for (let a = -1; a <= n; a++) {
       const tx = i * n + a, ty = j * n + b;
       if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
       const k = ty * W + tx, q0 = f[k]!, q1 = f[k + 1]!, q2 = f[k + W]!, q3 = f[k + W + 1]!, lo = Math.min(q0, q1, q2, q3), hi = Math.max(q0, q1, q2, q3);
@@ -158,10 +173,10 @@ function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, 
           if (q >= 0.8 || q > 0.2 && q + m.wobble(tx * TILE + u, ty * TILE + v) > 0.5) on[py * R + px] = 1;
         }
       }
-    }
+    } }
     if (!any) continue;
     const mask = mx.createImageData(CH, CH), rim = x.createImageData(CH, CH), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
-    for (let y = 0; y < CH; y++) for (let z = 0; z < CH; z++) {
+    for (let y = 0; y < CH; y++) { if (y % 32 === 0) yield; for (let z = 0; z < CH; z++) {
       const p = (y + UP) * R + z + UP, o = (y * CH + z) * 4, me = on[p]!;
       if (me) md[o + 3] = 255;
       let c: [number, number, number] | null = null, al = 0;
@@ -172,12 +187,13 @@ function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, 
       } else if (on[p - 1] || on[p + 1] || on[p - R] || on[p + R]) { c = liq ? bank : [22, 12, 30]; al = liq ? 120 : 46; }
       else if (liq && on[p + R * 2]) { c = [255, 250, 230]; al = 70; }
       if (c) { rd[o] = c[0]; rd[o + 1] = c[1]; rd[o + 2] = c[2]; rd[o + 3] = al; }
-    }
+    } }
+    yield;
     mx.putImageData(mask, 0, 0);
     l.globalCompositeOperation = 'copy'; l.drawImage(maskCv, 0, 0); l.globalCompositeOperation = 'source-in';
     if (!fillCv) { fillCv = scratch(); }
     const g = fillCv.getContext('2d')!;
-    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) g.drawImage(pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), TILE, TILE, a * TILE, b * TILE, TILE, TILE);
+    lay(g, tiles, liq ? '~' : '-', pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), seed, i * CH, j * CH, CH); yield;
     l.drawImage(fillCv, 0, 0);
     x.drawImage(layCv, 0, 0);
     mx.putImageData(rim, 0, 0);
@@ -204,8 +220,8 @@ function ground(m: GameMap): void {
   }
   const i0 = Math.floor(ox / CH), j0 = Math.floor(oy / CH), i1 = Math.floor((ox + cv.width) / CH), j1 = Math.floor((oy + cv.height) / CH);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cx.drawImage(chunk(m, i, j), i * CH - ox, j * CH - oy);
-  // Paint one neighbouring chunk ahead of the player per few frames, so walking never waits for ground.
-  if (frameNo % 4 === 0) scan: for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has(i + ',' + j)) { chunk(m, i, j); break scan; }
+  // The ground just out of sight gets painted before anybody’s walked to it, so walking never waits.
+  ahead(m, i0, j0, i1, j1);
   // Glints on water, ice, lava, void.
   const t = G.time, col = ({ ash: '#ffcf75', frost: '#ffffff', glass: '#fff6d8', fungal: '#d8b8ff', citadel: '#8fd8ff', zero: '#c8d0c0', neon: '#ff8fe0', reef: '#d6fff6', bloom: '#fff2b0', bone: '#ff9a9a', sky: '#ffffff' } as Record<string, string>)[m.tiles] ?? '#e8fbff';
   cx.fillStyle = col;
@@ -499,8 +515,8 @@ const glows = new Map<string, HTMLCanvasElement>();
 function glow(c: string): HTMLCanvasElement {
   const hit = glows.get(c); if (hit) return hit;
   const g = document.createElement('canvas'), x = g.getContext('2d')!; g.width = g.height = 128;
-  // Stepped rings: light that belongs to pixels.
-  for (let i = 0; i < 9; i++) { x.globalAlpha = 0.16; x.fillStyle = c; x.beginPath(); x.arc(64, 64, 63 * (1 - i / 9), 0, TAU); x.fill(); }
+  // Stepped rings: light that belongs to pixels. Enough of them that you’d have to look for the steps, even on snow.
+  for (let i = 0; i < 18; i++) { x.globalAlpha = 0.0835; x.fillStyle = c; x.beginPath(); x.arc(64, 64, 63 * (1 - i / 18), 0, TAU); x.fill(); }
   glows.set(c, g); return g;
 }
 /** Whatever is out there, you can see it looking. */
@@ -603,7 +619,7 @@ function labels(): void {
   if (t && !G.busy) {
     const x = t.actor?.x ?? t.prop?.x ?? t.building?.doorX ?? G.player.x, y = t.actor ? t.actor.y - (t.actor.pet ? 34 : 56) : t.prop ? t.prop.y - Math.min(64, (rect(t.prop.sprite)?.[4] ?? 34) + 6) : t.building ? t.building.doorY - 46 : G.player.y - 58;
     if (!(t.actor?.bubble)) {
-      const k = input.source === 'pad' ? 'A' : input.source === 'touch' ? '' : keyName('interact'), cw = k.length > 1 ? Math.ceil(textImg(k, '#2a1c28', 'body', '').width) + 2 : 10, l = textImg(t.label, '#fff3d8', 'body'), kw = k ? cw + 3 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)); let Y = Math.round(Math.max(4, y - oy - 14));
+      const k = input.source === 'pad' ? padName('interact', input.make) : input.source === 'touch' ? '' : keyName('interact'), cw = k.length > 1 ? Math.ceil(textImg(k, '#2a1c28', 'body', '').width) + 2 : 10, l = textImg(t.label, '#fff3d8', 'body'), kw = k ? cw + 3 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)); let Y = Math.round(Math.max(4, y - oy - 14));
       // Under their feet instead, when somebody else is talking up there.
       if (t.actor && spoken.some(([a, b, c, d]) => X < a + c + 3 && X + w > a - 3 && Y < b + d + 5 && Y + 13 > b - 3)) Y = Math.round(t.actor.y - oy + 7);
       if (k) { cx.fillStyle = PAL.ink; cx.fillRect(X - 1, Y, cw + 2, 13); cx.fillStyle = PAL.amber; cx.fillRect(X, Y + 1, cw, 10); text(cx, k, X + (cw >> 1) + 1, Y + 10, '#2a1c28', { align: 'c', outline: '' }); }

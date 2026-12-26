@@ -367,7 +367,7 @@ export function initSights(): void {
     const d = G.d!, p = G.prof!; bout = null;
     S.note(G.save, 'biomes', p.biome); if (p.second) S.note(G.save, 'biomes', p.second); if (p.law) S.note(G.save, 'laws', p.law); for (const [s] of p.species) if (p.people) S.note(G.save, 'peoples', s);
     if (G.wears('pin') && !G.resumed) for (const q of G.map.pois.filter((x) => !d.found.includes(x.tag)).slice(0, 3)) d.found.push(q.tag);
-    if (d.visits === 1 && !G.resumed && (p.law || p.second) && !p.authored) later(2.2, () => { if (G.kind === 'world' && !G.busy) G.ui.toast(p.law ? LAWS[p.law].arrive : 'The ground changes halfway through a step. Static runs up one leg.', 60); });
+    if (d.visits === 1 && !G.resumed && (p.law || p.second) && !p.authored) later(2.2, () => { if (G.kind === 'world' && !G.busy) G.ui.toast(p.law ? LAWS[p.law].arrive : 'Two worlds are stitched together here. The ground changes halfway through a step.', 60); });
   });
   extraTargets.push((see) => {
     if (G.kind !== 'world' || !G.save.up.rod || G.inCombat() || G.player.moving) return;

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Btn } from '../src/engine/input.ts';
 import { can, FIRST, KEYS, keyName, moveKey, setKeys, tidy, walkName, type Keys, type Movable } from '../src/engine/keys.ts';
+import { makeOf, padName } from '../src/engine/pads.ts';
 
 const ALL = Object.keys(FIRST) as Movable[], does = (code: string): Btn[] => [...new Set(KEYS[code] ?? [])].sort();
 const whole = (why: string): void => { for (const b of [...ALL, 'ok', 'back', 'pause', 'tabL', 'tabR'] as Btn[]) assert.ok(Object.values(KEYS).some((l) => l.includes(b)), `${why}: nothing does ${b}`); };
@@ -35,6 +36,11 @@ test('what was written down can be nonsense, and the keys still work', () => {
   for (const c of ['Escape', 'Enter', 'Backspace', 'ArrowUp', 'ControlLeft', 'AltLeft', 'MetaLeft', 'F5', 'F12', 'ContextMenu', 'BracketLeft']) assert.ok(!can(c), c);
   setKeys({});
 });
+test('a controller’s buttons are called what’s written on them', () => {
+  for (const [id, make] of [['Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'xbox'], ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'xbox'], ['Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', 'sony'], ['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'sony'], ['Sony Interactive Entertainment Wireless Controller', 'sony'], ['Wireless Controller', 'sony'], ['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 'nintendo'], ['Joy-Con L+R (STANDARD GAMEPAD Vendor: 057e Product: 200e)', 'nintendo'], ['8BitDo SN30 Pro', 'xbox'], ['', 'xbox']] as const) assert.equal(makeOf(id), make, id);
+  const all = (m: 'xbox' | 'sony' | 'nintendo') => (['interact', 'dodge', 'light', 'heavy', 'swap', 'special', 'shield', 'item', 'map', 'pause', 'recall', 'menu', 'rift'] as Btn[]).map((b) => padName(b, m)).join(', ');
+  assert.equal(all('xbox'), 'A, B, X, Y, LB, RB, LT, RT, Back, Start, L3, R3, LT and X'); assert.equal(all('sony'), 'Cross, Circle, Square, Triangle, L1, R1, L2, R2, Share, Options, L3, R3, L2 and Square'); assert.equal(all('nintendo'), 'B, A, Y, X, L, R, ZL, ZR, Minus, Plus, L3, R3, ZL and Y');
+});
 test('nothing else in the game takes it for granted which key is which', () => {
-  for (const f of ['ui/core', 'ui/panels', 'ui/games', 'story/lib', 'story/garage', 'game/aid', 'game/render', 'engine/input']) { const s = readFileSync(new URL(`../src/${f}.ts`, import.meta.url), 'utf8'); assert.ok(!/'Key[A-Z]'|'WASD|\['J', 'X'|: 'E',/.test(s), f); }
+  for (const f of ['ui/core', 'ui/panels', 'ui/games', 'ui/photo', 'story/lib', 'story/garage', 'game/aid', 'game/render', 'engine/input']) { const s = readFileSync(new URL(`../src/${f}.ts`, import.meta.url), 'utf8'); assert.ok(!/'Key[A-Z]'|'WASD|: '[A-Z]'[,;) ]/.test(s), `${f}: ${/.{40}(?:'Key[A-Z]'|'WASD|: '[A-Z]'[,;) ])/.exec(s)?.[0]}`); }
 });

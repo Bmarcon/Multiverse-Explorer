@@ -9,10 +9,11 @@ export const NEWS: { v: string; list: [title: string, text: string][] } = { v: '
   ['The map', 'It’s a picture of the place now. Choose somewhere on it, or somebody, and an arrow takes you there.'],
   ['The screen', 'Every menu has been redrawn, there’s a small map while you play, and Options lets you change the size of the writing.'],
   ['Conversations', 'What people say is clearer, and there are 500 new lines of it. The Journal can tell you the story so far, in case it’s been a while.'],
-  ['Your own keys', 'On a computer you can put anything on any key. It’s in Options, under Controls.'],
+  ['Your own keys', 'On a computer you can put anything on any key. It’s in Options, under Controls. Controllers get their buttons’ real names.'],
   ['Save battery', 'Turn this on in Options and the game draws fewer frames, so a phone runs cooler and lasts longer.'],
   ['Finding things', 'The bag and the workbench tell you what each part is for, and which worlds have it.'],
   ['Learning as you go', 'Short lessons turn up the first time you need them. If you’d rather they didn’t, turn off Hints in Options.'],
+  ['The ground', 'Grass, sand and water look natural now, with flowers, shells and fallen leaves about, and walking doesn’t stutter.'],
   ['After dark', 'Lamps, windows and campfires glow at night, and a vault lights up a little more with every pylon you wake.'],
   ['The Citadel', 'There’s more lying about, and people stop to talk to each other. Stand near enough and you’ll hear them.'],
 ] };
