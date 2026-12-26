@@ -32,7 +32,7 @@ export function keepsakes(box: HTMLElement): void {
     const all = keeps(G.save), p = all.find((q) => q.id === kept) ?? all[0];
     box.replaceChildren(h('div', { class: 'cols bench' },
       h('div', { class: 'left list' }, h('div', { class: 'grid five' }, ...all.map((q) => h('button', { class: 'cell keep' + (q === p ? ' sel' : ''), 'data-f': 1, title: q.name, on: () => { kept = q.id; audio.sfx('ui', 0.6); show(); } }, sprite(`keep_${q.art}`, 0.8))))),
-      h('div', { class: 'right' }, p ? h('div', { class: 'detail' }, h('div', { class: 'big' }, sprite(`keep_${p.art}`, 2)), h('h4', {}, p.name), h('p', {}, p.note)) : none('Nothing yet.'))));
+      h('div', { class: 'right' }, p ? h('div', { class: 'detail pic' }, h('div', { class: 'big' }, sprite(`keep_${p.art}`, 2)), h('h4', {}, p.name), h('p', {}, p.note)) : none('Nothing yet.'))));
   });
   show();
 }
@@ -44,7 +44,7 @@ export function cabinet(): Promise<unknown> {
       const cell = (k: string | undefined, cls = '') => { const q = k && shown(s, k); return h('button', { class: `cell keep ${cls} ${k && k === sel ? 'sel' : ''}`, 'data-f': 1, disabled: !q, title: q ? q.name : 'Empty', on: () => { sel = k!; audio.sfx('ui', 0.6); show(); } }, q ? sprite(q.sprite, 0.9) : null); };
       box.replaceChildren(all.length ? h('div', { class: 'cols bench' },
         h('div', { class: 'left list' }, h('h3', {}, 'Behind the glass', h('small', {}, `${inn.length}/${S.SHOW_MAX}`)), h('div', { class: 'grid three' }, ...Array.from({ length: S.SHOW_MAX }, (_, i) => cell(inn[i]))), h('h3', {}, 'Everything you could show'), h('div', { class: 'grid five' }, ...all.map((k) => cell(k, inn.includes(k) ? 'quick' : '')))),
-        h('div', { class: 'right' }, p ? h('div', { class: 'detail' }, h('div', { class: 'big' }, sprite(p.sprite, 2)), h('h4', {}, p.name), h('p', {}, p.note), h('div', { class: 'acts' }, button(on ? 'Take it out' : 'Put it in', () => { audio.sfx(display(s, sel) ? 'pickup' : 'uiBad'); show(); }, { cls: 'lit', off: !on && inn.length >= S.SHOW_MAX ? 'The cabinet’s full' : false }))) : null))
+        h('div', { class: 'right' }, p ? h('div', { class: 'detail pic' }, h('div', { class: 'big' }, sprite(p.sprite, 2)), h('h4', {}, p.name), h('p', {}, p.note), h('div', { class: 'acts' }, button(on ? 'Take it out' : 'Put it in', () => { audio.sfx(display(s, sel) ? 'pickup' : 'uiBad'); show(); }, { cls: 'lit', off: !on && inn.length >= S.SHOW_MAX ? 'The cabinet’s full' : false }))) : null))
         : none('Nine empty places. Relics go in here, and anything you’ve been given to remember somewhere by.'));
     });
     show();
@@ -60,7 +60,7 @@ export function jukebox(): Promise<unknown> {
       const w = sel >= 0 ? s.worlds[sel] : undefined, p = w && G.profile(sel);
       box.replaceChildren(h('div', { class: 'cols bench' },
         h('div', { class: 'left list' }, row(-1, 'The garage', 'As it was', sprite('keep_36', 0.6)), ...all.map((q) => row(q.seed, called(q.seed), String(q.seed), q.fav ? sprite('keep_60', 0.6) : icon(29, 0.8)))),
-        h('div', { class: 'right' }, h('div', { class: 'detail' }, h('div', { class: 'big' }, icon(29, 2)), h('h4', {}, p ? called(sel) : 'The garage'), h('p', { class: 'fine' }, p ? `${BIOME_INFO[p.biome].label} · ${sel}` : 'The one that was playing when it all started'), p ? h('p', {}, w!.visits === 1 ? 'You’ve heard it once.' : `You’ve heard it ${w!.visits} times.`) : null, p ? h('div', { class: 'acts' }, button(w!.fav ? 'Take it off the favourites' : 'Keep it near the front', () => { if (w!.fav) delete w!.fav; else w!.fav = 1; audio.sfx('ui'); show(); })) : null))));
+        h('div', { class: 'right' }, h('div', { class: 'detail pic' }, h('div', { class: 'big' }, icon(29, 2)), h('h4', {}, p ? called(sel) : 'The garage'), h('p', { class: 'fine' }, p ? `${BIOME_INFO[p.biome].label} · ${sel}` : 'The one that was playing when it all started'), p ? h('p', {}, w!.visits === 1 ? 'You’ve heard it once.' : `You’ve heard it ${w!.visits} times.`) : null, p ? h('div', { class: 'acts' }, button(w!.fav ? 'Take it off the favourites' : 'Keep it near the front', () => { if (w!.fav) delete w!.fav; else w!.fav = 1; audio.sfx('ui'); show(); })) : null))));
     });
     show();
   }, { cls: 'wide' });

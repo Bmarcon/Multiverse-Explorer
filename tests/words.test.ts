@@ -10,7 +10,9 @@ import { NEWS } from '../src/content/news.ts';
 import { TUNES } from '../src/engine/tunes.ts';
 import { soFar } from '../src/story/sofar.ts';
 import { decode, newSave } from '../src/game/state.ts';
-import { G, P, start } from './help/play.ts';
+import { G, P, heard, start, talk } from './help/play.ts';
+import { SAY, TIP_WAYS } from '../src/content/voices.ts';
+import { makeFolk } from '../src/game/folk.ts';
 
 test('every name and number that can float over the game has been drawn', () => {
   start(P.CITADEL); const said = new Set<string>(['Blocked', 'Too much to fold', 'Saved one!', '“Mind the step…”', 'No, MY turn', '+25', '×2']);
@@ -38,4 +40,20 @@ test('the page about what’s new is about this version, and counts right', () =
   const v = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version; assert.ok(v.startsWith(NEWS.v + '.'), `${NEWS.v} is not ${v}`);
   for (const [t, d] of NEWS.list) { assert.ok(t.length < 24, t); assert.ok(d.length < 160 && /\.$/.test(d), d); } assert.match(NEWS.list.find((q) => q[0] === 'Music')![1], new RegExp(`\\b${Object.keys(TUNES).length} songs`));
   for (const f of ['../android/app/build.gradle', '../README.md', '../desktop/package.json']) assert.ok(readFileSync(new URL(f, import.meta.url), 'utf8').includes(v), f);
+});
+
+const somebody = (id: string) => { const a = G.actors.find((q) => q.person?.id === id && !q.ally) ?? makeFolk(G.people.find((q) => q.id === id)!, 200, 200); a.mem!.met = true; a.mem!.rel = 90; return a; };
+test('ask somebody about life here nine times, and it’s nine different answers', async () => {
+  for (const n of [42, 7, 1001]) { start(n); const a = somebody('p0'); heard.length = 0; await talk(a, ...Array.from({ length: 8 }, () => 'Tell me about life here')); const l = heard.slice(1); assert.equal(l.length, 8); assert.equal(new Set(l).size, 8, l.join(' | ')); assert.ok(l.every((t) => !/[{}]|undefined/.test(t)), l.join(' | ')); }
+});
+test('every tip about a world can be told more than one way, and is always told the same way twice', async () => {
+  const told = new Set<string>(), said = new Map<string, number>(); let asked = 0;
+  for (let n = 1; n < 400; n++) for (const p of P.roster(n)) if (p.tip.kind === 'seed') said.set(p.tip.text, (said.get(p.tip.text) ?? 0) + 1);
+  for (const [t, k] of said) if (k > 2) assert.ok(TIP_WAYS.some((q) => q[0] === t && q.length >= 3), `${k} people, and only one way to say “${t}”`);
+  for (let n = 1; n < 400 && asked < 24; n++) {
+    const who = P.roster(n).find((p) => p.tip.kind === 'seed' && !p.story && TIP_WAYS.some((q) => q[0] === p.tip.text)); if (!who) continue; asked++;
+    start(n); const a = somebody(who.id); heard.length = 0; await talk(a, 'Know a world I should visit?', 'Can I hear that again?'); const l = heard.filter((t) => / Try \d+\.$/.test(t));
+    assert.equal(l.length, 2, heard.join(' | ')); assert.equal(l[0], l[1]); told.add(l[0]!.replace(/ Try \d+\.$/, '')); assert.ok(heard.some((t) => SAY.tell.includes(t)));
+  }
+  assert.ok(asked >= 20 && told.size > 10, `${told.size} ways from ${asked} people`);
 });

@@ -29,7 +29,7 @@ export async function newGame(): Promise<void> {
     await tell('At the word “assistant”, one of Biscuit’s ears goes up. At “wire”, she turns and points her nose at the shelves.');
   });
   hint('move', `Move with ${{ keyboard: 'WASD or the arrow keys', pad: 'the left stick', touch: 'your left thumb, anywhere on that side' }[input.source]}`, 47);
-  hint('use', `Press ${key('interact')} to use or inspect`, 47);
+  hint('use', `Walk up to something and press ${key('interact')} to use it or look at it`, 47);
 }
 
 /** What is standing in the garage depends on how far things have gone. */

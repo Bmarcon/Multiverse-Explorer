@@ -21,50 +21,50 @@ export const NAMES: Record<string, string[]> = {
 export const PITCH: Record<string, number> = { human: 1, oculi: 1.25, verdan: 1.1, blip: 1.7, saurian: 0.7, mothkin: 1.35, myconid: 0.85, automaton: 1.5, tidefolk: 0.9, corvid: 1.15, lithic: 0.55, reefkin: 1.4, vulpin: 1.2, skyfolk: 0.95, floran: 1.55, ossian: 0.62 };
 
 export const JOBS: Record<string, { label: string; likes: string[]; sells: string[]; small: string[] }> = {
-  farmer: { label: 'Farmer', likes: ['tea', 'whisky'], sells: ['herb', 'bread', 'cloth', 'stew'], small: ['Wait till the soil crumbles between your fingers. Now plant.', 'Lost a whole row to birds. The scarecrow’s got a nest in it.', 'You can save the seed from a good year. I’ve got three in my pocket.'] },
-  hunter: { label: 'Hunter', likes: ['whisky', 'scarf'], sells: ['bone', 'lure', 'venom', 'chitin'], small: ['A broken stem tells you more than a clean print.', 'Never follow a track so closely you stop looking up.', 'Spent a morning stalking my own lunch bag once.'] },
-  smith: { label: 'Smith', likes: ['watch', 'bread'], sells: ['screws', 'scrap', 'copper', 'alloy'], small: ['Bring it in before it snaps. Cheaper for both of us.', 'I can tell who made a hinge by the sound of it closing.', 'That weld held? Show me how you did it.'] },
-  healer: { label: 'Healer', likes: ['tea', 'book'], sells: ['medgel', 'antitoxin', 'herb'], small: ['Tell me where it hurt first.', 'There’s always one person who goes pale at the sight of a needle. Keep a chair handy.', 'I know a hundred ways to say “hold still”.'] },
-  trader: { label: 'Trader', likes: ['watch', 'whisky'], sells: ['screws', 'battery', 'lens', 'smoke', 'stim', 'tea'], small: ['I keep the chipped cup out front. Gets people asking for a discount.', 'When the roads are bad I sell wheels.', 'My first sale was a chair. Spent the next ten years standing up.'] },
-  guard: { label: 'Guard', likes: ['stew', 'record'], sells: ['bang', 'medgel'], small: ['Watch the hands. The eyes can take care of themselves.', 'I can spot a false pass at fifty paces. Close up I need my specs.', 'Everyone waves to the night watch on their way home. Almost makes up for it.'] },
-  tinker: { label: 'Tinker', likes: ['toy', 'record'], sells: ['circuit', 'copper', 'battery', 'screws'], small: ['If I could bottle the noise it made before I fixed it, I’d know what I did.', 'Have a look at this spring. From a toaster. Strong as a mule.', 'Always put a white cloth down first. Makes it easier to see what you’ve lost.'] },
-  scholar: { label: 'Scholar', likes: ['book', 'tea'], sells: ['lens', 'ink', 'book'], small: ['I’ve crossed out more than I’ve written. A good day.', 'Could I take a rubbing of the numbers on that dial?', 'The word for stranger used to mean guest. We’re arguing over when it changed.'] },
-  fisher: { label: 'Fisher', likes: ['bread', 'scarf'], sells: ['gel', 'chitin', 'stew'], small: ['My first net’s holding up a bed these days.', 'Fish know the sound of the bucket. Wait till you’re ready.', 'Best thing I ever pulled up was a wedding ring. Got invited to dinner twice.'] },
-  priest: { label: 'Keeper', likes: ['book', 'bread'], sells: ['herb', 'antitoxin', 'tea'], small: ['I light the first lamp. By the time I’m done it needs trimming again.', 'People come in to pray and end up helping me move chairs.', 'A promise said under your breath counts. Be careful.'] },
-  drifter: { label: 'Drifter', likes: ['stew', 'whisky'], sells: ['smoke', 'scrap', 'record'], small: ['Learned to sleep sitting up. Now I’ve got a bed I miss the motion.', 'I collect good directions. “Beyond the red dog” lasted me a summer.', 'Know what I miss most on the road? A drawer.'] },
-  elder: { label: 'Elder', likes: ['tea', 'scarf'], sells: ['tea', 'scarf', 'bread'], small: ['Every generation invents dancing. Let them.', 'Sit down while your knees still do it for free.', 'I remember buying the first clock. Before that we all agreed when it was late.'] },
-  child: { label: 'Kid', likes: ['toy', 'bread'], sells: ['toy'], small: ['Bet I can run backwards faster than you.', 'Can it open a door just big enough for a tooth?', 'I’ve got a hiding place. Well, two. You’re standing on one.'] },
+  farmer: { label: 'Farmer', likes: ['tea', 'whisky'], sells: ['herb', 'bread', 'cloth', 'stew'], small: ['Wait till the soil crumbles between your fingers. Now plant.', 'Lost a whole row to birds. The scarecrow’s got a nest in it.', 'You can save the seed from a good year. I’ve got three in my pocket.', 'The scarecrow and I share a coat. I get it on Sundays.', 'I talk to the onions. They’ve never once interrupted.', 'It’s always too wet or too dry. The day it’s right, I’ll be asleep.'] },
+  hunter: { label: 'Hunter', likes: ['whisky', 'scarf'], sells: ['bone', 'lure', 'venom', 'chitin'], small: ['A broken stem tells you more than a clean print.', 'Never follow a track so closely you stop looking up.', 'Spent a morning stalking my own lunch bag once.', 'I followed a track for three days once. It was mine.', 'The best trap I ever built caught my own boot. Twice.', 'Keep the wind in your face. The rest is luck.'] },
+  smith: { label: 'Smith', likes: ['watch', 'bread'], sells: ['screws', 'scrap', 'copper', 'alloy'], small: ['Bring it in before it snaps. Cheaper for both of us.', 'I can tell who made a hinge by the sound of it closing.', 'That weld held? Show me how you did it.', 'If it’s glowing, don’t pick it up. You’d be surprised how often I have to say that.', 'People bring me swords and ask, very quietly, if I do saucepans. I love saucepans.', 'Every nail in this town is one of mine. I count them when I can’t sleep.'] },
+  healer: { label: 'Healer', likes: ['tea', 'book'], sells: ['medgel', 'antitoxin', 'herb'], small: ['Tell me where it hurt first.', 'There’s always one person who goes pale at the sight of a needle. Keep a chair handy.', 'I know a hundred ways to say “hold still”.', 'Most of it’s clean water and telling people to sit down.', 'If you’ve brought the bit that came off, that’s a very good start.', 'They all say it only hurts when they laugh. So I tell them a joke, to check.'] },
+  trader: { label: 'Trader', likes: ['watch', 'whisky'], sells: ['screws', 'battery', 'lens', 'smoke', 'stim', 'tea'], small: ['I keep the chipped cup out front. Gets people asking for a discount.', 'When the roads are bad I sell wheels.', 'My first sale was a chair. Spent the next ten years standing up.', 'That one’s half price. It’s half of one.', 'Everything’s for sale except this stool. I’ve got attached to it.', 'Never haggle when you’re hungry. That’s how I ended up with the turnips.'] },
+  guard: { label: 'Guard', likes: ['stew', 'record'], sells: ['bang', 'medgel'], small: ['Watch the hands. The eyes can take care of themselves.', 'I can spot a false pass at fifty paces. Close up I need my specs.', 'Everyone waves to the night watch on their way home. Almost makes up for it.', 'Nothing to report. That’s the best report there is.', 'Twelve hours on my feet, and the one time I sat down the mayor walked past.', 'I’ve stood at this gate nine years. Nobody’s ever asked if I want to see the other side of it.'] },
+  tinker: { label: 'Tinker', likes: ['toy', 'record'], sells: ['circuit', 'copper', 'battery', 'screws'], small: ['If I could bottle the noise it made before I fixed it, I’d know what I did.', 'Have a look at this spring. From a toaster. Strong as a mule.', 'Always put a white cloth down first. Makes it easier to see what you’ve lost.', 'I had two bits left over. It still works, so I’m keeping quiet.', 'I don’t know what this button does either. That’s why it’s there.', 'It isn’t broken. It’s having a think.'] },
+  scholar: { label: 'Scholar', likes: ['book', 'tea'], sells: ['lens', 'ink', 'book'], small: ['I’ve crossed out more than I’ve written. A good day.', 'Could I take a rubbing of the numbers on that dial?', 'The word for stranger used to mean guest. We’re arguing over when it changed.', 'I’ve read every book in town. Both of them.', 'Somebody’s written “rubbish!” in the margin of my own book. It’s my handwriting.', 'I came here to study for a week. That was six winters ago.'] },
+  fisher: { label: 'Fisher', likes: ['bread', 'scarf'], sells: ['gel', 'chitin', 'stew'], small: ['My first net’s holding up a bed these days.', 'Fish know the sound of the bucket. Wait till you’re ready.', 'Best thing I ever pulled up was a wedding ring. Got invited to dinner twice.', 'Some days you catch nothing. Those are the good days. Nobody talks to you.', 'It was this big. No, don’t write it down.', 'My boat’s called Nearly. It’s a long story.'] },
+  priest: { label: 'Keeper', likes: ['book', 'bread'], sells: ['herb', 'antitoxin', 'tea'], small: ['I light the first lamp. By the time I’m done it needs trimming again.', 'People come in to pray and end up helping me move chairs.', 'A promise said under your breath counts. Be careful.', 'We keep one candle lit for people nobody’s lit one for.', 'They come in to sit quietly. It’s the only door in town that shuts properly.', 'I ring the bell at noon. Once, something rang back.'] },
+  drifter: { label: 'Drifter', likes: ['stew', 'whisky'], sells: ['smoke', 'scrap', 'record'], small: ['Learned to sleep sitting up. Now I’ve got a bed I miss the motion.', 'I collect good directions. “Beyond the red dog” lasted me a summer.', 'Know what I miss most on the road? A drawer.', 'I’ve been thrown out of better towns than this. It’s nice here.', 'Everything I own fits in this bag. It’s mostly socks.', 'Judge a town by its soup. If they salt it, stay two nights.'] },
+  elder: { label: 'Elder', likes: ['tea', 'scarf'], sells: ['tea', 'scarf', 'bread'], small: ['Every generation invents dancing. Let them.', 'Sit down while your knees still do it for free.', 'I remember buying the first clock. Before that we all agreed when it was late.', 'They ask me how I got to be so old. I kept waking up.', 'I’ve buried three mayors. Not personally.', 'When I was your age I was taller than that tree.'] },
+  child: { label: 'Kid', likes: ['toy', 'bread'], sells: ['toy'], small: ['Bet I can run backwards faster than you.', 'Can it open a door just big enough for a tooth?', 'I’ve got a hiding place. Well, two. You’re standing on one.', 'I’m not allowed past the gate. What’s past the gate?', 'I can hold my breath for a hundred. Watch. Ninety-eight, ninety-nine, a hundred!', 'My tooth came out! Do you want to see where it was?', 'If you’re really from another world, what’s your favourite dinosaur?'] },
 };
 
 /** First words when you walk up, by tier. {n} is your name. */
 export const GREET: Record<Tier, string[]> = {
-  hostile: ['Go back where you came from.', 'Keep your hands where I can see them.', 'I’ve heard enough about you.'],
-  cold: ['Make it quick.', 'What do you want now?', 'You’ve got one minute. Less if it rains.'],
-  wary: ['Just passing through?', 'Never seen a coat cut like that.', 'Do you need directions?', 'Careful on that step.'],
-  friendly: ['Oh, good! Come and sit down.', '{n}! How have you been?', 'We were just talking about you.', 'I knew you’d find your way back.'],
-  trusted: ['{n}, hand me those bags.', 'I saved the good stuff for you.', 'There’s someone I want you to meet.', 'Come round the back. The front door sticks.'],
-  bound: ['I was hoping it would be you.', 'I’d know your footsteps anywhere.', 'Get in here, you!', 'Shoes off, {n}. You’re home.'],
+  hostile: ['Go back where you came from.', 'Keep your hands where I can see them.', 'I’ve heard enough about you.', 'You’ve got a lot of nerve.', 'I’ve nothing to say to you.', 'Turn round. Keep walking.'],
+  cold: ['Make it quick.', 'What do you want now?', 'You’ve got one minute. Less if it rains.', 'Is this going to take long?', 'I was having a nice day.', 'Say it and go.'],
+  wary: ['Just passing through?', 'Never seen a coat cut like that.', 'Do you need directions?', 'Careful on that step.', 'Can I help you?', 'You’re not from round here.', 'Lost, are you?'],
+  friendly: ['Oh, good! Come and sit down.', '{n}! How have you been?', 'We were just talking about you.', 'I knew you’d find your way back.', 'Perfect timing. The kettle’s just boiled.', 'There you are! I was starting to wonder.', 'Come here and let me look at you!'],
+  trusted: ['{n}, hand me those bags.', 'I saved the good stuff for you.', 'There’s someone I want you to meet.', 'Come round the back. The front door sticks.', 'Good, it’s you. I wanted to ask somebody sensible.', 'You look tired. Don’t argue. Sit.', 'Yours is the blue cup.'],
+  bound: ['I was hoping it would be you.', 'I’d know your footsteps anywhere.', 'Get in here, you!', 'Shoes off, {n}. You’re home.', 'You’re late. I kept it warm.', 'There you are, {n}. Now the day can start.', 'My door’s never locked while you’re out there.'],
 };
 export const GREET_TRAIT: Record<Trait, string[]> = {
-  warm: ['Stand in here, where it’s dry.', 'When did you last eat?'],
-  greedy: ['Shall I get my weighing scales?', 'What would you take for that coat?'],
-  proud: ['You have my attention.', 'I expect someone told you my name.'],
-  timid: ['Oh! Were you waiting long?', 'Hello. Sorry, I was miles away.'],
-  curious: ['Can I see the back of that gadget?', 'Is that smell coming from your gun?'],
-  bitter: ['Oh, wonderful. Just what we needed.', 'If it’s bad news, break it gently.'],
-  devout: ['May your feet find firm ground.', 'Peace to the home you left behind.'],
-  joker: ['Quick, look like we’re working!', 'Welcome! You just missed the parade.'],
-  paranoid: ['I’d like to know who sent you.', 'Could we talk somewhere out of sight?'],
-  loyal: ['Who have you come to see?', 'Is there anyone here who’ll vouch for you?'],
+  warm: ['Stand in here, where it’s dry.', 'When did you last eat?', 'You look as if you’ve come a long way. Sit by me.', 'Hello, love. Are those the only boots you’ve got?', 'You’re just in time for a bit of cake.'],
+  greedy: ['Shall I get my weighing scales?', 'What would you take for that coat?', 'Looking’s free. Touching’s two credits.', 'You’ve got the look of somebody with full pockets.', 'That’s about a credit’s worth of my time so far.'],
+  proud: ['You have my attention.', 'I expect someone told you my name.', 'Yes, it’s really me.', 'I don’t usually see people without an appointment.', 'Stand up straight. People are watching us.'],
+  timid: ['Oh! Were you waiting long?', 'Hello. Sorry, I was miles away.', 'Is it me you want? Are you sure?', 'I wasn’t hiding. I was just behind this.', 'You can talk to me, if there’s nobody better.'],
+  curious: ['Can I see the back of that gadget?', 'Is that smell coming from your gun?', 'What’s it like in the middle? When you’re in one side and not out of the other?', 'Say something in your accent.', 'How many worlds is that now? I’d count.'],
+  bitter: ['Oh, wonderful. Just what we needed.', 'If it’s bad news, break it gently.', 'Let me guess. You want something.', 'If you’re selling, no. If you’re giving it away, still no.', 'Nobody ever stops here on purpose.'],
+  devout: ['May your feet find firm ground.', 'Peace to the home you left behind.', 'Somebody lit a candle for travellers this morning. Perhaps it was for you.', 'That looks heavy, whatever it is. Set it down a minute.', 'Be welcome. And mind the bell. It’s louder than you’d think.'],
+  joker: ['Quick, look like we’re working!', 'Welcome! You just missed the parade.', 'What’s the password? Only joking. There isn’t one. Unless you know one?', 'I’d shake your hand, but I’ve just been eating a pie.', 'You’ll be wanting the other me. The clever one.'],
+  paranoid: ['I’d like to know who sent you.', 'Could we talk somewhere out of sight?', 'Don’t look round. Just talk normally.', 'You’ve been past twice today. I’ve got it written down.', 'How did you know I’d be here?'],
+  loyal: ['Who have you come to see?', 'Is there anyone here who’ll vouch for you?', 'These are good people. Treat them well and we’ll get on.', 'I’ve lived here all my life. Ask me anything.', 'If you’ve come to make trouble, you’ll have to start with me.'],
 };
 /** Said under the breath when you come near without speaking. */
 export const NOTICE: Record<Tier, string[]> = {
-  hostile: ['Get away.', 'Watch it.', 'Don’t.'],
-  cold: ['Oh. You.', 'You would.', 'Now what?'],
-  wary: ['Hello there.', 'Who’s that?', 'New here?', 'Out walking?'],
-  friendly: ['Hi, {n}!', 'There you are!', 'How’s things?', 'Safe travels!'],
-  trusted: ['{n}! Over here!', 'You made it!', 'Come and sit!'],
-  bound: ['{n}!', 'I know that step!', 'Welcome home!'],
+  hostile: ['Get away.', 'Watch it.', 'Don’t.', 'Not you.', 'Keep walking.', 'Leave.'],
+  cold: ['Oh. You.', 'You would.', 'Now what?', 'Hmph.', 'Still here?', 'If you must.'],
+  wary: ['Hello there.', 'Who’s that?', 'New here?', 'Out walking?', 'Nice boots.', 'Lost?', 'Mind the step.'],
+  friendly: ['Hi, {n}!', 'There you are!', 'How’s things?', 'Safe travels!', 'Look who it is!', 'Good to see you!', 'Keep well!'],
+  trusted: ['{n}! Over here!', 'You made it!', 'Come and sit!', 'Look at you!', 'Save me a seat!'],
+  bound: ['{n}!', 'I know that step!', 'Welcome home!', 'Home at last!', 'My favourite!'],
 };
 /** Two people chatting, turn about: an opener, a reply, and now and then a last word. */
 export type Exchange = readonly [string, string] | readonly [string, string, string];
@@ -83,38 +83,70 @@ export const CHATTER_PLAYER: Record<'good' | 'bad' | 'side', Exchange[]> = {
   side: [['They took your side?', 'Smart of them.'], ['You believed them?', 'I did ask.'], ['They heard me out.', 'They heard me out, too.', 'Huh.']],
 };
 
-export const THANKS = ['You came back for me.', 'I’ll pass it on. I promise.', 'You’ve taken a real weight off this house.', 'I’d nearly given up asking.'];
-export const REFUSE: Record<Trait, string> = {
-  warm: 'Ask me when we know each other better, love.',
-  greedy: 'Information is expensive this week.',
-  proud: 'I’d need your word to be worth something first.',
-  timid: 'I can’t be the one who tells you.',
-  curious: 'Tell me something I don’t know first.',
-  bitter: 'When did telling a stranger ever help?',
-  devout: 'I promised I’d keep it to myself.',
-  joker: 'If I told you, you’d have no reason to come back.',
-  paranoid: 'That’s exactly what a spy would ask.',
-  loyal: 'I’ve got my own people to think of.',
+/** What somebody says about the people they’re tied to. {who} is the other one. */
+export const TIE_TALK: Record<'family' | 'friend' | 'rival' | 'owes' | 'sweet' | 'none', string[]> = {
+  family: ['{who}’s family. I can pick that knock out of a thunderstorm.', '{who} and I are family. You can tell by the arguing.', 'You’ve met {who}? Same laugh. It runs in the family.', 'I taught {who} to ride a bicycle. Well, to fall off one.', 'If you see {who}, there’s a plate in the oven. There’s always a plate in the oven.'],
+  friend: ['I’ve got a key to {who}’s place. Neither of us remembers what for.', '{who} and I sit on the wall every evening. We don’t say much. It’s the best bit of the day.', 'If {who} tells you about the goat, I was never there.', 'I’d trust {who} with my life. Not with my umbrella.', '{who} borrowed my ladder in the spring. I hope it’s happy.', 'When I was ill, {who} came round every day and read me the seed catalogue.'],
+  rival: ['When {who} says good morning I like to check for myself.', '{who} bought the same hat as me. On purpose.', 'You’ve been talking to {who}. I can tell. You’ve got that look.', '{who} wins the pie prize every year, and every year the judge has gravy on their chin beforehand.', 'I’ve got nothing against {who}. I’ve got a list, but nothing against them.'],
+  owes: ['There’s an old debt between me and {who}. We both count it differently.', '{who} still owes me for the window. And for the other window.', 'I cross the road when I see {who}. It’s only four credits, but it’s been four credits for a long time.', 'If {who} asks, I’ve got the money. I just haven’t got it on me.', '{who} lent me a spade and a shoulder to cry on. So far I’ve given back the spade.'],
+  sweet: ['Did {who} ask about me? Don’t say I asked.', 'I always seem to run out of bread when {who}’s at the baker’s.', '{who} waved at me on Tuesday. It might have been a wasp.', 'Do you think {who} likes soup? I’ve made rather a lot.', 'I wrote {who} a poem. It’s on the fire now. It was for the best.'],
+  none: ['There’s a good spot to sit where you can see everyone coming. I like it there.', 'I know everybody here. I’m still deciding.', 'I keep to myself, mostly. I’m good company.'],
 };
-export const SCARED = ['Please don’t. I’ll tell you.', 'I know who you are. Just ask me.', 'One answer. Then you go.'];
-export const UNSCARED = ['Was that supposed to be scary?', 'I’ve had worse on my own doorstep.', 'Take one more step. Go on.', 'Am I meant to know who you are?'];
-export const BRIBED = ['I spent the whole day indoors.', 'Whatever happened, I missed it.', 'My memory is getting very expensive.'];
+/** The same tip about a world, told by different people. The first of each is the one written into a world when it’s made, and may not change. */
+export const TIP_WAYS: string[][] = [
+  ['Crystal country. Rich enough to leave a sparkle on your boots.', 'There’s crystal all over the ground there. Take a bag with no holes in it.', 'I came home from there with crystal in my hair. Good crystal, too.'],
+  ['A vault with three pylons. I’d wake all three.', 'There’s a vault, shut tight, and three dark pylons round it. Wake all three and it opens.', 'I walked past a locked vault once, and I’ve been sorry ever since. Look for the three pylons.'],
+  ['The city was empty when we went through. Whole streets with the lights on.', 'A whole city, and nobody home. We walked down the middle of the road.', 'There’s an empty city there. The traffic lights still change. Shut the doors after you.'],
+  ['Good pickings in the ash. Bring something to wrap hot finds in.', 'It’s all cinders on top, but there’s good stuff underneath. Wear gloves.', 'Kick over the ash there and something shines. Mind your toes.'],
+  ['Wreck in the glass. Last I saw you could still make out the hatch.', 'Something came down hard in the glass desert. Most of what it was carrying is still there.', 'There’s a crashed ship out on the glass. Nobody’s had the good bits yet.'],
+  ['Busy town. Someone with your face is very well thought of.', 'You’d like it there. They like you already. Well, they like somebody with your face.', 'A big, cheerful town. You won’t have to pay for a drink. Just smile back.'],
+  ['A grotto among the mushrooms. Follow the glow.', 'There’s a cave in the mushroom country that lights itself. Follow the glow.', 'Mushrooms as tall as houses, with a glowing cave in the middle of them. Take a coat. It’s damp.'],
+  ['Black stone with writing on it. Dangerous country. Don’t go in unprepared.', 'There’s a tall black stone with words cut into it. The things that live round it bite. Go armed.', 'I got close enough to read one line on the black stone. Then I ran. Take something heavy.'],
+  ['Plenty of rift crystal there. The cargo sang all the way back.', 'Rift crystal, and lots of it. It hums in your pocket. You get used to it.', 'If that gun of yours is hungry, go there. The crystal’s lying about like gravel.'],
+  ['Cartel territory. Take a weapon you know how to use.', 'The cartel runs that one. Good takings, if you don’t mind who you take them from.', 'There’s a cartel lookout on every corner. Don’t go unless you’re after a fight.'],
+];
+/** The small change of a conversation: telling, paying, sending somebody off, asking them to hear the other side. */
+export const SAY = {
+  tell: ['Come a little closer. I’ll tell you.', 'For you? Of course.', 'You’ve been good to us. Listen.', 'I wouldn’t tell just anybody.'],
+  sold: ['All right. But you didn’t hear it from me.', 'That’ll do nicely. Listen, then.', 'Fair enough. Come here.'],
+  pay: ['And I’ll owe you a good turn.', 'It’s what I can manage.', 'And supper, if you’re back by dark.', 'I’d pay more if I had more.'],
+  off: ['Mind yourself out there. I can wait.', 'Thank you. I’ll leave a light on.', 'That’s a weight off. Go carefully.', 'Take your time. Just come back in one piece.'],
+  offJoker: ['If you’re late I’ll tell people you went the scenic way.', 'I’d do it myself, but I’ve got some very important sitting to do.'],
+  other: ['Go and ask {who} too. Then tell us what you think.', 'That’s my side of it. Ask {who} for the other one, and then you can decide.', 'Don’t take my word for it. Hear {who} out as well, and then say who’s right.'],
+  both: ['You’ve heard both of us. What would you do?', 'Well? You’ve talked to both of us now.', 'So that’s all of it. Who’s right?'],
+};
+export const THANKS = ['You came back for me.', 'I’ll pass it on. I promise.', 'You’ve taken a real weight off this house.', 'I’d nearly given up asking.', 'I’ll sleep tonight. First time in weeks.', 'I owe you one. I mean that.', 'That’s one less thing to look over my shoulder for.'];
+export const REFUSE: Record<Trait, string[]> = {
+  warm: ['Ask me when we know each other better, love.', 'Not yet, dear. I like to know who I’m sending off into trouble.', 'I hardly know you. Stay for tea first.'],
+  greedy: ['Information is expensive this week.', 'That’s worth something. What’s it worth to you?', 'I could tell you. I could also sell it to somebody with money.'],
+  proud: ['I’d need your word to be worth something first.', 'I don’t hand that out to strangers.', 'Ask me again when you’ve done something worth talking about.'],
+  timid: ['I can’t be the one who tells you.', 'I’d get into trouble. Wouldn’t I? I think I would.', 'Could you ask somebody else? Sorry.'],
+  curious: ['Tell me something I don’t know first.', 'I’ll swap you for one. You go first.', 'Ooh, you don’t know? Then it must be a good one. I’ll hang on to it.'],
+  bitter: ['When did telling a stranger ever help?', 'I told somebody something once. Never again.', 'Find out the hard way, like I did.'],
+  devout: ['I promised I’d keep it to myself.', 'It was told to me in confidence. I’d need a good reason.', 'Let me sleep on it. Ask me when we’re better friends.'],
+  joker: ['If I told you, you’d have no reason to come back.', 'I’ll give you a clue. No, I won’t.', 'It’s a secret. I’ve only told eight people.'],
+  paranoid: ['That’s exactly what a spy would ask.', 'Who told you I knew anything?', 'Keep your voice down. And no.'],
+  loyal: ['I’ve got my own people to think of.', 'It’s not my secret to give away.', 'That’s for people who belong here. You might, one day.'],
+};
+export const SCARED = ['Please don’t. I’ll tell you.', 'I know who you are. Just ask me.', 'One answer. Then you go.', 'All right! All right. I’ll tell you.', 'Stop. Please. I’ll talk.', 'I’ll tell you, and then I want you to leave.'];
+export const UNSCARED = ['Was that supposed to be scary?', 'I’ve had worse on my own doorstep.', 'Take one more step. Go on.', 'Am I meant to know who you are?', 'That’s very good. Do the face again.', 'My goat does that.', 'Are you finished?', 'I’ve had worse from a goose.'];
+export const BRIBED = ['I spent the whole day indoors.', 'Whatever happened, I missed it.', 'My memory is getting very expensive.', 'I’ve always had terrible eyesight.', 'I was asleep. I’m a very heavy sleeper.', 'Saw what? There you go. It’s working already.'];
 export const BRIBE_NO: Record<string, string> = { proud: 'You think I can be bought that cheaply?', loyal: 'No. These people are my neighbours.', devout: 'Keep your money. I’ll decide what I say.' };
-export const GIFT_LIKE = ['You found one! However did you manage it?', 'Oh, let me have a proper look!', 'I know just where this is going. Thank you.'];
-export const GIFT_OK = ['That’s thoughtful. Thank you.', 'I can use this. Cheers.'];
-export const GIFT_BAD = ['Well. It was a nice thought.', 'What did you think I’d do with this?'];
-export const JOIN_YES = ['Give me a minute to say goodbye.', 'Yes! Before I think of a reason to stay.', 'All right. Someone should watch your back.'];
-export const JOIN_NO = ['I’ve still got things to sort out here.', 'Ask me again after we’ve had a few more good days.'];
-export const FLEE_LINES = ['Somebody help!', 'Get away!', 'Leave me alone!'];
-export const FIGHT_LINES = ['Big mistake!', 'About time!', 'Just try me!', 'Stay back!'];
+export const GIFT_LIKE = ['You found one! However did you manage it?', 'Oh, let me have a proper look!', 'I know just where this is going. Thank you.', 'I’ve been looking for one of these for years. How did you know?', 'That’s going on the shelf, right where everybody can see it.', 'Nobody’s given me one of these since I was small.', 'You remembered! Or you guessed. Either way.'];
+export const GIFT_OK = ['That’s thoughtful. Thank you.', 'I can use this. Cheers.', 'For me? You didn’t have to do that.', 'Well, that’s kind. I’ll find a use for it.', 'That’ll come in handy.', 'I never know what to say when people are nice. Thank you.'];
+export const GIFT_BAD = ['Well. It was a nice thought.', 'What did you think I’d do with this?', 'Oh. It’s… yes. Thank you.', 'Did you find this on the floor?', 'I’ll put it with the others.'];
+export const JOIN_YES = ['Give me a minute to say goodbye.', 'Yes! Before I think of a reason to stay.', 'All right. Someone should watch your back.', 'I’ve had a bag packed since I was nine.', 'I’ll get my boots. Don’t go without me.', 'I’ve run out of reasons to say no.'];
+export const JOIN_NO = ['I’ve still got things to sort out here.', 'Ask me again after we’ve had a few more good days.', 'I like you. I don’t know you. Give it time.', 'Come and see me a few more times. Then ask.', 'I’d want to know who I was walking with.'];
+export const FLEE_LINES = ['Somebody help!', 'Get away!', 'Leave me alone!', 'Not me! Not me!', 'Run!', 'Out of the way!', 'I’m too young for this!'];
+export const FIGHT_LINES = ['Big mistake!', 'About time!', 'Just try me!', 'Stay back!', 'Right, that’s it!', 'You asked for it!', 'Not in my town!', 'Get off!'];
 export const HUSHED = ['…', '—', '(A silent breath.)'];
 
 export const ECHO_LINES: Record<string, string[]> = {
-  unborn: ['No, I’d remember a face like that.', 'Nobody here has ever seen your face. That must be nice.'],
-  loved: ['The old pump still works, thanks to someone who looked just like you.', 'We had your picture up at home. Or someone very like you.'],
-  wanted: ['The wanted poster got your chin wrong.', 'Someone who looks like you left a lot of people out of pocket.'],
-  buried: ['I helped carry your coffin. I know how that sounds.', 'If you’re standing here, whose grave have I been putting flowers on?'],
-  ordinary: ['You used to mend radios round here. Does that sound familiar?', 'There’s a person on the coast who could borrow your passport.'],
+  unborn: ['No, I’d remember a face like that.', 'Nobody here has ever seen your face. That must be nice.', 'You’re new. I don’t mean new in town. I mean altogether.', 'There’s a gap in our school photo, third row, where nobody stood. I don’t know why I’ve just thought of it.', 'I never forget a face, and I’ve never seen yours.'],
+  loved: ['The old pump still works, thanks to someone who looked just like you.', 'We had your picture up at home. Or someone very like you.', 'Put your money away. Somebody with your face paid for this roof.', 'There’s a bench by the water with a name on it. The picture looks just like you.', 'My eldest is named after somebody who looked like you. It’s a compliment.'],
+  wanted: ['The wanted poster got your chin wrong.', 'Someone who looks like you left a lot of people out of pocket.', 'You’ve got a nerve, coming here with that face.', 'Somebody with your eyes owes me a horse.', 'There’s a price on a head just like yours. I’m only saying.'],
+  buried: ['I helped carry your coffin. I know how that sounds.', 'If you’re standing here, whose grave have I been putting flowers on?', 'Forgive me for staring. I was at your funeral. It was very well attended.', 'You’re looking well. Considering.', 'We planted a tree for somebody with your face. It’s doing nicely.'],
+  ordinary: ['You used to mend radios round here. Does that sound familiar?', 'There’s somebody down the coast so like you that they could borrow your passport.', 'Haven’t I seen you behind the counter at the post office?', 'Somebody just like you used to cut my hair. Badly.', 'You’ve got one of those faces. They’ve got one in the next town, too.', 'I went to school with a face like that. It sat by the window.'],
 };
 
 /** Disagreements. A and B are filled from two people with a tie. The clue unlocks a third answer. */

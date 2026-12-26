@@ -8,6 +8,7 @@ Nothing in the story has changed. This one went through the game as somebody new
 
 - **One lettering.** The old one had letters that looked like each other. Everything is in Jersey 15 now, and the small words in the world itself are drawn by hand (`src/engine/glyphs.ts`). Options has a text size.
 - **What people say.** Conversations, narration and notices were rewritten so that each line says one thing and follows from the last. Riddles are kept for the places that are meant to have them.
+- **More of it.** 500 new everyday lines: two more for each of the 34 ways history can have gone (`HISTORY_TALK`), and more for every kind of land, local law, people and trade, for family, friends and rivals (`TIE_TALK`), and for tips about other worlds (`TIP_WAYS`). Nobody says something you’ve just heard.
 - **Amounts** are written the way you’d say them: “3 glass lenses”, “some cloth” (`src/content/amounts.ts`). Jobs say what’s wanted, how many, who for and where.
 - **“World” and “number”**, wherever it used to say “seed”. Seed Zero keeps its name.
 - **The story so far** is in the Journal, and only tells you what you’ve seen (`src/story/sofar.ts`).
@@ -47,6 +48,7 @@ Nothing in the story has changed. This one went through the game as somebody new
 
 - Something going wrong inside one frame froze the game for good. It carries on now, and says so if it keeps happening.
 - Rain couldn’t be heard after coming out of a house.
+- One of the disagreements in town, about a portrait, had every part of it in the wrong place.
 - One click on the game made the J, K and L keys aim at the mouse pointer from then on.
 - Notices came up on top of the story pictures. They wait until the picture’s over now.
 - People who’d moved to the Citadel, or were visiting, couldn’t trade.

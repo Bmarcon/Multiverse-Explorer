@@ -201,3 +201,5 @@ body.teaching:not(.touching) #toasts{max-width:30vw}
 .title .btn.fresh{color:var(--amber)}
 /* A sight to aim with, for anybody with a mouse. */
 #stage{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1420' d='M10 0h6v10h-6zM10 16h6v10h-6zM0 10h10v6H0zM16 10h10v6H16z'/%3E%3Cpath fill='%23ffe9b8' d='M12 2h2v6h-2zM12 18h2v6h-2zM2 12h6v2H2zM18 12h6v2h-6z'/%3E%3C/svg%3E") 13 13,crosshair}.nomouse #stage{cursor:none}
+/* On a short screen a thing's picture goes beside its name, so that what's underneath stays in view. */
+@media (max-height:430px){.detail.pic{display:block}.detail.pic>*+*{margin-top:8px}.detail.pic>.big{float:left;width:auto;min-width:calc(56*var(--u));min-height:calc(50*var(--u));margin:0 12px 6px 0;padding:3px 6px}.detail.pic>.big~*{clear:left}.detail.pic>.big+h4,.detail.pic>.big+h4+p{clear:none;margin-top:3px}}

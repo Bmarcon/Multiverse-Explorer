@@ -6,9 +6,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FAVOURS } from '../src/content/favours.ts';
 import { RELIC } from '../src/content/relics.ts';
-import { DISPUTES, TRAITS } from '../src/content/voices.ts';
-import { BIOME_TALK, LAW_TALK } from '../src/content/talk.ts';
-import { BIOME_INFO, findSeed, matches, profile } from '../src/world/profile.ts';
+import { DISPUTES, ECHO_LINES, GREET, GREET_TRAIT, JOBS, NOTICE, REFUSE, TIE_TALK, TRAITS } from '../src/content/voices.ts';
+import { BIOME_TALK, HISTORY_TALK, LAW_TALK, SPECIES_TALK } from '../src/content/talk.ts';
+import { BIOME_INFO, DIVERGENCES, findSeed, matches, profile } from '../src/world/profile.ts';
 import { Rng } from '../src/engine/rng.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,6 +23,30 @@ test('every temperament has a story, a real place for it, and a real gift', () =
 test('disagreements are unique and complete', () => {
   assert.equal(new Set(DISPUTES.map((d) => d.id)).size, DISPUTES.length);
   for (const d of DISPUTES) for (const [k, v] of Object.entries(d)) assert.ok(typeof v === 'string' && v.length > 1, `${d.id}.${k}`);
+  // Each part is where it belongs: names and choices are short, and only the two sides of the story name anybody.
+  for (const d of DISPUTES) {
+    for (const k of ['title', 'aChoice', 'bChoice', 'third', 'clueLabel'] as const) assert.ok(d[k].length <= 48 && !/[{.]/.test(d[k]), `${d.id}.${k}: ${d[k]}`);
+    for (const k of ['a', 'b'] as const) assert.ok(d[k].length > 40, `${d.id}.${k}: ${d[k]}`);
+    for (const k of ['clue', 'afterA', 'afterB', 'after3'] as const) assert.ok(!d[k].includes('{'), `${d.id}.${k}`);
+    assert.ok(d.a.includes('{B}') || d.b.includes('{A}'), `${d.id}: nobody says who they’re arguing with`);
+  }
+});
+test('there’s plenty to say, and all of it is fit to be said', () => {
+  const lists: [string, string[], number][] = [];
+  for (const [n, o, least] of [['biome', BIOME_TALK, 8], ['law', LAW_TALK, 5], ['species', SPECIES_TALK, 5], ['history', HISTORY_TALK, 2], ['echo', ECHO_LINES, 5], ['greet', GREET, 6], ['trait', GREET_TRAIT, 5], ['refuse', REFUSE, 3], ['tie', TIE_TALK, 3]] as [string, Record<string, string[]>, number][]) for (const [k, l] of Object.entries(o)) lists.push([`${n} ${k}`, l, least]);
+  for (const [k, j] of Object.entries(JOBS)) lists.push([`job ${k}`, j.small, 6]);
+  const seen = new Map<string, string>();
+  for (const [n, l, least] of lists) {
+    assert.ok(l.length >= least, `${n} has only ${l.length}`);
+    for (const t of l) {
+      assert.ok(t.length <= 118, `${n}: too long for one box: ${t}`); assert.ok(/[.!?…”]$/.test(t), `${n}: no full stop: ${t}`); assert.ok(!/['"]|  |undefined/.test(t), `${n}: ${t}`);
+      assert.ok(!seen.has(t), `${n} and ${seen.get(t)}: ${t}`); seen.set(t, n);
+    }
+  }
+  for (const [k, l] of Object.entries(NOTICE)) for (const t of l) assert.ok(t.length <= 18, `${k}: too long to float over a head: ${t}`);
+  for (const [k, l] of Object.entries(TIE_TALK)) for (const t of l) assert.equal(t.includes('{who}'), k !== 'none', t);
+  // A history nobody mentions might as well not have happened.
+  assert.deepEqual(DIVERGENCES.map((d) => d.short).filter((n) => !HISTORY_TALK[n]), []); assert.deepEqual(Object.keys(HISTORY_TALK).filter((n) => !DIVERGENCES.some((d) => d.short === n)), []);
 });
 test('every country has something to say about itself', () => {
   for (const b of Object.keys(BIOME_INFO)) assert.ok((BIOME_TALK[b]?.length ?? 0) >= 3, b);
