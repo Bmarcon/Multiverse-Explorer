@@ -1,0 +1,64 @@
+# 1.6.0 · Clear as a Bell
+
+What this update set out to mend, what it did about it, and what it left alone. No spoilers.
+
+Nothing in the story has changed. This one went through the game as somebody new to it would, on a phone, a folding phone and a computer, and wrote down everything that was hard to read, hard to hear, hard to find or hard to press.
+
+## Easier to read
+
+- **One lettering.** The old one had letters that looked like each other. Everything is in Jersey 15 now, and the small words in the world itself are drawn by hand (`src/engine/glyphs.ts`). Options has a text size.
+- **What people say.** Conversations, narration and notices were rewritten so that each line says one thing and follows from the last. Riddles are kept for the places that are meant to have them.
+- **Amounts** are written the way you’d say them: “3 glass lenses”, “some cloth” (`src/content/amounts.ts`). Jobs say what’s wanted, how many, who for and where.
+- **“World” and “number”**, wherever it used to say “seed”. Seed Zero keeps its name.
+- **The story so far** is in the Journal, and only tells you what you’ve seen (`src/story/sofar.ts`).
+
+## Easier to find
+
+- **The map page** draws the place from above, with everything you know about on it, nearest first. Choose any of it and the arrow at the edge of the screen takes you there: out through the door if you’re indoors, up the stairs if you’re underground. It works in the garage, the Citadel and its halls too (`src/game/spots.ts`, `src/ui/chart.ts`, `src/ui/mappage.ts`).
+- **A small map** on the playing screen, which Options can turn off.
+- **What a thing’s for, and where it comes from.** The bag, the bench and the shops say so, and name a world you’ve been to if there’s one that has it (`src/game/stuff.ts`).
+- **Relics you haven’t found** show as shadows, with a word about where they turn up.
+- **What’s new** on the title screen, for anybody coming back (`src/content/news.ts`).
+
+## Easier to play
+
+- **Lessons** the first time each button has a use, one at a time, and gone for good once you’ve done it (`src/game/lessons.ts`). Hints in Options turns them off.
+- **Buttons that listen.** A press that comes up to a quarter of a second early is kept until there’s a hand free for it. A roll goes the way the stick is pushed, and cuts a swing short.
+- **Swings.** Everything that’s swung draws an arc of the right reach, and the hero has five poses for it instead of three.
+- **Numbers over people’s heads** drift aside and fade sooner. Nobody you’ve brought with you offers a chat in the middle of a fight.
+- **A long list of replies** says when there’s more to it.
+
+## Music and sound
+
+- 28 written songs (`src/engine/tunes.ts`), played by a small band made in the game itself (`src/engine/band.ts`). They share one tune, which is somebody calling Biscuit. Drums come in when a fight does.
+- Hits, rewards and menus made again, and rewards are in the key of whatever’s playing. Footsteps ring in caves. Birds, crickets, gulls, frogs, drips and chimes are where they belong.
+
+## Nicer to look at
+
+- Frames, buttons, tabs, bars and the New Game page, redrawn to fit a phone, a fold and a wide screen.
+- Lamps, windows, fires and signs glow after dark.
+- A vault shows how many of its pylons are awake, and stands open once you’ve been in.
+- The Citadel has things lying about in it, and people there stop and talk to each other.
+
+## Mended
+
+- Something going wrong inside one frame froze the game for good. It carries on now, and says so if it keeps happening.
+- Rain couldn’t be heard after coming out of a house.
+- People who’d moved to the Citadel, or were visiting, couldn’t trade.
+- Changing weapon in the middle of a burst from the nail driver caused an error.
+- A few trees and six portraits had bits of their background left on them.
+
+## New in the save
+
+All optional. A save from any version since 1.1.0 opens.
+
+| Field | What it is | Limit |
+|---|---|---|
+| `story['h_l_…']` | Lessons you’ve had | 10 |
+| `settings.text`, `settings.mini` | Text size, and the small map. Kept with the settings, not the save | – |
+
+## Left alone
+
+- No world has moved. The prints from 1.1.0 still match.
+- Nothing has been added to the story, and no ending is different.
+- The balance of fights. An ordinary player still wins the big ones, and still drops below half on the way.
