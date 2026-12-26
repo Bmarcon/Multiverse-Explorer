@@ -1,4 +1,5 @@
 // What a thing in your bag is for, and where there is more of it. Read off the same tables the bench and the worlds use, so it can’t go out of date.
+import { plural } from '../content/amounts.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import { ITEMS, RECIPES } from '../content/items.ts';
 import { CROP, DISHES } from '../content/kitchen.ts';
@@ -32,7 +33,8 @@ export function knownFor(s: Save, id: string): { seed: number; name: string } | 
 const list = (l: string[], n: number) => { const a = l.slice(0, n), more = l.length - a.length; return more > 0 ? `${a.join(', ')} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] ?? ''; };
 export const useLine = (s: Save, id: string, n = 5) => list(usesOf(s, id), n);
 export function findLine(s: Save, id: string): string {
-  const l = landsOf(id).map((b) => BIOME_INFO[b].label.toLowerCase()), d = dropsOf(s, id), k = knownFor(s, id);
-  if (COMMON.includes(id)) return `Most worlds${d.length ? `. ${list(d, 2)}` : ''}`;
-  return [l.length ? `${list(l, 4)} worlds` : '', k ? `such as ${k.name}, ${k.seed}` : '', d.length ? `or from a ${list(d, 2)}` : ''].filter(Boolean).join(', ') || (ENEMIES.shade!.drops.some(([q]) => q === id) ? 'Worlds the Quiet has been to' : 'Shops, chests and guardians');
+  const l = landsOf(id).map((b) => BIOME_INFO[b].label.toLowerCase()), d = dropsOf(s, id).map(plural), k = knownFor(s, id), also = d.length ? ` Also dropped by ${list(d, 2)}.` : '';
+  if (COMMON.includes(id)) return `Nearly every world.${also}`;
+  if (l.length) { const t = list(l, 4); return `${t[0]!.toUpperCase()}${t.slice(1)} worlds.${k ? ` You’ve been to one: ${k.name}, ${k.seed}.` : ''}${also}`; }
+  return d.length ? `Dropped by ${list(d, 2)}.` : ENEMIES.shade!.drops.some(([q]) => q === id) ? 'Worlds the Quiet has been to.' : 'Shops, chests and guardians.';
 }

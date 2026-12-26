@@ -14,6 +14,7 @@ import { assault, fill, hushed, provoke, spare, speaker } from './folk.ts';
 import { G, type Choice } from './game.ts';
 import { accept, canOffer, complete, doneLine, local, more, offer, questOf, receives, refreshFetch, refused, setReady } from './quests.ts';
 import { TWIST } from '../content/jobs.ts';
+import { amount } from '../content/amounts.ts';
 import * as S from './state.ts';
 
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
@@ -85,7 +86,7 @@ function topics(a: Actor, say: Say): Topic[] {
     const o = offer(p)!;
     await say(o.ask);
     const c = await G.ui.choose([{ t: 'Count me in', tag: 'quest' }, { t: 'What’s the pay?', tag: 'coin' }, { t: 'Maybe later', tag: 'bye' }]);
-    if (c === 1) { await say(`${o.q.reward.credits} credits plus ${o.q.reward.items.map((i) => `${i.n} ${ITEMS[i.id]!.name.toLowerCase()}`).join(', ')}. And I’ll owe you a good turn.`); if ((await G.ui.choose([{ t: 'Deal', tag: 'quest' }, { t: 'I’ll pass', tag: 'bye' }])) !== 0) return; }
+    if (c === 1) { await say(`${o.q.reward.credits} credits, and ${o.q.reward.items.map((i) => amount(ITEMS[i.id]!.name, i.n)).join(' and ')}. And I’ll owe you a good turn.`); if ((await G.ui.choose([{ t: 'Deal', tag: 'quest' }, { t: 'I’ll pass', tag: 'bye' }])) !== 0) return; }
     if (c === 2) return;
     accept(o.q);
     await say(p.traits.includes('joker') ? 'If you’re late I’ll tell people you went the scenic way.' : 'Mind yourself out there. I can wait.');

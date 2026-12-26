@@ -1,6 +1,6 @@
 // Everyone who is not simply an enemy: neighbours, companions, the dog, and animals minding their own business.
 import { damp, dist, TAU } from '../engine/math.ts';
-import { CHATTER, CHATTER_PLAYER, CHATTER_RIVAL, FIGHT_LINES, FLEE_LINES, HUSHED, NOTICE } from '../content/voices.ts';
+import { CHATTER, CHATTER_PLAYER, CHATTER_RIVAL, FIGHT_LINES, FLEE_LINES, HUSHED, NOTICE, type Exchange } from '../content/voices.ts';
 import type { Happening } from '../content/company.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
@@ -76,7 +76,7 @@ export function provoke(a: Actor): void {
   a.level = 5;
   a.aggro = true; a.lostT = 0; a.cd = 0.6; a.homeX = a.x; a.homeY = a.y;
   a.mode = 'idle';
-  a.say(pick(FIGHT_LINES), 1.8);
+  a.say(unheard(FIGHT_LINES, (q) => q), 1.8);
   a.onDeath = () => folkDeath(a);
 }
 function folkDeath(a: Actor): void {
@@ -91,7 +91,7 @@ function folkDeath(a: Actor): void {
   for (const t of p.ties) { const o = G.people.find((q) => q.id === t.to); if (!o) continue; const k = S.mem(G.d!, o.id); if (t.kind === 'rival') continue; k.rel = Math.min(k.rel - 45, -55); k.grudge = true; k.locked = true; }
   for (const w of witnesses(a.x, a.y, a)) { S.addRel(w.mem!, -30); w.mem!.fear = Math.min(100, w.mem!.fear + 40); w.mem!.saw = (w.mem!.saw ?? 0) + 1; flee(w, 4); }
 }
-export function flee(a: Actor, t: number): void { if (a.still || a.team !== 'folk') return; a.mode = 'flee'; a.modeT = t; a.partner = undefined; if (Math.random() < 0.6) a.say(pick(FLEE_LINES), 1.6, 50); }
+export function flee(a: Actor, t: number): void { if (a.still || a.team !== 'folk') return; a.mode = 'flee'; a.modeT = t; a.partner = undefined; if (Math.random() < 0.6) a.say(unheard(FLEE_LINES, (q) => q), 1.6, 50); }
 /** You swung first. Everyone who can see it will have an opinion. */
 export function assault(a: Actor): void {
   const m = a.mem!, p = a.person!;
@@ -185,7 +185,7 @@ export function updateFolk(dt: number): void {
       const t = S.tier(m);
       if (a.noticed <= 0 && !G.inCombat() && !hearing.on) {
         a.noticed = 14 + Math.random() * 14;
-        const line = hushed(a) ? pick(BREATHS) : manners.notice(a) ?? (a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : pick(NOTICE[t]));
+        const line = hushed(a) ? pick(BREATHS) : manners.notice(a) ?? (a.person.greet?.length && Math.random() < 0.6 ? pick(a.person.greet) : unheard(NOTICE[t], (q) => q));
         a.say(fill(line), 2.2, t === 'bound' || t === 'trusted' ? 44 : t === 'hostile' ? 46 : m.met ? undefined : 48);
         const o = a.partner; if (o && a.mode === 'chat') { o.noticed = 6; }
       }
@@ -213,11 +213,17 @@ function startChat(a: Actor, b: Actor): void {
   a.mode = b.mode = 'chat'; a.partner = b; b.partner = a; a.phase = 0; b.phase = -1; a.modeT = 9; b.modeT = 9;
   const tie = a.person!.ties.find((t) => t.to === b.person!.id), hush = hushed(a) || hushed(b);
   const about = a.mem!.sided || b.mem!.sided ? CHATTER_PLAYER.side : a.mem!.rel > 25 || b.mem!.rel > 25 ? CHATTER_PLAYER.good : a.mem!.rel < -25 || b.mem!.rel < -25 ? CHATTER_PLAYER.bad : null;
-  const pool = hush ? ([['…', '…']] as [string, string][]) : tie?.kind === 'rival' ? CHATTER_RIVAL : about && Math.random() < 0.4 ? about : CHATTER;
-  const [x, y] = pick(pool);
-  chats.set(a.id, [x, y, tie?.kind === 'rival' ? 46 : tie?.kind === 'sweet' ? 44 : 51]);
+  const pool: readonly Exchange[] = hush ? [['…', '…']] : tie?.kind === 'rival' ? CHATTER_RIVAL : about && Math.random() < 0.4 ? about : CHATTER;
+  const l = unheard(pool, (q) => q[0]);
+  chats.set(a.id, [l, tie?.kind === 'rival' ? 46 : tie?.kind === 'sweet' ? 44 : 51]);
 }
-const chats = new Map<number, [string, string, number]>();
+const chats = new Map<number, [readonly string[], number]>();
+/** Picks something nobody has said for a while. In a crowd, the same joke twice in a minute is worse than no joke. */
+const lately: string[] = [];
+export function unheard<T>(l: readonly T[], key: (q: T) => string): T {
+  const fresh = l.filter((q) => !lately.includes(key(q))), q = pick(fresh.length ? fresh : l), k = key(q), at = lately.indexOf(k);
+  if (at >= 0) lately.splice(at, 1); lately.push(k); if (lately.length > 24) lately.shift(); return q;
+}
 function endChat(a: Actor): void { const b = a.partner; for (const q of [a, b]) if (q) { q.partner = undefined; if (q.mode === 'chat') q.mode = 'idle'; q.modeT = 4 + Math.random() * 8; } chats.delete(a.id); }
 function chat(a: Actor, dt: number): void {
   const b = a.partner;
@@ -237,10 +243,11 @@ function chat(a: Actor, dt: number): void {
   if (a.phase < 0) return;
   const c = chats.get(a.id);
   if (!c) { endChat(a); return; }
-  if (a.phase === 0) { a.phase = 1; a.modeT = 2.9; a.say(c[0], 2.6); }
-  else if (a.phase === 1 && a.modeT <= 0) { a.phase = 2; a.modeT = 2.9; b.say(c[1], 2.6); }
-  else if (a.phase === 2 && a.modeT <= 0) { a.phase = 3; a.modeT = 1.6; (Math.random() < 0.5 ? a : b).emote(c[2], 1.4); }
-  else if (a.phase === 3 && a.modeT <= 0) endChat(a);
+  // Turn about: opener, answer, and sometimes a last word. Then a look, and off they go.
+  const [l, face] = c;
+  if (a.phase === 0 || a.modeT <= 0 && a.phase < l.length) { const k = a.phase++; a.modeT = 2.9; (k % 2 ? b : a).say(l[k]!, 2.6); }
+  else if (a.modeT <= 0 && a.phase === l.length) { a.phase = 9; a.modeT = 1.6; (Math.random() < 0.5 ? a : b).emote(face, 1.4); }
+  else if (a.modeT <= 0) endChat(a);
 }
 function helpFight(a: Actor, f: Actor, dt: number): void {
   a.cd -= dt;

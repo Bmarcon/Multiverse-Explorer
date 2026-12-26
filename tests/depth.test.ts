@@ -7,6 +7,7 @@ import { DISHES, GROWN, PANTRY, cook } from '../src/content/kitchen.ts';
 import { FINDS } from '../src/content/finds.ts';
 import { FORCES, MATCH, forceOf, strongVs, weakVs, type Force } from '../src/content/forces.ts';
 import { ITEMS } from '../src/content/items.ts';
+import { amount, plural, spoken } from '../src/content/amounts.ts';
 import { JOB_ASK, JOB_DONE } from '../src/content/jobs.ts';
 import { TOOL_LIST } from '../src/content/tools.ts';
 import { TRAITS } from '../src/content/voices.ts';
@@ -119,7 +120,13 @@ test('what is true of a number is true every time', () => { for (const l of LORE
 test('today’s number is the same whoever asks, and is not yesterday’s', () => { assert.equal(dailyOf('2026-05-01'), dailyOf('2026-05-01')); const l = Array.from({ length: 20 }, (_, i) => dailyOf(`2026-05-${10 + i}`)); assert.equal(new Set(l).size, 20); for (const n of l) assert.ok(ordinary(n) && sealsOf(profile(n)).length); });
 
 // ---- work ------------------------------------------------------------------------------------------------
-test('ten sorts of people ask for seven sorts of thing in seventy ways', () => { const l = Object.values(JOB_ASK).flatMap((q) => Object.values(q)); assert.equal(l.length, 70); assert.equal(new Set(l).size, 70); for (const t of TRAITS) assert.equal(JOB_DONE[t].length, 2); for (const [k, need] of [['fetch', '{item}'], ['hunt', '{item}'], ['deliver', '{who}'], ['find', '{where}'], ['clear', '{where}'], ['courier', '{seed}']] as const) for (const t of TRAITS) assert.ok(JOB_ASK[k][t].includes(need), `${k}/${t}`); });
+test('ten sorts of people ask for seven sorts of thing in seventy ways', () => { const l = Object.values(JOB_ASK).flatMap((q) => Object.values(q)); assert.equal(l.length, 70); assert.equal(new Set(l).size, 70); for (const t of TRAITS) assert.equal(JOB_DONE[t].length, 2); for (const [k, need] of [['fetch', '{item}|{many}'], ['hunt', '{item}|{many}|{one}'], ['deliver', '{who}'], ['find', '{where}'], ['clear', '{where}'], ['courier', '{seed}']] as const) for (const t of TRAITS) assert.ok(need.split('|').some((q) => JOB_ASK[k][t].includes(q)), `${k}/${t}`); });
+test('nobody asks for “3 glass lens” or “cloth × 4”: amounts are said the way people say them', () => {
+  assert.deepEqual([amount('Glass Lens', 2), amount('Glass Lens', 1), amount('Cloth', 3), amount('Copper Wire', 1), amount('Temper Chilli', 2)], ['2 glass lenses', '1 glass lens', '3 lots of cloth', '1 lot of copper wire', '2 temper chillies']);
+  assert.deepEqual([spoken('Ember Crystal', 1), spoken('Ember Crystal', 3), spoken('Slime Gel', 4), spoken('Flour', 1), spoken('Dumplings', 1)], ['an ember crystal', 'three ember crystals', 'four lots of slime gel', 'some flour', 'some dumplings']);
+  assert.deepEqual(['Snow Wolf', 'Drift Jelly', 'Blue-Flame Fox', 'Cartel Gunman', 'Ice Wisp'].map(plural), ['Snow Wolves', 'Drift Jellies', 'Blue-Flame Foxes', 'Cartel Gunmen', 'Ice Wisps']);
+  for (let n = 1000; n < 1060; n++) { start(n); for (const p of G.people) if (p.quest) { const a = offer(p); if (!a || a.q.kind !== 'fetch' && a.q.kind !== 'hunt') continue; assert.ok(!/×|\d/.test(a.ask), a.ask); if (a.q.need > 1) assert.match(a.q.goal, new RegExp(`^(Bring|Hunt) ${a.q.need} `)); } }
+});
 test('a job says the same thing twice, can be finished, and some of them are not that simple', async () => {
   const twists = new Set<string>(), kinds = new Set<string>(), asks = new Set<string>(); let jobs = 0;
   for (let n = 1000; n < 1090; n++) { start(n); for (const p of G.people) if (p.quest) { const a = offer(p), b = offer(p); assert.deepEqual(a, b); if (!a) continue; jobs++; asks.add(a.ask); kinds.add(a.q.kind); assert.ok(!/[{}]|undefined/.test(a.ask + a.q.goal), a.ask); if (a.q.twist) twists.add(a.q.twist); if (a.q.item) assert.ok(ITEMS[a.q.item]); } }

@@ -525,6 +525,13 @@ export function darkness(): { a: number; c: string } {
   const dusk = Math.max(0, 1 - Math.abs(h - 18.6) / 1.6), base = G.prof?.hush || G.d?.flags.quiet ? 0.24 : G.prof?.weather === 'fog' || G.prof?.weather === 'rain' ? 0.1 : 0;
   return { a: Math.min(0.66, base + gust.v * 0.22 + night * 0.56 + (G.gloom > 0 ? Math.min(1, G.gloom / 3, 1) * 0.5 : 0)), c: dusk > 0.2 && night < 0.7 ? '58,22,46' : '14,16,52' };
 }
+/** Things drawn with a light in them, which ought to give some off: how far, what colour, and how high up it is. Only a matter of drawing, so no world is any different for it. */
+export const GLOWS: Record<string, [number, string, number]> = {
+  tr_neon_1: [50, '#ff8a9a', -84], tr_neon_2: [62, '#ffb07a', -92], tr_ash_1: [52, '#ff8a3a', -14], tr_ash_0: [30, '#ff7a3a', -4], tr_city_1: [84, '#ffe0a0', -110], tr_crystal_1: [58, '#4fe8a8', -78], tr_fungal_1: [66, '#66ffe3', -74],
+  tr_verdant_2: [54, '#ffcf75', -54], tr_glass_2: [46, '#5affa0', -48], pr_neon_3: [34, '#4fe8f0', -20], pr_neon_15: [46, '#9ff5ff', -32], pr_fungal_3: [30, '#4fe8d0', -26], pr_fungal_5: [24, '#66ffe3', -8], pr_fungal_8: [34, '#c8fff0', -24],
+  pr_bone_15: [46, '#ffc36b', -30], pr_ash_0: [24, '#ff7a3a', -14], pr_works_5: [46, '#8a9aff', -26], pr_myst_2: [50, '#ff9a4a', -18], pr_loft_5: [30, '#ffe9a8', -26],
+};
+let glowMap: GameMap | null = null, glowers: GameMap['props'] = [];
 function lighting(): void {
   const { a, c } = darkness();
   if (a < 0.03) return;
@@ -534,6 +541,8 @@ function lighting(): void {
   const list: [number, number, number, string][] = [], add = (x: number, y: number, r: number, col: string) => { const X = x - ox, Y = y - oy; if (X > -r && Y > -r && X < W + r && Y < H + r) list.push([X, Y, r, col]); };
   if (!rule.shut) for (const q of panes) add(q.x, q.y, q.r, '#ffcf75');
   for (const p of G.map.props) if (p.light && !p.gone && !(rule.shut && p.kind === 'building')) add(p.x, p.y + (p.light.dy ?? 0), p.light.r * (p.light.flicker ? 0.95 + Math.sin(G.time * 11 + p.x) * 0.04 + Math.sin(G.time * 23 + p.y) * 0.025 : 1), p.light.c);
+  if (glowMap !== G.map) { glowMap = G.map; glowers = G.map.props.filter((p) => !p.light && p.sprite in GLOWS); }
+  for (const p of glowers) if (!p.gone && !p.light) { const [r, c2, dy] = GLOWS[p.sprite] ?? [0, '', 0]; if (r) add(p.x, p.y + dy, r + Math.sin(G.time * 1.7 + p.x) * 1.5, c2); }
   add(G.player.x, G.player.y - 16, rule.lamp, '#ffe2b0');
   // In a dark as thick as that one, a light has to be held up twice.
   if (a > 0.7) for (const q of [...list]) list.push(q);
@@ -564,12 +573,14 @@ function bubble(a: Actor): void {
   const b = a.bubble!; if (a.hidden || G.busy && a === G.talking) return;
   const k = Math.min(1, b.t * 8, (b.dur - b.t) * 6), top = a.y - oy - (isChar(a.sprite) ? 54 * a.scale : a.def?.boss ? 118 : 44) - a.hover, x = Math.round(a.x - ox);
   if (k <= 0) return;
+  // Talk from somebody you can’t see is just a box on the edge of the screen. Your own lot, and anything trying to kill you, are different.
+  const foot = a.y - oy; if ((x < -16 || x > cv.width + 16 || foot < 6 || foot > cv.height + 60) && !a.ally && !a.def?.boss && !G.busy) return;
   if (!b.text) { draw(cx, `icons_${b.emote}`, x, top - 6 - Math.sin(Math.min(1, b.t * 5) * Math.PI) * 5, { scale: 0.62, alpha: k }); return; }
   const ls = wrap(b.text, 128), w = Math.max(...ls.map((l) => textImg(l, '#2a1c28', 'body', '').width)) + 8, h = ls.length * 11 + 5, X = Math.round(clamp(x - w / 2, 3, cv.width - w - 3)), Y = Math.round(Math.max(3, top - h - 4 + (1 - k) * 4));
-  spoken.push([X, Y, w, h]);
+  const tip = Math.round(clamp(x, X + 6, X + w - 6)); spoken.push([X, Y, w, h]);
   cx.globalAlpha = k;
-  cx.fillStyle = PAL.ink; cx.fillRect(X + 1, Y - 1, w - 2, h + 2); cx.fillRect(X - 1, Y + 1, w + 2, h - 2); cx.fillRect(x - 4, Y + h, 8, 2); cx.fillRect(x - 2, Y + h + 2, 4, 2);
-  cx.fillStyle = a.team === 'foe' ? '#ffd9cf' : PAL.paper; cx.fillRect(X + 1, Y, w - 2, h); cx.fillRect(X, Y + 1, w, h - 2); cx.fillRect(x - 3, Y + h - 1, 6, 2); cx.fillRect(x - 1, Y + h + 1, 2, 1);
+  cx.fillStyle = PAL.ink; cx.fillRect(X + 1, Y - 1, w - 2, h + 2); cx.fillRect(X - 1, Y + 1, w + 2, h - 2); cx.fillRect(tip - 4, Y + h, 8, 2); cx.fillRect(tip - 2, Y + h + 2, 4, 2);
+  cx.fillStyle = a.team === 'foe' ? '#ffd9cf' : PAL.paper; cx.fillRect(X + 1, Y, w - 2, h); cx.fillRect(X, Y + 1, w, h - 2); cx.fillRect(tip - 3, Y + h - 1, 6, 2); cx.fillRect(tip - 1, Y + h + 1, 2, 1);
   ls.forEach((l, i) => cx.drawImage(textImg(l, '#2a1c28', 'body', ''), X + 4, Y + 1 + i * 11));
   if (b.emote) draw(cx, `icons_${b.emote}`, X + w - 1, Y + 1, { scale: 0.5 });
   cx.globalAlpha = 1;

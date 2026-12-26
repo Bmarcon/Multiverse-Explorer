@@ -4,7 +4,7 @@ import { G } from './game.ts';
 import { CITADEL, GARAGE, story } from './places.ts';
 import { STORY } from './talk.ts';
 import { quietSeed, relightState } from './relight.ts';
-import { aim, guide } from './track.ts';
+import { aim, bound, guide } from './track.ts';
 import * as S from './state.ts';
 import type { Person } from '../world/people.ts';
 import { dressGarage, newGame, peopleGarage } from '../story/garage.ts';
@@ -82,6 +82,7 @@ function goal(): Goal {
 export interface Objective { text: string; x?: number; y?: number; seed?: number; icon?: number; person?: boolean; mine?: boolean }
 /** What you are following: something of your own if you picked one, and otherwise the story. */
 export function objective(): Objective | null {
+  const w = bound(); if (w) { const at = w.at!(); return { text: w.text, x: at?.x, y: at?.y, icon: w.icon, person: w.person, mine: true }; }
   const e = favourSpot();
   if (e) return { text: `Go together to ${e.spot}`, x: e.x, y: e.y, icon: 44, mine: true };
   const t = aim(); if (t) { const at = t.at?.(); return { text: t.text, seed: t.seed, x: at?.x, y: at?.y, icon: t.icon, person: t.person, mine: true }; }

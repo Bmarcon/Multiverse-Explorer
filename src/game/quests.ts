@@ -13,6 +13,7 @@ import { did } from './deeds.ts';
 import { G } from './game.ts';
 import * as S from './state.ts';
 import { JOB_ASK, JOB_COOK, JOB_DONE, TWIST, type Twist } from '../content/jobs.ts';
+import { amount, howMany, isMass, plural, spoken } from '../content/amounts.ts';
 import { DISHES, GROWN } from '../content/kitchen.ts';
 import type { Trait } from '../content/voices.ts';
 import { altName } from '../world/variants.ts';
@@ -64,10 +65,10 @@ export function offer(p: Person): { q: S.Quest; ask: string } | null {
   const own2 = !G.prof!.authored && !LOCAL_JOBS[questId(G.seed, p.id)], R = new Rng(hash32(G.seed, hash32(p.x | 0, 0x70b5))), voice = R.pick(p.traits), want = own2 && s.kind === 'fetch' ? R.weighted<string>([['', 6], ['crop', 2.5], ['dish', 1.5]]) : '';
   const swap = want === 'crop' ? { id: R.pick(GROWN.filter((g) => g.days)).id, n: R.int(2, 4) } : want === 'dish' ? { id: R.pick(DISHES.filter((q) => q.of.length)).id, n: 1 } : null, thing = swap?.id ?? s.item, many = swap?.n ?? s.n;
   const others = G.people.filter((q) => q.id !== p.id && q.job !== 'child' && here(q.id)), kinds: Record<string, Twist | ''> = { fetch: others.length && want !== 'dish' ? 'half' : '', hunt: 'last', deliver: 'refuse', find: 'read', courier: 'reply', clear: 'toll', thief: '' }, twist = own2 && R.chance(0.45) ? kinds[s.kind] || undefined : undefined;
-  const item = thing ? ITEMS[thing]!.name.toLowerCase() : s.item ? ITEMS[s.item]!.name.toLowerCase() : s.enemy ? ENEMIES[s.enemy]!.name : '';
+  const name = thing ? ITEMS[thing]!.name : s.item ? ITEMS[s.item]!.name : s.enemy ? ENEMIES[s.enemy]!.name : '', num = many ?? 1, item = (num === 1 ? name : plural(name)).toLowerCase();
   const where = poi ? altName(poi.alt) ?? POI_NAME[poi.kind]! : '';
-  const f = (t: string) => { const u = t.replaceAll('{n}', String(many ?? '')).replaceAll('{item}', item).replaceAll('{who}', s.to ? nameOf(s.to) : '').replaceAll('{where}', where).replaceAll('{seed}', String(s.seed ?? '')); return u.replace(/(^|[.?!…] )([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()); };
-  const goal = { fetch: `Bring ${item} × ${many} to ${p.name}`, hunt: `Hunt ${item} × ${s.n}`, deliver: `Deliver the parcel to ${s.to ? nameOf(s.to) : ''}`, find: `Search by the ${where}`, clear: `Clear the ${where}`, courier: `Deliver the letter on ${s.seed}`, thief: `Question ${(s.suspects ?? []).map(nameOf).join(', ')} about the fund` }[s.kind];
+  const f = (t: string) => { const u = t.replaceAll('{many}', spoken(name, num)).replaceAll('{n}', howMany(name, num)).replaceAll('{item}', item).replaceAll('{one}', name.toLowerCase()).replaceAll('{them}', isMass(name) || num === 1 ? 'it' : 'them').replaceAll('{who}', s.to ? nameOf(s.to) : '').replaceAll('{where}', where).replaceAll('{seed}', String(s.seed ?? '')); return u.replace(/(^|[.?!…] )([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()); };
+  const goal = { fetch: `Bring ${num === 1 ? spoken(name, 1) : amount(name, num)} to ${p.name}`, hunt: `Hunt ${num} ${num === 1 ? name : plural(name)}`, deliver: `Deliver the parcel to ${s.to ? nameOf(s.to) : ''}`, find: `Search by the ${where}`, clear: `Clear the ${where}`, courier: `Deliver the letter on ${s.seed}`, thief: `Question ${(s.suspects ?? []).map(nameOf).join(', ')} about the fund` }[s.kind];
   const worth = { fetch: 1, hunt: 1.2, deliver: 0.6, find: 1, clear: 1.8, courier: 1.8, thief: 1.2 }[s.kind];
   const items = [{ id: r.pick(['medgel', 'stim', 'battery', 'lens', 'alloy', 'circuit', 'cell', 'rift']), n: r.int(1, 2) }];
   // The draw is made either way, so that a job with words of its own pays what it always paid.
@@ -194,7 +195,7 @@ export const huntable = (b: S.Quest): boolean => b.toSeed !== undefined && b.toS
 function contract(r: Rng, i: number, today: number, lv: number): S.Quest {
   const big = i === 2, lo = Math.max(1, lv - 1), hi = Math.min(10, lv + (big ? 3 : 2)), biome = r.pick(Object.keys(BIOME_INFO) as (keyof typeof BIOME_INFO)[]);
   const seed = findSeed(r, { biome, minDanger: lo, maxDanger: hi, ...(big ? { poi: 'den' } : {}) }), w: WorldProfile = profile(seed), wild = BIOME_INFO[biome].wild, one = r.pick(wild), packs = generate(w).groups, lives = (x: string) => packs.some((g) => g.enemy === x), enemy = big ? packs.find((g) => g.tag === 'apex')?.enemy ?? APEX[biome]! : lives(one) ? one : wild.find(lives) ?? one, n = big ? 1 : r.int(4, 6);
-  return { id: `b${today}:${i}`, seed, who: '', whoName: 'Bounty board', kind: 'bounty', title: `${w.name} · ${ENEMIES[enemy]!.name}${big ? '' : ' hunt'}`, text: big ? 'One quarry. Take company.' : 'Clear a path for the next traveller.', goal: `World ${seed} · Defeat ${ENEMIES[enemy]!.name} × ${n}`, enemy, need: n, have: 0, toSeed: seed, state: 'active', reward: { credits: Math.round((30 + w.danger * 14) * (big ? 2.2 : 1)), items: big ? [{ id: r.pick(['alloy', 'rift', 'circuit']), n: 3 }] : [{ id: r.pick(['medgel', 'cell', 'battery', 'lens']), n: 2 }], rel: 0, fame: Math.round((5 + w.danger * 1.5) * (big ? 2 : 1)) } };
+  return { id: `b${today}:${i}`, seed, who: '', whoName: 'Bounty board', kind: 'bounty', title: `${w.name} · ${ENEMIES[enemy]!.name}${big ? '' : ' hunt'}`, text: big ? 'It’s only the one. Take somebody with you.' : 'Clear a path for the next traveller.', goal: `World ${seed} · Defeat ${n === 1 ? `the ${ENEMIES[enemy]!.name.replace(/^The /, '')}` : `${n} ${plural(ENEMIES[enemy]!.name)}`}`, enemy, need: n, have: 0, toSeed: seed, state: 'active', reward: { credits: Math.round((30 + w.danger * 14) * (big ? 2.2 : 1)), items: big ? [{ id: r.pick(['alloy', 'rift', 'circuit']), n: 3 }] : [{ id: r.pick(['medgel', 'cell', 'battery', 'lens']), n: 2 }], rel: 0, fame: Math.round((5 + w.danger * 1.5) * (big ? 2 : 1)) } };
 }
 /** Another job for the same place on the board. The same one every time it is asked for. */
 function instead(i: number, today: number, not: S.Quest): S.Quest | undefined {

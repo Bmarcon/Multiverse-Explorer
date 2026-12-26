@@ -66,19 +66,21 @@ export const NOTICE: Record<Tier, string[]> = {
   trusted: ['{n}! Over here!', 'You made it!', 'Come and sit!'],
   bound: ['{n}!', 'I know that step!', 'Welcome home!'],
 };
-/** Two people chatting: opener and reply pairs. */
-export const CHATTER: [string, string][] = [
+/** Two people chatting, turn about: an opener, a reply, and now and then a last word. */
+export type Exchange = readonly [string, string] | readonly [string, string, string];
+export const CHATTER: Exchange[] = [
   ['Still cold?', 'Just my fingers.'], ['Hear that thud?', 'I felt it too.'], ['I need my ladder.', 'I need my roof.'], ['Smells like rain.', 'That’s my soup.'],
   ['Nice hat on you.', 'Shame it’s yours.'], ['I dreamt of a boat.', 'Did we get off it?'], ['Still waiting?', 'I like the view.'], ['Taste this.', 'You first.'],
   ['That light moved.', 'We should too.'], ['Good harvest?', 'Ask the birds.'], ['Long day?', 'It’s only morning.'], ['Look over there.', 'Over where?'],
   ['My knee hurts.', 'Both of mine do.'], ['Fixed it!', 'It’s smoking.'], ['Miss home?', 'Right now, yes.'], ['Listen!', 'Then hold still.'],
   ...MORE_CHATTER,
 ];
-export const CHATTER_RIVAL: [string, string][] = [['You’re in my light.', 'Move the sun.'], ['I haven’t forgotten.', 'So we’ve heard.'], ['Go round me.', 'Make me.'], ['Say that louder!', 'GLADLY.']];
-export const CHATTER_PLAYER: Record<'good' | 'bad' | 'side', [string, string][]> = {
-  good: [['That’s the hero.', 'Who helped them?'], ['Did you say thanks?', 'They’d left already.']],
-  bad: [['Don’t point.', 'I’m only scratching.'], ['Go and get help.', 'Who’d come?']],
-  side: [['They took your side?', 'Smart of them.'], ['You believed them?', 'I did ask.']],
+export const CHATTER_RIVAL: Exchange[] = [['You’re in my light.', 'Move the sun.'], ['I haven’t forgotten.', 'So we’ve heard.'], ['Go round me.', 'Make me.'], ['Say that louder!', 'GLADLY.'],
+  ['Your fence is leaning.', 'So are you.'], ['I can hear you chewing.', 'Good.'], ['That’s my bench.', 'It’s lovely and warm.'], ['Still here, then?', 'Out of spite.'], ['After you.', 'No. After YOU.', 'We’ll be here all day.']];
+export const CHATTER_PLAYER: Record<'good' | 'bad' | 'side', Exchange[]> = {
+  good: [['That’s the hero.', 'Who helped them?'], ['Did you say thanks?', 'They’d left already.'], ['Who fixed it?', 'The one in the white coat.', 'I’ll bake something.'], ['Is that them?', 'Don’t stare.', 'I’m only waving.']],
+  bad: [['Don’t point.', 'I’m only scratching.'], ['Go and get help.', 'Who’d come?'], ['Here they come.', 'Keep walking.'], ['Count your spoons.', 'I already have.']],
+  side: [['They took your side?', 'Smart of them.'], ['You believed them?', 'I did ask.'], ['They heard me out.', 'They heard me out, too.', 'Huh.']],
 };
 
 export const THANKS = ['You came back for me.', 'I’ll pass it on. I promise.', 'You’ve taken a real weight off this house.', 'I’d nearly given up asking.'];
@@ -130,7 +132,7 @@ export const DISPUTES: Dispute[] = [
 ];
 
 export const QUEST_TEXT = {
-  fetch: { title: 'The empty shelf', ask: ['I’m running short of supplies. My list says {item} × {n}. Can you fetch them for me?', 'Would you bring me {item} × {n}? I’m down to the dust at the bottom of the box.'], done: 'That fills the shelf again. I can stop counting every last scrap.' },
+  fetch: { title: 'The empty shelf', ask: ['I’m running short of supplies. My list says {many}. Can you fetch {them} for me?', 'Would you bring me {many}? I’m down to the dust at the bottom of the box.'], done: 'That fills the shelf again. I can stop counting every last scrap.' },
   hunt: { title: 'The unsafe path', ask: ['I need a hunter. The target is {item}. Get rid of {n} of them so we can use the path again.', 'We’ve been taking the long way round for weeks. Please hunt {item}. We need {n} of them gone.'], done: 'I took the short way today. I’d forgotten how close everything is.' },
   deliver: { title: 'A parcel by hand', ask: ['Would you take this parcel to {who}? I’ve tied it twice, because things work loose on the road.', 'Could you put this right into {who}’s hands? Come and tell me if they say anything.'], done: 'They took it? Good. What did they say? Start with the look on their face.' },
   find: { title: 'The little keepsake', ask: ['I dropped a keepsake somewhere near the {where}. Look low down. It catches the light.', 'Would you search around the {where} for me? It’s a little thing, worn smooth on one side.'], done: 'See this worn patch? My thumb fits it exactly. Thank you.' },

@@ -160,10 +160,15 @@ export const CARDS = [
   'LOST: one afternoon. Of sentimental value. Ask for Wendel.', 'ROOM TO LET. No doors, but lovely and light.', 'WANTED: somebody to carry the other end of a sofa.', 'Whoever keeps straightening this board: thank you. Whoever keeps un-straightening it: also thank you.', 'FOR SALE: ladder. Goes up. Never been used to come down.', 'CHOIR needs one (1) low voice. Any species. We’ve been making do with a pipe.', 'To the person who shared their umbrella with me: I went the wrong way so it would take longer.', 'SPOONS. Has anybody got any spoons? (Toll)', 'FOUND: a small key. It opens something very small. Please hurry, the something has started knocking.', 'LESSONS. I’ll teach you anything I know in return for anything you know. (Teodor)', 'Would the owner of the fog by the north crystal please come and collect it.', 'I’m learning the trumpet. I’m sorry. (No. 9)', 'THANK YOU to whoever left soup outside my door. I wasn’t ill. I was very touched.', 'SWAP: one good chair for one good conversation. You can sit in the chair while we have it.',
   'There’s going to be a photograph. Everybody stand by the fountain. We haven’t said when.', 'IF YOU CAN READ THIS, you’re standing on my foot. (Prill)',
 ];
-/** Somewhere worth a look, and only what is so. {s} number, {p} name, {b} country, {l} law. */
+/** What you’d tell people about a place where one of these holds. */
+export const ODDITY: Record<string, string> = {
+  lowgrav: 'if you jump, you’re up there a while', night: 'the sun never comes up', noon: 'the sun never moves', giants: 'the animals are as big as sheds', tiny: 'the animals would all fit in your pockets', storm: 'there’s lightning all day long and nobody looks up',
+  bounty: 'whatever you find, there are two of it', gentle: 'the monsters just stand there and look at you', swift: 'a whole day goes by while you’re tying your boots', doubles: 'there are two of everything, including the trouble', brittle: 'everything breaks if you lean on it', garden: 'the healing herbs grow in the road',
+};
+/** Somewhere worth a look, and only what is so. {s} number, {p} name, {l} what’s odd about it. */
 export const SEEN: Record<'law' | 'rich' | 'vault' | 'full', string[]> = {
-  law: ['SEEN: {b}, {l}. I didn’t make it up. Dial {s} and see for yourself.', 'Has anyone else been to {s}? {b}, {l}. I’d like to know it wasn’t just me.'],
-  rich: ['{s}. {b}. The ground is FULL of loot. My bag split. Get there before Skiv does.'], vault: ['There’s a big locked door at {s} with three pylons around it. I could only reach two of them.'],
+  law: ['SEEN, on world {s}: {l}. I didn’t make it up. Go and see for yourself.', 'Has anyone else been to {s}? There, {l}. I’d like to know it wasn’t just me.'],
+  rich: ['World {s}. The ground is FULL of loot. My bag split. Get there before Skiv does.'], vault: ['There’s a big locked door at {s} with three pylons around it. I could only reach two of them.'],
   full: ['If you’re sick of your own cooking, go to {s}. They’ll invite you in. They invited ME in.'],
 };
 export const NEWS_HALLS = ['THE LONG WAIT is now open, in the north-west corner. Come and sit down. (Toll)', 'THE MUSEUM is now open, in the north-east corner. Please bring something. (Pell)'];

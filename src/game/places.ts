@@ -86,7 +86,7 @@ function garageMap(): GameMap {
   hot(m, 'locker', 62, 118, 'Shelves');
   hot(m, 'case', 434, 138, 'Weapon case');
   hot(m, 'sofa', 132, 296, 'Sofa');
-  hot(m, 'bed', 396, 334, s.dog ? 'Crumb\'s bed' : s.story.dead ? 'Empty bed' : 'Biscuit\'s bed');
+  hot(m, 'bed', 396, 334, s.dog ? 'Crumb’s bed' : s.story.dead ? 'Empty bed' : 'Biscuit’s bed');
   hot(m, 'machine', 52, 304, 'Answering machine', { light: s.story.message ? { r: 26, c: '#ff5a4a', dy: -20, flicker: true } : undefined });
   hot(m, 'door', 252, 356, 'Side door');
   m.add({ sprite: '', x: 26, y: 124, bw: 0, bh: 0, kind: 'light', light: { r: 86, c: '#ffc36b' } });
@@ -94,6 +94,21 @@ function garageMap(): GameMap {
   return m;
 }
 
+/** What a market has lying about. Each stall spills its trade on to the floor, and there’s somewhere to sit by the water. [sprite, across, down, how wide it is underfoot] */
+const CLUTTER: [string, number, number, number][] = [
+  ['pr_fire_10', 13.1, 20.9, 40], ['pr_neon_13', 6.9, 20.7, 40], ['pr_works_10', 14.6, 22.4, 34], ['pr_works_6', 7.6, 22.7, 38],   // Skiv: gears, crates, a motor, a length of pipe
+  ['pr_echo_0', 9.6, 29.9, 44], ['pr_echo_0', 14.4, 31, 44], ['pr_drowned_13', 15.6, 27.6, 40], ['pr_verdant_13', 15.6, 29.4, 36],  // Ladle: tables, barrels, fruit
+  ['pr_autumn_10', 45.7, 21, 40], ['pr_extra_9', 52.5, 20.6, 26], ['pr_myst_2', 46, 23.6, 44],                                      // Magda: armour, a target, a forge
+  ['pr_loft_4', 43.6, 28.2, 36], ['pr_home_8', 50.4, 28.4, 38], ['pr_myst_11', 49.6, 30, 22],                                       // Kesh: vases, a trunk, a mirror
+  ['pr_works_5', 26.3, 7.6, 36], ['pr_works_9', 33.7, 7.5, 38], ['pr_neon_15', 34.6, 5.6, 34],                                      // Ixi: coils, cells, a machine that sells drinks
+  ['pr_common_13', 25.4, 15.5, 38], ['pr_life_12', 20.2, 18.2, 36], ['pr_life_12', 24.8, 18.2, 36],                                // Nine: a stack of books, and rope to queue behind
+  ['pr_sky_14', 24.9, 21.2, 40], ['pr_sky_14', 35.1, 21.2, 40], ['pr_echo_13', 27.9, 16.6, 32], ['pr_echo_13', 32.5, 16.6, 32],     // benches by the fountain, and flowers up the path
+  ['pr_common_5', 26.4, 43.3, 28], ['pr_echo_15', 34.2, 43.2, 42], ['pr_myst_19', 27.2, 39.3, 12],                                 // where people arrive: bags, crates, a signpost
+];
+function clutter(m: GameMap, at: (sprite: string, tx: number, ty: number, bw: number, bh: number, o?: Partial<Prop>) => Prop): void {
+  const free = (x: number, y: number) => [[-1.1, 0], [1.1, 0], [0, -0.5], [0, 0.5]].every(([i, j]) => { const v = m.c(Math.round(x + i!), Math.round(y + j!)); return v === T_GROUND || v === T_PATH; });
+  for (const [s, x, y, w] of CLUTTER) if (free(x, y) && !m.props.some((q) => q.sprite && !q.gone && Math.abs(q.x - x * TILE) < 30 + q.bw / 2 && Math.abs(q.y - y * TILE) < 22)) at(s, x, y, w, w ? 12 : 0, { kind: 'deco' });
+}
 function citadelMap(): GameMap {
   const m = new GameMap('citadel', 60, 50, 'citadel'), r = new Rng(0xc17ade1);
   m.terr.fill(T_LIQUID);
@@ -119,7 +134,7 @@ function citadelMap(): GameMap {
   at('lm_v_desk', 37.4, 28.6, 84, 30, { kind: 'landmark', tag: 'desk', light: { r: 80, c: '#ffe9a8', dy: -40 } });
   at('lm_ring', 30, 42, 110, 24, { kind: 'use', tag: 'home', label: 'Go home', light: { r: 150, c: '#4fe8d0', dy: -60 } });
   for (const [x, y] of [[24, 34], [36, 34], [19, 19], [41, 19], [19, 29], [41, 29], [8, 27], [52, 27], [26, 13], [34, 13], [26, 38], [34, 38]] as const) at('pr_crystal_12', x, y, 10, 8, { kind: 'light', light: { r: 100, c: '#dfe9ff', dy: -44 } });
-  for (const [x, y, s] of [[17, 15.6, 'crystal_13'], [43, 15.6, 'meadow_2'], [18, 33, 'crystal_14'], [42, 33, 'crystal_14'], [6.8, 24, 'crystal_13'], [53.4, 24, 'crystal_13'], [34.6, 40.6, 'verdant_2'], [25.4, 40.6, 'verdant_2'], [24, 9, 'crystal_13'], [36, 9, 'verdant_2']] as const) at('pr_' + s, x, y, 34, 14, { kind: 'deco' });
+  for (const [x, y, s] of [[17, 15.6, 'crystal_13'], [41.6, 16.6, 'meadow_2'], [18, 33, 'crystal_14'], [42, 33, 'crystal_14'], [6.8, 24, 'crystal_13'], [53.4, 24, 'crystal_13'], [34.6, 40.6, 'verdant_2'], [25.4, 40.6, 'verdant_2'], [24, 9, 'crystal_13'], [36, 9, 'verdant_2']] as const) at('pr_' + s, x, y, 34, 14, { kind: 'deco' });
   // One bell for every world that rang back.
   lit.slice(0, 36).forEach((n, i) => { const a = -Math.PI / 2 + ((i % 18) / 18) * TAU + 0.17, k = i < 18 ? 1 : 0.86; at('pr_extra_2', 30 + Math.cos(a) * 12.6 * k, 23.6 + Math.sin(a) * 11.6 * k, 14, 8, { kind: 'use', tag: 'bell:' + n, label: `Bell of ${profile(n, G.save.zero).name}`, light: { r: 84, c: '#ffd98a', dy: -26 } }); });
   if (garden) {
@@ -128,7 +143,7 @@ function citadelMap(): GameMap {
     at('pr_crystal_14', 45, 36.6, 34, 12, { kind: 'deco' }); at('pr_meadow_14', 47.6, 39.4, 34, 12, { kind: 'deco' });
   }
   if (gallery) { at('lm_observatory', 14, 36.6, 84, 40, { kind: 'use', tag: 'lights', label: 'Count the lights', light: { r: 130, c: '#ffd98a', dy: -40 } }); for (const x of [10, 18]) at('pr_crystal_12', x, 40, 10, 8, { kind: 'light', light: { r: 90, c: '#ffd98a', dy: -44 } }); }
-  furnish(at);
+  clutter(m, at); furnish(at);
   m.spawn = { x: 30 * TILE, y: 42 * TILE + 36 };
   m.centre = { x: 30 * TILE, y: 23 * TILE };
   m.rebuildSolid();
@@ -290,6 +305,10 @@ export function roster(seed: number): Person[] {
   return l;
 }
 setRoster(roster);
+/** A vault’s door shows how far you’ve got with it: a lamp for every pylon that’s awake, and then it stands open. */
+export function vaultFace(map: GameMap, d: ReturnType<typeof S.delta>): void {
+  for (const q of map.props) if (q.tag && q.sprite.startsWith('lm_vault')) { const n = [0, 1, 2].filter((i) => d.opened[`${q.tag}p${i}`]).length; q.sprite = d.opened[q.tag] ? 'lm_vaultopen' : n ? `lm_vaultlit${n}` : 'lm_vault'; if (n) q.light = { r: 34 + n * 18, c: '#4fe8d0', dy: -92 }; }
+}
 /** `back` when a save is picked up again where it was left: that is the same visit, not a new one. */
 export function enterWorld(seed: number, at?: { x: number; y: number }, back = false): void {
   if (G.save.where.kind === 'world' && G.save.where.seed !== seed) leaving();
@@ -305,7 +324,8 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
   // What you changed last time.
   for (const [id, until] of Object.entries(d.gone)) { const q = map.props[Number(id)]; if (!q) continue; if (until !== -1 && until <= today) delete d.gone[Number(id)]; else map.removeProp(q); }
   for (const q of map.props) if (q.kind === 'chest' && q.tag && d.opened[q.tag]) { q.sprite = q.sprite === 'pr_common_2' ? 'pr_common_3' : 'pr_common_1'; q.label = undefined; }
-  for (const q of map.props) if (q.tag && /p\d$/.test(q.tag) && d.opened[q.tag]) q.sprite = 'lm_pylon1';
+  for (const q of map.props) if (q.tag && /p\d$/.test(q.tag) && d.opened[q.tag]) { q.sprite = 'lm_pylon1'; q.light = { r: 80, c: '#4fe8d0', dy: -50 }; }
+  vaultFace(map, d);
   story.dress(seed, map);
   placeQuestProps();
   if (d.flags.satchel) dropSatchel();

@@ -1,17 +1,18 @@
-// The same seven sorts of trouble, asked for by ten sorts of people. {n} {item} {who} {where} {seed} are filled in.
+// The same seven sorts of trouble, asked for by ten sorts of people. {who} {where} {seed} are filled in, and so are:
+// {many} “three ember crystals”, {n} “three”, {item} “ember crystals”, {one} “ember crystal”, {them} “them” (or “it”, for things that don’t come in ones).
 import type { Trait } from './voices.ts';
 
 type Kind = 'fetch' | 'hunt' | 'deliver' | 'find' | 'clear' | 'courier' | 'thief';
 export const JOB_ASK: Record<Kind, Record<Trait, string>> = {
   fetch: {
-    warm: 'This is for next door, really. They won’t admit they’ve run out of {item}. Could you find me {n}, and I’ll leave it on their step?', greedy: 'I need {n} {item}. I’ve got a buyer coming at noon and nothing on the shelf but a sign saying BACK SOON.', proud: 'I don’t need help. I just need {item}, {n} of it. That’s not the same thing at all.', timid: 'You can say no. It’s only {item}. {n}, if that isn’t too many. Is that too many?',
-    curious: 'What happens if you put {n} lots of {item} in one bucket? See? Now you want to know too. Bring me some.', bitter: 'I asked my brother for {n} {item} back in spring. Still waiting. So now I’m asking you.', devout: 'The offering bowl should hold {n} {item}. It’s held one turnip since autumn. I don’t think anyone’s fooled.', joker: 'Bring me {n} {item} and I’ll tell you what it’s for. Don’t, and I’ll tell you anyway. I’m bad at this.',
-    paranoid: 'I need {n} {item}. Don’t bring it all at once. Don’t say who it’s for. If anyone asks, it’s soup.', loyal: 'My captain always kept {n} {item} by the door. She’s been gone four years, and I’m down to one.',
+    warm: 'This is for next door, really. They won’t admit they’ve run out of {item}. Could you find me {n}? I’ll leave {them} on their step.', greedy: 'I need {many}. I’ve got a buyer coming at noon and nothing on the shelf but a sign saying BACK SOON.', proud: 'I don’t need help. I just need {many}. That’s not the same thing at all.', timid: 'You can say no. It’s only {item}. {n}, if that isn’t too many. Is that too many?',
+    curious: 'What happens if you put {many} in one bucket? See? Now you want to know too. Bring me some.', bitter: 'I asked my brother for {many} back in spring. Still waiting. So now I’m asking you.', devout: 'The offering bowl should hold {many}. It’s held one turnip since autumn. I don’t think anyone’s fooled.', joker: 'Bring me {many} and I’ll tell you why. Don’t, and I’ll tell you anyway. I’m bad at this.',
+    paranoid: 'I need {many}. Don’t bring {them} all at once. Don’t say who for. If anyone asks, it’s soup.', loyal: 'My captain always kept {many} by the door. She’s been gone four years, and I’m down to one.',
   },
   hunt: {
-    warm: 'The children have to walk past those {item} to get to school. If there were {n} fewer, I could sleep.', greedy: 'Every {item} out there costs me money. Get rid of {n} and I’ll split what I save. Not evenly.', proud: 'I’ve killed bigger, but my knee’s bad this month. Take out {n} {item}. Tell people I helped.', timid: 'The {item} look in at my window. I’ve counted {n}. I’ve counted them a lot. Please get rid of them.',
+    warm: 'The children have to walk past those {item} to get to school. If there were {n} fewer, I could sleep.', greedy: 'Every {one} out there costs me money. Get rid of {n} and I’ll split what I save. Not evenly.', proud: 'I’ve killed bigger, but my knee’s bad this month. Take out {many}. Tell people I helped.', timid: 'The {item} look in at my window. I’ve counted {n}. I’ve counted them a lot. Please get rid of them.',
     curious: 'What do {item} do when there are {n} fewer of them? I don’t know either! I’ve got a chart ready.', bitter: 'A pack of {item} ran off with my best coat, with my dinner in the pocket. Get {n}. Keep the coat.', devout: 'All things have their place. For {n} of those {item}, that place is not our graveyard.', joker: 'Knock knock. It’s {item}. It’s always {item}. Get rid of {n} and I’ll think of a better joke.',
-    paranoid: 'Those {item} aren’t just wandering. They’re moving in a pattern. I’ve drawn it. Look! Thin them out by {n}.', loyal: 'I swore I’d keep the road open. Clear {n} {item} off it, and I can say I kept my word.',
+    paranoid: 'Those {item} aren’t just wandering. They’re moving in a pattern. I’ve drawn it. Look! Thin them out by {n}.', loyal: 'I swore I’d keep the road open. Clear {many} off it, and I can say I kept my word.',
   },
   deliver: {
     warm: 'This is for {who}. It’s only a cake. Mostly it’s so somebody knocks on their door.', greedy: 'Take this to {who}. They’ve paid for it twice, and I’d like it to arrive before they notice.', proud: 'Give this to {who}. You needn’t say it’s from me. My name’s on it, quite large.', timid: 'Could you give this to {who}? I’ve walked as far as their gate. Eleven times.',
@@ -44,10 +45,10 @@ export const JOB_DONE: Record<Trait, string[]> = {
   curious: ['And? What was it LIKE?', 'I’ve written down the time you got back. I don’t know why yet.'], bitter: ['Huh. You came back.', 'I’d told everybody you wouldn’t. Now I’ve got to go round and tell them again.'], devout: ['I asked for help. I didn’t expect help with hair like that.', 'I’ll mention your name in my prayers tonight. I pray quite loudly.'], joker: ['You’ve ruined it. I had a very good joke ready about you failing.', 'So THAT’S what it looks like when somebody actually does something.'],
   paranoid: ['Were you followed? You were followed by ME. I was very good at it.', 'Fine. Good. You’re off my list. It’s a short list to get off.'], loyal: ['That’s a favour I owe you. I keep them all written down.', 'You said you would, and then you did. You’d be amazed how rare that is.'],
 };
-/** Something to eat, or something to cook with. {item} and {n}, again. */
+/** Something to eat (always one of it), or something to cook with. */
 export const JOB_COOK: Record<'dish' | 'crop', string[]> = {
   dish: ['I haven’t had {item} since I was nine. I don’t know what’s in it, but I remember that kitchen.', 'It’s her birthday, and I can’t cook. I’ve proved it. If somebody turned up with {item}…', 'The doctor says rest. I say {item}. The doctor isn’t here.'],
-  crop: ['I want to plant a row of something. Could you find {item}? {n} would do to start.', 'I’ve got everything for a nice supper except {item}. I need {n}. Without it, it’s just a shopping list.', '{item}, {n} of them. They grow wild in some places, and people walk right past.'],
+  crop: ['I want to plant a row of something. Could you find me some {item}? {n} would do to start.', 'I’ve got everything for a nice supper except {item}. I need {n}. Without {them}, it’s just a shopping list.', '{many}, please. They grow wild in some places, and people walk right past.'],
 };
 /** What turns out to be the matter, once you’ve got nearly all the way through. */
 export const TWIST = {

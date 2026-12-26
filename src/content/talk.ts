@@ -50,11 +50,21 @@ export const SPECIES_TALK: Record<string, string[]> = {
   ossian: ['I’ve been dead longer than I’ve had a job.', 'Hear that rattle? That’s my loose change.'],
   human: ['Does everyone else feel as lost as I look?', 'I had an ordinary life planned once. I’ve still got the receipt.'],
 };
-export const MORE_CHATTER: [string, string][] = [
+export const MORE_CHATTER: (readonly [string, string] | readonly [string, string, string])[] = [
   ['Where’s my spade?', 'In your hole.'], ['Eleven sheep?', 'Count again.'], ['Slow down!', 'S l o w.'], ['I had a thought.', 'Did it hurt?'], ['Still at it?', 'Nearly done.'],
   ['Mum liked you.', 'She bit me.'], ['Would I do that?', 'You did!'], ['It was THIS big.', 'You were small.'], ['Did you lock up?', 'Was that my job?'], ['Lovely cloud.', 'That’s smoke.'],
   ['Did you miss me?', 'A little.'], ['You’re humming.', 'You started it.'], ['Found your specs.', 'Those aren’t mine.'], ['What’s for tea?', 'Leftovers.'], ['The well spoke.', 'Did you answer?'],
   ['Are we lost?', 'This is home.'], ['Hold this.', 'Again?'], ['They want you.', 'Say I’m busy.'], ['Worth it?', 'Even the goat.'], ['Mind the sky.', 'It started it.'],
+  ['Your goat’s on my roof.', 'She likes the view.', 'So did I.'], ['Is that my coat?', 'It was cold out.', 'It was MINE.'], ['I’ve given up gossip.', 'Who told you to?', 'I can’t say.'],
+  ['Guess my age.', 'No.', 'Very wise.'], ['I made soup.', 'What’s in it?', 'Water, mostly.'], ['You owe me a spoon.', 'It’s a fork now.', 'How?'],
+  ['Race you to the well.', 'With these knees?', 'I’ll hop.'], ['What rhymes with turnip?', 'Nothing.', 'That’s my song ruined.'], ['I’m not lost.', 'You live here.', 'Exactly.'],
+  ['Close your eyes.', 'Why?', 'Too late. You looked.'], ['Lovely cake.', 'That’s my hat.', 'Lovely hat.'], ['I counted the stars.', 'And?', 'One’s missing.'],
+  ['Did you sleep?', 'Like a baby.', 'Crying, then.'], ['You’ve got mud on you.', 'Where?', 'Everywhere.'], ['I could beat a bear.', 'At what?', 'Cards.'],
+  ['I’m writing my life story.', 'Am I in it?', 'Not any more.'], ['Nobody listens to me.', 'Sorry, what?', 'There it is.'], ['The cat’s had kittens.', 'We haven’t got a cat.', 'We’ve got five.'],
+  ['What’s that smell?', 'It’s nice.', 'It’s you.'], ['I’ve got a plan.', 'I’ll get the bandages.'], ['Nearly finished.', 'You haven’t started.'], ['Is it safe?', 'It’s cheap.'],
+  ['Who’s minding the shop?', 'You are.', 'Oh no.'], ['I can’t whistle.', 'We know.'], ['Is that singing?', 'It’s the gate.'], ['What day is it?', 'Still today.'],
+  ['I’m not scared of anything.', 'There’s a wasp.', 'WHERE?'], ['They’ll be back.', 'You said that last year.'], ['Don’t look down.', 'What’s down?'], ['I’ll pay you Monday.', 'It is Monday.', 'Next Monday.'],
+  ['How do I look?', 'Muddy.', 'It’s my best mud.'], ['Can you keep a secret?', 'No.', 'Me neither.'],
 ];
 export const MORE_RUMOURS = [
   'A man in grey bought every dog at market, then let them all loose by the river. He sat there until the last one had gone.',
