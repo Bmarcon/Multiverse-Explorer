@@ -9,7 +9,7 @@ import { updateFoes, updateGroups, recordClear } from './game/foes.ts';
 import { updateFolk } from './game/folk.ts';
 import { G } from './game/game.ts';
 import { dial, openGun, discover, findTarget, interact, updatePickups, useProp } from './game/interact.ts';
-import { initSights } from './game/sights.ts';
+import { bandstand, initSights } from './game/sights.ts';
 import * as yard from './game/yard.ts';
 import { initYard } from './game/yard.ts';
 import * as sealed from './game/sealed.ts';
@@ -99,6 +99,7 @@ function step(dt: number): void {
       world(dt);
     }
     audio.setCombat(G.boss ? 1 : G.inCombat() ? 0.6 : 0);
+    audio.guest(bandstand());
     updateHud(dt); drawAir();
   }
   audio.update();

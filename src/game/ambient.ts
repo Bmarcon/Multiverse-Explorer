@@ -1,9 +1,9 @@
 // Small signs of life that nobody has to look for: smoke from the chimneys of people who are in, a light in the window after dark, weather worth going indoors for, and where everybody has been walking.
-import { audio } from '../engine/audio.ts';
+import { audio, type Life } from '../engine/audio.ts';
 import { clamp, dist } from '../engine/math.ts';
 import { hash32 } from '../engine/rng.ts';
 import { SQUALL } from '../content/echoes.ts';
-import type { Weather, WorldProfile } from '../world/profile.ts';
+import type { Biome, Weather, WorldProfile } from '../world/profile.ts';
 import { HOUSES } from '../world/houses.ts';
 import { TILE, T_LIQUID, T_PATH, type Building, type GameMap, type Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
@@ -53,12 +53,16 @@ export function squallAt(p: WorldProfile, clock: number): number {
   return t < 0 || t > len ? 0 : Math.min(1, t / 8, (len - t) / 10);
 }
 export const gust = { v: 0, sky: 'clear' as Weather };
-let heardAir = '', rumble = 0;
+let heardAir = '', heardOn: unknown = null, rumble = 0;
+/** What lives in each kind of country and makes a noise about it: by day, and after dark. */
+const LIFE: Partial<Record<Biome, [Life | undefined, Life | undefined]>> = { meadow: ['birds', 'crickets'], verdant: ['birds', 'crickets'], bloom: ['birds', 'crickets'], autumn: ['birds', 'crickets'], sky: ['birds', undefined], reef: ['gulls', 'crickets'], drowned: ['frogs', 'frogs'], fungal: ['drips', 'drips'], crystal: ['chimes', 'chimes'], glass: ['chimes', 'crickets'], ash: ['embers', 'embers'], bone: ['embers', 'crickets'] };
 function blow(dt: number): void {
   const p = G.kind === 'world' || G.kind === 'interior' ? G.prof : null, was = gust.v; gust.v = p && !G.d?.flags.quiet ? squallAt(p, G.save.clock) : 0; gust.sky = p ? (p.law === 'storm' && p.weather === 'clear' ? 'rain' : p.weather) : 'clear';
   if (G.kind === 'garage') { heardAir = ''; return; }
-  const wet = p && !G.d?.flags.quiet && (gust.sky === 'rain' && (p.weather === 'rain' || gust.v > 0) || p.weather === 'neonrain'), k = G.kind === 'interior' ? 0.55 : 1, rain = wet ? (0.22 + gust.v * 0.6) * k : 0, gale = gust.v * (wet ? 0.5 : 1.1) * k, now = `${Math.round(rain * 12)},${Math.round(gale * 12)}`;
-  if (now !== heardAir) { heardAir = now; audio.air({ rain, gale }); }
+  const wet = p && !G.d?.flags.quiet && (gust.sky === 'rain' && (p.weather === 'rain' || gust.v > 0) || p.weather === 'neonrain'), k = G.kind === 'interior' ? 0.55 : 1, rain = wet ? (0.22 + gust.v * 0.6) * k : 0, gale = gust.v * (wet ? 0.5 : 1.1) * k;
+  const dark = p?.law === 'night' || G.hour < 5.5 || G.hour > 20.5, life = G.kind === 'under' ? 'drips' : G.kind !== 'world' || !p || p.hush || G.d?.flags.quiet || wet || gust.v > 0.3 || G.inCombat() ? undefined : LIFE[p.biome]?.[dark ? 1 : 0];
+  // Somewhere new starts with no sound at all, so it has to be told again even when the weather is the same.
+  const now = `${Math.round(rain * 12)},${Math.round(gale * 12)},${life}`; if (now !== heardAir || heardOn !== G.map) { heardAir = now; heardOn = G.map; audio.air({ rain, gale, life }); }
   if (wet && gust.v > 0.6 && (rumble -= dt) < 0) { rumble = 13 + Math.random() * 18; if (!G.busy) G.sfx('thunder', undefined, undefined, 0.35); }
   // One of them says what everybody is thinking.
   if (G.kind === 'world' && was <= 0 && gust.v > 0 && !G.busy && !G.inCombat()) { const l = SQUALL[gust.sky] ?? SQUALL.any!, a = G.actors.filter((q) => q.person && q.team === 'folk' && !q.hidden && !q.dead && !q.still && !q.person.quiet && dist(q.x, q.y, G.player.x, G.player.y) < 300)[0]; a?.say(l[hash32(G.seed, S.day(G.save)) % l.length]!, 2.4); }

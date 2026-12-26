@@ -210,6 +210,11 @@ export async function fireside(): Promise<void> {
 // ---- the ring ------------------------------------------------------------------------------------------------
 let bout: { duel?: boolean; x: number; y: number; tag: string; wave: number; of: number; stake: number; hard: boolean; foes: Actor[]; t: number } | null = null;
 G.hooks.end.push(() => { bout = null; });
+/** Whose music you can hear from here, if it isn’t the world’s own. */
+export function bandstand(): string | null {
+  if (G.kind === 'garage' || G.kind === 'citadel') return null; if (G.boss && !G.boss.def?.hush) return 'boss'; if (G.kind !== 'world') return null; if (bout) return 'arena';
+  if (G.inCombat() || G.d?.flags.quiet) return null; const p = G.player; return G.map.pois.some((q) => q.kind === 'circus' && dist(p.x, p.y, q.x, q.y) < 230) ? 'circus' : null;
+}
 export function startBout(p: Prop, of: number, stake: number, hard: boolean, duel = false): void { bout = { duel, x: p.x, y: p.y + 70, tag: p.tag!, wave: 0, of, stake, hard, foes: [], t: 1.2 }; G.sfx('quest'); G.ui.banner(duel ? 'En garde' : 'First bell', duel ? 'Just the two of you. Stay inside the chalk.' : `Win ${of} rounds. Stay inside the chalk.`); }
 function tickBout(dt: number): void {
   const b = bout; if (!b) return;

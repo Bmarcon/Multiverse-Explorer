@@ -151,6 +151,8 @@ function roomMap(b: Building): GameMap {
 }
 
 // ---- putting a place on screen -------------------------------------------------------------------
+/** How much a footstep rings, in each sort of place. */
+const ECHO: Record<typeof G.kind, number> = { garage: 0.1, citadel: 0.12, world: 0.03, interior: 0.12, under: 0.4 };
 function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: number): void {
   const hp = G.player?.hp ?? G.save.hp;
   G.kind = kind; G.seed = seed; G.map = m;
@@ -158,7 +160,7 @@ function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: n
   G.inside = null; G.outside = null; G.deep = null; G.slow = 0;
   G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1; G.meter = null; G.look = null;
   if (kind === 'garage' || kind === 'citadel') G.gloom = 0;
-  clearTimers(); resetCombat(); audio.air({}); plainRules();
+  clearTimers(); resetCombat(); audio.air({}); audio.setSpace(ECHO[kind]); plainRules();
   G.d = S.delta(G.save, seed); cool();
   G.prof = seed >= 0 ? G.profile(seed) : null;
   const p = new Actor('player', G.save.look, x, y);
