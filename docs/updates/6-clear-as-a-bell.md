@@ -32,6 +32,8 @@ Nothing in the story has changed. This one went through the game as somebody new
 - **Your own keys.** Options, under Controls, lets a keyboard player put anything on another key (`src/engine/keys.ts`). If there was something there already, the two change places. Every hint and label says the new one.
 - **Controllers by name.** Hints say Square on a PlayStation controller and ZL on a Switch one, and not just what an Xbox one would say (`src/engine/pads.ts`).
 - **Save battery**, in Options, draws 30 to 48 frames a second instead of as many as the screen can show.
+- **Running** on long walks happens by itself when nothing’s after you. Holding Roll still does it at once. Options can turn it off.
+- **Options** are in groups, and a controller rumbles where a phone would buzz.
 - **Mouse and keyboard together.** Swinging with J, K or L goes at the nearest enemy, and clicking goes at the pointer, whichever you used last. The pointer’s a crosshair over the game, and hides when it’s left alone.
 
 ## Music and sound
@@ -73,7 +75,7 @@ All optional. A save from any version since 1.1.0 opens.
 |---|---|---|
 | `story['h_l_…']` | Lessons you’ve had | 10 |
 | `worlds[n].flags.named`, `story.v16` | A town you’d been to before names were matched to faces, and that this has been seen to | 1 each |
-| `settings.text`, `settings.mini`, `settings.keys`, `settings.lean` | Text size, the small map, keys you’ve moved, and Save battery. Kept with the settings, not the save | – |
+| `settings.text`, `settings.mini`, `settings.keys`, `settings.lean`, `settings.run` | Text size, the small map, keys you’ve moved, Save battery, and running by yourself. Kept with the settings, not the save | – |
 
 ## Left alone
 

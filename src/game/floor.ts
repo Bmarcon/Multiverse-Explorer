@@ -16,7 +16,7 @@ const ART = {
 } satisfies Record<string, string[]>;
 const bit = (art: keyof typeof ART, odds: number, n: number, ...ink: string[]): Bit => ({ art: ART[art], ink: ink.map((q) => q.split(' ')), odds, n });
 const STEM = '#456229 #5f833a';
-const FLOOR: Record<string, Floor> = {
+export const FLOOR: Record<string, Floor> = {
   frost: { loose: true, calm: [0.2, 0.5], bits: [bit('drift', 40, 2, '#cfdff2'), bit('twig', 9, 1, '#8f7a6a #b7a596'), bit('stone', 7, 2, '#e9f1fa #b9c9de #8c9fbd'), bit('weed', 8, 2, '#b99f6c #8f7a50')] },
   ash: { loose: true, calm: [0.3, 0.62], bits: [bit('spark', 26, 5, '#ff8a3c #a8401f'), bit('pebble', 16, 3, '#8d8384 #5f5657 #2c2628'), bit('stone', 6, 1, '#7d7374 #554c4e #2a2426'), bit('crack', 16, 1, '#251d1c')] },
   verdant: { loose: true, calm: [0.36, 0.7], bits: [bit('blades', 30, 4, '#7ea25a #557538', '#94b56b #64864a'), bit('daisy', 15, 5, '#f6f2e2 #e5b93e '+STEM, '#cfdcf6 #f0d060 '+STEM), bit('bud', 9, 4, '#e88fb0 #b95c80 '+STEM), bit('stone', 5, 1, '#c3c9b0 #929a80 #626b56')] },

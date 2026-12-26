@@ -77,6 +77,11 @@ export class Input {
     this.move.x = this.move.y = 0;
   }
 
+  /** Shakes the controller in their hands, if that’s what they’re using and it can. The same length of buzz would hardly be felt in something that size, so it’s longer and it fades. */
+  rumble(ms: number): void {
+    if (this.source !== 'pad') return;
+    for (const p of navigator.getGamepads?.() ?? []) { const m = p?.connected ? (p as unknown as { vibrationActuator?: { playEffect?(k: string, o: object): Promise<unknown> } }).vibrationActuator : null; void m?.playEffect?.('dual-rumble', { duration: 70 + ms * 3, strongMagnitude: Math.min(1, ms / 45), weakMagnitude: Math.min(1, ms / 30) })?.catch?.(() => {}); }
+  }
   /** Menus and tests can press a button directly. */
   tap(b: Btn): void {
     this.latched.add(b);

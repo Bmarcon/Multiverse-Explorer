@@ -44,7 +44,7 @@ export interface Quest {
   state: 'active' | 'ready' | 'done' | 'failed'; reward: { credits: number; items: Slot[]; rel: number; fame: number };
 }
 export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; named?: boolean; story?: string; pitch: number; hue?: number }
-export interface Settings { music: number; sfx: number; shake: number; textSpeed: number; difficulty: 'story' | 'normal' | 'hard'; buttons: number; left: boolean; haptics: boolean; hints: boolean; calm: boolean; mini: boolean; /** Draws fewer frames, to save the battery. */ lean: boolean; /** Any keys that have been moved. */ keys: Keys; /** How big the writing is, where 1 is the size the screen asks for. */ text: number }
+export interface Settings { music: number; sfx: number; shake: number; textSpeed: number; difficulty: 'story' | 'normal' | 'hard'; buttons: number; left: boolean; haptics: boolean; hints: boolean; calm: boolean; mini: boolean; /** Breaks into a run by itself on a long walk. */ run: boolean; /** Draws fewer frames, to save the battery. */ lean: boolean; /** Any keys that have been moved. */ keys: Keys; /** How big the writing is, where 1 is the size the screen asks for. */ text: number }
 export interface Save {
   v: 1; slot: number; name: string; look: 'hero' | 'herof'; born: number; playtime: number; clock: number;
   hp: number; energy: number; credits: number; fame: number;
@@ -336,7 +336,7 @@ export function isSeen(d: WorldDelta, x: number, y: number): boolean {
 }
 
 // ---- persistence ----------------------------------------------------------------
-export const DEFAULTS: Settings = { music: 0.6, sfx: 0.8, shake: 1, textSpeed: 1, difficulty: 'normal', buttons: 1, left: false, haptics: true, hints: true, calm: false, mini: true, lean: false, keys: {}, text: 1 };
+export const DEFAULTS: Settings = { music: 0.6, sfx: 0.8, shake: 1, textSpeed: 1, difficulty: 'normal', buttons: 1, left: false, haptics: true, hints: true, calm: false, mini: true, run: true, lean: false, keys: {}, text: 1 };
 export function encode(s: Save): string { return JSON.stringify(s); }
 type Raw = Record<string, unknown>;
 const isObj = (x: unknown): x is Raw => !!x && typeof x === 'object' && !Array.isArray(x);

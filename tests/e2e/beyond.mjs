@@ -53,6 +53,8 @@ const RUN = {
     await field(page); await down(6, true); await down(2, true); await page.waitForTimeout(70); await down(2, false); await until(page, moved, 'no step on the controller'); await field(page); await page.waitForTimeout(100); await page.evaluate(() => { MVX.G.player.fx = 1; MVX.G.player.fy = 0; }); await down(2, true); await until(page, () => WOLF.away > 0, 'no fold on the controller'); await down(2, false); log.push('step and fold');
     const told = (t, id) => page.evaluate((q) => { PAD.id = q; MVX.G.set.hints = true; for (const k of Object.keys(MVX.G.save.story)) if (k.startsWith('h_l_')) delete MVX.G.save.story[k]; }, id).then(() => down(6, true)).then(() => page.waitForTimeout(60)).then(() => down(6, false)).then(() => until(page, (w) => document.querySelector('#lesson.on b')?.textContent === w, `${id} isn’t told to press ${t}`, t));
     await field(page); await told('X', 'Xbox Wireless Controller'); await told('Square', 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'); await told('Y', 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)'); log.push('names');
+    // A big knock is felt in the hands, unless they’d rather it wasn’t.
+    const felt = (on) => page.evaluate((v) => { let n = 0; PAD.vibrationActuator = { playEffect: (k, o) => { n += k === 'dual-rumble' && o.duration > 70 && o.strongMagnitude > 0 ? 1 : 0; return Promise.resolve('complete'); } }; MVX.G.set.haptics = v; MVX.G.shake(6); return n; }, on); need(await felt(true) === 1 && await felt(false) === 0, 'the controller doesn’t rumble when it should'); log.push('rumble');
   } },
   touch: { opt: glass(844, 390), async f(page, log) {
     for (const [w, h] of [[844, 390], [390, 844], [884, 1104], [667, 375], [360, 640]]) {

@@ -37,7 +37,8 @@ export const LESSONS: Lesson[] = [
   { id: 'shield', btn: 'shield', text: () => 'Hold for your forcefield. Time it right and the blow’s thrown back', when: () => known('dodge') && G.save.kills > 1 && foes(120, winding), done: () => playerState.shield, slow: true },
   { id: 'special', btn: 'special', text: () => trick(WEAPONS[weapon()!.id]!.special.desc), when: () => !!weapon() && known('heavy') && G.save.kills > 3 && !(G.cds.special > 0) && G.save.energy >= WEAPONS[weapon()!.id]!.special.cost && foes(130), done: () => G.cds.special > 0 },
   { id: 'swap', btn: 'swap', text: () => `Change to your ${other()!.name.toLowerCase()}`, when: () => !!other() && !G.inCombat(), done: () => hand >= 0 && G.save.hand !== hand },
-  { id: 'run', btn: 'dodge', text: () => 'Hold it while you move, to run', when: () => walked > 5 && !G.inCombat(), done: () => playerState.sprint },
+  // Nobody has to be told how to run on a long walk if it happens by itself. Getting away from something is different.
+  { id: 'run', btn: 'dodge', text: () => (G.set.run ? 'Hold it while you move, to run away' : 'Hold it while you move, to run'), when: () => (G.set.run ? known('dodge') && foes(220) && G.player.hp < G.player.maxHp * 0.4 : walked > 5 && !G.inCombat()), done: () => playerState.sprint && (!G.set.run || G.inCombat()) },
   { id: 'map', btn: 'map', text: () => 'Look at the map', when: () => G.kind === 'world' && about > 45 && !G.inCombat(), done: () => input.pressed('map') },
   { id: 'menu', btn: 'menu', text: () => 'Look in your bag', when: () => G.save.bag.filter(Boolean).length > 3 && about > 12 && !G.inCombat(), done: () => input.pressed('menu') },
 ];

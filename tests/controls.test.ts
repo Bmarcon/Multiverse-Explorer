@@ -39,6 +39,14 @@ test('nobody you brought with you offers a chat until the fight is over', () => 
   const s = start(3), who = G.people.find((q) => q.id === 'runa')!; enlist(s, { seed: 3, id: 'runa' }, who); P.enterWorld(42); const a = activeCompanion()!; G.map.props = []; G.actors = [G.player, a]; a.x = G.player.x + 14; a.y = G.player.y; G.busy = 0; G.player.moving = false;
   G.combatT = 0; findTarget(); assert.equal(G.target?.actor, a); G.combatT = 5; findTarget(); assert.notEqual(G.target?.actor, a);
 });
+test('on a long walk you end up running, and nowhere else', () => {
+  const run = (why: string, want: boolean, f = (): void => {}, n = 70, x = 1): void => { ready('wrench'); G.set.run = true; G.map.props = []; G.map.rebuildSolid(); G.combatT = 0; f(); stepWith(n, x, 0); assert.equal(playerState.sprint, want, why); };
+  run('out in the open', true); run('a few steps', false, () => {}, 30); run('a gentle push', false, () => {}, 70, 0.6); run('with something after you', false, () => { G.combatT = 9; }); run('switched off', false, () => { G.set.run = false; });
+  run('indoors', false, () => { P.enterGarage(); G.busy = 0; }); run('among people asleep', false, () => { G.prof = { ...G.prof!, rare: 'sleeping' }; });
+  // The button still does it, there and then, and it still stops when you do.
+  ready('wrench'); G.set.run = false; input.hold('dodge', true); stepWith(40, 1, 0); assert.ok(playerState.sprint); input.hold('dodge', false); stepWith(2, 1, 0); assert.ok(!playerState.sprint);
+  run('again', true); stepWith(1, 0, 0); assert.ok(!playerState.sprint); stepWith(20, 1, 0); assert.ok(!playerState.sprint, 'it starts from a walk every time'); G.set.run = true;
+});
 test('nobody’s arm turns into a plank', () => {
   const { s, f } = JSON.parse(readFileSync('web/assets/atlas.json', 'utf8')) as { s: Record<string, number[]>; f: Record<string, number> };
   for (const h of ['hero', 'herof']) for (const d of ['s', 'e', 'n']) {

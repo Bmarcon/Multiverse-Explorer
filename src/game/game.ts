@@ -1,5 +1,6 @@
 // The running game: one object that every system shares.
 import { audio } from '../engine/audio.ts';
+import { input } from '../engine/input.ts';
 import { damp, dist, TAU } from '../engine/math.ts';
 import { store, vibrate } from '../engine/storage.ts';
 import { ITEMS } from '../content/items.ts';
@@ -107,7 +108,7 @@ export class Game {
   }
   private side = 1;
   /** With a direction, the picture is knocked that way first. */
-  shake(n: number, dx = 0, dy = 0): void { this.cam.shake = Math.min(12, Math.max(this.cam.shake, n * this.set.shake)); if (dx || dy) { const k = Math.min(7, n * 1.1 * this.set.shake), m = Math.hypot(dx, dy); this.cam.kx = (dx / m) * k; this.cam.ky = (dy / m) * k; } if (n > 3) vibrate(Math.min(40, n * 5)); }
+  shake(n: number, dx = 0, dy = 0): void { this.cam.shake = Math.min(12, Math.max(this.cam.shake, n * this.set.shake)); if (dx || dy) { const k = Math.min(7, n * 1.1 * this.set.shake), m = Math.hypot(dx, dy); this.cam.kx = (dx / m) * k; this.cam.ky = (dy / m) * k; } if (n > 3) { const ms = Math.min(40, n * 5); if (input.source !== 'pad') vibrate(ms); else if (this.set.haptics) input.rumble(ms); } }
   sfx(name: Parameters<typeof audio.sfx>[0], x?: number, y?: number, pitch = 1): void {
     let v = 1;
     if (x !== undefined && this.player) v = Math.max(0, 1 - dist(x, y!, this.player.x, this.player.y) / 420);

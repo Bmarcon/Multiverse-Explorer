@@ -12,9 +12,9 @@ import { isTool } from '../content/tools.ts';
 import { rule } from './rare/rules.ts';
 import * as S from './state.ts';
 
-const P = { combo: 0, comboT: 0, regenWait: 0, shield: false, shieldT: 9, charge: 0, sprint: false, step: 0, burst: 0, burstT: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0, from: 0 };
+const P = { combo: 0, comboT: 0, regenWait: 0, shield: false, shieldT: 9, charge: 0, sprint: false, going: 0, step: 0, burst: 0, burstT: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0, from: 0 };
 export const playerState = P;
-export const resetCombat = () => { Object.assign(P, { combo: 0, comboT: 0, regenWait: 0, shield: false, charge: 0, sprint: false, burst: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0 }); G.recallT = -1; G.door = null; G.minute = 0; G.buffs.stim = G.buffs.cell = G.buffs.stew = G.buffs.dash = G.buffs.cover = G.buffs.phase = 0; };
+export const resetCombat = () => { Object.assign(P, { combo: 0, comboT: 0, regenWait: 0, shield: false, charge: 0, sprint: false, going: 0, burst: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0 }); G.recallT = -1; G.door = null; G.minute = 0; G.buffs.stim = G.buffs.cell = G.buffs.stew = G.buffs.dash = G.buffs.cover = G.buffs.phase = 0; };
 const diffTaken = () => ({ story: 0.55, normal: 1, hard: 1.4 })[G.set.difficulty];
 const weapon = (): { def: WeaponDef; mul: number } | null => { const w = P.stow ? null : S.weaponOf(G.save); return w ? { def: WEAPONS[w.id]!, mul: mkMul(w.mk) * (G.buffs.stim > 0 ? 1.15 : 1) } : null; };
 export function spend(n: number, wait = 0.55): boolean { if (G.save.energy < n) return false; G.save.energy -= n; P.regenWait = Math.max(P.regenWait, wait); return true; }
@@ -502,6 +502,8 @@ function roll(mx: number, my: number): void {
   G.addFx({ sprite: 'fx_13', x: p.x, y: p.y, dur: 0.3, scale: 0.4, grow: 0.4, ground: true });
 }
 const rollCost = () => (G.wears('feather') ? 8 : 16) * (S.ate(G.save, 'dine_jelly') ? 0.5 : 1);
+/** How long you walk before you’re running. Long enough to cross a room, or go up to somebody. */
+export const STROLL = 0.9;
 export function updatePlayer(dt: number, interact: () => boolean): void {
   const p = G.player, s = G.save, I = input, w = weapon();
   for (const k of ['stim', 'cell', 'dash', 'cover', 'phase'] as const) G.buffs[k] = Math.max(0, G.buffs[k] - dt);
@@ -549,7 +551,9 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
     else keepPress();
   }
   if (p.act === 'charge' && !I.held('heavy') && P.charge === 0) p.act = 'idle';
-  P.sprint = I.held('dodge') && p.act === 'idle' && Math.hypot(mx, my) > 0.5 && !P.shield && s.energy > 2;
+  // On a long walk with nothing about, there’s no need to hold anything down. Somebody asleep, or a dark stair, is another matter.
+  P.going = G.set.run && (G.kind === 'world' && !G.prof?.rare || G.kind === 'citadel') && G.recallT < 0 && !G.inCombat() && p.act === 'idle' && !P.shield && Math.hypot(mx, my) > 0.85 ? P.going + dt : 0;
+  P.sprint = (I.held('dodge') || P.going > STROLL) && p.act === 'idle' && Math.hypot(mx, my) > 0.5 && !P.shield && s.energy > 2;
   if (P.sprint && G.inCombat()) { s.energy -= 9 * dt; P.regenWait = 0.3; }
 
   // Act timeline.
