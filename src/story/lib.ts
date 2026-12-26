@@ -1,6 +1,7 @@
 // Small tools that scenes are written with.
 import { audio } from '../engine/audio.ts';
 import { input, type Btn } from '../engine/input.ts';
+import { keyName } from '../engine/keys.ts';
 import type { GameMap, Prop } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
 import { Actor } from '../game/actor.ts';
@@ -76,8 +77,8 @@ export function heardLive(id: string): void { const s = st(), l = String(s.heard
 export const lives = (seed: number, id: string): boolean => !G.save.worlds[seed]?.people[id]?.dead;
 
 // ---- hints, in the language of whatever is in the player's hands ----------------------------------
-const KEY: Partial<Record<Btn, [string, string, string]>> = { light: ['J or left click', 'X', 'the red button'], heavy: ['K or right click', 'Y', 'Heavy'], dodge: ['Space', 'B', 'Roll'], shield: ['Shift', 'LT', 'Field'], interact: ['E', 'A', 'the amber button'], item: ['F', 'RT', 'Item'], swap: ['X', 'LB', 'the swap button'], recall: ['R', 'the left stick', 'the portal button'], rift: ['V', 'LT and X', 'Rift'], menu: ['Tab', 'the right stick', 'the menu button'], special: ['Q', 'RB', 'Special'] };
-export const key = (b: Btn) => KEY[b]![input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2];
+const KEY: Partial<Record<Btn, [pad: string, glass: string]>> = { light: ['X', 'the red button'], heavy: ['Y', 'Heavy'], dodge: ['B', 'Roll'], shield: ['LT', 'Field'], interact: ['A', 'the amber button'], item: ['RT', 'Item'], swap: ['LB', 'the swap button'], recall: ['the left stick', 'the portal button'], rift: ['LT and X', 'Rift'], menu: ['the right stick', 'the menu button'], special: ['RB', 'Special'] };
+export const key = (b: Btn): string => (input.source === 'keyboard' ? keyName(b) + (b === 'light' ? ' or left click' : b === 'heavy' ? ' or right click' : '') : KEY[b]![input.source === 'pad' ? 0 : 1]);
 export function hint(id: string, t: string, icon = 48): void { if (!G.set.hints || st()['h_' + id]) return; st()['h_' + id] = 1; G.toast(t, icon); }
 
 // ---- casting ------------------------------------------------------------------------------------------

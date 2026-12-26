@@ -3,6 +3,7 @@ import { clamp, damp, dir8, dist, TAU } from '../engine/math.ts';
 import { noise2 } from '../engine/rng.ts';
 import { draw, frames, has, image, imageNow, rect, spriteUrl, text, textImg, viewFor, type View } from '../engine/gfx.ts';
 import { input } from '../engine/input.ts';
+import { keyName } from '../engine/keys.ts';
 import { WEAPONS } from '../content/weapons.ts';
 import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
 import type { Act, Actor } from './actor.ts';
@@ -602,10 +603,10 @@ function labels(): void {
   if (t && !G.busy) {
     const x = t.actor?.x ?? t.prop?.x ?? t.building?.doorX ?? G.player.x, y = t.actor ? t.actor.y - (t.actor.pet ? 34 : 56) : t.prop ? t.prop.y - Math.min(64, (rect(t.prop.sprite)?.[4] ?? 34) + 6) : t.building ? t.building.doorY - 46 : G.player.y - 58;
     if (!(t.actor?.bubble)) {
-      const k = input.source === 'pad' ? 'A' : input.source === 'touch' ? '' : 'E', l = textImg(t.label, '#fff3d8', 'body'), kw = k ? 13 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)); let Y = Math.round(Math.max(4, y - oy - 14));
+      const k = input.source === 'pad' ? 'A' : input.source === 'touch' ? '' : keyName('interact'), cw = k.length > 1 ? Math.ceil(textImg(k, '#2a1c28', 'body', '').width) + 2 : 10, l = textImg(t.label, '#fff3d8', 'body'), kw = k ? cw + 3 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)); let Y = Math.round(Math.max(4, y - oy - 14));
       // Under their feet instead, when somebody else is talking up there.
       if (t.actor && spoken.some(([a, b, c, d]) => X < a + c + 3 && X + w > a - 3 && Y < b + d + 5 && Y + 13 > b - 3)) Y = Math.round(t.actor.y - oy + 7);
-      if (k) { cx.fillStyle = PAL.ink; cx.fillRect(X - 1, Y, 12, 13); cx.fillStyle = PAL.amber; cx.fillRect(X, Y + 1, 10, 10); text(cx, k, X + 6, Y + 10, '#2a1c28', { align: 'c', outline: '' }); }
+      if (k) { cx.fillStyle = PAL.ink; cx.fillRect(X - 1, Y, cw + 2, 13); cx.fillStyle = PAL.amber; cx.fillRect(X, Y + 1, cw, 10); text(cx, k, X + (cw >> 1) + 1, Y + 10, '#2a1c28', { align: 'c', outline: '' }); }
       cx.drawImage(l, X + kw, Y - 2);
     }
   }

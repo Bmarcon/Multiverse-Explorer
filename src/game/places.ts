@@ -452,7 +452,7 @@ export const recallTime = () => (G.save.up.recall1 ? 1.6 : 3.2) * (G.wears('four
 /** Whether the portal gun can open a door where you are standing. Says why, if not. */
 export function canRecall(): boolean {
   if (G.kind === 'garage' || G.busy || G.dead || G.recallT >= 0) return false;
-  if (G.d?.flags.norecall) { G.toast('Recall unavailable here', 47); return false; }
+  if (G.d?.flags.norecall) { G.toast('You can’t open a way home from here', 47); return false; }
   if (G.kind === 'interior' || G.map.hall) { G.toast('Step outside to open a portal', 47); return false; }
   if (G.kind === 'under') { G.toast('Follow the stairs back to the surface', 47); return false; }
   return true;

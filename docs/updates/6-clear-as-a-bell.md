@@ -28,6 +28,8 @@ Nothing in the story has changed. This one went through the game as somebody new
 - **Swings.** Everything that’s swung draws an arc of the right reach, and the hero has five poses for it instead of three.
 - **Numbers over people’s heads** drift aside and fade sooner. Nobody you’ve brought with you offers a chat in the middle of a fight.
 - **A long list of replies** says when there’s more to it.
+- **Your own keys.** Options, under Controls, lets a keyboard player put anything on another key (`src/engine/keys.ts`). If there was something there already, the two change places. Every hint and label says the new one.
+- **Save battery**, in Options, draws 30 to 48 frames a second instead of as many as the screen can show.
 - **Mouse and keyboard together.** Swinging with J, K or L goes at the nearest enemy, and clicking goes at the pointer, whichever you used last. The pointer’s a crosshair over the game, and hides when it’s left alone.
 
 ## Music and sound
@@ -37,7 +39,7 @@ Nothing in the story has changed. This one went through the game as somebody new
 
 ## Nicer to look at
 
-- **Faces.** 218 new ones, for 80 people, and that’s nearly everybody. They follow the line: glad, sad, angry, shocked or worried (`MOODS` in `src/ui/core.ts`, `po_<who>_<mood>` in `art/raw`). A line’s sign with a minus in front of it changes the face and leaves the sign out. Anybody without that face keeps their own.
+- **Faces.** 231 new ones, for 87 people, and that’s nearly everybody. They follow the line: glad, sad, angry, shocked or worried (`MOODS` in `src/ui/core.ts`, `po_<who>_<mood>` in `art/raw`). A line’s sign with a minus in front of it changes the face and leaves the sign out. Anybody without that face keeps their own.
 - **Four more neighbours**: a sister, a reader, a guard and a traveller (`sister`, `reader`, `guardw`, `nomadw`). Sister Linnea finally looks like one.
 - **Names that suit people.** Names are dealt out by a world’s number without a look at who’s getting them, so there were owls called Woolsey and bearded men called Agnes. `suit` in `src/world/people.ts` puts that right once a town is finished, and sees that no two people share a name. Anybody in a town you’d already been to is still called what you know them by.
 - **Four more story pictures**: the first sight of the ash harbour, the choir and the empty street, and what the clinic finds in your blood.
@@ -67,7 +69,7 @@ All optional. A save from any version since 1.1.0 opens.
 |---|---|---|
 | `story['h_l_…']` | Lessons you’ve had | 10 |
 | `worlds[n].flags.named`, `story.v16` | A town you’d been to before names were matched to faces, and that this has been seen to | 1 each |
-| `settings.text`, `settings.mini` | Text size, and the small map. Kept with the settings, not the save | – |
+| `settings.text`, `settings.mini`, `settings.keys`, `settings.lean` | Text size, the small map, keys you’ve moved, and Save battery. Kept with the settings, not the save | – |
 
 ## Left alone
 

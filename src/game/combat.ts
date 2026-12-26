@@ -148,7 +148,7 @@ function hurtPlayer(dmg: number, h: Hit): void {
   p.kx += h.kx ?? 0;
   p.ky += h.ky ?? 0;
   if (h.kx || h.ky) { const m = Math.hypot(h.kx ?? 0, h.ky ?? 0); p.hx = (h.kx ?? 0) / m; p.hy = (h.ky ?? 0) / m; p.hitT = 1.2; }
-  if (!h.pure) { G.combatT = 5; G.sfx('hurt'); G.shake(4, h.kx, h.ky); if (!G.save.up.recall2) { P.rift = 0; if (G.recallT >= 0) { G.recallT = -1; G.door = null; G.toast('Portal interrupted', 47); } } }
+  if (!h.pure) { G.combatT = 5; G.sfx('hurt'); G.shake(4, h.kx, h.ky); if (!G.save.up.recall2) { P.rift = 0; if (G.recallT >= 0) { G.recallT = -1; G.door = null; G.toast('You were hit, and the portal closed', 47); } } }
   afflict(p, h.status);
   G.float(p.x, p.y - 46, String(n), '#ff6b6b', n > 20);
   if (p.hp <= 0 && G.wears('second') && G.d && G.d.flags.second !== G.d.visits) { G.d.flags.second = G.d.visits; p.hp = Math.round(p.maxHp * 0.35); p.hurtT = 1.6; G.slow = 1.2; G.sfx('heal'); G.toast('Second Heart kept you alive', 44); G.addFx({ sprite: 'fx_15', x: p.x, y: p.y - 18, dur: 0.8, scale: 1.6, grow: 0.8 }); return; }
@@ -419,7 +419,7 @@ function special(def: WeaponDef, mul: number): void {
     case 'horn': for (let i = 0; i < 3; i++) later(i * 0.28, () => { blast(p.x, p.y, 70 + i * 40, dm * 1.1, { push: 120 }); for (const a of foesNear(p.x, p.y, 70 + i * 40)) a.start('stun', a.def?.boss ? 0.3 : 0.9); G.addFx({ sprite: 'fx_14', x: p.x, y: p.y - 14, dur: 0.4, scale: 1.4 + i * 0.7, grow: 0.8 }); G.sfx('perfect', undefined, undefined, 0.8 + i * 0.15); }); break;
     case 'tesla': foesNear(p.x, p.y, 230).slice(0, 8).forEach((a, i) => later(i * 0.12, () => { if (a.dead) return; for (let k = 0; k < 4; k++) G.addFx({ sprite: 'fx_7', x: a.x + (Math.random() - 0.5) * 8, y: a.y - 14 - k * 32, dur: 0.2, scale: 1, rot: Math.PI / 2 }); hurt(a, dm * 2.2, { from: p, stagger: 0.4 }); afflict(a, ['shock', 1], true); G.sfx('zap', a.x, a.y, 0.8); G.shake(3); })); break;
     case 'scythe': spin(1, 0, 96, 1.7, () => { p.hp = Math.min(p.maxHp, p.hp + Math.round(dm * 0.28)); G.addFx({ sprite: 'fx_15', x: p.x, y: p.y - 18, dur: 0.4, scale: 0.5 }); }); break;
-    case 'parasol': G.buffs.cover = 5; G.sfx('shieldUp'); G.toast('Covered', 55); break;
+    case 'parasol': G.buffs.cover = 5; G.sfx('shieldUp'); G.toast('Shots bounce off you for five seconds', 55); break;
     case 'paint': (['fire', 'frost', 'acid'] as const).forEach((k, j) => { for (let i = 0; i < 4; i++) G.zones.push({ x: p.x + p.fx * (34 + (j * 4 + i) * 20) - p.fy * Math.sin((j * 4 + i) * 0.8) * 16, y: p.y + p.fy * (34 + (j * 4 + i) * 20) + p.fx * Math.sin((j * 4 + i) * 0.8) * 16, r: 26, life: 5, max: 5, kind: k, team: 'player', dmg: dm * 0.55, tick: j * 0.1 }); }); G.sfx('acid'); break;
     case 'xbow': for (let i = 0; i < 11; i++) later(i * 0.05, () => { fire(def, dm * 0.7, faceAng() + (Math.random() - 0.5) * 0.3); G.sfx('shoot', undefined, undefined, 0.9 + i * 0.03); }); break;
     case 'honey': for (let i = 0; i < 7; i++) later(i * 0.12, () => { const a = Math.random() * TAU, r = Math.random() * 90, x = p.x + p.fx * 100 + Math.cos(a) * r, y = p.y + p.fy * 100 + Math.sin(a) * r; blast(x, y, 50, dm * 0.8, { status: ['chill', 1], force: true, push: 0 }); G.addFx({ sprite: 'fx_2', x, y: y - 8, dur: 0.35, scale: 1.2, grow: 0.3, tint: '#ffcf4a' }); G.sfx('boom', x, y, 1.3); }); break;
@@ -458,7 +458,7 @@ export function arc(x0: number, y0: number, x1: number, y1: number, color: strin
 export function beam(x: number, y: number, an: number, len: number, color: string): void { for (let i = 0; i < len; i += 5) G.addFx({ x: x + Math.cos(an) * i, y: y + Math.sin(an) * i, vx: (Math.random() - 0.5) * 20, vy: (Math.random() - 0.5) * 20, dur: 0.2 + Math.random() * 0.2, size: 5, color }); }
 
 /** The relight story decides whether an anchor may be planted here. */
-export const plantHook = { f: (): boolean => { G.toast('No anchor point here', 122); return false; } };
+export const plantHook = { f: (): boolean => { G.toast('Use this outdoors, in a town that’s gone silent', 122); return false; } };
 // ---- items ----------------------------------------------------------------------
 export function useItem(id: string): boolean {
   const s = G.save, p = G.player;
@@ -534,7 +534,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
       if (I.pressed('interact') && interact()) { /* handled */ }
       else if (I.pressed('swap')) { P.swapT = 0.001; P.from = s.hand; if (!P.stow) cycle(1); }
       else if (isTool(s.quick) && asked('item')) useTool(s.quick);
-      else if (G.cds.item <= 0 && asked('item')) { if (s.quick) tryUse(s.quick); else G.toast('Set a quick item first', 48); }
+      else if (G.cds.item <= 0 && asked('item')) { if (s.quick) tryUse(s.quick); else G.toast('Choose a quick item in your bag first', 48); }
       else if (asked('dodge') && spend(rollCost())) roll(mx, my);
       else if (!P.shield && w && !G.atPeace) {
         if (w.def.kind === 'ranged' ? I.held('light') : asked('light') || (I.held('light') && P.comboT < 0.3)) light(w.def, w.mul);

@@ -2,6 +2,7 @@ import atlas from '../web/assets/atlas.json';
 import { audio } from './engine/audio.ts';
 import { image, loadAtlas, page, rect, spriteUrl } from './engine/gfx.ts';
 import { input } from './engine/input.ts';
+import { setKeys } from './engine/keys.ts';
 import { platform, quitApp, setHaptics, store } from './engine/storage.ts';
 import { ITEMS } from './content/items.ts';
 import { NEWS } from './content/news.ts';
@@ -152,9 +153,12 @@ let story2: (dt: number) => void = () => {};
 function afterMenu(): void { if (!running) return; refreshFetch(); G.persist(); }
 /** How many frames in a row have gone wrong. One is a hiccup nobody need notice; a second of them is a game that has stopped. */
 let faults = 0, giving = false;
+/** With Save battery on, there’s at least this long between one frame and the next. It comes to 30 a second on an ordinary screen and 40 on a fast one, and always an even beat. */
+const LEAN = 20;
 function loop(t: number): void {
   // Asked for first, so that a frame that goes wrong is never the last one.
   requestAnimationFrame(loop);
+  if (G.set.lean && t - last < LEAN) return;
   const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
   try { step(dt); if (running && G.map) render(G.lens ? 0 : dt); faults = 0; }
   catch (e) { faults++; if (faults === 1 || faults === 60) console.error(e); if (faults >= 60 && !giving) giveUp(); }
@@ -258,7 +262,7 @@ async function art(bar: HTMLElement): Promise<void> {
 }
 async function boot(): Promise<void> {
   const bar = document.querySelector<HTMLElement>('#boot u')!;
-  G.loadSettings(); setHaptics(G.set.haptics); scaleUi();
+  G.loadSettings(); G.set.keys = setKeys(G.set.keys); setHaptics(G.set.haptics); scaleUi();
   await Promise.all([art(bar), document.fonts.load('16px "Jersey 15"', 'Ag 0123').catch(() => []), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);

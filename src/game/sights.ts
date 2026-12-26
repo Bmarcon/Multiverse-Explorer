@@ -74,7 +74,7 @@ const SIGHT: Record<string, Sight> = {
     if (first) { G.d!.opened[p.tag!] = 1; G.fame(you ? 4 : 1); }
     if (spent(p.tag! + 'f')) return;
     const c = await G.ui.choose([{ t: 'Leave 1 healing herb', tag: 'gift', off: S.count(G.save, 'herb') ? undefined : 'No herbs' }, { t: you ? 'Copy the pose' : 'Pay your respects', tag: 'talk' }, { t: 'Move on', tag: 'bye' }]);
-    if (c === 0) { S.take(G.save, 'herb', 1); G.d!.opened[p.tag! + 'f'] = today() + 1; for (const q of G.people) S.addRel(S.mem(G.d!, q.id), 4); await say('A small green offering in a crack in the stone. It shows from quite a way off.'); G.toast('Goodwill offered', 44); }
+    if (c === 0) { S.take(G.save, 'herb', 1); G.d!.opened[p.tag! + 'f'] = today() + 1; for (const q of G.people) S.addRel(S.mem(G.d!, q.id), 4); await say('A small green offering in a crack in the stone. It shows from quite a way off.'); G.toast('People here will think a bit better of you', 44); }
     if (c === 1) { G.d!.opened[p.tag! + 'f'] = today() + 1; if (you) { await say('Chin up. Wrong elbow. Whoever held that pose earned the pedestal.'); G.player.hp = G.player.maxHp; } else await say('For a moment the tilt of the light makes it look mutual.'); }
   },
   async skull(p, first) {
@@ -186,7 +186,7 @@ const SIGHT: Record<string, Sight> = {
     if (c === 3 || c < 0) { if (c === 3) await say('A firm handshake. Extremely good control for the size of those fingers.'); return; }
     G.d!.opened[p.tag!] = today() + 1; G.sfx('level');
     if (c === 0) { const x = s.bag.filter((q): q is S.Slot => !!q && ITEMS[q.id]!.kind === 'gift').sort((a, b) => ITEMS[a.id]!.price - ITEMS[b.id]!.price)[0]!; S.take(s, x.id, 1); s.story.blessed = `${G.seed}:${today()}`; healUp(); await say(`The stone closes round the ${ITEMS[x.id]!.name.toLowerCase()}. You stand a little straighter. Something gleams in the dust.`); G.toast('Chance of extra drops here today', 53); }
-    if (c === 1) { G.player.hp = Math.max(1, Math.round(G.player.hp * 0.6)); G.buffs.stim = 240; await say('A red line crosses the palm. Your pulse races to get ahead of it.'); G.toast('Quickened for four minutes', 56); }
+    if (c === 1) { G.player.hp = Math.max(1, Math.round(G.player.hp * 0.6)); G.buffs.stim = 240; await say('A red line crosses the palm. Your pulse races to get ahead of it.'); G.toast('You’re faster for four minutes', 56); }
     if (c === 2) { S.take(s, 'null', 1); G.d!.opened[p.tag! + 'r'] = 1; const id = pickRelic(G.seed, 0x4a); await say('The fingers close over the little hole in the world. When they open there’s something in its place.'); if (id) await giveRelic(id); else spill([{ id: 'rift', n: 5 }, { id: 'alloy', n: 5 }], p.x, p.y + 10); }
   },
 };
@@ -219,7 +219,7 @@ export function startBout(p: Prop, of: number, stake: number, hard: boolean, due
 function tickBout(dt: number): void {
   const b = bout; if (!b) return;
   if (G.kind !== 'world' || G.dead) { bout = null; return; }
-  if (dist(G.player.x, G.player.y, b.x, b.y) > 420) { for (const f of b.foes) f.gone = true; bout = null; G.d!.opened[b.tag] = today() + 1; G.toast('Left the ring · stake lost', 47); return; }
+  if (dist(G.player.x, G.player.y, b.x, b.y) > 420) { for (const f of b.foes) f.gone = true; bout = null; G.d!.opened[b.tag] = today() + 1; G.toast('You left the ring, so you’ve lost your stake', 47); return; }
   if (b.foes.some((f) => !f.dead && !f.gone)) return;
   b.t -= dt; if (b.t > 0) return;
   if (b.wave >= b.of) {

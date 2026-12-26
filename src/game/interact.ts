@@ -144,7 +144,7 @@ async function landmark(p: Prop, kind: string, today: number): Promise<void> {
       const i = await G.ui.choose([{ t: 'Rest a palm on the stone', tag: 'heart' }, { t: 'Offer 1 rift crystal', tag: 'gift', off: S.count(s, 'rift') ? undefined : 'No rift crystal' }, { t: 'Walk away', tag: 'bye' }], 'Worn smooth at the height of a resting hand. Warm under the dust.');
       if (i === 2 || i < 0) return;
       d.opened[tag] = today + 1; G.sfx('heal'); G.player.hp = G.player.maxHp; s.energy = S.maxEnergy(s); G.addFx({ sprite: 'fx_15', x: G.player.x, y: G.player.y - 18, dur: 0.7, scale: 1.3, grow: 0.5 });
-      if (i === 1) { S.take(s, 'rift', 1); G.buffs.stim = 90; G.buffs.stew = 30; for (const q of G.people) S.addRel(S.mem(d, q.id), 3); G.toast('Restored, quickened and better liked', 53); } else G.toast('Health and energy restored', 44);
+      if (i === 1) { S.take(s, 'rift', 1); G.buffs.stim = 90; G.buffs.stew = 30; for (const q of G.people) S.addRel(S.mem(d, q.id), 3); G.toast('Better, faster, and everybody here likes you more', 53); } else G.toast('Health and energy restored', 44);
       return;
     }
     case 'vault': {
@@ -189,7 +189,7 @@ export async function openGun(): Promise<void> {
 }
 /** Seed Zero, before anyone has been through and lived to say so. */
 export const lastDoor = (n: number): boolean => n === G.save.zero && !!G.save.up.null && !G.save.story.ending && !G.save.worlds[n]?.visits;
-export const zeroNote = (): string => `No recall until the door is sealed. Lines held in ${Math.min(6, S.pledgedWorlds(G.save))}/6 worlds.`;
+export const zeroNote = (): string => `You can’t come home until the door’s sealed. Lines held in ${Math.min(6, S.pledgedWorlds(G.save))}/6 worlds.`;
 async function choose(away: boolean): Promise<number | null> {
   const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | null;
   if (to === null || to === undefined) return null;

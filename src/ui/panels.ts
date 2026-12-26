@@ -1,6 +1,7 @@
 // Bag, bench, dial, shops, boards, storage, map, journal and options.
 import { audio } from '../engine/audio.ts';
 import { input } from '../engine/input.ts';
+import { can, keyName, KEYS, moveKey, setKeys, type Movable } from '../engine/keys.ts';
 import { platform, setHaptics, toggleFullscreen } from '../engine/storage.ts';
 import { GIFTS, ITEMS, RECIPES, type Cost } from '../content/items.ts';
 import { ENEMIES, APEX } from '../content/enemies.ts';
@@ -140,21 +141,49 @@ const GLASS: [string, string][] = [
   ['Roll', 'Tap to roll clear of a blow. Hold it while you move, to run.'], ['Shield', 'Hold to raise your forcefield. It uses energy. Raise it just as a blow lands, and the blow’s thrown back.'], ['Item', 'Uses whatever you’ve chosen as your quick item in the bag.'], ['Swap', 'Changes to your next weapon.'], ['Portal gun', 'The green swirl at the top of the screen. It opens a door home, or to another world.'],
 ];
 const TEXT: [number, string][] = [[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Largest']];
+/** What each button does. A key with nothing on it but a letter is there to be pressed: it asks for another, and the two change places if there was something on it already. */
+let spread = false, asking: Movable | null = null, hush = (): void => {};
+function controls(s: S.Settings, save: () => void, show: () => void): HTMLElement {
+  const box = h('details', { class: 'keys' }, h('summary', { 'data-f': 1 }, 'Controls')) as HTMLDetailsElement;
+  box.open = spread; box.addEventListener('toggle', () => { spread = box.open; });
+  if (input.source === 'touch') { box.append(h('table', {}, ...GLASS.map(([k, t]) => h('tr', {}, h('th', {}, k), h('td', {}, t.replace('{thumb}', s.left ? 'right' : 'left')))))); return box; }
+  const ask = (b: Movable) => {
+    hush(); asking = b; show();
+    const stop = () => { asking = null; hush = () => {}; window.removeEventListener('keydown', hear, true); window.removeEventListener('pointerdown', leave, true); }, here = () => !!document.querySelector('.keys .ask');
+    // Heard before anything else is, so that the key they choose doesn’t also do whatever it did before.
+    const hear = (e: KeyboardEvent) => {
+      if (!here()) { stop(); return; }
+      e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
+      if (e.code === 'Escape') { stop(); show(); return; }
+      if (!can(e.code)) { audio.sfx('uiBad'); G.toast('That key can’t be used for this. Try another', 48); return; }
+      s.keys = setKeys(moveKey(s.keys, b, e.code)); stop(); audio.sfx('craft', 0.5); input.releaseAll(); save(); show();
+    }, leave = (e: Event) => { if ((e.target as HTMLElement).closest?.('.keys .key')) return; const on = here(); stop(); if (on) show(); };
+    hush = stop; window.addEventListener('keydown', hear, true); window.addEventListener('pointerdown', leave, true);
+  };
+  const cap = (what: string, b: Movable) => { const el = button(asking === b ? '…' : keyName(b), () => ask(b), { cls: 'mini key' + (asking === b ? ' lit ask' : '') }); el.setAttribute('aria-label', `${what}: ${keyName(b)}. Change it`); return el; };
+  const row = (what: string, l: Movable[], also: string, pad: string) => h('tr', {}, h('th', {}, what), h('td', {}, h('div', {}, ...l.map((b) => cap(what, b)), also ? h('small', {}, also) : null)), h('td', {}, pad));
+  box.append(h('p', { class: 'fine' }, asking ? 'Now press the key you’d like. Escape leaves it as it was.' : 'Choose a key to change it.'), h('table', {}, h('tr', {}, h('th', {}), h('td', {}, 'Keyboard and mouse'), h('td', {}, 'Controller')),
+    row('Move', ['up', 'left', 'down', 'right'], 'or the arrows', 'Left stick'), row('Light attack', ['light'], 'or left click', 'X'), row('Heavy (hold)', ['heavy'], 'or right click', 'Y'), row('Special', ['special'], KEYS.KeyL?.includes('special') && keyName('special') !== 'L' ? 'or L' : 'or middle click', 'RB'),
+    row('Roll, hold to run', ['dodge'], '', 'B'), row('Forcefield (hold)', ['shield'], '', 'LT'), row('Quick item', ['item'], '', 'RT'), row('Swap weapon', ['swap'], '', 'LB'), row('Talk, use', ['interact'], 'or Enter', 'A'), row('Portal gun', ['recall'], '', 'Left stick click'),
+    row('Rift step (tap), trap (hold)', ['rift'], '', 'LT and X'), row('Ask your companion', ['aid'], '', 'D-pad'), row('Notebook', ['menu'], '', 'Right stick click'), row('Map', ['map'], '', 'Back'), row('Photo mode', ['photo'], '', 'On the map page')));
+  if (Object.keys(s.keys).length) box.append(h('div', { class: 'acts' }, button('Put every key back', () => { hush(); s.keys = setKeys({}); input.releaseAll(); save(); show(); }, { cls: 'mini wide' })));
+  return box;
+}
 export function optionsPane(box: HTMLElement, close?: () => void): void {
   const s = G.set, save = () => { G.saveSettings(); audio.setVolumes(s.music, s.sfx); setHaptics(s.haptics); layoutTouch(); refreshTouch(); };
   const size = (d: number) => { const T = TEXT.map(([k]) => k), i = T.indexOf(s.text); s.text = T[Math.max(0, Math.min(T.length - 1, (i < 0 ? 1 : i) + d))]!; window.dispatchEvent(new Event('resize')); };
   const show = () => redraw(box, () => {
     const step = (label: string, val: string, dn: () => void, up: () => void, note?: string) => h('div', { class: 'opt-row' }, h('span', {}, label, note ? h('small', {}, note) : null), h('div', {}, button('-', () => { dn(); save(); show(); }, { cls: 'mini' }), h('b', {}, val), button('+', () => { up(); save(); show(); }, { cls: 'mini' })));
-    const flag = (label: string, on: boolean, f: () => void) => h('div', { class: 'opt-row' }, h('span', {}, label), button(on ? 'On' : 'Off', () => { f(); save(); show(); }, { cls: 'mini wide' + (on ? ' lit' : '') }));
+    const flag = (label: string, on: boolean, f: () => void, note?: string) => h('div', { class: 'opt-row' }, h('span', {}, label, note ? h('small', {}, note) : null), button(on ? 'On' : 'Off', () => { f(); save(); show(); }, { cls: 'mini wide' + (on ? ' lit' : '') }));
     const c = (v: number, a: number, b: number) => Math.round(Math.max(a, Math.min(b, v)) * 100) / 100, D = ['story', 'normal', 'hard'] as const;
     const cyc = (d: number) => { s.difficulty = D[(D.indexOf(s.difficulty) + d + 3) % 3]!; };
     box.replaceChildren(h('div', { class: 'scroll opts-list' },
       step('Music', Math.round(s.music * 100) + '%', () => (s.music = c(s.music - 0.1, 0, 1)), () => (s.music = c(s.music + 0.1, 0, 1))), step('Sounds', Math.round(s.sfx * 100) + '%', () => (s.sfx = c(s.sfx - 0.1, 0, 1)), () => (s.sfx = c(s.sfx + 0.1, 0, 1))),
       step('Difficulty', HARD[s.difficulty][0], () => cyc(-1), () => cyc(1), HARD[s.difficulty][1]), step('Text speed', { 0.6: 'Slow', 1: 'Normal', 1.8: 'Fast', 6: 'Instant' }[String(s.textSpeed)] ?? 'Normal', () => { const T = [0.6, 1, 1.8, 6]; s.textSpeed = T[Math.max(0, T.indexOf(s.textSpeed) - 1)]!; }, () => { const T = [0.6, 1, 1.8, 6]; s.textSpeed = T[Math.min(3, T.indexOf(s.textSpeed) + 1)]!; }),
       step('Text size', TEXT.find(([k]) => k === s.text)?.[1] ?? 'Normal', () => size(-1), () => size(1)), step('Screen shake', Math.round(s.shake * 100) + '%', () => (s.shake = c(s.shake - 0.25, 0, 1.5)), () => (s.shake = c(s.shake + 0.25, 0, 1.5))), step('Button size', Math.round(s.buttons * 100) + '%', () => (s.buttons = c(s.buttons - 0.1, 0.7, 1.4)), () => (s.buttons = c(s.buttons + 0.1, 0.7, 1.4))),
-      flag('Left-handed buttons', s.left, () => (s.left = !s.left)), flag('Vibration', s.haptics, () => (s.haptics = !s.haptics)), flag('Hints', s.hints, () => (s.hints = !s.hints)), flag('Small map while you play', s.mini, () => (s.mini = !s.mini)), flag('Reduce flashing', s.calm, () => (s.calm = !s.calm)),
+      flag('Left-handed buttons', s.left, () => (s.left = !s.left)), flag('Vibration', s.haptics, () => (s.haptics = !s.haptics)), flag('Hints', s.hints, () => (s.hints = !s.hints)), flag('Small map while you play', s.mini, () => (s.mini = !s.mini)), flag('Reduce flashing', s.calm, () => (s.calm = !s.calm)), flag('Save battery', s.lean, () => (s.lean = !s.lean), 'Draws fewer frames a second'),
       platform() !== 'android' ? h('div', { class: 'opt-row' }, h('span', {}, 'Full screen'), button('Toggle', toggleFullscreen, { cls: 'mini wide' })) : null,
-      h('details', { class: 'keys' }, h('summary', { 'data-f': 1 }, 'Controls'), input.source === 'touch' ? h('table', {}, ...GLASS.map(([k, t]) => h('tr', {}, h('th', {}, k), h('td', {}, t.replace('{thumb}', s.left ? 'right' : 'left'))))) : h('table', {}, ...[['', 'Keyboard and mouse', 'Controller'], ['Move', 'WASD or arrows', 'Left stick'], ['Light attack', 'J or left click', 'X'], ['Heavy (hold)', 'K or right click', 'Y'], ['Special', 'Q or L', 'RB'], ['Roll, hold to run', 'Space', 'B'], ['Rift step (tap), trap (hold)', 'V', 'LT and X'], ['Forcefield (hold)', 'Shift', 'LT'], ['Quick item', 'F', 'RT'], ['Swap weapon', 'X', 'LB'], ['Ask your companion', 'C', 'D-pad'], ['Talk, use', 'E', 'A'], ['Portal gun', 'R', 'Left stick click'], ['Menu / map', 'Tab / M', 'Right stick click / Back'], ['Photo mode', 'P', 'On the map page']].map((r, i) => h('tr', {}, ...r.map((t) => h(i ? 'td' : 'th', {}, t)))))),
+      controls(s, save, show),
       close && G.save ? h('div', { class: 'acts end' }, button('Save now', () => G.persist(false)), button('Save and return to title', () => { close(); leave(false); }), platform() !== 'web' ? button('Save and exit', () => leave(true)) : null) : null));
   });
   show();

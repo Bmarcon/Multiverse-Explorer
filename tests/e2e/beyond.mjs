@@ -1,6 +1,6 @@
 // Beyond the Dial, with real buttons: the gun in a fight, the bench and codex without a mouse, a mystery played through
 // the screen with the page closed half way, and every rare world on every sort of glass.
-//   node tests/e2e/beyond.mjs [keys|hands|pad|touch|menus|letters|home|rare|legends]
+//   node tests/e2e/beyond.mjs [keys|hands|remap|pad|touch|menus|letters|home|rare|legends]
 import { open, begin, talk, use, through } from './lib.mjs';
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 const glass = (w, h) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
@@ -39,6 +39,13 @@ const RUN = {
     await put(); await page.mouse.move(w * 0.2, t * 0.46); await page.mouse.down(); await page.waitForTimeout(50); await page.mouse.up(); await until(page, () => MVX.G.player.act === 'light' && MVX.G.player.fx < -0.7, 'a click doesn’t swing at the pointer'); await idle();
     await put(); await page.keyboard.press('j', { delay: 50 }); await until(page, () => MVX.G.player.act === 'light' && MVX.G.player.fx > 0.7, 'J swings at the pointer'); await idle(); log.push('both hands');
     await page.mouse.move(w * 0.3, t * 0.5); need(!(await page.evaluate(() => document.body.classList.contains('nomouse'))), 'the pointer’s gone'); await until(page, () => document.body.classList.contains('nomouse'), 'the pointer’s in the way'); log.push('pointer');
+  } },
+  /** Any of it can go on another key, and it’s still there tomorrow. */
+  remap: { opt: {}, async f(page, log) {
+    const cap = (t) => page.locator('.keys .key').filter({ hasText: new RegExp(`^${t}$`) }), options = async () => { await page.evaluate(() => void MVX.ui.open('menu', 7)); await page.waitForSelector('.keys summary'); if (!(await page.evaluate(() => document.querySelector('.keys').open))) await page.locator('.keys summary').click(); }, keys = () => page.evaluate(() => JSON.stringify(MVX.G.set.keys)), still = () => until(page, () => MVX.G.player.act === 'idle' && !MVX.G.busy, 'never stood still'), shut = async () => { await page.keyboard.press('Escape'); await until(page, () => !MVX.ui.modal(), 'the page won’t shut'); };
+    await field(page); await options(); await cap('Space').click(); await page.keyboard.press('Escape'); await page.waitForTimeout(80); need(await keys() === '{}' && await page.evaluate(() => !!MVX.ui.modal()), 'Escape did more than leave it alone'); await cap('Space').click(); await page.keyboard.press('F5'); await page.keyboard.press('g'); await page.waitForTimeout(80); need(await keys() === '{"dodge":"KeyG"}', `roll didn’t move: ${await keys()}`); await cap('J').click(); await page.keyboard.press('f'); await page.waitForTimeout(80); need(await cap('J').count() === 1 && await keys() === '{"light":"KeyF","dodge":"KeyG","item":"KeyJ"}', `they didn’t change places: ${await keys()}`); await shut(); log.push('moved');
+    await still(); await page.keyboard.press('Space', { delay: 60 }); await page.waitForTimeout(120); need(await page.evaluate(() => MVX.G.player.act === 'idle'), 'the space bar still rolls'); await page.keyboard.press('g', { delay: 60 }); await until(page, () => MVX.G.player.act === 'dodge', 'G doesn’t roll'); await still(); await page.keyboard.press('f', { delay: 60 }); await until(page, () => MVX.G.player.act === 'light', 'F doesn’t swing'); await still(); log.push('used');
+    await pages(page); need(await keys() === '{"light":"KeyF","dodge":"KeyG","item":"KeyJ"}', 'forgotten by morning'); await field(page); await still(); await page.keyboard.press('g', { delay: 60 }); await until(page, () => MVX.G.player.act === 'dodge', 'G doesn’t roll the next day'); await still(); await options(); await page.getByRole('button', { name: 'Put every key back' }).click(); need(await keys() === '{}' && await cap('Space').count() === 1, 'they don’t go back'); await shut(); await page.keyboard.press('Space', { delay: 60 }); await until(page, () => MVX.G.player.act === 'dodge', 'the space bar’s forgotten how to roll'); log.push('put back');
   } },
   pad: { opt: {}, async f(page, log) {
     await page.evaluate(() => { const p = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.PAD = p; navigator.getGamepads = () => [p]; });

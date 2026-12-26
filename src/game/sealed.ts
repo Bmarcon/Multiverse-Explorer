@@ -115,7 +115,7 @@ async function number(p: Prop, l: string): Promise<void> {
   if (l === 'rounds' && !d.opened[k]) { d.opened[k] = 1; p.sprite = 'pr_common_3'; p.label = undefined; G.sfx('open'); const n = Number(s.story.rounds ?? 0) + 1; s.story.rounds = n; await say('You nearly walked past it. That was the idea.'); spill(loot('poi6r', 3), p.x, p.y + 8); if (n % 4 === 1) { const r = pickRelic(0x100, n); if (r) await giveRelic(r); } }
   if (l === 'stairs') {
     if (d.opened[k]! > day) { await say('It’s said what it had to say today.'); return; } d.opened[k] = day + 3; const n = truth(); G.sfx('quiet');
-    await say(n ? `The stone says, as if you’d asked it the time, “${n.seed}. There’s ${SEAL[n.kind].scan} there. ${n.line}”` : 'The stone says, “You’ve got everything I’d have told you about.” It sounds pleased.'); if (n) { s.marks[n.seed] = `${SEAL[n.kind].name} · the stone said so`; if (!s.dialled.includes(n.seed)) s.dialled.push(n.seed); G.toast(`Added seed ${n.seed}`, 62); }
+    await say(n ? `The stone says, as if you’d asked it the time, “${n.seed}. There’s ${SEAL[n.kind].scan} there. ${n.line}”` : 'The stone says, “You’ve got everything I’d have told you about.” It sounds pleased.'); if (n) { s.marks[n.seed] = `${SEAL[n.kind].name} · the stone said so`; if (!s.dialled.includes(n.seed)) s.dialled.push(n.seed); G.toast(`World ${n.seed} saved to your dial`, 62); }
   }
 }
 /** Somewhere you could get into today, and preferably somewhere with something you still need. */

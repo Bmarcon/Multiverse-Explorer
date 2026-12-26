@@ -11,6 +11,7 @@ import type { GameMap, Prop } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
 import { as, by, calls, cast, extra, hero, hint, key, log, look, message, music, num, pick, rel, scene, st, tell, wait, walkTo, stroll, onCall } from './lib.ts';
 import { input } from '../engine/input.ts';
+import { walkName } from '../engine/keys.ts';
 
 const RING = { x: 359, y: 150 };
 
@@ -28,7 +29,7 @@ export async function newGame(): Promise<void> {
     if (b) { b.face(G.player.x, G.player.y); b.emote(49, 1.8); G.sfx('bark'); }
     await tell('At the word “assistant”, one of Biscuit’s ears goes up. At “wire”, she turns and points her nose at the shelves.');
   });
-  hint('move', `Move with ${{ keyboard: 'WASD or the arrow keys', pad: 'the left stick', touch: 'your left thumb, anywhere on that side' }[input.source]}`, 47);
+  hint('move', `Move with ${{ keyboard: `${walkName()} or the arrow keys`, pad: 'the left stick', touch: 'your left thumb, anywhere on that side' }[input.source]}`, 47);
   hint('use', `Walk up to something and press ${key('interact')} to use it or look at it`, 47);
 }
 

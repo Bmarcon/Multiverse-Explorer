@@ -1,17 +1,11 @@
-// Touch, keyboard, mouse and controller all reduce to the same set of actions.
+// Touch, keyboard, mouse and controller all reduce to the same set of actions. What each key does is in keys.ts.
+import { KEYS } from './keys.ts';
 import { clamp } from './math.ts';
 
 export type Btn =
   | 'light' | 'heavy' | 'special' | 'dodge' | 'shield' | 'item' | 'interact' | 'swap' | 'recall' | 'rift' | 'aid' | 'photo'
   | 'menu' | 'map' | 'pause' | 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabL' | 'tabR';
 
-const KEYS: Record<string, Btn[]> = {
-  KeyJ: ['light'], KeyK: ['heavy'], KeyL: ['special'], KeyQ: ['special'], Space: ['dodge', 'ok'], ShiftLeft: ['shield'], ShiftRight: ['shield'],
-  KeyE: ['interact', 'ok'], Enter: ['interact', 'ok'], KeyF: ['item'], KeyX: ['swap'], KeyR: ['recall'], KeyV: ['rift'], KeyC: ['aid'],
-  Tab: ['menu'], KeyI: ['menu'], KeyM: ['map'], KeyP: ['photo'], Escape: ['pause', 'back'], Backspace: ['back'],
-  ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'],
-  KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], BracketLeft: ['tabL'], BracketRight: ['tabR'], PageUp: ['tabL'], PageDown: ['tabR'],
-};
 // Standard mapping: A B X Y LB RB LT RT Back Start L3 R3 up down left right
 const PAD: Btn[][] = [
   ['interact', 'ok'], ['dodge', 'back'], ['light'], ['heavy'], ['swap', 'tabL'], ['special', 'tabR'], ['shield'], ['item'],
@@ -21,8 +15,8 @@ const PAD: Btn[][] = [
 ];
 
 const RIFT: Btn[] = ['rift'];
-/** The fighting keys under the right hand. It can't be there and on the mouse as well. */
-const RIGHT = /^Key[JKL]$/;
+/** The keys under the right hand. It can’t be fighting with one of these and be on the mouse as well. */
+const RIGHT = /^(Key[HJKLYUIOPNM]|Semicolon|Quote|Comma|Period|Slash|Minus|Equal|Digit[7890]|Numpad.+)$/, BLOW: Btn[] = ['light', 'heavy', 'special'];
 
 export interface TouchLayoutButton { id: Btn; x: number; y: number; r: number }
 
@@ -55,7 +49,7 @@ export class Input {
         e.preventDefault();
         if (!e.repeat) {
           this.keysDown.add(e.code);
-          if (RIGHT.test(e.code) && this.gameplay) { this.mouse.used = false; this.typed = true; }
+          if (RIGHT.test(e.code) && this.gameplay && b.some((x) => BLOW.includes(x))) { this.mouse.used = false; this.typed = true; }
           b.forEach((x) => this.latched.add(x));
         }
         this.setSource('keyboard');
@@ -187,11 +181,9 @@ export class Input {
     for (const c of this.keysDown) KEYS[c]?.forEach((b) => d.add(b));
     for (const s of this.srcDown.values()) s.forEach((b) => d.add(b));
     let mx = 0, my = 0;
-    const k = this.keysDown;
-    if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) mx += 1;
-    if (k.has('KeyW') || k.has('ArrowUp')) my -= 1;
-    if (k.has('KeyS') || k.has('ArrowDown')) my += 1;
+    const going = (x: Btn) => { for (const c of this.keysDown) if (KEYS[c]?.includes(x)) return 1; return 0; };
+    mx += going('right') - going('left');
+    my += going('down') - going('up');
     this.aim.active = false;
     const pads = navigator.getGamepads?.() ?? [];
     for (const p of pads) {

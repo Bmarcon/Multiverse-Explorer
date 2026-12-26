@@ -2,6 +2,7 @@
 import { audio } from '../engine/audio.ts';
 import { image, spriteUrl, rect } from '../engine/gfx.ts';
 import { input, type Btn } from '../engine/input.ts';
+import { keyName } from '../engine/keys.ts';
 import { angDiff } from '../engine/math.ts';
 import { ITEMS } from '../content/items.ts';
 import { WEAPONS } from '../content/weapons.ts';
@@ -234,9 +235,9 @@ export function buildHud(): void {
     q('aid'), q('lesson'), q('place'), q('sys', h('button', { class: 'sq', 'data-b': 'map', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'data-b': 'menu', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
 }
 /** What to press, as it’s written on whatever is in your hands. */
-const CAPS: Partial<Record<Btn, [string, string, string]>> = { light: ['J', 'X', 'Hit'], heavy: ['K', 'Y', 'Heavy'], dodge: ['Space', 'B', 'Roll'], shield: ['Shift', 'LT', 'Shield'], special: ['Q', 'RB', 'Special'], item: ['F', 'RT', 'Item'], swap: ['X', 'LB', 'Swap'], map: ['M', 'Back', 'Map'], menu: ['Tab', 'R3', 'Bag'] };
+const CAPS: Partial<Record<Btn, [pad: string, glass: string]>> = { light: ['X', 'Hit'], heavy: ['Y', 'Heavy'], dodge: ['B', 'Roll'], shield: ['LT', 'Shield'], special: ['RB', 'Special'], item: ['RT', 'Item'], swap: ['LB', 'Swap'], map: ['Back', 'Map'], menu: ['R3', 'Bag'] };
 export function cap(b: Btn): string {
-  const i = input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2, key = CAPS[b]?.[i] ?? '', side = i ? '' : b === 'light' ? 'left' : b === 'heavy' ? 'right' : '';
+  const i = input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2, key = i ? CAPS[b]?.[i === 1 ? 0 : 1] ?? '' : keyName(b), side = i ? '' : b === 'light' ? 'left' : b === 'heavy' ? 'right' : '';
   // Until they’ve used one or the other there’s no telling which hand is where.
   return !side ? key : input.mouse.used ? `${side[0]!.toUpperCase()}${side.slice(1)} click` : input.typed ? key : `${key} or ${side} click`;
 }

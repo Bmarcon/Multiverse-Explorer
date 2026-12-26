@@ -9,16 +9,16 @@ export interface Ability {
   lines: string[]; unasked: string[];
 }
 export const ABILITY: Record<string, Ability> = {
-  runa: { name: 'Pin', cd: 14, does: 'Runa can pin an enemy where it stands and draw the rest to her', better: 'Runa can pin two at once now',
+  runa: { name: 'Pin', cd: 14, does: 'Runa can pin one enemy to the spot, and get the rest to come after her instead of you', better: 'Runa can pin two enemies at once now',
     lines: ['That one’s going nowhere.', 'Over here! I’m the one making the noise!', 'Stand there and think about it.', 'Heel down. Got you.'], unasked: ['Leave off! Here! HERE!', 'Get behind me. I’ve got this lot.'] },
-  sable: { name: 'Decoy', cd: 16, does: 'Sable can throw something for them to look at', better: 'Sable’s crab runs longer now, and it goes off at the end',
+  sable: { name: 'Decoy', cd: 16, does: 'Sable can throw a wind-up crab for enemies to chase, while you slip past or hit them from behind', better: 'Sable’s wind-up crab runs for longer now, and blows up at the end',
     lines: ['Free crab!', 'Mind your ankles.', 'Go on. Fetch.', 'Look at that. Isn’t that interesting.'], unasked: ['Crab! Now move!', 'They’re watching the crab. Don’t you watch the crab.'] },
-  thessaly: { name: 'Pulse', cd: 15, does: 'Thessaly can stop an attack before it lands', better: 'Thessaly’s note sends their shots back now',
+  thessaly: { name: 'Pulse', cd: 15, does: 'Thessaly can sing a note that stops every attack near you before it lands', better: 'Thessaly’s note sends enemy shots back at them now',
     lines: ['And rest.', 'Not on my beat.', 'You came in early. All of you.', 'From the top, please.'], unasked: ['Enough!', 'Breathe. I’ve got the next bar.'] },
-  juno: { name: 'Expose', cd: 12, does: 'Juno can find where an enemy is weakest', better: 'Juno reads the whole room now',
+  juno: { name: 'Expose', cd: 12, does: 'Juno can find an enemy’s weak spot, so you hit it harder for a few seconds', better: 'Juno finds everybody’s weak spot at once now',
     lines: ['There. Hit it there.', 'It leads from the same side every time.', 'Three seconds after it swings. Watch.', 'Weak spot. I’ve underlined it.'], unasked: ['Head up. That one, just there.', 'You’re guessing. Don’t guess. There!'] },
 };
-export const NOSE = { name: 'Follow Crumb', does: 'Crumb’s smelled something nobody else would find', better: 'Crumb’s nose is getting good. She’ll pick things up from further off', first: 'Crumb’s growling. Trouble that way' };
+export const NOSE = { name: 'Follow Crumb', does: 'Crumb’s smelled something buried', better: 'Crumb’s nose is getting good. She can smell things from further off now', first: 'Crumb’s growling. There’s something dangerous that way' };
 /** What was in the ground. One a world, and nobody but Crumb would ever have known. */
 export const CACHES = [
   'A biscuit tin with a wet lid. No biscuits. Somebody’s savings, and a list of who not to tell.',
