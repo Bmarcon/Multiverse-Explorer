@@ -62,10 +62,11 @@ import { canOffer, local, onKill, refreshFetch, questOf } from './game/quests.ts
 import { bgUrl, initRender, render, resize, setIconOf, setMarker, viewNow } from './game/render.ts';
 import { endSession, mend } from './game/session.ts';
 import * as S from './game/state.ts';
+import { initLessons } from './game/lessons.ts';
 import { initStory, objective, newGame } from './game/story.ts';
 import { initTrack } from './game/track.ts';
 import { backOut, button, buildHud, h, panel, push, setObjective, sprite, ui, updateHud, updateModals, modal, resetHud, portrait } from './ui/core.ts';
-import { optionsPane, setCrewChange, setLeave } from './ui/panels.ts';
+import { HARD, optionsPane, setCrewChange, setLeave } from './ui/panels.ts';
 import { buildTouch, layoutTouch, updateTouch } from './ui/touch.ts';
 
 const base = ((globalThis as { MVX_BASE?: string }).MVX_BASE ??= 'assets/');
@@ -127,7 +128,7 @@ function world(dt: number): void {
   for (const f of G.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += f.g * dt; }
   G.fx = G.fx.filter((f) => f.t < f.dur);
   for (const t of G.texts) t.t += dt;
-  G.texts = G.texts.filter((t) => t.t < 0.95);
+  G.texts = G.texts.filter((t) => t.t < (t.dur ?? 0.95));
   G.actors = G.actors.filter((a) => !a.gone);
   G.updateCam(dt);
   findTarget();
@@ -202,10 +203,10 @@ function title(say?: string): void {
     show([h('p', {}, `The copy couldn’t be put back. ${G.slot(i).backup ? 'Nothing is lost: the earlier copy is still here, and so is the file that won’t open.' : 'The files have been left where they are.'} Check free storage and try again.`), button('Try again', () => again(i), { cls: 'lit' }), button('Back', () => broken(i))], main);
   };
   const create = (slot: number) => {
-    let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' });
-    const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button({ story: 'Story', normal: 'Normal', hard: 'Hard' }[d], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); };
+    let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' }), means = h('p', { class: 'fine' });
+    const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button(HARD[d][0], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); means.textContent = HARD[G.set.difficulty][1]; };
     paint();
-    show([h('div', { class: 'pickers' }, h('h3', {}, 'Who are you?'), looks), h('div', { class: 'pickers' }, name, h('h3', {}, 'How hard should fights be?'), diff, h('div', { class: 'acts' }, button('Back', main), button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); void play(s, true); }, { cls: 'lit' })))], main, 'making');
+    show([h('div', { class: 'pickers' }, h('h3', {}, 'Who are you?'), looks), h('div', { class: 'pickers' }, name, h('h3', {}, 'How hard should fights be?'), diff, means, h('div', { class: 'acts' }, button('Back', main), button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); void play(s, true); }, { cls: 'lit' })))], main, 'making');
   };
   titleOff?.(); titleOff = push(m);
   main();
@@ -261,7 +262,7 @@ async function boot(): Promise<void> {
   setMarker((a) => { const p = a.person!, q = a.from && questOf(a.from); if (a.ally || a.tag === 'crew') { if (asks(a)) return 49; if (a.ally) return 0; const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (local(a) && canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
   G.hooks.kill.push(recordClear, onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`${a.def.name} studied · +8% damage`, 60); } if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
-  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany(); initGun(); initMysteries(); initLines(); lives.initLives(); square.initSquare(); hunts.initHunts(); secret.initSecrets(); evening.initEvening(); initSword(); initRare(); initUnder(); initSurveys(); initSealed(); initVariants(); initYard(); initDaily();
+  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany(); initGun(); initMysteries(); initLines(); lives.initLives(); square.initSquare(); hunts.initHunts(); secret.initSecrets(); evening.initEvening(); initSword(); initRare(); initUnder(); initSurveys(); initSealed(); initVariants(); initYard(); initDaily(); initLessons();
   G.known = (n) => !!rect(n);
   setPlayerDeath(() => void die());
   setObjective(objective as never);

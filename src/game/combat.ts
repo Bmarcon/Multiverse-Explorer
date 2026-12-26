@@ -12,7 +12,7 @@ import { isTool } from '../content/tools.ts';
 import { rule } from './rare/rules.ts';
 import * as S from './state.ts';
 
-const P = { combo: 0, comboT: 0, regenWait: 0, shield: false, shieldT: 9, charge: 0, dodgeHeld: false, sprint: false, step: 0, burst: 0, burstT: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0, from: 0 };
+const P = { combo: 0, comboT: 0, regenWait: 0, shield: false, shieldT: 9, charge: 0, sprint: false, step: 0, burst: 0, burstT: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0, from: 0 };
 export const playerState = P;
 export const resetCombat = () => { Object.assign(P, { combo: 0, comboT: 0, regenWait: 0, shield: false, charge: 0, sprint: false, burst: 0, stun: 0, fireT: 0, rift: 0, stale: false, stow: false, swapT: 0 }); G.recallT = -1; G.door = null; G.minute = 0; G.buffs.stim = G.buffs.cell = G.buffs.stew = G.buffs.dash = G.buffs.cover = G.buffs.phase = 0; };
 const diffTaken = () => ({ story: 0.55, normal: 1, hard: 1.4 })[G.set.difficulty];
@@ -265,6 +265,8 @@ function fire(def: WeaponDef, dmg: number, ang: number, o: Partial<Shot> & { spe
   if (def.id === 'horn') o = { r: 15, ...o };
   return shoot({ ...m, ang: ang + (Math.random() - 0.5) * (s.spread ?? 0.03), speed: s.speed, life: s.life * (G.wears('spyglass') ? 1.33 : 1), dmg, team: 'player', sprite: s.sprite, pierce: s.pierce ?? 0, status: def.status, tint: def.tint, home: def.id === 'hive', back: BACK.has(def.id) ? G.player : undefined, r: BACK.has(def.id) ? 11 : def.id === 'ember' ? 9 : 6, ...o });
 }
+/** The bright moment at the end of the barrel. Something thrown has no barrel. */
+const flare = (def: WeaponDef, k = 0.3): void => { if (BACK.has(def.id) || def.id === 'ember' || def.id === 'bubble') return; const m = muzzle(20); G.addFx({ sprite: 'fx_14', x: m.x, y: m.y - 16, dur: 0.07, scale: k, grow: k * 0.6, rot: Math.random() * 6, tint: def.tint }); };
 const quick = (): number => (S.fitted(G.save, 'fd_sky') ? 0.88 : 1);
 const faceAng = () => Math.atan2(G.player.fy, G.player.fx);
 
@@ -288,6 +290,7 @@ function light(def: WeaponDef, mul: number): void {
     p.start('shoot', 0.16);
     if (def.id === 'argument') { argue(def, def.dmg * mul); p.kx -= p.fx * 12; p.ky -= p.fy * 12; return; }
     for (let i = 0; i < (def.shot!.count ?? 1); i++) fire(def, def.dmg * mul, faceAng());
+    flare(def, def.id === 'scatter' || def.id === 'rail' ? 0.5 : 0.28);
     p.kx -= p.fx * 12; p.ky -= p.fy * 12;
     G.sfx(def.id === 'ember' ? 'burn' : def.id === 'acid' ? 'acid' : def.id === 'rail' ? 'rail' : def.id === 'tesla' ? 'zap' : def.id === 'bubble' ? 'pickup' : def.id === 'horn' ? 'block' : def.id === 'scatter' ? 'break' : def.id === 'disc' || def.id === 'hive' || def.id === 'rang' || def.id === 'honey' ? 'throw' : 'shoot', undefined, undefined, 0.95 + Math.random() * 0.1);
     if (def.id === 'rail') G.shake(3);
@@ -300,11 +303,11 @@ function light(def: WeaponDef, mul: number): void {
   const lunge = P.combo === 2 ? 150 : 70;
   p.kx += p.fx * lunge; p.ky += p.fy * lunge;
   G.sfx('swing', undefined, undefined, 1 + P.combo * 0.08);
-  slash(def, P.combo === 2 ? 1.15 : 0.95, P.combo % 2 === 1);
+  slash(def, P.combo === 2 ? 1.12 : 1, P.combo % 2 === 1);
 }
 function slash(def: WeaponDef, scale: number, flip: boolean): void {
-  const p = G.player;
-  G.addFx({ sprite: 'fx_0', x: p.x + p.fx * 20, y: p.y - 14 + p.fy * 18, dur: 0.16, scale: (scale * def.reach) / 48, rot: faceAng(), flip, tint: def.tint, grow: 0.25 });
+  const jab = def.id === 'spear' || def.id === 'fists', r = def.reach * scale;
+  G.swoosh(G.player, r, def.arc, def.tint, { dir: jab ? 0 : flip ? -1 : 1, w: jab ? 24 : def.id === 'whip' ? 7 : Math.min(24, r * 0.36) * scale, dur: Math.min(0.24, 0.13 + def.rate * 0.2) });
 }
 function heavy(def: WeaponDef, mul: number, charge: number): void {
   const p = G.player, d = def.dmg * mul * def.heavyMul * (0.85 + charge * 0.55) * (G.wears('gavel') ? 1.2 : 1);
@@ -334,10 +337,11 @@ function heavy(def: WeaponDef, mul: number, charge: number): void {
     case 'hive': for (const o of [-0.6, 0, 0.6]) fire(def, def.dmg * mul * 1.15, an + o); G.sfx('throw'); break;
     case 'baton': p.kx += p.fx * 260; p.ky += p.fy * 260; P.fireT = 0.1; break;
     case 'saw': p.kx += p.fx * 330; p.ky += p.fy * 330; break;
-    case 'blade': G.addFx({ sprite: 'fx_0', x: p.x, y: p.y - 14, dur: 0.24, scale: 1.4, rot: an, tint: def.tint }); G.addFx({ sprite: 'fx_0', x: p.x, y: p.y - 14, dur: 0.24, scale: 1.4, rot: an + Math.PI, tint: def.tint }); break;
+    case 'blade': for (const s of [0, Math.PI]) G.swoosh(p, def.reach + 8, Math.PI, def.tint, { ang: an + s, dur: 0.28 }); break;
     default: break;
   }
   for (const s of G.shots.slice(n0)) s.heavy = true;
+  if (def.kind === 'ranged') flare(def, 0.6);
   if (def.kind === 'melee') { p.actDur = 0.42; pendingHeavy = { def, d, x: m.x, y: m.y }; }
 }
 let pendingHeavy: { def: WeaponDef; d: number; x: number; y: number } | null = null;
@@ -396,7 +400,7 @@ function special(def: WeaponDef, mul: number): void {
   p.start('special', 0.4);
   const an = faceAng(), dm = def.dmg * mul;
   G.shake(4);
-  const spin = (n: number, gap: number, r: number, k: number, each?: (a: Actor) => void) => { for (let i = 0; i < n; i++) later(i * gap, () => { for (const s of [0, Math.PI]) G.addFx({ sprite: 'fx_0', x: p.x, y: p.y - 14, dur: 0.24, scale: r / 34, rot: an + i * 2.1 + s, tint: def.tint }); for (const a of foesNear(p.x, p.y, r)) { const q = Math.atan2(a.y - p.y, a.x - p.x); hurt(a, dm * k, { from: p, kx: Math.cos(q) * 200, ky: Math.sin(q) * 200, stagger: 0.4, status: def.status }); each?.(a); } G.sfx('swingHeavy'); G.shake(4); }); };
+  const spin = (n: number, gap: number, r: number, k: number, each?: (a: Actor) => void) => { for (let i = 0; i < n; i++) later(i * gap, () => { for (const s of [0, Math.PI]) G.swoosh(p, r, Math.PI, def.tint, { ang: an + i * 2.1 + s, dur: 0.3 }); for (const a of foesNear(p.x, p.y, r)) { const q = Math.atan2(a.y - p.y, a.x - p.x); hurt(a, dm * k, { from: p, kx: Math.cos(q) * 200, ky: Math.sin(q) * 200, stagger: 0.4, status: def.status }); each?.(a); } G.sfx('swingHeavy'); G.shake(4); }); };
   switch (def.id) {
     case 'fists': for (let i = 0; i < 9; i++) later(i * 0.06, () => { slash(def, 0.8, i % 2 === 1); if (melee(def, dm * (0.55 + i * 0.05), def.reach + 16, 1.9, { push: 20, stagger: 0.2 })) G.sfx('hit', undefined, undefined, 1 + i * 0.06); }); break;
     case 'yesterday': { const l = blows.filter((b) => G.time - b.t < 5); blows.length = 0; if (!l.length) l.push({ t: 0, x: p.x + p.fx * 40, y: p.y + p.fy * 40, d: dm * 1.2 }); l.forEach((b, i) => { ghost(b.x, b.y, 0.4 + i * 0.13, 40); later(0.4 + i * 0.13, () => { blast(b.x, b.y, 44, b.d * 0.9, { push: 90 }); G.addFx({ sprite: 'fx_13', x: b.x, y: b.y, dur: 0.3, scale: 1, grow: 0.5, ground: true, tint: '#8fc8ff' }); G.sfx('hitHeavy', b.x, b.y, 0.7 + i * 0.04); G.shake(3); }); }); break; }
@@ -485,6 +489,18 @@ export const itemReady = (): boolean => G.cds.item <= 0 || !G.inCombat();
 export function tryUse(id: string): boolean { if (!itemReady() || !useItem(id)) return false; G.cds.item = 0.6; return true; }
 
 // ---- the player, every frame -------------------------------------------------------
+/** A press that comes a moment too soon, in the middle of a swing or a stagger, is kept until there is a hand free for it. */
+type Early = 'light' | 'heavy' | 'special' | 'dodge' | 'item';
+const EARLY: Early[] = ['light', 'heavy', 'special', 'dodge', 'item'], KEEP = 240, soon: { b: Early | ''; at: number } = { b: '', at: 0 };
+const asked = (b: Early): boolean => { const was = soon.b === b && performance.now() - soon.at < KEEP; if (was || input.pressed(b)) { soon.b = ''; return true; } return false; };
+const keepPress = (): void => { for (const b of EARLY) if (input.pressed(b)) { soon.b = b; soon.at = performance.now(); } };
+/** Always the way the stick is pushed, and never into whoever you had just been hitting. */
+function roll(mx: number, my: number): void {
+  const p = G.player, m = Math.hypot(mx, my); if (m > 0.2) { p.fx = mx / m; p.fy = my / m; }
+  P.shield = false; P.charge = 0; p.start('dodge', G.law('lowgrav') ? 0.42 : 0.3); G.sfx('dodge');
+  if (G.wears('static')) for (const a of foesNear(p.x, p.y, 74)) { arc(p.x, p.y - 14, a.x, a.y - 14, '#9feaff'); hurt(a, 6 + S.renown(G.save) * 2, { from: p }); afflict(a, ['shock', 1], true); }
+  G.addFx({ sprite: 'fx_13', x: p.x, y: p.y, dur: 0.3, scale: 0.4, grow: 0.4, ground: true });
+}
 const rollCost = () => (G.wears('feather') ? 8 : 16) * (S.ate(G.save, 'dine_jelly') ? 0.5 : 1);
 export function updatePlayer(dt: number, interact: () => boolean): void {
   const p = G.player, s = G.save, I = input, w = weapon();
@@ -504,7 +520,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
 
   let mx = I.move.x, my = I.move.y;
   const busy = p.act !== 'idle' && p.act !== 'shoot' && p.act !== 'charge';
-  if (P.stun > 0 || p.st.shock) { mx = my = 0; P.shield = false; }
+  if (P.stun > 0 || p.st.shock) { mx = my = 0; P.shield = false; keepPress(); }
   else {
     // Held down, the same button puts the thing away altogether.
     if (P.swapT > 0) { if (!I.held('swap')) P.swapT = 0; else if ((P.swapT += dt) > 0.55) { P.swapT = 0; if (!P.stow) s.hand = P.from; stow(!P.stow); } }
@@ -517,23 +533,20 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
       if (P.shield) { P.shieldT += dt; if (G.buffs.cell <= 0) s.energy -= (s.up.field1 ? 5.5 : 8.5) * (G.wears('halo') ? 0.67 : 1) * nerve() * dt; P.regenWait = 0.4; }
       if (I.pressed('interact') && interact()) { /* handled */ }
       else if (I.pressed('swap')) { P.swapT = 0.001; P.from = s.hand; if (!P.stow) cycle(1); }
-      else if (I.pressed('item') && isTool(s.quick)) useTool(s.quick);
-      else if (I.pressed('item') && G.cds.item <= 0) { if (s.quick) tryUse(s.quick); else G.toast('Set a quick item first', 48); }
-      else if (I.pressed('dodge') && spend(rollCost())) {
-        P.shield = false; P.charge = 0;
-        const m = Math.hypot(mx, my);
-        if (m > 0.2) { p.fx = mx / m; p.fy = my / m; }
-        p.start('dodge', G.law('lowgrav') ? 0.42 : 0.3); P.dodgeHeld = true; G.sfx('dodge');
-        if (G.wears('static')) { for (const a of foesNear(p.x, p.y, 74)) { arc(p.x, p.y - 14, a.x, a.y - 14, '#9feaff'); hurt(a, 6 + S.renown(s) * 2, { from: p }); afflict(a, ['shock', 1], true); } }
-        G.addFx({ sprite: 'fx_13', x: p.x, y: p.y, dur: 0.3, scale: 0.4, grow: 0.4, ground: true });
-      } else if (!P.shield && w && !G.atPeace) {
-        if (w.def.kind === 'ranged' ? I.held('light') : I.pressed('light') || (I.held('light') && P.comboT < 0.3)) light(w.def, w.mul);
-        else if (I.held('heavy')) { if (P.charge === 0) P.charge = 0.001; P.charge = Math.min(1, P.charge + dt / 0.75); p.act = 'charge'; if (P.charge >= 1 && Math.random() < 0.3) G.sparks(p.x, p.y - 20, 1, w.def.tint, 40, -20); }
+      else if (isTool(s.quick) && asked('item')) useTool(s.quick);
+      else if (G.cds.item <= 0 && asked('item')) { if (s.quick) tryUse(s.quick); else G.toast('Set a quick item first', 48); }
+      else if (asked('dodge') && spend(rollCost())) roll(mx, my);
+      else if (!P.shield && w && !G.atPeace) {
+        if (w.def.kind === 'ranged' ? I.held('light') : asked('light') || (I.held('light') && P.comboT < 0.3)) light(w.def, w.mul);
+        else if (I.held('heavy') || P.charge === 0 && asked('heavy')) { if (P.charge === 0) P.charge = 0.001; P.charge = Math.min(1, P.charge + dt / 0.75); p.act = 'charge'; if (P.charge >= 1 && Math.random() < 0.3) G.sparks(p.x, p.y - 20, 1, w.def.tint, 40, -20); }
         else if (P.charge > 0) { const c = P.charge; P.charge = 0; p.act = 'idle'; heavy(w.def, w.mul, c); }
-        else if (I.pressed('special')) special(w.def, w.mul);
+        else if (asked('special')) special(w.def, w.mul);
       } else if (P.stow && ['light', 'heavy', 'special'].some((k) => I.pressed(k as 'light')) && !G.atPeace) stow(false);
       else if (!w && (I.pressed('light') || I.pressed('heavy')) && !G.atPeace) G.toast('Equip a weapon', 47);
-    } else if (p.act === 'light' && I.pressed('dodge') && spend(rollCost())) { p.start('dodge', G.law('lowgrav') ? 0.42 : 0.3); G.sfx('dodge'); }
+    }
+    // You can roll out of anything whose work is done. Not out of the middle of a big one.
+    else if ((p.act === 'light' || p.act === 'heavy' && p.hitDone || p.act === 'special' && p.actT > 0.18) && I.pressed('dodge') && spend(rollCost())) roll(mx, my);
+    else keepPress();
   }
   if (p.act === 'charge' && !I.held('heavy') && P.charge === 0) p.act = 'idle';
   P.sprint = I.held('dodge') && p.act === 'idle' && Math.hypot(mx, my) > 0.5 && !P.shield && s.energy > 2;

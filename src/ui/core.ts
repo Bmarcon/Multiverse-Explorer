@@ -7,6 +7,7 @@ import { ITEMS } from '../content/items.ts';
 import { WEAPONS } from '../content/weapons.ts';
 import { view as aidView } from '../game/aid.ts';
 import { G, type Choice, type Speaker, type Ui } from '../game/game.ts';
+import { lesson } from '../game/lessons.ts';
 import { bgUrl } from '../game/render.ts';
 import * as S from '../game/state.ts';
 import { TOOLS, isTool } from '../content/tools.ts';
@@ -92,7 +93,7 @@ export function backOut(): boolean { const m = stack[stack.length - 1]; if (!m?.
 /** A window with a title bar and a way out. Resolves when closed. */
 export function panel<T = void>(title: string, build: (body: HTMLElement, close: (v?: T) => void) => { tabs?: { label: string; icon: number }[]; onTab?: (i: number) => void; start?: number; onClose?: () => void } | void, o: { cls?: string; noBack?: boolean } = {}): Promise<T | undefined> {
   return new Promise((ok) => {
-    let off = () => {};
+    let off = () => {}; if (!stack.length) hush();
     let spec: ReturnType<typeof build>;
     const close = (v?: T) => { off(); (spec as { onClose?: () => void } | undefined)?.onClose?.(); ok(v); }, body = h('div', { class: 'body' }), head = h('header', {}, h('h2', {}, title)), el = h('section', { class: 'panel ' + (o.cls ?? ''), role: 'dialog', 'aria-label': title }, head, body), wrap = h('div', { class: 'veil' }, el);
     spec = build(body, close);
@@ -181,8 +182,12 @@ function toast(t: string, ic?: number): void {
   recent.set(t, now); if (recent.size > 40) recent.clear();
   const box = document.getElementById('toasts')!, e = h('div', { class: 'toast' }, ic !== undefined ? icon(ic, 0.6) : null, h('span', {}, t));
   box.append(e); while (box.children.length > 4) box.firstChild!.remove();
-  setTimeout(() => e.classList.add('out'), 2600); setTimeout(() => e.remove(), 3000);
+  // Long enough to be read once by somebody who was looking at something else.
+  const ms = readTime(t); setTimeout(() => e.classList.add('out'), ms); setTimeout(() => e.remove(), ms + 400);
 }
+export const readTime = (t: string): number => Math.min(6200, 1700 + t.length * 48);
+/** What was being said about the world outside goes when a menu opens, so that it isn’t lying on the buttons. */
+function hush(): void { for (const e of [...document.getElementById('toasts')!.children]) { e.classList.add('out'); setTimeout(() => e.remove(), 300); } }
 let bannerT = 0;
 function banner(t: string, sub?: string): void {
   const b = document.getElementById('banner')!;
@@ -217,8 +222,11 @@ export function buildHud(): void {
     h('div', { class: 'vitals' }, q('mug'), h('div', { class: 'bars' }, h('div', { class: 'bar hp' }, q('hpGhost'), q('hpFill'), q('hpText')), h('div', { class: 'bar en' }, q('enFill'))), h('div', { class: 'row' }, q('hands'), q('quick'), q('coins')), q('buffs'), q('mini', h('canvas', { width: 58, height: 58 }))),
     h('div', { class: 'goal' }, q('arrow', h('i')), q('goal')),
     q('boss', h('b'), h('div', { class: 'bar' }, h('i'))),
-    q('aid'), q('place'), q('sys', h('button', { class: 'sq', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
+    q('aid'), q('lesson'), q('place'), q('sys', h('button', { class: 'sq', 'data-b': 'map', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'data-b': 'menu', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
 }
+/** What to press, as it’s written on whatever is in your hands. */
+const CAPS: Partial<Record<Btn, [string, string, string]>> = { light: ['J', 'X', 'Hit'], heavy: ['K', 'Y', 'Heavy'], dodge: ['Space', 'B', 'Roll'], shield: ['Shift', 'LT', 'Shield'], special: ['Q', 'RB', 'Special'], item: ['F', 'RT', 'Item'], swap: ['X', 'LB', 'Swap'], map: ['M', 'Back', 'Map'], menu: ['Tab', 'R3', 'Bag'] };
+export const cap = (b: Btn): string => (input.source === 'keyboard' && input.mouse.used && (b === 'light' || b === 'heavy') ? (b === 'light' ? 'Left click' : 'Right click') : CAPS[b]?.[input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2] ?? '');
 const once = (k: string, v: string, f: () => void) => { if (hudKey[k] !== v) { hudKey[k] = v; f(); } };
 let ghost = 1;
 export function updateHud(dt: number): void {
@@ -246,6 +254,12 @@ export function updateHud(dt: number): void {
   const v = hide ? null : aidView();
   once('aid', v ? v.id : '', () => { E.aid!.classList.toggle('on', !!v); if (v) { const f = portrait(v.portrait); if (v.hue) f.querySelector('img')!.style.filter = `hue-rotate(${v.hue * 0.5}deg)`; E.aid!.replaceChildren(h('i'), f, h('b'), h('span', {}, v.name)); hudKey.aidk = ''; } });
   if (v) { once('aidk', input.source, () => { const b = E.aid!.querySelector('b')!; b.className = input.source === 'pad' ? 'pad' : ''; b.textContent = input.source === 'pad' ? '' : 'C'; }); once('aidr', String(Math.ceil(v.left * 40)), () => { E.aid!.style.setProperty('--k', `${Math.round((1 - v.left) * 100)}%`); E.aid!.classList.toggle('wait', v.left > 0); }); }
+  const L = hide ? null : lesson();
+  once('lesson', L ? [L.id, L.ok, L.text, input.source, input.mouse.used].join() : '', () => {
+    document.body.classList.toggle('teaching', !!L); E.lesson!.className = L ? 'on' + (L.ok ? ' ok' : '') : ''; if (L) E.lesson!.replaceChildren(h('b', {}, cap(L.btn)), h('span', {}, L.text));
+    // With buttons on the glass, the button itself says so as well.
+    for (const e of document.querySelectorAll('.teach')) e.classList.remove('teach'); if (L && !L.ok && input.source === 'touch') document.querySelector(`#touch .tb.${L.btn}, #sys [data-b="${L.btn}"]`)?.classList.add('teach');
+  });
   const b = G.boss, m = G.meter;
   once('bossn', m ? m.label + (m.bad ? '!' : '') : b?.bossName ?? '', () => { E.boss!.classList.toggle('on', !!(b || m)); E.boss!.classList.toggle('lit', !!m && !m.bad); E.boss!.querySelector('b')!.textContent = m?.label ?? b?.bossName ?? ''; });
   if (m || b) (E.boss!.querySelector('i') as HTMLElement).style.transform = `scaleX(${m ? Math.min(1, m.v) : Math.max(0, b!.hp / b!.maxHp)})`;

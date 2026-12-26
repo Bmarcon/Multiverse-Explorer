@@ -39,7 +39,7 @@ export function findTarget(): void {
   for (const a of G.actors) {
     if (a === p || a.gone || a.dead || a.hidden || a.team === 'foe' || a.passive || a.mode === 'flee') continue;
     if (a.pet) { if (!G.inCombat()) see(a.x, a.y, 30, () => (G.target = { actor: a, label: a.tag === 'critter' ? `Pat ${pet()?.name}` : a.sprite === 'biscuit' ? 'Pat Biscuit' : 'Pat Crumb' }), 16); continue; }
-    if (a.ally && p.moving) continue;
+    if (a.ally && (p.moving || G.inCombat())) continue;                    // there will be time to talk afterwards
     if (a.person) see(a.x, a.y, 50, () => (G.target = { actor: a, label: a.person!.name }), G.inCombat() ? 60 : a.ally ? 18 : -8);
   }
   for (const q of G.map.props) if (q.label && !q.gone) see(q.x, q.y, 44 + q.bw / 2, () => (G.target = { prop: q, label: q.label! }));

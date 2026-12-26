@@ -30,7 +30,7 @@ export function knownFor(s: Save, id: string): { seed: number; name: string } | 
   return null;
 }
 const list = (l: string[], n: number) => { const a = l.slice(0, n), more = l.length - a.length; return more > 0 ? `${a.join(', ')} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] ?? ''; };
-export const useLine = (s: Save, id: string) => list(usesOf(s, id), 5);
+export const useLine = (s: Save, id: string, n = 5) => list(usesOf(s, id), n);
 export function findLine(s: Save, id: string): string {
   const l = landsOf(id).map((b) => BIOME_INFO[b].label.toLowerCase()), d = dropsOf(s, id), k = knownFor(s, id);
   if (COMMON.includes(id)) return `Most worlds${d.length ? `. ${list(d, 2)}` : ''}`;

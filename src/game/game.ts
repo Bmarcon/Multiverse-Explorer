@@ -30,9 +30,9 @@ export interface Shot { x: number; y: number; vx: number; vy: number; life: numb
 export interface Zone { x: number; y: number; r: number; life: number; max: number; kind: 'fire' | 'acid' | 'frost' | 'hush'; team: 'player' | 'foe'; dmg: number; tick: number }
 export interface Tele { shape: 'circle' | 'line' | 'cone'; x: number; y: number; r: number; ang: number; w: number; t: number; dur: number; foe: boolean; by?: Actor }
 export interface Wave { x: number; y: number; r: number; speed: number; max: number; dmg: number; hit: boolean; status?: [Status, number]; color: string }
-export interface Fx { sprite?: string; anim?: number; x: number; y: number; vx: number; vy: number; g: number; t: number; dur: number; size: number; color: string; rot?: number; scale?: number; grow?: number; tint?: string; flip?: boolean; ground?: boolean }
+export interface Fx { sprite?: string; anim?: number; x: number; y: number; vx: number; vy: number; g: number; t: number; dur: number; size: number; color: string; rot?: number; scale?: number; grow?: number; tint?: string; flip?: boolean; ground?: boolean; /** The mark a swing leaves: whose, from where to where, how far out, and how thick. From and to being the same makes it a thrust. */ sweep?: { a: Actor; from: number; to: number; r: number; w: number } }
 export interface Pickup { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; z: number; vz: number; left?: boolean }
-export interface FloatText { text: string; x: number; y: number; t: number; color: string; big?: boolean }
+export interface FloatText { text: string; x: number; y: number; t: number; color: string; big?: boolean; /** How long it stays, and how far it drifts to one side meanwhile. */ dur?: number; dx?: number }
 export type SceneKind = 'garage' | 'citadel' | 'world' | 'interior' | 'under';
 
 /** Damaged files are put aside under these names. The first is never written over. */
@@ -101,7 +101,11 @@ export class Game {
 
   // ---- small helpers everyone uses
   toast(t: string, icon?: number): void { this.ui.toast(t, icon); }
-  float(x: number, y: number, text: string, color = '#fff', big = false): void { this.texts.push({ text, x: x + (Math.random() - 0.5) * 8, y, t: 0, color, big }); if (this.texts.length > 40) this.texts.shift(); }
+  /** Words go straight up and stay long enough to be read. Numbers are quicker, and go off to alternate sides, so that a fast weapon does not bury anybody in them. */
+  float(x: number, y: number, text: string, color = '#fff', big = false): void {
+    const n = /^\+?\d+$/.test(text); this.texts.push({ text, x: x + (Math.random() - 0.5) * 8, y, t: 0, color, big, dur: n ? (big ? 0.85 : 0.7) : 0.95, ...(n ? { dx: (this.side = -this.side) * (12 + Math.random() * 12) } : {}) }); if (this.texts.length > 40) this.texts.shift();
+  }
+  private side = 1;
   /** With a direction, the picture is knocked that way first. */
   shake(n: number, dx = 0, dy = 0): void { this.cam.shake = Math.min(12, Math.max(this.cam.shake, n * this.set.shake)); if (dx || dy) { const k = Math.min(7, n * 1.1 * this.set.shake), m = Math.hypot(dx, dy); this.cam.kx = (dx / m) * k; this.cam.ky = (dy / m) * k; } if (n > 3) vibrate(Math.min(40, n * 5)); }
   sfx(name: Parameters<typeof audio.sfx>[0], x?: number, y?: number, pitch = 1): void {
@@ -111,6 +115,11 @@ export class Game {
   }
   sparks(x: number, y: number, n: number, color: string, sp = 90, g = 160, size = 2): void {
     for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random()); this.addFx({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, g, dur: 0.25 + Math.random() * 0.35, size: size * (0.6 + Math.random() * 0.8), color }); }
+  }
+  /** A swing, seen in the air. `dir` is which way round it goes, and 0 goes straight in. */
+  swoosh(a: Actor, r: number, arc: number, color: string, o: { dir?: number; w?: number; dur?: number; ang?: number } = {}): void {
+    const an = o.ang ?? Math.atan2(a.fy, a.fx), dir = o.dir ?? 1, h = Math.min(Math.PI, arc / 2 + 0.15) * dir;
+    this.addFx({ x: a.x, y: a.y, dur: o.dur ?? 0.2, color, sweep: { a, from: an - h, to: an + h, r, w: o.w ?? Math.min(22, r * 0.34) } });
   }
   addFx(o: Partial<Fx> & { x: number; y: number; dur: number }): void { if (this.fx.length < 420) this.fx.push({ vx: 0, vy: 0, g: 0, t: 0, size: 2, color: '#fff', ...o }); }
   drop(id: string, n: number, x: number, y: number): void {

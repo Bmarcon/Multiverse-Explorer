@@ -42,6 +42,14 @@ try {
   // The dial, opened a hundred times, still hears each key once.
   const left = await p.evaluate(async () => { let n = 0; const add = window.addEventListener, rem = window.removeEventListener; window.addEventListener = function (k, ...a) { if (k === 'keydown') n++; return add.call(this, k, ...a); }; window.removeEventListener = function (k, ...a) { if (k === 'keydown') n--; return rem.call(this, k, ...a); }; for (let i = 0; i < 100; i++) { const f = MVX.ui.open('dial', { away: true }); document.querySelector('#ui .panel .close').click(); await f; } window.addEventListener = add; window.removeEventListener = rem; return n; });
   need(left === 0, `${left} dials are still listening`); await p.evaluate(() => { void MVX.ui.open('dial', { away: true }); }); await wait(); for (const k of '71') await p.keyboard.press(k); await wait(); need((await p.locator('#ui .disp').textContent()).endsWith('71'), 'heard ' + await p.locator('#ui .disp').textContent()); await close();
+  need(!t.errors.length, t.errors.join('\n'));
+
+  // One bad frame isn't the last one. A whole second of them says so, and the save is still there afterwards.
+  await p.evaluate(() => { const f = MVX.G.refreshFlow; let n = 0; MVX.G.refreshFlow = function (...a) { if (n++ < 5) throw new Error('on purpose'); return f.apply(this, a); }; }); const at = await p.evaluate(() => MVX.G.time); await wait(900);
+  need(await p.evaluate((x) => MVX.G.time > x + 0.2, at), 'a few bad frames stopped everything'); need(!(await p.locator('.gaveup').count()), 'gave up too soon');
+  await p.evaluate(() => { MVX.G.persist(); MVX.G.refreshFlow = () => { throw new Error('on purpose'); }; }); await p.locator('.gaveup').waitFor({ timeout: 9000 }); await shot('gaveup');
+  await p.getByRole('button', { name: 'Restart the game' }).click(); await p.waitForFunction(() => window.MVX && document.querySelector('.title [data-f]'), null, { timeout: 20000 });
+  need((await p.getByRole('button', { name: /Continue as/ }).count()) === 1, 'the save went'); t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !e.includes('on purpose')));
   need(!t.errors.length, t.errors.join('\n')); console.log('PASS fixes');
 } catch (e) { console.log('FAIL', e.message.split('\n').slice(0, 6).join('\n'), t.errors.join('\n')); await p.screenshot({ path: process.env.SHOTS ? process.env.SHOTS + '/fail.png' : 'dist/fail.png' }).catch(() => {}); process.exitCode = 1; }
 await t.close();

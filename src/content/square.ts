@@ -82,14 +82,14 @@ export const CASES: { id: string; name: string; pieces: Piece[] }[] = [
     { id: 'm.ines', art: 'keep_87', name: 'A wrong number', card: 'One telephone. It rang a wrong number and got the right person.', blank: 'You could swear something in here was ringing.' },
     { id: 'm.post', art: 'icons_38', name: 'Return to sender', card: 'Two letters saying the same thing, posted on the same day, to each other.', blank: 'A slot about as wide as an envelope. It goes a long way back.' },
   ] },
-  { id: 'arms', name: 'Things there’s one of', pieces: [
+  { id: 'arms', name: 'One of a kind', pieces: [
     { id: 'l.minute', art: 'icons_129', name: 'The Borrowed Minute', card: 'Slightly warm. Do not wind.', blank: 'You look at it for a minute. It feels like a minute that belongs to someone.' },
     { id: 'l.argument', art: 'weapons_33', name: 'The Argument', card: 'Two barrels. Each has asked for the other’s label to be moved.', blank: 'There’s a mirror at the back of this case. “You go first.”' },
     { id: 'l.coward', art: 'icons_130', name: 'The Coward’s Shield', card: 'Please note where the dents are.', blank: 'The spotlight is pointed at the back of the stand.' },
     { id: 'l.yesterday', art: 'weapons_32', name: 'Yesterday’s Hammer', card: 'Everything it does, it does again a moment later.', blank: 'You hear something heavy being put down. Then you hear it again.' },
     { id: 'l.unfinished', art: 'weapons_34', name: 'The Unfinished Sword', card: 'Work in progress. Please don’t ask how long.', blank: 'The card has been started twice, in two different hands. Neither one got to the end of the' },
   ] },
-  { id: 'odd', name: 'Places that shouldn’t', pieces: [
+  { id: 'odd', name: 'Impossible places', pieces: [
     { id: 'p.midnight', art: 'icons_128', name: 'Midnight', card: 'A street lamp about the size of your thumb. It’s on.', blank: 'It’s darker inside this case. It isn’t the bulb. We’ve changed the bulb.' },
     { id: 'p.mirror', art: 'keep_67', name: 'Mirror', card: 'A likeness. It blinked first.', blank: 'You can see yourself in the glass. You look as if you’re waiting for something.' },
     { id: 'p.sleeping', art: 'pr_life_4', name: 'Sleeping', card: 'A blanket, very quietly folded.', blank: 'There’s a note that says “Ssh.”' },

@@ -247,7 +247,7 @@ function helpFight(a: Actor, f: Actor, dt: number): void {
   const d = dist(a.x, a.y, f.x, f.y);
   a.face(f.x, f.y);
   if (d > 34 + f.r) walk(a, f.x, f.y, 70, dt, 20);
-  else { a.moving = false; if (a.cd <= 0) { a.cd = 1.1; a.start('light', 0.3); hurt(f, 5 + a.person!.danger * 1.6, { kx: a.fx * 80, ky: a.fy * 80 }); G.addFx({ sprite: 'fx_0', x: a.x + a.fx * 16, y: a.y - 14 + a.fy * 14, dur: 0.15, scale: 0.8, rot: Math.atan2(a.fy, a.fx) }); } }
+  else { a.moving = false; if (a.cd <= 0) { a.cd = 1.1; a.start('light', 0.3); hurt(f, 5 + a.person!.danger * 1.6, { kx: a.fx * 80, ky: a.fy * 80 }); G.swoosh(a, 36, 1.5, '#ffe9b8'); } }
   if (a.act !== 'idle') { a.actT += dt; if (a.actT > a.actDur) a.act = 'idle'; }
 }
 
@@ -276,7 +276,7 @@ function follower(a: Actor, dt: number): void {
         a.cd = a.pet ? 1 : gun ? 0.95 : 0.8;
         a.start('light', 0.25);
         if (gun) { shoot({ x: a.x + a.fx * 14, y: a.y + a.fy * 8, ang: Math.atan2(f.y - a.y, f.x - a.x), speed: 340, life: 0.9, dmg, team: 'player', sprite: 14, from: a, tint: '#ffe9b8' }); G.sfx('shoot', a.x, a.y, 1.2); }
-        else { hurt(f, dmg, { from: a, kx: a.fx * 90, ky: a.fy * 90 }); if (a.pet) G.sfx('bark', a.x, a.y); else G.addFx({ sprite: 'fx_0', x: a.x + a.fx * 16, y: a.y - 14 + a.fy * 14, dur: 0.15, scale: 0.8, rot: Math.atan2(a.fy, a.fx) }); }
+        else { hurt(f, dmg, { from: a, kx: a.fx * 90, ky: a.fy * 90 }); if (a.pet) G.sfx('bark', a.x, a.y); else G.swoosh(a, 36, 1.5, '#ffe9b8'); }
       }
     }
     return;

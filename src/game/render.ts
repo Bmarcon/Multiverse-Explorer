@@ -5,14 +5,14 @@ import { draw, frames, has, image, imageNow, rect, spriteUrl, text, textImg, vie
 import { input } from '../engine/input.ts';
 import { WEAPONS } from '../content/weapons.ts';
 import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
-import type { Actor } from './actor.ts';
+import type { Act, Actor } from './actor.ts';
 import { decoy } from './aid.ts';
 import { MINUTE, playerState, setMouseWorld } from './combat.ts';
 import { edges } from './edges.ts';
 import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
 import { homeFlash, homeThing, homeWalls } from './homeart.ts';
-import { G } from './game.ts';
+import { G, type Fx } from './game.ts';
 import { rule } from './rare/rules.ts';
 import { DOOR, HOLD } from './gun.ts';
 import { recallTime } from './places.ts';
@@ -236,17 +236,27 @@ function tracks(): void {
 // ---- things --------------------------------------------------------------------------------------------
 function shadow(x: number, y: number, rx: number, ry: number, a = 0.26): void { cx.globalAlpha = a; cx.fillStyle = '#140c1e'; cx.beginPath(); cx.ellipse(Math.round(x), Math.round(y), rx, ry, 0, 0, TAU); cx.fill(); cx.globalAlpha = 1; }
 const castOf = () => { const t = G.map.profile?.tint ?? 0; return Math.abs(t) > 16 ? t : undefined; };
+/** Anything tall goes thin while you, or somebody who is after you, is behind it, and fills in again afterwards. */
+const veil = new WeakMap<Prop, number>(); let behind: Actor[] = [], veilDt = 0;
+function veiled(p: Prop): number {
+  const r = rect(p.sprite), k = p.scale ?? 1; if (!r || r[4] * k < 44) return 1;
+  const w = r[3] * k, x0 = p.x - (p.flip ? r[3] - r[5] : r[5]) * k + w * 0.12, top = p.y - r[6] * k, was = veil.get(p) ?? 1, hid = behind.some((a) => a.y < p.y - 4 && a.y - 20 > top && a.x > x0 && a.x < x0 + w * 0.76); if (was === 1 && !hid) return 1;
+  const v = damp(was, hid ? 0.42 : 1, 9, veilDt); if (v > 0.99) { veil.delete(p); return 1; } veil.set(p, v); return v;
+}
 function drawProp(p: Prop): void {
   if (!p.sprite) return;
-  const x = p.x - ox, y = p.y - oy, near = p.kind === 'tree' && Math.abs(G.player.x - p.x) < 34 && G.player.y < p.y - 4 && G.player.y > p.y - 104;
+  const x = p.x - ox, y = p.y - oy, v = p.floor ? 1 : veiled(p);
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
   const l = lean.get(p);
-  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { rot: l?.k ?? p.rot, flip: p.flip, scale: p.scale, alpha: near ? 0.5 : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
-  if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip });
+  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { rot: l?.k ?? p.rot, flip: p.flip, scale: p.scale, alpha: v < 1 ? v * (p.alpha ?? 1) : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
+  if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip, ...(v < 1 ? { alpha: v } : {}) });
   if (p.tag && G.kind === 'garage') homeThing(cx, p, x, y);
 }
 const isChar = (s: string) => has(`ch_${s}_s`);
+/** A swing in five poses: back, going, there, past it, and up again. A heavy one hangs back longer, to go with whatever is in the hand. */
+const POSE: Partial<Record<Act, number[]>> = { light: [0.1, 0.22, 0.52, 0.76], heavy: [0.4, 0.47, 0.72, 0.88], special: [0.14, 0.28, 0.62, 0.84] };
+const pose = (act: Act, t: number): number => { const c = POSE[act]; if (!c) return 0; const i = c.findIndex((v) => t < v); return i < 0 ? c.length : i; };
 function drawActor(a: Actor): void {
   if (a.gone || a.hidden) return;
   let x = Math.round(a.x - ox), y = Math.round(a.y - oy); const S0 = a.scale * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
@@ -262,9 +272,9 @@ function drawActor(a: Actor): void {
   let name = `ch_${n}_${d}`, flip = false, by = 0;
   const side = up ? (a.fy < 0 ? 'n' : 's') : 'e', left = side === 'e' && a.fx < 0;
   if (a.pet && !a.moving && a.act === 'idle' && frames(`sit_${n}`) && G.kind === 'garage') { name = `sit_${n}#${Math.floor(G.time * 5) % frames(`sit_${n}`)}`; }
-  else if ((me || a.tag === 'reflection') && (a.act === 'light' || a.act === 'heavy' || a.act === 'special' || a.act === 'shoot')) {
+  else if ((me || a.tag === 'reflection') && (a.act === 'light' || a.act === 'heavy' || a.act === 'special' || a.act === 'shoot' || a.act === 'charge' && !a.moving)) {
     const w = S.weaponOf(G.save), k = w && WEAPONS[w.id]!.kind === 'ranged' ? 'aim' : 'atk', c = frames(`${k}_${n}_${side}`);
-    if (c) { name = `${k}_${n}_${side}#${Math.min(c - 1, Math.floor((a.actT / a.actDur) * c))}`; flip = left; }
+    if (c) { const t = a.act === 'charge' ? 1 : a.actT / a.actDur; name = `${k}_${n}_${side}#${Math.min(c - 1, k === 'aim' ? Math.floor(t * c) : pose(a.act, t))}`; flip = side === 'e' ? left : k === 'atk' && a.act === 'light' && playerState.combo % 2 === 1; }
   } else if (a.moving || (me && a.act === 'dodge')) {
     const dd = me && frames(`wk_${n}_${d.replace('w', 'e')}`) ? d.replace('w', 'e') : side, c = frames(`wk_${n}_${dd}`);
     if (c) { name = `wk_${n}_${dd}#${Math.floor(a.moveT * 11) % c}`; flip = (me && dd === d.replace('w', 'e') ? d.includes('w') : left); }
@@ -385,11 +395,31 @@ function groundMarks(): void {
   }
   for (const w of G.waves) { const x = w.x - ox, y = w.y - oy; cx.globalAlpha = 0.85 * (1 - w.r / w.max * 0.6); cx.strokeStyle = w.color; cx.lineWidth = 7; cx.beginPath(); cx.ellipse(x, y, w.r, w.r * 0.86, 0, 0, TAU); cx.stroke(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.beginPath(); cx.ellipse(x, y, w.r + 2, w.r * 0.86 + 2, 0, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
 }
+/** What a swing leaves in the air: bright where the edge is now, thin where it was a moment ago, and it goes along with whoever is swinging. */
+function sweep(f: Fx, k: number): void {
+  const q = f.sweep!, x = q.a.x - ox, y = q.a.y - 15 * q.a.scale - oy, far = 0.84, go = (v: number) => { const c = clamp(v, 0, 1); return 1 - (1 - c) ** 2; }, N = 14, fade = 1 - k * k * k;
+  const coats = [[q.w + 3, PAL.ink, 0.4], [q.w, f.color, 0.8], [q.w * 0.42, '#ffffff', 1]] as const;
+  if (q.from === q.to) {
+    // Straight in, and out at the point.
+    const c = Math.cos(q.from), s = Math.sin(q.from) * far, r1 = q.r * (0.45 + 0.55 * go(k * 2.4)), r0 = q.r * (0.12 + 0.75 * go(k * 2 - 0.7));
+    for (const [w, colour, al] of coats) { const h = w * 0.32, at = r0 + (r1 - r0) * 0.72; cx.globalAlpha = al * fade; cx.fillStyle = colour; cx.beginPath(); cx.moveTo(x + c * r0, y + s * r0); cx.lineTo(x + c * at - s * h, y + s * at + c * h); cx.lineTo(x + c * (r1 + w * 0.2), y + s * (r1 + w * 0.2)); cx.lineTo(x + c * at + s * h, y + s * at - c * h); cx.fill(); }
+  } else {
+    const a0 = q.from + (q.to - q.from) * go(k * 1.8 - 0.7), a1 = q.from + (q.to - q.from) * go(k * 2.1 + 0.12), d = a1 - a0; if (Math.abs(d) < 0.04) { cx.globalAlpha = 1; return; }
+    for (const [w, colour, al] of coats) {
+      const out = q.r + (w - q.w) / 2; cx.globalAlpha = al * fade; cx.fillStyle = colour; cx.beginPath();
+      for (let i = 0; i <= N; i++) { const an = a0 + (d * i) / N; cx.lineTo(x + Math.cos(an) * out, y + Math.sin(an) * out * far); }
+      for (let i = N; i >= 0; i--) { const u = i / N, an = a0 + d * u, r = out - w * u ** 1.3 * (u > 0.9 ? (1 - u) * 10 : 1); cx.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r * far); }
+      cx.fill();
+    }
+  }
+  cx.globalAlpha = 1;
+}
 function effects(groundOnly: boolean): void {
   for (const f of G.fx) {
     if (!!f.ground !== groundOnly) continue;
     const k = f.t / f.dur, x = f.x - ox, y = f.y - oy;
-    if (f.sprite) draw(cx, f.sprite, x, y, { rot: f.rot, flip: f.flip, scale: Math.max(0.05, (f.scale ?? 1) + (f.grow ?? 0) * k), alpha: k < 0.5 ? 1 : (1 - k) * 2, flash: f.tint, flashA: 0.45 });
+    if (f.sweep) sweep(f, k);
+    else if (f.sprite) draw(cx, f.sprite, x, y, { rot: f.rot, flip: f.flip, scale: Math.max(0.05, (f.scale ?? 1) + (f.grow ?? 0) * k), alpha: k < 0.5 ? 1 : (1 - k) * 2, flash: f.tint, flashA: 0.45 });
     else { const s = Math.max(1, Math.round(f.size * (1 - k * 0.6))); cx.globalAlpha = 1 - k * k; cx.fillStyle = f.color; cx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); cx.globalAlpha = 1; }
   }
 }
@@ -569,7 +599,7 @@ function labels(): void {
     }
   }
   // A number lands a size too big, shrinks to its own, and slows as it rises.
-  for (const f of G.texts) { const pop = f.t < 0.075 && /^\+?\d/.test(f.text), left = 1 - Math.min(1, f.t / 0.95); text(cx, f.text, f.x - ox, f.y - oy - (1 - left ** 3) * 26 + (f.big ? 3 : 0), f.color, { align: 'c', font: f.big ? (pop ? 'huge' : 'big') : pop ? 'big' : 'small', alpha: clamp(2.2 - f.t * 2.4, 0, 1) }); }
+  for (const f of G.texts) { const pop = f.t < 0.075 && /^\+?\d/.test(f.text), k = Math.min(1, f.t / (f.dur ?? 0.95)), up = 1 - (1 - k) ** 3; text(cx, f.text, f.x - ox + (f.dx ?? 0) * up, f.y - oy - up * 26 + (f.big ? 3 : 0), f.color, { align: 'c', font: f.big ? (pop ? 'huge' : 'big') : pop ? 'big' : 'small', alpha: clamp(2.2 - k * 2.3, 0, 1) }); }
   if (G.door && !G.busy) { const q = G.door; text(cx, q.to === -1 ? 'Home' : q.to === -2 ? 'The Citadel' : `World ${q.to}`, q.x - ox, q.y - oy - 92, PAL.teal, { align: 'c', font: 'small' }); }
   if (playerState.rift > 0.1) { const x = Math.round(G.player.x - ox), y = Math.round(G.player.y - oy - 20), k = Math.min(1, playerState.rift / HOLD); cx.lineWidth = 3; cx.strokeStyle = PAL.teal; cx.globalAlpha = 0.9; cx.beginPath(); cx.arc(x, y, 24, -Math.PI / 2, -Math.PI / 2 + TAU * k); cx.stroke(); cx.globalAlpha = 1; }
   if (G.recallT >= 0) { const q = G.door ?? G.player, w = 44, x = Math.round(q.x - ox - w / 2), y = Math.round(q.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
@@ -655,6 +685,7 @@ export function render(dt: number): void {
   groundMarks();
   effects(true);
   const W = cv.width, H = cv.height, list: { y: number; f: () => void }[] = [];
+  veilDt = dt; behind = [G.player]; for (const a of G.actors) if (a.team === 'foe' && a.aggro && !a.dead && !a.gone && !a.hidden) behind.push(a);
   for (const p of G.map.props) { if (p.gone || !p.sprite || p.x < ox - 130 || p.x > ox + W + 130 || p.y < oy - 20 || p.y > oy + H + 250) continue; if (p.floor) drawProp(p); else list.push({ y: p.y - (p.bw === 0 ? 3 : 0), f: () => drawProp(p) }); }
   for (const a of G.actors) if (a.x > ox - 90 && a.x < ox + W + 90 && a.y > oy - 40 && a.y < oy + H + 130) list.push({ y: a.y, f: () => drawActor(a) });
   for (const k of G.pickups) list.push({ y: k.y, f: () => { shadow(k.x - ox, k.y - oy, 5, 2, 0.25); draw(cx, `icons_${k.id === 'credits' ? 36 : iconOf(k.id)}`, k.x - ox, k.y - oy - 9 - k.z + (k.z ? 0 : Math.round(Math.sin(G.time * 4 + k.x) * 1.4)), { scale: 0.62, alpha: k.t > 230 ? 0.5 : undefined }); } });
