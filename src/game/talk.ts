@@ -100,7 +100,7 @@ function topics(a: Actor, say: Say): Topic[] {
   // --- a disagreement
   if (p.dispute && !hostile) out.push(...dispute(a, say));
   // --- what they know
-  if (p.tip.text && !m.tip) out.push({ t: p.tip.kind === 'grey' ? 'Seen a traveller in a grey coat?' : p.tip.kind === 'poi' ? 'What’s worth a look nearby?' : 'Got a seed I should try?', tag: 'ask', off: m.locked ? 'They won’t share this with you' : undefined, run: () => ask(a, say) });
+  if (p.tip.text && !m.tip) out.push({ t: p.tip.kind === 'grey' ? 'Seen a traveller in a grey coat?' : p.tip.kind === 'poi' ? 'What’s worth a look nearby?' : 'Know a world I should visit?', tag: 'ask', off: m.locked ? 'They won’t share this with you' : undefined, run: () => ask(a, say) });
   else if (m.tip) out.push({ t: 'Can I hear that again?', tag: 'ask', run: async () => { await tell(a, say, true); } });
   // --- the hole in the air
   if (m.saw && !m.silenced && guilty(G.d ?? undefined)) out.push(...silence(a, say));
@@ -166,7 +166,7 @@ async function tell(a: Actor, say: Say, again = false): Promise<void> {
   const p = a.person!, m = a.mem!, t = p.tip, s = G.save;
   if (t.kind === 'seed') {
     await say(`${t.text} Try ${t.seed}.`);
-    if (!again) { s.marks[t.seed!] = `${p.name} · ${BIOME_INFO[profile(t.seed!, s.zero).biome].label}`; G.toast(`Seed ${t.seed} added`, 62); S.log(s, `${p.name} gave me ${t.seed}. “${t.text}”`); }
+    if (!again) { s.marks[t.seed!] = `${p.name} · ${BIOME_INFO[profile(t.seed!, s.zero).biome].label}`; G.toast(`World ${t.seed} saved to your dial`, 62); S.log(s, `${p.name} gave me ${t.seed}. “${t.text}”`); }
   } else if (t.kind === 'poi') {
     const poi = G.map.pois.find((x) => x.tag === t.poi);
     await say(poi ? `I’ll mark the ${POI_NAME[poi.kind]}. Look ${compass(poi.x - G.map.centre.x, poi.y - G.map.centre.y)} of the town centre.` : 'Can’t find it on here now.');

@@ -33,7 +33,7 @@ const today = () => S.day(G.save), num = (k: string) => Number(G.save.story[k] ?
 const credits = (n: number) => (G.save.credits < n ? 'Short of credits' : undefined), pay = (n: number) => { G.save.credits -= n; G.sfx('coin'); };
 const dark = async (f: () => void | Promise<void>) => { await G.ui.fade(true, '#0b0710'); await f(); await G.ui.fade(false); };
 const heal = () => { const p = G.player; p.hp = p.maxHp; p.st = {}; G.save.energy = S.maxEnergy(G.save); G.sfx('heal'); G.addFx({ sprite: 'fx_15', x: p.x, y: p.y - 18, dur: 0.7, scale: 1.3, grow: 0.5 }); };
-const mark = (n: number, why: string): void => { G.save.marks[n] = `${G.profile(n).name} · ${why}`; if (!G.save.dialled.includes(n)) G.save.dialled.push(n); G.toast(`Added seed ${n}`, 62); G.sfx('dial'); };
+const mark = (n: number, why: string): void => { G.save.marks[n] = `${G.profile(n).name} · ${why}`; if (!G.save.dialled.includes(n)) G.save.dialled.push(n); G.toast(`World ${n} saved to your dial`, 62); G.sfx('dial'); };
 const about = (n: number): string => { const p = G.profile(n); return `${BIOME_INFO[p.biome].label}${p.law ? `, ${LAWS[p.law].label.toLowerCase()}` : ''}, ${p.people ? `about ${p.people} people` : 'nobody answering'}`; };
 const ask = (t: string, ...c: (string | [string, string | undefined])[]) => G.ui.choose(c.map((q, i) => ({ t: typeof q === 'string' ? q : q[0], tag: i === c.length - 1 ? 'bye' : 'ask', off: typeof q === 'string' ? undefined : q[1] })), t);
 const die = (k: number) => new Rng(hash32(G.seed, k)), daily = (k: number) => new Rng(hash32(hash32(G.seed, k), today()));

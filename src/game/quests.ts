@@ -166,7 +166,7 @@ export function placeQuestProps(): void {
 }
 async function peek(q: S.Quest): Promise<void> {
   q.turned = 1; await wait(0.5); const c = await G.ui.choose([{ t: TWIST.read.a, tag: 'heart' }, { t: TWIST.read.b, tag: 'ask' }], TWIST.read.ask); if (c !== 1) { q.reward.rel += 10; return; }
-  q.turned = 2; const n = findSeed(new Rng(hash32(q.seed, 0x4ead)), { poi: 'fireside' }); await G.ui.say(null, TWIST.read.line[q.id.length % 2]!.replace('{seed}', String(n))); G.ui.endTalk(); G.save.marks[n] = 'Written inside a keepsake'; if (!G.save.dialled.includes(n)) G.save.dialled.push(n); G.toast(`Added seed ${n}`, 62);
+  q.turned = 2; const n = findSeed(new Rng(hash32(q.seed, 0x4ead)), { poi: 'fireside' }); await G.ui.say(null, TWIST.read.line[q.id.length % 2]!.replace('{seed}', String(n))); G.ui.endTalk(); G.save.marks[n] = 'Written inside a keepsake'; if (!G.save.dialled.includes(n)) G.save.dialled.push(n); G.toast(`World ${n} saved to your dial`, 62);
 }
 export function useClue(p: Prop): string | null {
   const d = p.data ?? {};
@@ -194,7 +194,7 @@ export const huntable = (b: S.Quest): boolean => b.toSeed !== undefined && b.toS
 function contract(r: Rng, i: number, today: number, lv: number): S.Quest {
   const big = i === 2, lo = Math.max(1, lv - 1), hi = Math.min(10, lv + (big ? 3 : 2)), biome = r.pick(Object.keys(BIOME_INFO) as (keyof typeof BIOME_INFO)[]);
   const seed = findSeed(r, { biome, minDanger: lo, maxDanger: hi, ...(big ? { poi: 'den' } : {}) }), w: WorldProfile = profile(seed), wild = BIOME_INFO[biome].wild, one = r.pick(wild), packs = generate(w).groups, lives = (x: string) => packs.some((g) => g.enemy === x), enemy = big ? packs.find((g) => g.tag === 'apex')?.enemy ?? APEX[biome]! : lives(one) ? one : wild.find(lives) ?? one, n = big ? 1 : r.int(4, 6);
-  return { id: `b${today}:${i}`, seed, who: '', whoName: 'Bounty board', kind: 'bounty', title: `${w.name} · ${ENEMIES[enemy]!.name}${big ? '' : ' hunt'}`, text: big ? 'One quarry. Take company.' : 'Clear a path for the next traveller.', goal: `Seed ${seed} · Defeat ${ENEMIES[enemy]!.name} × ${n}`, enemy, need: n, have: 0, toSeed: seed, state: 'active', reward: { credits: Math.round((30 + w.danger * 14) * (big ? 2.2 : 1)), items: big ? [{ id: r.pick(['alloy', 'rift', 'circuit']), n: 3 }] : [{ id: r.pick(['medgel', 'cell', 'battery', 'lens']), n: 2 }], rel: 0, fame: Math.round((5 + w.danger * 1.5) * (big ? 2 : 1)) } };
+  return { id: `b${today}:${i}`, seed, who: '', whoName: 'Bounty board', kind: 'bounty', title: `${w.name} · ${ENEMIES[enemy]!.name}${big ? '' : ' hunt'}`, text: big ? 'One quarry. Take company.' : 'Clear a path for the next traveller.', goal: `World ${seed} · Defeat ${ENEMIES[enemy]!.name} × ${n}`, enemy, need: n, have: 0, toSeed: seed, state: 'active', reward: { credits: Math.round((30 + w.danger * 14) * (big ? 2.2 : 1)), items: big ? [{ id: r.pick(['alloy', 'rift', 'circuit']), n: 3 }] : [{ id: r.pick(['medgel', 'cell', 'battery', 'lens']), n: 2 }], rel: 0, fame: Math.round((5 + w.danger * 1.5) * (big ? 2 : 1)) } };
 }
 /** Another job for the same place on the board. The same one every time it is asked for. */
 function instead(i: number, today: number, not: S.Quest): S.Quest | undefined {

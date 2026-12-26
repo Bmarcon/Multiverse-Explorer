@@ -55,7 +55,7 @@ export function finish(r: Rec, how: string): void { r.done = how; r.day = S.day(
 /** A number somebody wrote out in full goes on the dial. One you had to work out does not. */
 export function mark(seed: number, why: string): void {
   const s = G.save; s.marks[seed] = `${G.profile(seed).name} · ${why}`; if (!s.dialled.includes(seed)) s.dialled.push(seed);
-  G.toast(`Added seed ${seed}`, 62);
+  G.toast(`World ${seed} saved to your dial`, 62);
 }
 
 // ---- numbers --------------------------------------------------------------------------------------------------------

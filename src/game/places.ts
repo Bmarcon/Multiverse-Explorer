@@ -419,7 +419,7 @@ export async function travel(to: number): Promise<void> {
     G.persist();
     if (G.kind !== 'garage') G.portal = { x: G.player.x, y: G.player.y, t: 0.5, closing: true };
     await G.ui.fade(false);
-    if (to >= 0) { const q = G.prof!; G.ui.banner(q.name, `Seed ${q.seed}`); }
+    if (to >= 0) { const q = G.prof!; G.ui.banner(q.name, `World ${q.seed}`); }
     else G.ui.banner(to === GARAGE ? 'The Garage' : 'The Citadel', to === GARAGE ? 'Home, for now' : 'Between the numbers');
   } finally { G.busy--; G.ringOpen = false; }
   await story.entered();
@@ -502,7 +502,7 @@ export async function die(): Promise<void> {
   G.persist();
   await G.ui.fade(false);
   await G.ui.say(null, `The safety fires. You come round on the garage floor, five hours later and ${fee} credits lighter.`);
-  if (lost.length) await G.ui.say(null, `Some materials stayed behind on seed ${seed}. Look for your satchel ${below ? 'at the dungeon entrance' : 'where you fell'}.`);
+  if (lost.length) await G.ui.say(null, `Some materials stayed behind on world ${seed}. Look for your satchel ${below ? 'at the dungeon entrance' : 'where you fell'}.`);
   G.ui.endTalk();
   await story.entered();
 }

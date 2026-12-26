@@ -107,4 +107,4 @@ The browser tests use the Playwright version pinned in `package.json`. After `np
 | `docs/DESIGN.md` | The design, including the whole story. It gives everything away |
 | `docs/updates` | What each update set out to do, and what it did. `SPOILERS-2.md` and `SPOILERS-3.md` are what they say they are |
 
-Pictures were made with PixelLab. Fonts are Pixelify Sans, VT323, Silkscreen and Jersey 10, under the SIL Open Font License (`web/fonts`).
+Pictures were made with PixelLab. The font is Jersey 15, under the SIL Open Font License (`web/fonts`). The small lettering in the world itself, and the frames round the menus, are drawn by hand in `src/engine/glyphs.ts` and `tools/frames.py`.

@@ -14,10 +14,7 @@
     "windows": "node tools/build.mjs && node tools/windows.mjs"
   },
   "devDependencies": {
-    "@fontsource/jersey-10": "^5.3.1",
-    "@fontsource/pixelify-sans": "^5.3.1",
-    "@fontsource/silkscreen": "^5.3.1",
-    "@fontsource/vt323": "^5.3.1",
+    "@fontsource/jersey-15": "^5.3.1",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "playwright": "1.63.0",

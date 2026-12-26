@@ -628,7 +628,7 @@ export function goalAfter(): { text: string; seed?: number; at?: () => Spot } | 
   if (A === 3) {
     if (!s.benchTalk) return s.greyFight ? { text: 'Disarm Grey' } : { text: 'Someone’s in your garage · go home' };
     if (s.siege && G.seed === HOLLOW) return { text: siegeLine(), at: () => room('clinic') };
-    return { text: G.seed === HOLLOW ? 'See Ilse in the clinic' : 'Answer Pip · Hollowmere, seed 3', seed: 3, at: () => (G.seed === HOLLOW ? whereIs('ilse') : undefined) };
+    return { text: G.seed === HOLLOW ? 'See Ilse in the clinic' : 'Answer Pip · Hollowmere, world 3', seed: 3, at: () => (G.seed === HOLLOW ? whereIs('ilse') : undefined) };
   }
   if (A === 4) {
     if (!s.route) {

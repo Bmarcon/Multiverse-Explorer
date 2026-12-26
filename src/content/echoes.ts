@@ -30,7 +30,7 @@ export const HERO = {
   sign: ['“{N} WAS HERE.” Underneath, in different handwriting: “And can be again.”', '“WELCOME, {N}.” Then, much smaller, where the paint was running out, “and anyone else.”', '“PLEASE LAND HERE.” They’ve painted your portal swirling the wrong way. It’s very well done.'],
   basket: ['A basket with a cloth tucked round it. “For {n}. This means nobody else. This means {a}.”', 'Still warm. The label says “{n}”, and in case of any doubt there’s a drawing of your coat.'],
   empty: 'Crumbs, and the cloth folded in four. Somebody means to fill it again.',
-  kid: ['I’m {n}! Stand back! I’ve done this before!', 'You can’t stand there. That’s another world.', 'Bzzt. I’m in seed nine now. Everything’s the same, except it’s my birthday.', 'No, YOU be the monster. I was the monster yesterday.', '{n} doesn’t have a bedtime. I asked.'],
+  kid: ['I’m {n}! Stand back! I’ve done this before!', 'You can’t stand there. That’s another world.', 'Bzzt. I’m in world nine now. Everything’s the same, except it’s my birthday.', 'No, YOU be the monster. I was the monster yesterday.', '{n} doesn’t have a bedtime. I asked.'],
   meet: ['I’m {n}. I go through the hoop and help people, and then I have to go home for my tea.', 'You can be the dog.'], reply: '“I’d be honoured.”', after: 'You have to sit. Then I say good girl. Then we save everyone.',
 };
 /** A place that is afraid of you. */

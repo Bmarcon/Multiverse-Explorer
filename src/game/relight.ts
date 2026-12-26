@@ -140,7 +140,7 @@ export function initRelight(): void {
     if (!p.tag?.startsWith('bell:')) return false;
     const n = Number(p.tag.slice(5)), f = profile(n, s0().zero);
     G.sfx('perfect', p.x, p.y); G.waves.push({ x: p.x, y: p.y - 14, r: 6, speed: 90, max: 90, dmg: 0, hit: true, color: '#ffd98a' });
-    await G.ui.say(null, [`The bell knows your hand. A single bright note. ${f.name}, seed ${n}.`, `You set the bell swinging. A moment later ${f.name} rings back.`, `Somebody from ${f.name} has tied a strip of cloth round the rope. It’s worn smooth at the height of a small hand.`][(n + S.day(s0())) % 3]!);
+    await G.ui.say(null, [`The bell knows your hand. A single bright note. ${f.name}, world ${n}.`, `You set the bell swinging. A moment later ${f.name} rings back.`, `Somebody from ${f.name} has tied a strip of cloth round the rope. It’s worn smooth at the height of a small hand.`][(n + S.day(s0())) % 3]!);
     return true;
   });
   G.hooks.tick.push(tick);

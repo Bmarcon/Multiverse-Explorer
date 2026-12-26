@@ -65,7 +65,7 @@ type Goal = { text: string; seed?: number; at?: () => Spot } | null;
 function goal(): Goal {
   const s = st(), A = G.save.act;
   if (!s.gun) return s.wire ? { text: 'Wind the coil at the workbench', at: () => prop('bench') } : { text: 'Find copper wire on the shelves', at: () => prop('locker') };
-  if (A === 0) return { text: 'Dial seed 3 at the ring', seed: HOLLOW, at: () => prop('ring') };
+  if (A === 0) return { text: 'Dial world 3 at the ring', seed: HOLLOW, at: () => prop('ring') };
   if (A === 1) return G.seed === HOLLOW ? goalHollow() : { text: 'Return to Hollowmere · 3', seed: HOLLOW };
   if (A === 2) return (!s.nine || !s.vial ? goalCitadel() : goalNames() ?? goalCitadel());
   const g = goalAfter();
@@ -75,7 +75,7 @@ function goal(): Goal {
     const k = G.save.lit.length, bag = S.count(G.save, 'anchor');
     if (G.seed === n && G.kind === 'world') return { text: relightState() ? 'Stay close and defend the light' : bag ? 'Use an Anchor Kit in the town centre' : 'Get an Anchor Kit from home', seed: n, at: () => G.map.centre };
     if (!bag && !S.countAll(G.save, 'anchor')) return S.owed(G.save, 'anchor') ? { text: 'Make room for your free Anchor Kit at the garage.' } : { text: 'Build an Anchor Kit at the bench', at: () => (G.kind === 'garage' ? prop('bench') : undefined) };
-    return { text: `Seed ${n} is ringing · ${k} answered`, seed: n };
+    return { text: `World ${n} is ringing · ${k} answered`, seed: n };
   }
   return A >= 6 ? { text: 'The dial’s live. Pick a number.' } : null;
 }

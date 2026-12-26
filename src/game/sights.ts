@@ -31,7 +31,7 @@ const pay = (n: number) => { G.save.credits -= n; G.sfx('coin'); };
 const blackout = async (f: () => void | Promise<void>) => { await G.ui.fade(true, '#0b0710'); await f(); await G.ui.fade(false); };
 const healUp = () => { const p = G.player; p.hp = p.maxHp; p.st = {}; G.save.energy = S.maxEnergy(G.save); G.sfx('heal'); G.addFx({ sprite: 'fx_15', x: p.x, y: p.y - 18, dur: 0.7, scale: 1.3, grow: 0.5 }); };
 /** Writes a number on the dial with a reason to care about it. */
-function mark(seed: number, why: string): void { const p = G.profile(seed); G.save.marks[seed] = `${p.name} · ${why}`; if (!G.save.dialled.includes(seed)) G.save.dialled.push(seed); G.toast(`Added seed ${seed}`, 62); G.sfx('dial'); }
+function mark(seed: number, why: string): void { const p = G.profile(seed); G.save.marks[seed] = `${p.name} · ${why}`; if (!G.save.dialled.includes(seed)) G.save.dialled.push(seed); G.toast(`World ${seed} saved to your dial`, 62); G.sfx('dial'); }
 const about = (seed: number): string => { const p = G.profile(seed); return `${BIOME_INFO[p.biome].label}${p.second ? ` stitched to ${BIOME_INFO[p.second].label.toLowerCase()}` : ''}${p.law ? `, ${LAWS[p.law].label.toLowerCase()}` : ''}, ${p.people ? `about ${p.people} people` : 'nobody answering'}`; };
 
 // ---- one function per place ------------------------------------------------------------------------------
@@ -161,7 +161,7 @@ const SIGHT: Record<string, Sight> = {
   async arch(p, first) {
     const to = findSeed(new Rng(hash32(G.seed, 0xa7c4)), { poi: 'arch' }), n = ((G.save.story.walk as number) ?? 0);
     if (first) { G.d!.opened[p.tag!] = 1; await say('Beyond the crystal the shadows fall the other way.'); }
-    const c = await G.ui.choose([{ t: `Cross to seed ${to}`, tag: 'ask' }, { t: 'Stay here', tag: 'bye' }], n ? `Crossings since home · ${n}. Your seams are beginning to glow.` : 'The arches make one long road. Nobody’s found the end.');
+    const c = await G.ui.choose([{ t: `Cross to world ${to}`, tag: 'ask' }, { t: 'Stay here', tag: 'bye' }], n ? `Crossings since home · ${n}. Your seams are beginning to glow.` : 'The arches make one long road. Nobody’s found the end.');
     if (c !== 0) return;
     G.save.story.walk = n + 1; mark(to, 'Far side of a crystal arch.');
     if ((n + 1) % 5 === 0) { const r = pickRelic(n, 0xa7); if (r) await giveRelic(r); else G.award('null', 1); } else if ((n + 1) % 2 === 0) G.award('rift', 1);

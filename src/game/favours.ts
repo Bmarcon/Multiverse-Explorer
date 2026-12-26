@@ -22,7 +22,7 @@ export function favourTopic(a: Actor, say: (t: string, emote?: number) => Promis
   const c = crewOf(a);
   if (!c) return [];
   const f = favourOf(c);
-  if (c.favour && !c.gift) return [{ t: 'Remind me where we’re going', tag: 'heart', run: async () => { await say(`Seed ${c.favour}. Meet me at ${f.spot}. Make sure I’m with you when we get there.`); } }];
+  if (c.favour && !c.gift) return [{ t: 'Remind me where we’re going', tag: 'heart', run: async () => { await say(`World ${c.favour}. Meet me at ${f.spot}. Make sure I’m with you when we get there.`); } }];
   if (!favourReady(c)) return [];
   return [{ t: f.opener, tag: 'heart', run: async () => {
     for (const [i, t] of f.ask.entries()) await say(t, i ? undefined : 49);

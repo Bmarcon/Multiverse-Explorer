@@ -99,7 +99,7 @@ async function arrival(): Promise<void> {
     await hero('And whenever I let go of the dial, it swings back to 3. That’s the trail he left.');
     await hero('All right. World Three. Let’s see where you went.', 'angry');
   });
-  hint('dial', 'Use the ring to dial a seed', 62);
+  hint('dial', 'Use the ring to dial a world', 62);
 }
 
 // ---- the furniture ---------------------------------------------------------------------------

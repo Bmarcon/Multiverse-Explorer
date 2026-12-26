@@ -1,4 +1,5 @@
 // Atlas, pixel text and view sizing.
+import { lay } from './glyphs.ts';
 export type Rect = [page: number, x: number, y: number, w: number, h: number, ax: number, ay: number];
 interface AtlasJson { pages: string[]; s: Record<string, Rect>; f: Record<string, number> }
 
@@ -142,39 +143,36 @@ export function spriteUrl(name: string, crop?: { x: number; y: number; w: number
   return u;
 }
 
-// ---- text: rendered once, thresholded so it is truly pixel-sharp, then cached -------------------
+// ---- text: drawn once from the hand-made letters, then cached ------------------------------------------------
 const textCache = new Map<string, HTMLCanvasElement>();
-export const FONT = { small: '8px "Silkscreen"', body: '12px "Pixelify Sans"' };
-export function textImg(t: string, color: string, font: keyof typeof FONT = 'small', outline = '#1a1420'): HTMLCanvasElement {
+/** Letters nobody has drawn a square version of fall back to a font. */
+const SPARE = '12.295px "Jersey 15"';
+/** `body` is plain lettering. `small` is the same with room round it for an outline, for words that sit over the world. `big` and `huge` are the same letters two and three times the size. */
+export type Font = 'small' | 'body' | 'big' | 'huge';
+const SIZE: Record<Font, number> = { small: 1, body: 1, big: 2, huge: 3 };
+export function textImg(t: string, color: string, font: Font = 'small', outline = '#1a1420'): HTMLCanvasElement {
   const k = font + color + outline + '|' + t;
   const hit = textCache.get(k);
   if (hit) return hit;
   if (textCache.size > 500) textCache.clear();
-  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true })!;
-  x.font = FONT[font]; x.textRendering = 'optimizeSpeed';
-  const w = Math.ceil(x.measureText(t).width) + 4, h = font === 'small' ? 13 : 18;
-  c.width = w;
-  c.height = h;
-  x.font = FONT[font]; x.textRendering = 'optimizeSpeed';
-  x.textBaseline = 'alphabetic';
-  x.fillStyle = '#fff';
-  x.fillText(t, 2, font === 'small' ? 9 : 13);
-  const d = x.getImageData(0, 0, w, h), a = d.data, on = new Uint8Array(w * h);
-  for (let i = 0; i < on.length; i++) on[i] = a[i * 4 + 3]! > 105 ? 1 : 0;
-  x.clearRect(0, 0, w, h);
-  if (outline) {
-    x.fillStyle = outline;
-    for (let q = 0; q < h; q++) for (let p = 0; p < w; p++) if (on[q * w + p]) x.fillRect(p - 1, q - 1, 3, 3);
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true })!, L = lay(t), z = SIZE[font];
+  if (!L) {
+    x.font = SPARE; const w = Math.ceil(x.measureText(t).width) + 4, h = 18; c.width = w; c.height = h; x.font = SPARE; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.fillText(t, 2, 13);
+    const a = x.getImageData(0, 0, w, h).data, on: [number, number][] = []; for (let i = 0; i < w * h; i++) if (a[i * 4 + 3]! > 120) on.push([i % w, Math.floor(i / w)]);
+    x.clearRect(0, 0, w, h); if (outline) { x.fillStyle = outline; for (const [p, q] of on) x.fillRect(p - 1, q - 1, 3, 3); } x.fillStyle = color; for (const [p, q] of on) x.fillRect(p, q, 1, 1);
+    textCache.set(k, c); return c;
   }
-  x.fillStyle = color;
-  for (let q = 0; q < h; q++) for (let p = 0; p < w; p++) if (on[q * w + p]) x.fillRect(p, q, 1, 1);
+  c.width = (L.w + 4) * z; c.height = 13 * z;
+  if (outline) { x.fillStyle = outline; for (const [p, q] of L.on) x.fillRect((p + 2) * z - 1, (q + 2) * z - 1, z + 2, z + 2); }
+  x.fillStyle = color; for (const [p, q] of L.on) x.fillRect((p + 2) * z, (q + 2) * z, z, z);
   textCache.set(k, c);
   return c;
 }
-export function text(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, color = '#fff', o: { font?: keyof typeof FONT; align?: 'l' | 'c' | 'r'; outline?: string; alpha?: number; scale?: number } = {}): void {
+/** `y` is the line the letters stand on. */
+export function text(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, color = '#fff', o: { font?: Font; align?: 'l' | 'c' | 'r'; outline?: string; alpha?: number; scale?: number } = {}): void {
   const i = textImg(t, color, o.font, o.outline ?? '#1a1420'), s = o.scale ?? 1, w = i.width * s;
   if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
-  ctx.drawImage(i, Math.round(x - (o.align === 'c' ? w / 2 : o.align === 'r' ? w : 0)), Math.round(y - 9 * s), Math.round(w), Math.round(i.height * s));
+  ctx.drawImage(i, Math.round(x - (o.align === 'c' ? w / 2 : o.align === 'r' ? w : 0)), Math.round(y - 9 * s * SIZE[o.font ?? 'small']), Math.round(w), Math.round(i.height * s));
   if (o.alpha !== undefined) ctx.globalAlpha = 1;
 }
 

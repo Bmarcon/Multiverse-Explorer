@@ -23,7 +23,7 @@ const any = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!
 /** Somewhere walkable, just out of sight unless told otherwise. */
 const nearby = (r: number, a = Math.random() * TAU) => G.map.nearestFree(G.player.x + Math.cos(a) * r, G.player.y + Math.sin(a) * r * 0.75, 10);
 const puff = (x: number, y: number, sprite = 'fx_13') => G.addFx({ sprite, x, y: y - 12, dur: 0.6, scale: 1.1, grow: 0.5 });
-const mark = (seed: number, why: string) => { G.save.marks[seed] = `${G.profile(seed).name} · ${why}`; if (!G.save.dialled.includes(seed)) G.save.dialled.push(seed); G.toast(`Added seed ${seed}`, 62); };
+const mark = (seed: number, why: string) => { G.save.marks[seed] = `${G.profile(seed).name} · ${why}`; if (!G.save.dialled.includes(seed)) G.save.dialled.push(seed); G.toast(`World ${seed} saved to your dial`, 62); };
 
 // ---- small finds, a few in every world, new ones every few days ----------------------------------------------------
 type Way = 'cart' | 'robot' | 'bottle' | 'dig' | 'picnic' | 'meteor';

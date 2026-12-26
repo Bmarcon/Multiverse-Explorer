@@ -81,6 +81,25 @@ function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
   return c;
 }
 const scratch = () => { const c = document.createElement('canvas'); c.width = c.height = CH; return c; };
+const seenCols = new Map<string, [string, string, string] | null>();
+/** What colour the ground, the water and the paths really are here, once this world has tinted them. The maps are drawn with these. Null when it cannot be read. */
+export function groundColours(m: GameMap): [string, string, string] | null {
+  const tint = m.tiles === 'fire' ? clamp(m.profile?.tint ?? 0, -10, 10) : m.profile?.tint ?? 0, k = m.tiles + tint, hit = seenCols.get(k); if (hit !== undefined) return hit;
+  let out: [string, string, string] | null = null; const r = rect('tiles_' + m.tiles);
+  try {
+    if (r) {
+      const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = TILE * 3; c.height = TILE; if (tint) x.filter = `hue-rotate(${tint}deg)`;
+      for (const [i, sx, sy] of [[0, 0, 0], [1, 15 * TILE, 0], [2, 15 * TILE, TILE]] as const) x.drawImage(atlasPage(r[0]), r[1] + sx, r[2] + sy, TILE, TILE, i * TILE, 0, TILE, TILE);
+      const mean = (i: number): [number, number, number] => { const d = x.getImageData(i * TILE, 0, TILE, TILE).data, q: [number, number, number] = [0, 0, 0]; for (let n = 0; n < d.length; n += 4) for (let j = 0; j < 3; j++) q[j] += d[n + j]! / (TILE * TILE); return q; };
+      const lum = (q: number[]) => q[0]! * 0.3 + q[1]! * 0.59 + q[2]! * 0.11, move = (q: [number, number, number], by: number): [number, number, number] => [q[0] + by, q[1] + by, q[2] + by];
+      const land = mean(0); let wet = mean(1), way = mean(2);
+      // Three things that are nearly one colour are no use on a map.
+      if (Math.abs(lum(way) - lum(land)) < 20) way = move(way, 26); if (Math.abs(lum(wet) - lum(land)) < 22) wet = move(wet, -34);
+      const css = (q: number[]) => `rgb(${q.map((v) => Math.round(clamp(v, 0, 255))).join()})`; out = [css(land), css(wet), css(way)];
+    }
+  } catch { /* a page that will not let its pictures be read back */ }
+  seenCols.set(k, out); return out;
+}
 let maskCv: HTMLCanvasElement | null = null, layCv: HTMLCanvasElement | null = null;
 const RIM: Record<string, { foam: string; bank: string }> = {
   frost: { foam: '#ffffff', bank: '#7fa6dc' }, ash: { foam: '#ffe27a', bank: '#1c0a10' }, glass: { foam: '#d8ffe9', bank: '#7c5638' }, fungal: { foam: '#d9b8ff', bank: '#101a2c' },
@@ -166,11 +185,20 @@ function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, 
 }
 let fillCv: HTMLCanvasElement | null = null;
 let ox = 0, oy = 0;
+const smudges = new Map<string, HTMLCanvasElement>();
+/** A room smaller than the screen sits in the glow of itself, not in a black box. Shrinking the picture to a stamp and stretching it back is the cheapest blur there is. */
+function surround(m: GameMap, im: HTMLImageElement): void {
+  const w = 32, h = 24; let c = smudges.get(m.bg!);
+  if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d')!; q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, w, h); smudges.set(m.bg!, c); }
+  const k = Math.max(cv.width / (w - 6), cv.height / (h - 6));
+  cx.imageSmoothingEnabled = true; cx.globalAlpha = 0.42; cx.drawImage(c, (cv.width - w * k) / 2, (cv.height - h * k) / 2, w * k, h * k); cx.globalAlpha = 1; cx.imageSmoothingEnabled = false;
+  for (const e of [14, 9, 5, 2]) { cx.fillStyle = 'rgba(7,6,11,.3)'; cx.fillRect(-ox - e, -oy - e, m.pw + e * 2, m.ph + e * 2); }
+}
 function ground(m: GameMap): void {
   if (m.bg) {
     cx.fillStyle = '#07060b'; cx.fillRect(0, 0, cv.width, cv.height);
     const im = imageNow(bgUrl(m.bg));
-    if (im) cx.drawImage(im, -ox, -oy); else void image(bgUrl(m.bg)).catch(() => {});
+    if (im) { if (m.pw < cv.width - 4 || m.ph < cv.height - 4) surround(m, im); cx.drawImage(im, -ox, -oy); } else void image(bgUrl(m.bg)).catch(() => {});
     return;
   }
   const i0 = Math.floor(ox / CH), j0 = Math.floor(oy / CH), i1 = Math.floor((ox + cv.width) / CH), j1 = Math.floor((oy + cv.height) / CH);
@@ -507,12 +535,12 @@ function bubble(a: Actor): void {
   const k = Math.min(1, b.t * 8, (b.dur - b.t) * 6), top = a.y - oy - (isChar(a.sprite) ? 54 * a.scale : a.def?.boss ? 118 : 44) - a.hover, x = Math.round(a.x - ox);
   if (k <= 0) return;
   if (!b.text) { draw(cx, `icons_${b.emote}`, x, top - 6 - Math.sin(Math.min(1, b.t * 5) * Math.PI) * 5, { scale: 0.62, alpha: k }); return; }
-  const ls = wrap(b.text, 128), w = Math.max(...ls.map((l) => textImg(l, '#2a1c28', 'body', '').width)) + 10, h = ls.length * 12 + 9, X = Math.round(clamp(x - w / 2, 3, cv.width - w - 3)), Y = Math.round(Math.max(3, top - h - 4 + (1 - k) * 4));
+  const ls = wrap(b.text, 128), w = Math.max(...ls.map((l) => textImg(l, '#2a1c28', 'body', '').width)) + 8, h = ls.length * 11 + 5, X = Math.round(clamp(x - w / 2, 3, cv.width - w - 3)), Y = Math.round(Math.max(3, top - h - 4 + (1 - k) * 4));
   spoken.push([X, Y, w, h]);
   cx.globalAlpha = k;
   cx.fillStyle = PAL.ink; cx.fillRect(X + 1, Y - 1, w - 2, h + 2); cx.fillRect(X - 1, Y + 1, w + 2, h - 2); cx.fillRect(x - 4, Y + h, 8, 2); cx.fillRect(x - 2, Y + h + 2, 4, 2);
   cx.fillStyle = a.team === 'foe' ? '#ffd9cf' : PAL.paper; cx.fillRect(X + 1, Y, w - 2, h); cx.fillRect(X, Y + 1, w, h - 2); cx.fillRect(x - 3, Y + h - 1, 6, 2); cx.fillRect(x - 1, Y + h + 1, 2, 1);
-  ls.forEach((l, i) => cx.drawImage(textImg(l, '#2a1c28', 'body', ''), X + 5, Y + 2 + i * 12));
+  ls.forEach((l, i) => cx.drawImage(textImg(l, '#2a1c28', 'body', ''), X + 4, Y + 1 + i * 11));
   if (b.emote) draw(cx, `icons_${b.emote}`, X + w - 1, Y + 1, { scale: 0.5 });
   cx.globalAlpha = 1;
 }
@@ -540,8 +568,9 @@ function labels(): void {
       cx.drawImage(l, X + kw, Y - 2);
     }
   }
-  for (const f of G.texts) text(cx, f.text, f.x - ox, f.y - oy - f.t * 26 - (f.big ? 4 : 0), f.color, { align: 'c', font: f.big ? 'body' : 'small', alpha: clamp(2.2 - f.t * 2.4, 0, 1) });
-  if (G.door && !G.busy) { const q = G.door; text(cx, q.to === -1 ? 'Home' : q.to === -2 ? 'The Citadel' : `Seed ${q.to}`, q.x - ox, q.y - oy - 92, PAL.teal, { align: 'c', font: 'small' }); }
+  // A number lands a size too big, shrinks to its own, and slows as it rises.
+  for (const f of G.texts) { const pop = f.t < 0.075 && /^\+?\d/.test(f.text), left = 1 - Math.min(1, f.t / 0.95); text(cx, f.text, f.x - ox, f.y - oy - (1 - left ** 3) * 26 + (f.big ? 3 : 0), f.color, { align: 'c', font: f.big ? (pop ? 'huge' : 'big') : pop ? 'big' : 'small', alpha: clamp(2.2 - f.t * 2.4, 0, 1) }); }
+  if (G.door && !G.busy) { const q = G.door; text(cx, q.to === -1 ? 'Home' : q.to === -2 ? 'The Citadel' : `World ${q.to}`, q.x - ox, q.y - oy - 92, PAL.teal, { align: 'c', font: 'small' }); }
   if (playerState.rift > 0.1) { const x = Math.round(G.player.x - ox), y = Math.round(G.player.y - oy - 20), k = Math.min(1, playerState.rift / HOLD); cx.lineWidth = 3; cx.strokeStyle = PAL.teal; cx.globalAlpha = 0.9; cx.beginPath(); cx.arc(x, y, 24, -Math.PI / 2, -Math.PI / 2 + TAU * k); cx.stroke(); cx.globalAlpha = 1; }
   if (G.recallT >= 0) { const q = G.door ?? G.player, w = 44, x = Math.round(q.x - ox - w / 2), y = Math.round(q.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
   if (G.minute > 0) { const x = Math.round(G.player.x - ox), y = Math.round(G.player.y - oy - 62), k = G.minute / MINUTE; cx.lineWidth = 5; cx.strokeStyle = PAL.ink; cx.beginPath(); cx.arc(x, y, 9, 0, TAU); cx.stroke(); cx.lineWidth = 3; cx.strokeStyle = '#ff5a5a'; cx.beginPath(); cx.arc(x, y, 9, -Math.PI / 2, -Math.PI / 2 + TAU * k); cx.stroke(); text(cx, String(Math.ceil(G.minute)), x, y + 4, '#fff', { align: 'c', font: 'small' }); }
@@ -605,6 +634,7 @@ function wish(W: number, H: number): void {
 }
 let marker: (a: Actor) => number = () => 0;
 export const setMarker = (f: typeof marker) => { marker = f; };
+export const markerOf = (a: Actor): number => marker(a);
 
 // ---- one frame ---------------------------------------------------------------------------------------------------------
 export function render(dt: number): void {

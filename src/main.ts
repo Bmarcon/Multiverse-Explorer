@@ -145,11 +145,19 @@ function looking(dt: number): boolean {
 function scripted(dt: number): void { const p = G.player, s = p.script!, d = Math.hypot(s.x - p.x, s.y - p.y); if (d < 5) { p.script = undefined; p.moving = false; s.done(); return; } p.face(s.x, s.y); p.x += ((s.x - p.x) / d) * s.speed * dt; p.y += ((s.y - p.y) / d) * s.speed * dt; p.moving = true; p.moveT += (dt * s.speed) / 100; }
 let story2: (dt: number) => void = () => {};
 function afterMenu(): void { if (!running) return; refreshFetch(); G.persist(); }
+/** How many frames in a row have gone wrong. One is a hiccup nobody need notice; a second of them is a game that has stopped. */
+let faults = 0, giving = false;
 function loop(t: number): void {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
-  step(dt);
-  if (running && G.map) render(G.lens ? 0 : dt);
+  // Asked for first, so that a frame that goes wrong is never the last one.
   requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
+  try { step(dt); if (running && G.map) render(G.lens ? 0 : dt); faults = 0; }
+  catch (e) { faults++; if (faults === 1 || faults === 60) console.error(e); if (faults >= 60 && !giving) giveUp(); }
+}
+/** It has gone wrong for a whole second and is not going to come right. Says so, instead of leaving a still picture. */
+function giveUp(): void {
+  giving = true;
+  document.body.append(h('div', { class: 'gaveup', role: 'alert' }, h('div', {}, h('h3', {}, 'Something went wrong'), h('p', {}, 'The game hit a problem it can’t get past on its own. Your last save is safe. Restarting usually fixes it, and you’ll carry on from that save.'), button('Restart the game', () => { left = true; location.reload(); }, { cls: 'lit' }))));
 }
 
 const ENDINGS: Record<string, string> = { answered: 'The Answered', walk: 'The Long Walk Home', stay: 'Four Hundred and Thirteen' };
@@ -166,7 +174,7 @@ function title(say?: string): void {
   const BAD: Record<string, [string, string]> = { corrupt: ['Damaged save', 'This file can’t be opened'], newer: ['Save from a newer version', 'Update the game to open it'], failed: ['Save won’t open here', 'The file looks whole, but this device can’t run it'], missing: ['Save file missing', 'An earlier copy is still here'], unreadable: ['Save can’t be read', 'The file is there, but the device won’t open it'] };
   let back: (() => void) | undefined;
   const m = { el, get back() { return back; } };
-  const show = (kids: (Node | null)[], b?: () => void) => { back = b; inner.replaceChildren(...head(), ...kids.filter((k): k is Node => !!k)); requestAnimationFrame(() => { if (input.source !== 'touch') inner.querySelector<HTMLElement>('[data-f]:not(:disabled)')?.focus(); }); };
+  const show = (kids: (Node | null)[], b?: () => void, cls = '') => { back = b; inner.className = 'inner ' + cls; inner.replaceChildren(...head(), ...kids.filter((k): k is Node => !!k)); requestAnimationFrame(() => { if (input.source !== 'touch') inner.querySelector<HTMLElement>('[data-f]:not(:disabled)')?.focus(); }); };
   const slotRow = (q: Row, i: number, on: () => void) => { const s = q.save, bad = BAD[q.state]; return h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? portrait(s.look, 'sm') : sprite(bad ? 'icons_47' : 'icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : bad ? bad[0] : `Empty save ${i + 1}`), h('p', {}, bad ? bad[1] : s ? `Day ${S.day(s) + 1} · ${s.story.ending ? `${ENDINGS[String(s.story.ending)] ?? 'Complete'} · ` : ''}Renown ${S.renown(s)} · ${S.visited(s)} worlds · ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start a story'))); };
   const main = () => {
     const L = list(), recent = L.map((q, i) => ({ s: q.save, i })).filter((q) => q.s).sort((a, b) => Number(store.read('at' + b.i) ?? 0) - Number(store.read('at' + a.i) ?? 0))[0];
@@ -196,7 +204,7 @@ function title(say?: string): void {
     let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' });
     const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button({ story: 'Story', normal: 'Normal', hard: 'Hard' }[d], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); };
     paint();
-    show([h('h3', {}, 'Choose your explorer'), looks, name, h('h3', {}, 'Difficulty'), diff, button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); void play(s, true); }, { cls: 'lit' }), button('Back', main)], main);
+    show([h('div', { class: 'pickers' }, h('h3', {}, 'Who are you?'), looks), h('div', { class: 'pickers' }, name, h('h3', {}, 'How hard should fights be?'), diff, h('div', { class: 'acts' }, button('Back', main), button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); void play(s, true); }, { cls: 'lit' })))], main, 'making');
   };
   titleOff?.(); titleOff = push(m);
   main();
@@ -246,7 +254,7 @@ async function boot(): Promise<void> {
   const bar = document.querySelector<HTMLElement>('#boot u')!;
   scaleUi();
   G.loadSettings(); setHaptics(G.set.haptics);
-  await Promise.all([art(bar), ...['8px Silkscreen', '16px "Pixelify Sans"'].map((f) => document.fonts.load(f, 'Ag 0123').catch(() => [])), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
+  await Promise.all([art(bar), document.fonts.load('16px "Jersey 15"', 'Ag 0123').catch(() => []), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);
   setMarker((a) => { const p = a.person!, q = a.from && questOf(a.from); if (a.ally || a.tag === 'crew') { if (asks(a)) return 49; if (a.ally) return 0; const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (local(a) && canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });

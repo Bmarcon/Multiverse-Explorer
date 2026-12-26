@@ -217,7 +217,7 @@ async function argument(): Promise<void> {
     await hero('I’ll be gone by the time winter comes back. They’ll still be here, living with what I picked.');
   });
   G.persist();
-  hint('recall', `Press ${key('recall')} outside to go home or dial another seed`, 62);
+  hint('recall', `Press ${key('recall')} outside to go home or dial another world`, 62);
 }
 
 // ---- Bram's tin --------------------------------------------------------------------------------------

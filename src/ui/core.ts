@@ -10,6 +10,7 @@ import { G, type Choice, type Speaker, type Ui } from '../game/game.ts';
 import { bgUrl } from '../game/render.ts';
 import * as S from '../game/state.ts';
 import { TOOLS, isTool } from '../content/tools.ts';
+import { drawMini, hasMini } from './minimap.ts';
 
 type Kid = Node | string | null | undefined | false;
 type Props = Record<string, unknown> & { class?: string; on?: (e: Event) => void };
@@ -97,6 +98,7 @@ export function panel<T = void>(title: string, build: (body: HTMLElement, close:
     spec = build(body, close);
     let tab: Modal['tab'];
     if (spec?.tabs) {
+      el.classList.add('tabbed');
       const bar = h('nav', { class: 'tabs' }); let cur = spec.start ?? 0;
       const show = (i: number) => { cur = (i + spec.tabs!.length) % spec.tabs!.length; [...bar.children].forEach((b, k) => b.classList.toggle('on', k === cur)); body.replaceChildren(); body.scrollTop = 0; spec.onTab!(cur); };
       spec.tabs.forEach((t, i) => bar.append(h('button', { class: 'tab', title: t.label, on: () => { audio.sfx('ui'); show(i); } }, icon(t.icon, 0.7), h('span', {}, t.label))));
@@ -191,6 +193,7 @@ async function picture(id: string, lines: string[]): Promise<void> {
   endTalk();
   const female = G.save?.look === 'herof' && ['c_night', 'c_build', 'c_stay', 'c_home'].includes(id);
   let src = bgUrl(id); if (female) { try { await image(bgUrl(id + '_f')); src = bgUrl(id + '_f'); } catch { /* use the other */ } }
+  // The picture fills the screen. What little of it a very wide or very tall screen would lose is shown, blurred, behind it.
   const p = h('p'), el = h('div', { class: 'picture', on: () => go() }, h('div', { class: 'frame' }, h('img', { class: 'px', src, alt: '' })), h('div', { class: 'cap' }, p, h('i', { class: 'more' })));
   let go = () => {};
   const off = push({ el, ok: () => go() });
@@ -211,10 +214,10 @@ export const setObjective = (f: typeof objectiveOf) => { objectiveOf = f; };
 export function buildHud(): void {
   const q = (id: string, ...k: Kid[]) => (hudEl[id] = h('div', { id }, ...k));
   document.getElementById('hud')!.replaceChildren(
-    h('div', { class: 'vitals' }, h('div', { class: 'bar hp' }, q('hpGhost'), q('hpFill'), q('hpText')), h('div', { class: 'bar en' }, q('enFill')), h('div', { class: 'row' }, q('hands'), q('quick'), q('coins'))),
+    h('div', { class: 'vitals' }, q('mug'), h('div', { class: 'bars' }, h('div', { class: 'bar hp' }, q('hpGhost'), q('hpFill'), q('hpText')), h('div', { class: 'bar en' }, q('enFill'))), h('div', { class: 'row' }, q('hands'), q('quick'), q('coins')), q('buffs'), q('mini', h('canvas', { width: 58, height: 58 }))),
     h('div', { class: 'goal' }, q('arrow', h('i')), q('goal')),
     q('boss', h('b'), h('div', { class: 'bar' }, h('i'))),
-    q('aid'), q('place'), q('buffs'), q('sys', h('button', { class: 'sq', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
+    q('aid'), q('place'), q('sys', h('button', { class: 'sq', 'aria-label': 'Map', on: () => input.tap('map') }, icon(43, 0.8)), h('button', { class: 'sq', 'aria-label': 'Menu', on: () => input.tap('menu') }, icon(1, 0.8)), h('button', { class: 'sq', 'aria-label': 'Portal gun', on: () => input.tap('recall') }, icon(62, 0.8))));
 }
 const once = (k: string, v: string, f: () => void) => { if (hudKey[k] !== v) { hudKey[k] = v; f(); } };
 let ghost = 1;
@@ -226,16 +229,20 @@ export function updateHud(dt: number): void {
   ghost = ghost > hp ? Math.max(hp, ghost - dt * 0.5) : hp;
   E.hpFill.style.transform = `scaleX(${hp})`; E.hpGhost!.style.transform = `scaleX(${ghost})`; E.enFill!.style.transform = `scaleX(${en})`;
   once('hp', `${Math.ceil(p.hp)}/${p.maxHp}`, () => { E.hpText!.textContent = hudKey.hp!; });
+  const mood = hp < 0.3 ? '_sad' : G.inCombat() ? '_angry' : '';
+  once('mug', s.look + mood, () => E.mug!.replaceChildren(h('img', { class: 'px', alt: '', src: spriteUrl(rect('po_' + s.look + mood) ? 'po_' + s.look + mood : 'po_' + s.look) }))); once('low', String(hp < 0.3), () => E.mug!.classList.toggle('low', hp < 0.3));
   once('coins', String(s.credits), () => E.coins!.replaceChildren(icon(36, 0.6), String(s.credits)));
   once('hands', s.hands.join() + s.hand + (G.cds.special > 0 ? Math.ceil(G.cds.special * 4) : 0), () => E.hands!.replaceChildren(...s.hands.map((id, i) => h('div', { class: 'slot' + (i === s.hand ? ' on' : '') }, id ? sprite(`weapons_${WEAPONS[id]!.icon}`, 0.42) : null, i === s.hand && G.cds.special > 0 && id ? h('i', { style: `height:${(G.cds.special / WEAPONS[id]!.special.cd) * 100}%` }) : null))));
   const tool = isTool(s.quick) ? TOOLS[s.quick] : null, rest = tool ? Math.ceil(G.cds.tool) : 0; once('quick', s.quick + ':' + (tool ? rest : s.quick ? S.count(s, s.quick) : 0), () => tool ? E.quick!.replaceChildren(icon(tool.icon, 0.8), h('b', {}, rest ? String(rest) : '')) : E.quick!.replaceChildren(...(s.quick ? [icon(ITEMS[s.quick]!.icon, 0.8), h('b', {}, String(S.count(s, s.quick)))] : [])));
-  once('place', `${G.kind}${G.map.hall ?? ''}${G.seed}${S.day(s)}:${Math.floor(G.hour)}${Math.floor((G.hour % 1) * 6)}${s.heat >= 2}${G.unsaved}`, () => { const hr = Math.floor(G.hour), mn = Math.floor((G.hour % 1) * 6) * 10; E.place!.replaceChildren(h('b', {}, G.kind === 'garage' ? 'Garage' : G.map.hall === 'yard' ? 'The Yard' : G.kind === 'citadel' ? 'The Citadel' : G.prof?.name ?? ''), h('span', {}, G.seed >= 0 ? `Seed ${G.seed}` : `Day ${S.day(s) + 1}`), h('span', {}, `${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`), ...(s.heat >= 2 ? [icon(60, 0.5)] : []), ...(G.unsaved ? [h('span', { class: 'warn' }, 'Not saved')] : [])); });
+  once('place', `${G.kind}${G.map.hall ?? ''}${G.seed}${S.day(s)}:${Math.floor(G.hour)}${Math.floor((G.hour % 1) * 6)}${s.heat >= 3}${G.unsaved}`, () => { const hr = Math.floor(G.hour), mn = Math.floor((G.hour % 1) * 6) * 10; E.place!.replaceChildren(h('b', {}, G.kind === 'garage' ? 'Garage' : G.map.hall === 'yard' ? 'The Yard' : G.kind === 'citadel' ? 'The Citadel' : G.prof?.name ?? ''), h('span', {}, G.seed >= 0 ? `World ${G.seed}` : `Day ${S.day(s) + 1}`), h('span', {}, h('i', { class: 'sky' + (G.night ? ' night' : '') }), `${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`), ...(s.heat >= 3 ? [h('span', { class: 'hunted' }, 'Hunted')] : []), ...(G.unsaved ? [h('span', { class: 'warn' }, 'Not saved')] : [])); });
   once('buffs', (['stim', 'cell', 'stew'] as const).map((k) => Math.ceil(G.buffs[k])).join() + Object.keys(p.st).join() + (s.meal && s.meal.until > s.clock ? s.meal.id : ''), () => E.buffs!.replaceChildren(...(s.meal && s.meal.until > s.clock ? [h('div', { class: 'meal' }, icon(ITEMS[s.meal.id]!.icon, 0.6))] : []), ...([['stim', 21], ['cell', 22], ['stew', 27]] as const).filter(([k]) => G.buffs[k] > 0).map(([k, i]) => h('div', {}, icon(i, 0.6), String(Math.ceil(G.buffs[k])))), ...Object.keys(p.st).map((k) => h('div', { class: 'bad' }, icon({ burn: 57, chill: 58, shock: 56, poison: 59, hush: 49 }[k]!, 0.6)))));
   const o = objectiveOf();
   once('goal', o?.text ?? '', () => { E.goal!.textContent = o?.text ?? ''; E.goal!.parentElement!.classList.toggle('none', !o); });
   const far = o?.x !== undefined ? Math.hypot(o.x - p.x, o.y! - p.y) : 0;
   once('arrow', far > 60 ? 'y' : 'n', () => (E.arrow!.style.display = far > 60 ? '' : 'none'));
   if (far > 60) { const a = Math.atan2(o!.y! - p.y, o!.x! - p.x); arrow += angDiff(arrow, a) * Math.min(1, dt * 10); (E.arrow!.firstChild as HTMLElement).style.transform = `rotate(${arrow}rad)`; }
+  const mini = hasMini(); once('mini', String(mini), () => E.mini!.classList.toggle('none', !mini));
+  if (mini && !hide) drawMini(E.mini!.firstChild as HTMLCanvasElement, dt, o);
   const v = hide ? null : aidView();
   once('aid', v ? v.id : '', () => { E.aid!.classList.toggle('on', !!v); if (v) { const f = portrait(v.portrait); if (v.hue) f.querySelector('img')!.style.filter = `hue-rotate(${v.hue * 0.5}deg)`; E.aid!.replaceChildren(h('i'), f, h('b'), h('span', {}, v.name)); hudKey.aidk = ''; } });
   if (v) { once('aidk', input.source, () => { const b = E.aid!.querySelector('b')!; b.className = input.source === 'pad' ? 'pad' : ''; b.textContent = input.source === 'pad' ? '' : 'C'; }); once('aidr', String(Math.ceil(v.left * 40)), () => { E.aid!.style.setProperty('--k', `${Math.round((1 - v.left) * 100)}%`); E.aid!.classList.toggle('wait', v.left > 0); }); }

@@ -63,7 +63,7 @@ async function pat(a: Actor): Promise<void> {
   if (!G.inCombat()) { G.player.hp = Math.min(G.player.maxHp, G.player.hp + 4); if (Math.random() < 0.2 && a.tag !== 'critter') G.toast('Good girl', 63); }
 }
 
-const RARE: Record<string, string[]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'venom'], fungal: ['gel', 'ichor'], glass: ['lens', 'venom'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'], neon: ['circuit', 'battery'], reef: ['lens', 'gel'], autumn: ['ember', 'resin'], sky: ['rift', 'cloth'], bloom: ['resin', 'herb'], bone: ['bone', 'ichor'] };
+export const RARE: Record<string, string[]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'venom'], fungal: ['gel', 'ichor'], glass: ['lens', 'venom'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'], neon: ['circuit', 'battery'], reef: ['lens', 'gel'], autumn: ['ember', 'resin'], sky: ['rift', 'cloth'], bloom: ['resin', 'herb'], bone: ['bone', 'ichor'] };
 export function loot(tag: string, tier: number): S.Slot[] {
   const r = new Rng(hash32(G.seed, hash32(tag.length * 31, tag.charCodeAt(tag.length - 1) + tag.charCodeAt(3) * 7))), b = G.prof?.biome ?? 'meadow', d = G.danger, out: S.Slot[] = [];
   const add = (id: string, n: number) => { const x = out.find((o) => o.id === id); if (x) x.n += n; else out.push({ id, n }); };
@@ -88,7 +88,7 @@ export async function useProp(p: Prop): Promise<void> {
     if (p.kind === 'node') return harvest(p);
     if (p.kind === 'clue') { const t = useClue(p); if (t) await say(t); return; }
     if (tag === 'exit') { G.busy--; leaveRoom(); G.busy++; return; }
-    if (tag === 'home') { const i = await G.ui.choose([{ t: 'Return to the garage', tag: 'bye' }, { t: 'Dial another seed', tag: 'ask' }, { t: 'Stay here', tag: 'bye' }]); if (i === 0) void travel(GARAGE); if (i === 1) void dial(); return; }
+    if (tag === 'home') { const i = await G.ui.choose([{ t: 'Return to the garage', tag: 'bye' }, { t: 'Dial another world', tag: 'ask' }, { t: 'Stay here', tag: 'bye' }]); if (i === 0) void travel(GARAGE); if (i === 1) void dial(); return; }
     if (tag === 'board' || tag === 'bounty') { await G.ui.open('board', { bounty: tag === 'bounty' }); return; }
     if (tag === 'satchel') { try { const q = JSON.parse(d.flags.satchel as string) as { items: S.Slot[] }; const left: S.Slot[] = []; for (const i of q.items) { const n = G.gain(i.id, i.n); if (n) left.push({ id: i.id, n }); } if (left.length) d.flags.satchel = JSON.stringify({ x: p.x, y: p.y, items: left }); else { delete d.flags.satchel; G.map.removeProp(p); } } catch { delete d.flags.satchel; G.map.removeProp(p); } return; }
     if (tag.startsWith('search:')) return void (await search(p));
