@@ -2,7 +2,9 @@
 import { damp, dist, TAU } from '../engine/math.ts';
 import { CHATTER, CHATTER_PLAYER, CHATTER_RIVAL, FIGHT_LINES, FLEE_LINES, HUSHED, NOTICE, type Exchange } from '../content/voices.ts';
 import type { Happening } from '../content/company.ts';
-import type { Person } from '../world/people.ts';
+import type { GameMap } from '../world/map.ts';
+import { makePeople, steady, suit, type Person } from '../world/people.ts';
+import type { WorldProfile } from '../world/profile.ts';
 import { Actor, move } from './actor.ts';
 import { gust } from './ambient.ts';
 import { hurt, statuses, shoot } from './combat.ts';
@@ -16,6 +18,8 @@ const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]
 export const speaker = (a: Actor) => ({ name: a.person?.name ?? '???', portrait: a.person?.portrait ?? a.sprite, pitch: a.person?.pitch ?? 1, actor: a });
 export const fill = (t: string) => t.replaceAll('{n}', G.save.name);
 
+/** Who lives in an ordinary town. Where you’d met them before names were matched to faces, they’re as you left them. */
+export function townsfolk(p: WorldProfile, m: GameMap): Person[] { const l = steady(makePeople(p, m), G.save.zero); return G.save.worlds[p.seed]?.flags.named ? l : suit(l); }
 export function makeFolk(p: Person, x = p.x, y = p.y): Actor {
   const a = new Actor('folk', p.sprite, x, y);
   a.person = p;

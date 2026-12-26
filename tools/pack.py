@@ -21,6 +21,7 @@ C = 'oculi2 saurian2 moth2 myco2 myco3 auto1 auto2 tide2 corvid2 lithic2 goblin2
 D = 'neona cyber idol axol1 axol2 axol3 vulp1 vulp2 vulp3 avi1 avi2 avi3 flor1 flor2 oss1 oss2'.split()
 E = 'corin nela tolland hobb posy aurel bettany wrenkid wren ines odile oake finch tansy glassface smith'.split()
 F = 'toll pell vesper bodkin quill sabine teague eleven gale marn collie dachs shaggy pug'.split()                # A Thousand Lights
+F += 'sister reader guardw nomadw'.split()                                                                                     # more of the neighbours
 REF = 'granny goblin imp merc suit robot'.split()
 CREA_A = 'frostcrab wisp slagbeetle ashbat lurker golem puffer slime scorpion skimmer tidecrab eel sentinel drone shade hushhound'.split()
 CREA_B = 'wolf cinderhound boar stag shadeling turret icegolem jelly worm deer bird rabbit mothlet snail lizard gull'.split()

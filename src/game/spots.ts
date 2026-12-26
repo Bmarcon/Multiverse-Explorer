@@ -11,7 +11,7 @@ import * as S from './state.ts';
 import { bound, headFor, whereIs } from './track.ts';
 
 type Pt = { x: number; y: number };
-export interface Spot { key: string; name: string; /** After “To”. */ to: string; note: string; x: number; y: number; near: number; kind: 'town' | 'mark' | 'seal' | 'who' | 'thing'; done?: boolean; can?: boolean; face?: string; at: () => Pt | undefined }
+export interface Spot { key: string; name: string; /** After “To”. */ to: string; note: string; x: number; y: number; near: number; kind: 'town' | 'mark' | 'seal' | 'who' | 'thing'; done?: boolean; can?: boolean; face?: string; hue?: number; at: () => Pt | undefined }
 
 /** One stride. */
 const PACE = 20, WIND = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
@@ -40,7 +40,7 @@ const CALLED: Record<string, string> = { home: 'The ring', lights: 'The observat
 /** Goes home, goes to bed, goes shopping: ask where they are when you want to know. */
 const who = (p: Person, from: Pt): Spot | null => {
   const at = () => whereIs({ seed: S.origin(G.save, G.seed, p.id).seed, id: S.origin(G.save, G.seed, p.id).id })?.(), q = at(); if (!q) return null;
-  return { key: 'who:' + p.id, name: p.name, to: p.name, note: `${business(p)} · ${away(from, q).toLowerCase()}`, x: q.x, y: q.y, near: 60, kind: 'who', face: p.sprite, at };
+  return { key: 'who:' + p.id, name: p.name, to: p.name, note: `${business(p)} · ${away(from, q).toLowerCase()}`, x: q.x, y: q.y, near: 60, kind: 'who', face: p.sprite, hue: p.hue, at };
 };
 
 export function spots(): Spot[] {

@@ -31,7 +31,8 @@ export function sprite(name: string, k = 1, cls = ''): HTMLElement {
   return i;
 }
 export const icon = (n: number, k = 1, cls = '') => sprite(`icons_${n}`, k, 'ico ' + cls);
-export const portrait = (id: string, cls = '') => h('div', { class: 'portrait ' + cls }, h('img', { class: 'px', src: spriteUrl(rect('po_' + id) ? 'po_' + id : 'po_scholar'), alt: '', draggable: false }));
+/** Somebody’s face, in the colours they’re wearing. */
+export const portrait = (id: string, cls = '', hue = 0) => h('div', { class: 'portrait ' + cls }, h('img', { class: 'px', src: spriteUrl(rect('po_' + id) ? 'po_' + id : 'po_scholar', undefined, hue), alt: '', draggable: false }));
 export const button = (label: Kid | Kid[], on: () => void, o: { cls?: string; off?: string | boolean; icon?: number } = {}) => h('button', { class: 'btn ' + (o.cls ?? ''), 'data-f': 1, disabled: !!o.off, title: typeof o.off === 'string' ? o.off : undefined, on: () => { audio.sfx('ui'); on(); } }, o.icon !== undefined ? icon(o.icon, 0.6) : null, ...(Array.isArray(label) ? label : [label]), typeof o.off === 'string' && o.off ? h('small', {}, o.off) : null);
 
 const root = () => document.getElementById('ui')!;
@@ -128,20 +129,20 @@ function face(who: Speaker | null): void {
   b.classList.toggle('narr', !who);
   if (!who) { f.replaceChildren(); n.replaceChildren(); return; }
   const a = who.actor, k = who.portrait + who.name;
-  if (f.dataset.k !== k) { f.dataset.k = k; f.replaceChildren(portrait(who.portrait)); if (a?.hue) f.querySelector('img')!.style.filter = `hue-rotate(${a.hue * 0.5}deg)`; }
+  if (f.dataset.k !== k) { f.dataset.k = k; f.replaceChildren(portrait(who.portrait, '', who.hue ?? a?.hue)); }
   n.replaceChildren(h('b', {}, who.name));
   if (a?.person && a.mem && !a.ally) n.append(h('span', { class: 'tier ' + S.tier(a.mem) }, S.TIER_LABEL[S.tier(a.mem)]), h('span', { class: 'dng', title: 'Danger' }, icon(52, 0.5), String(a.person.danger)));
 }
-/** The faces that go with the little sign over somebody’s head: a heart, a broken one, crossness, a start, a worry. Not everybody has them all. */
+/** The faces that go with the little sign over somebody’s head: a heart, a broken one, crossness, a start, a worry. Not everybody has them all. The same number with a minus in front changes the face and leaves out the sign. */
 const MOODS: Record<number, string[]> = { 44: ['_glad', '_smile'], 45: ['_sad'], 46: ['_angry'], 47: ['_shock', '_scared'], 50: ['_worry', '_scared', '_sad'] };
-const mooded = (id: string, emote?: number): string => id + (MOODS[emote ?? 0]?.find((m) => rect('po_' + id + m)) ?? '');
+const mooded = (id: string, emote?: number): string => id + (MOODS[Math.abs(emote ?? 0)]?.find((m) => rect('po_' + id + m)) ?? '');
 function say(who: Speaker | null, t: string, o: { emote?: number } = {}): Promise<void> {
   return new Promise((ok) => {
     const b = talkBox(), p = b.querySelector('p')!;
     face(who && { ...who, portrait: mooded(who.portrait, o.emote) });
     b.classList.remove('choosing'); b.querySelector('.opts')!.replaceChildren();
     b.querySelector('.emo')?.remove();
-    if (o.emote && who) { b.querySelector('.face')!.append(icon(o.emote, 1, 'emo')); who.actor?.emote(o.emote, 2); }
+    if ((o.emote ?? 0) > 0 && who) { b.querySelector('.face')!.append(icon(o.emote!, 1, 'emo')); who.actor?.emote(o.emote!, 2); }
     let i = 0, done = false; const full = [...t], sp = 34 * G.set.textSpeed;
     b.classList.remove('ready'); p.textContent = '';
     let last = performance.now(), acc = 0;
@@ -264,7 +265,7 @@ export function updateHud(dt: number): void {
   const mini = hasMini(); once('mini', String(mini), () => E.mini!.classList.toggle('none', !mini));
   if (mini && !hide) drawMini(E.mini!.firstChild as HTMLCanvasElement, dt, o);
   const v = hide ? null : aidView();
-  once('aid', v ? v.id : '', () => { E.aid!.classList.toggle('on', !!v); if (v) { const f = portrait(v.portrait); if (v.hue) f.querySelector('img')!.style.filter = `hue-rotate(${v.hue * 0.5}deg)`; E.aid!.replaceChildren(h('i'), f, h('b'), h('span', {}, v.name)); hudKey.aidk = ''; } });
+  once('aid', v ? v.id : '', () => { E.aid!.classList.toggle('on', !!v); if (v) { const f = portrait(v.portrait, '', v.hue); E.aid!.replaceChildren(h('i'), f, h('b'), h('span', {}, v.name)); hudKey.aidk = ''; } });
   if (v) { once('aidk', input.source, () => { const b = E.aid!.querySelector('b')!; b.className = input.source === 'pad' ? 'pad' : ''; b.textContent = input.source === 'pad' ? '' : 'C'; }); once('aidr', String(Math.ceil(v.left * 40)), () => { E.aid!.style.setProperty('--k', `${Math.round((1 - v.left) * 100)}%`); E.aid!.classList.toggle('wait', v.left > 0); }); }
   const L = hide ? null : lesson();
   once('lesson', L ? [L.id, L.ok, L.text, input.source, input.mouse.used, input.typed].join() : '', () => {

@@ -10,6 +10,8 @@ import { DISPUTES, ECHO_LINES, GREET, GREET_TRAIT, JOBS, NOTICE, REFUSE, TIE_TAL
 import { BIOME_TALK, HISTORY_TALK, LAW_TALK, SPECIES_TALK } from '../src/content/talk.ts';
 import { BIOME_INFO, DIVERGENCES, findSeed, matches, profile } from '../src/world/profile.ts';
 import { Rng } from '../src/engine/rng.ts';
+import { generate } from '../src/world/gen.ts';
+import { makePeople } from '../src/world/people.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -70,9 +72,12 @@ test('every picture and sprite that the code names is really there', () => {
 test('everybody’s other faces belong to somebody, and the hero has a full set either way', () => {
   const s = (JSON.parse(readFileSync(join(ROOT, 'web/assets/atlas.json'), 'utf8')) as { s: Record<string, number[]> }).s;
   const moods = Object.keys(s).filter((k) => /^po_.+_(glad|smile|sad|angry|shock|worry|scared)$/.test(k));
-  assert.ok(moods.length >= 95, `only ${moods.length} found`);
+  assert.ok(moods.length >= 210, `only ${moods.length} found`);
   // The same size as the face it stands in for, or the head would jump when the mood changes.
   for (const k of moods) { const base = s[k.replace(/_[a-z]+$/, '')]; assert.ok(base, `${k} belongs to nobody`); assert.deepEqual(s[k]!.slice(3), base.slice(3), k); }
   for (const who of ['hero', 'herof']) for (const m of ['sad', 'angry', 'smile', 'shock']) assert.ok(s[`po_${who}_${m}`], `${who} ${m}`);
+  // Nearly anybody you stop in the street can be pleased with you, sorry or cross.
+  let all = 0, full = 0; for (let n = 1; n < 60; n++) for (const p of makePeople(profile(n * 379), generate(profile(n * 379)))) { all++; if (['smile', 'sad', 'angry'].every((m) => s[`po_${p.portrait}_${m}`])) full++; }
+  assert.ok(all > 350 && full / all > 0.97, `${full} of ${all}`);
   for (const who of ['ilse', 'pip', 'juno', 'bram', 'thessaly', 'oom', 'dot', 'greyopen']) assert.ok(moods.filter((k) => k.startsWith(`po_${who}_`)).length >= 1, who);
 });

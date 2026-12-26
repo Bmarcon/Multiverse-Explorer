@@ -5,10 +5,9 @@ import { Rng, hash32 } from '../engine/rng.ts';
 import { LIT_LINES, LIT_MILE } from '../content/events.ts';
 import { ITEMS } from '../content/items.ts';
 import { findSeed, profile } from '../world/profile.ts';
-import { makePeople } from '../world/people.ts';
 import type { Prop } from '../world/map.ts';
 import { blast, later, plantHook } from './combat.ts';
-import { makeFolk, walkTo } from './folk.ts';
+import { makeFolk, townsfolk, walkTo } from './folk.ts';
 import { makeFoe } from './foes.ts';
 import { did } from './deeds.ts';
 import { G } from './game.ts';
@@ -105,7 +104,7 @@ async function answered(p: Prop): Promise<void> {
   G.busy++;
   try {
     songOf();
-    G.people = makePeople(G.prof, G.map);
+    G.people = townsfolk(G.prof, G.map);
     { const g = G.people.find((q) => q.job !== 'child') ?? G.people[0]; if (g) s.story['guest:' + G.seed] = JSON.stringify(g); }
     // They come out of their own front doors, one at a time, blinking.
     const L = G.people.slice(0, 6); G.cam.focus = { x: p.x, y: p.y };

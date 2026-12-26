@@ -10,12 +10,12 @@ import { chamber, type Chamber } from '../world/chamber.ts';
 import { sealsOf } from '../world/sealed.ts';
 import { THEMES, themeOf } from '../world/themes.ts';
 import { addPet, dressEgg } from './pets.ts';
-import { makePeople, steady, type Person } from '../world/people.ts';
+import type { Person } from '../world/people.ts';
 import { ITEMS } from '../content/items.ts';
 import { Actor } from './actor.ts';
 import { guilty } from './deeds.ts';
 import { clearTimers, later, resetCombat } from './combat.ts';
-import { makeCompanion, makeDog, makeFolk, dog } from './folk.ts';
+import { makeCompanion, makeDog, makeFolk, dog, townsfolk } from './folk.ts';
 import { makeFoe } from './foes.ts';
 import { G } from './game.ts';
 import { DOOR, doorSpot } from './gun.ts';
@@ -294,13 +294,13 @@ export function enterYard(m: GameMap): void { m.hall = 'yard'; setScene('citadel
 export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
   const prof = G.profile(seed), map = generate(prof.secret ? prof : profile(seed, G.save.zero));
   if (prof.secret) return { map, people: story.secret(prof, map) };
-  return { map, people: prof.authored ? story.people(seed, map) : steady(makePeople(prof, map), G.save.zero) };
+  return { map, people: prof.authored ? story.people(seed, map) : townsfolk(prof, map) };
 }
 const rosters = new Map<string, Person[]>();
 /** Everyone who comes from a world, whether or not they are there now. */
 export function roster(seed: number): Person[] {
   if (seed < 0) return [];
-  const k = `${seed}:${G.save.zero}:${G.save.lit.includes(seed)}:${G.save.plain?.includes(seed)}`; const p = G.profile(seed); let l = p.authored && !p.secret ? undefined : rosters.get(k);
+  const k = `${seed}:${G.save.zero}:${G.save.lit.includes(seed)}:${G.save.plain?.includes(seed)}:${!!G.save.worlds[seed]?.flags.named}`; const p = G.profile(seed); let l = p.authored && !p.secret ? undefined : rosters.get(k);
   if (!l) { l = buildWorld(seed).people; if (rosters.size > 40) rosters.clear(); rosters.set(k, l); }
   return l;
 }

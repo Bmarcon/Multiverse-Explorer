@@ -1,7 +1,7 @@
 // Conversations. Every option here is a rule about trust, money or fear.
 import { Rng, hash32 } from '../engine/rng.ts';
 import { ITEMS } from '../content/items.ts';
-import { BRIBED, BRIBE_NO, DISPUTES, ECHO_LINES, GIFT_BAD, GIFT_LIKE, GIFT_OK, GREET, GREET_TRAIT, GREY_RUMOURS, HUSHED, JOBS, JOIN_NO, JOIN_YES, POI_NAME, REFUSE, SAY, SCARED, TIE_TALK, TIP_WAYS, TRAIT_LABEL, UNSCARED, type Tier } from '../content/voices.ts';
+import { BRIBED, BRIBE_NO, DISPUTES, ECHO_LINES, GIFT_BAD, GIFT_LIKE, GIFT_OK, GREET, GREET_TRAIT, GREY_RUMOURS, HUSHED, JOBS, JOIN_NO, JOIN_YES, POI_NAME, REFUSE, SAY, SCARED, TIE_TALK, TIP_WAYS, TRAIT_LABEL, UNSCARED, type Tier, type Trait } from '../content/voices.ts';
 import type { Person } from '../world/people.ts';
 import { BIOME_INFO, DIVERGENCES, profile } from '../world/profile.ts';
 import { BIOME_TALK, HISTORY_TALK, LAW_TALK, SPECIES_TALK } from '../content/talk.ts';
@@ -42,7 +42,7 @@ export async function talkTo(a: Actor): Promise<void> {
     if (r === 'end') return;
     if (r !== 'menu') await hello(a, say, st);
     m.met = true;
-    m.card = JSON.stringify({ n: p.name, p: p.portrait, d: p.danger, j: p.title ?? JOBS[p.job]?.label ?? 'Traveller', t: p.traits.map((t) => TRAIT_LABEL[t]), ...(a.from?.seed === -2 && G.seed >= 0 ? { w: G.seed } : {}) });
+    m.card = JSON.stringify({ n: p.name, p: p.portrait, d: p.danger, j: p.title ?? JOBS[p.job]?.label ?? 'Traveller', t: p.traits.map((t) => TRAIT_LABEL[t]), ...(p.hue ? { h: p.hue } : {}), ...(a.from?.seed === -2 && G.seed >= 0 ? { w: G.seed } : {}) });
     if (m.talkDay !== S.day(s)) { m.talkDay = S.day(s); S.addRel(m, p.traits.includes('warm') ? 4 : 2); }
     for (;;) {
       refreshFetch();                                                       // what you carry may have changed since
@@ -60,6 +60,9 @@ export async function talkTo(a: Actor): Promise<void> {
   }
 }
 type Say = (t: string, emote?: number) => Promise<void>;
+/** A look on somebody’s face, without the sign over their head that goes with bigger feelings. */
+const SMILE = -44, SAD = -45, CROSS = -46, WORRIED = -50;
+const FIRST: Partial<Record<Trait, number>> = { warm: SMILE, joker: SMILE, curious: SMILE, bitter: CROSS, timid: WORRIED, paranoid: WORRIED }, NOT_YET: Partial<Record<Trait, number>> = { warm: SMILE, joker: SMILE, timid: WORRIED, bitter: CROSS, paranoid: CROSS };
 /** Somebody with something on their mind says that first. Then there may be something you overheard. */
 export const word = { f: async (_a: Actor, _say: Say): Promise<boolean> => false, topics: (_a: Actor, _say: Say): Topic[] => [] };
 /** What a place as a whole makes of you, which can colour a hello and a price. */
@@ -71,9 +74,9 @@ async function hello(a: Actor, say: Say, st?: StoryTalk): Promise<void> {
   if (own) { await say(own); return; }
   if (a.yielded) { await say('I put my hands up. What more do you want?', 50); return; }
   if (m.saw && !m.silenced && !m.asked && guilty(G.d ?? undefined)) { m.asked = true; await say(p.danger > 5 ? 'I saw what you did. Give me a reason to keep that to myself.' : 'I was stood right there. I saw you. I haven’t told anyone. Yet.', 47); return; }
-  if (!m.met && G.prof && Math.random() < 0.55) { await say(one(ECHO_LINES[G.prof.echo]!)); if (G.prof.echo === 'loved') S.addRel(m, 10); if (G.prof.echo === 'wanted') S.addRel(m, -8); return; }
+  if (!m.met && G.prof && Math.random() < 0.55) { await say(one(ECHO_LINES[G.prof.echo]!), ({ loved: SMILE, wanted: CROSS, buried: SAD } as Record<string, number>)[G.prof.echo]); if (G.prof.echo === 'loved') S.addRel(m, 10); if (G.prof.echo === 'wanted') S.addRel(m, -8); return; }
   const town = regard.hello(a); if (town) { await say(...town); return; }
-  await say(!m.met ? one(GREET_TRAIT[p.traits[0]]) : one(GREET[t]), t === 'bound' ? 44 : t === 'hostile' ? 46 : undefined);
+  await say(!m.met ? one(GREET_TRAIT[p.traits[0]]) : one(GREET[t]), t === 'hostile' ? 46 : !m.met ? FIRST[p.traits[0]] : t === 'bound' ? 44 : t === 'cold' ? CROSS : t === 'wary' ? undefined : SMILE);
 }
 
 function topics(a: Actor, say: Say): Topic[] {
@@ -91,7 +94,7 @@ function topics(a: Actor, say: Say): Topic[] {
     if (c === 1) { await say(`${o.q.reward.credits} credits, and ${o.q.reward.items.map((i) => amount(ITEMS[i.id]!.name, i.n)).join(' and ')}. ${one(SAY.pay)}`); if ((await G.ui.choose([{ t: 'Deal', tag: 'quest' }, { t: 'I’ll pass', tag: 'bye' }])) !== 0) return; }
     if (c === 2) return;
     accept(o.q);
-    await say(one(p.traits.includes('joker') ? SAY.offJoker : SAY.off));
+    await say(one(p.traits.includes('joker') ? SAY.offJoker : SAY.off), SMILE);
   } });
   // --- things carried for other people
   for (const d of s.quests) {
@@ -142,10 +145,10 @@ const tieLines = (p: Person): string[] => {
 // ---- knowledge ----------------------------------------------------------------------------
 async function ask(a: Actor, say: Say): Promise<void> {
   const p = a.person!, m = a.mem!, s = G.save, ok = m.rel >= p.tip.need || m.fear >= 60;
-  if (ok) { await say(m.fear >= 60 && m.rel < p.tip.need ? 'I’d tell you for the asking.' : one(SAY.tell)); await tell(a, say); return; }
-  await say(one(REFUSE[p.traits[0]]));
+  if (ok) { await say(m.fear >= 60 && m.rel < p.tip.need ? 'I’d tell you for the asking.' : one(SAY.tell), m.fear >= 60 && m.rel < p.tip.need ? WORRIED : SMILE); await tell(a, say); return; }
+  await say(one(REFUSE[p.traits[0]]), NOT_YET[p.traits[0]]);
   const price = Math.round(p.tip.price * (tierDisc(S.tier(m)))), list: Topic[] = [
-    { t: `Pay ${price} credits`, tag: 'coin', off: s.credits < price ? 'Short of credits' : p.traits.includes('proud') && m.rel < 10 ? 'They won’t sell' : undefined, run: async () => { s.credits -= price; G.sfx('coin'); await say(p.traits.includes('greedy') ? 'Hear that? That’s my favourite sound.' : one(SAY.sold)); await tell(a, say); } },
+    { t: `Pay ${price} credits`, tag: 'coin', off: s.credits < price ? 'Short of credits' : p.traits.includes('proud') && m.rel < 10 ? 'They won’t sell' : undefined, run: async () => { s.credits -= price; G.sfx('coin'); await say(p.traits.includes('greedy') ? 'Hear that? That’s my favourite sound.' : one(SAY.sold), p.traits.includes('greedy') ? SMILE : undefined); await tell(a, say); } },
     { t: 'Tell them about Biscuit', tag: 'heart', off: m.asked && m.rel < 0 ? 'They won’t take your word' : undefined, run: () => truth(a, say) },
     { t: `Scare them · danger ${p.danger}`, tag: 'fear', run: async () => { if (await scare(a, say)) await tell(a, say); } },
     { t: 'Let it go', tag: 'bye', run: async () => {} },
@@ -156,13 +159,13 @@ const tierDisc = (t: Tier) => ({ hostile: 2, cold: 1.6, wary: 1.2, friendly: 1, 
 /** Once per person: honesty is worth a good deal, if the trait allows it. */
 async function truth(a: Actor, say: Say): Promise<void> {
   const p = a.person!, m = a.mem!;
-  if (m.truth) { await say('I remember. The dog.'); return; }
+  if (m.truth) { await say('I remember. The dog.', SAD); return; }
   m.truth = true;
   await G.ui.say({ name: G.save.name, portrait: G.save.look, pitch: 1.05 }, 'A man came into my garage and killed my dog. He called her over first. She was so pleased to see him.');
   const good = !p.traits.includes('bitter') && !p.traits.includes('greedy');
   S.addRel(m, good ? 16 : 7);
   await say(good ? 'What did you call her?' : 'I’ve got a name I can’t say either.', good ? 45 : undefined);
-  if (good) { await G.ui.say({ name: G.save.name, portrait: G.save.look, pitch: 1.05 }, 'Biscuit.'); await say('Biscuit. There. Now somebody here knows her too.'); }
+  if (good) { await G.ui.say({ name: G.save.name, portrait: G.save.look, pitch: 1.05 }, 'Biscuit.'); await say('Biscuit. There. Now somebody here knows her too.', SMILE); }
   if (m.rel >= p.tip.need) await tell(a, say);
 }
 async function tell(a: Actor, say: Say, again = false): Promise<void> {
@@ -202,7 +205,7 @@ async function scare(a: Actor, say: Say): Promise<boolean> {
 }
 async function frighten(a: Actor, say: Say): Promise<'end' | void> {
   const p = a.person!, m = a.mem!, s = G.save, want: Topic[] = [
-    { t: `“You know my name.” · Danger ${p.danger}, renown ${S.renown(s)}`, tag: 'fear', run: async () => { if (await scare(a, say)) { if (m.saw) { m.silenced = true; await say('I’ll keep my mouth shut.'); } if (!m.stole && Math.random() < 0.7) { m.stole = true; const n = 8 + p.danger * 5; G.gain('credits', n); await say('Here. It’s all I’ve got.'); } } } },
+    { t: `“You know my name.” · Danger ${p.danger}, renown ${S.renown(s)}`, tag: 'fear', run: async () => { if (await scare(a, say)) { if (m.saw) { m.silenced = true; await say('I’ll keep my mouth shut.', WORRIED); } if (!m.stole && Math.random() < 0.7) { m.stole = true; const n = 8 + p.danger * 5; G.gain('credits', n); await say('Here. It’s all I’ve got.', WORRIED); } } } },
     { t: 'Attack', tag: 'fight', run: async () => { await say(pick(['So that’s why you came.', 'I was waiting for this.']), 46); assault(a); return 'end'; } },
     { t: 'Back off', tag: 'bye', run: async () => {} },
   ];
@@ -221,7 +224,7 @@ async function finish(a: Actor, say: Say): Promise<'end' | void> {
 // ---- money, gifts, amends -------------------------------------------------------------------------
 function silence(a: Actor, say: Say): Topic[] {
   const p = a.person!, m = a.mem!, s = G.save, cost = Math.round(10 + p.danger * 6 + (m.saw ?? 1) * 5), stiff = BRIBE_NO[p.traits.find((t) => BRIBE_NO[t]) ?? ''];
-  const done = async (t: string) => { m.silenced = true; G.sfx('quest'); G.toast(`${p.name} will keep quiet`, 60); await say(t); };
+  const done = async (t: string) => { m.silenced = true; G.sfx('quest'); G.toast(`${p.name} will keep quiet`, 60); await say(t, SMILE); };
   const out: Topic[] = [{ t: `Pay for silence · ${cost} credits`, tag: 'coin', off: s.credits < cost ? 'Short of credits' : undefined, run: async () => { if (stiff && m.rel < 15) { await say(stiff, 46); S.addRel(m, -3); return; } s.credits -= cost; G.sfx('coin'); await done(one(BRIBED)); } }];
   if (stiff || m.rel >= 25) out.push({ t: m.rel >= 25 ? 'Ask them to keep it between friends' : 'Explain what’s at stake', tag: 'heart', run: async () => { if (m.rel >= 25 || m.rel >= 5 || p.traits.includes('devout')) await done('I won’t tell. You can put your hands down.'); else { await say('Give this place a reason to trust you first.'); S.addRel(m, 4); } } });
   return out;
@@ -235,7 +238,7 @@ async function gift(a: Actor, say: Say): Promise<void> {
   const like = p.likes.includes(id), it = ITEMS[id]!, ok = it.kind === 'gift' || it.kind === 'use';
   S.addRel(m, like ? 16 : ok ? 7 : it.price >= 18 ? 5 : 1);
   if (like) { a.emote(44, 1.5); G.sfx('heal'); }
-  await say(one(like ? GIFT_LIKE : ok ? GIFT_OK : GIFT_BAD), like ? 44 : undefined);
+  await say(one(like ? GIFT_LIKE : ok ? GIFT_OK : GIFT_BAD), like ? 44 : ok ? SMILE : undefined);
   G.toast(`${p.name} · ${S.TIER_LABEL[S.tier(m)]} (${Math.round(m.rel)})`, like ? 44 : 49);
 }
 async function amends(a: Actor, say: Say): Promise<void> {
@@ -249,7 +252,7 @@ async function amends(a: Actor, say: Say): Promise<void> {
 function dispute(a: Actor, say: Say): Topic[] {
   const p = a.person!, m = a.mem!, D = DISPUTES.find((x) => x.id === p.dispute!.id)!, d = G.d!, o = G.people.find((q) => q.id === p.dispute!.other), om = o && S.mem(d, o.id), done = d.disputes[D.id];
   if (!o || !om) return [];
-  if (done) return [{ t: `How did “${D.title}” turn out?`, tag: 'talk', run: async () => { await say(done === 'third' ? D.after3 : done === 'a' ? D.afterA : D.afterB); await say(done === 'third' ? 'Neither of us had seen it that way.' : done === p.dispute!.side ? 'You backed me. I remember.' : `You backed ${o.name}. I remember.`); } }];
+  if (done) return [{ t: `How did “${D.title}” turn out?`, tag: 'talk', run: async () => { await say(done === 'third' ? D.after3 : done === 'a' ? D.afterA : D.afterB); await say(done === 'third' ? 'Neither of us had seen it that way.' : done === p.dispute!.side ? 'You backed me. I remember.' : `You backed ${o.name}. I remember.`, done === 'third' || done === p.dispute!.side ? SMILE : CROSS); } }];
   if (om.dead || (om.away || om.moved) && !(d.flags['heard:' + D.id + 'a'] && d.flags['heard:' + D.id + 'b'])) return [];
   const A = p.dispute!.side === 'a' ? p : o, B = p.dispute!.side === 'a' ? o : p, f = (t: string) => t.replaceAll('{A}', A.name).replaceAll('{B}', B.name);
   return [{ t: `What happened with ${o.name}?`, tag: 'side', run: async () => {
@@ -302,7 +305,7 @@ export function join(a: Actor): void {
 }
 async function recruit(a: Actor, say: Say): Promise<'end' | void> {
   const m = a.mem!, need = 45 - (a.person!.traits.includes('curious') ? 12 : 0) + (a.person!.traits.includes('timid') ? 15 : 0);
-  if (m.rel < need) { await say(one(JOIN_NO)); G.toast(`Trust ${Math.round(m.rel)}/${need} to travel together`, 44); return; }
+  if (m.rel < need) { await say(one(JOIN_NO), SAD); G.toast(`Trust ${Math.round(m.rel)}/${need} to travel together`, 44); return; }
   if (crewFull(G.save)) { G.toast('Six in the garage. Send someone home first.', 47); return; }
   await say(one(JOIN_YES), 44);
   join(a);

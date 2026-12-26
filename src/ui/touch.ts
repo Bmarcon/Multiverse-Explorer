@@ -54,8 +54,8 @@ export function updateTouch(): void {
   set('swap', next ? spriteUrl(`weapons_${WEAPONS[next]!.icon}`) : w ? spriteUrl(`weapons_${WEAPONS[w.id]!.icon}`) : '', (!!next || !!w && G.prof?.rare === 'mirror') && !garage); set('interact', spriteUrl(t?.actor ? 'icons_49' : t?.building ? 'icons_37' : 'icons_47'), !!t);
   set('rift', spriteUrl('icons_136'), !garage && !!sv.up.blink); els.get('rift')!.classList.toggle('cool', !!sv.up.trap && G.cds.rift > 0);
   els.get('special')!.classList.toggle('cool', G.cds.special > 0);
-  set('aid', v ? spriteUrl(rect('po_' + v.portrait) ? 'po_' + v.portrait : 'po_scholar') : '', !!v);
-  if (v) { const e = els.get('aid')!; e.querySelector('span')!.textContent = v.who === 'dog' ? 'Follow' : v.name; e.querySelector('img')!.style.filter = v.hue ? `hue-rotate(${v.hue * 0.5}deg)` : ''; e.classList.toggle('wait', v.left > 0); }
+  set('aid', v ? spriteUrl(rect('po_' + v.portrait) ? 'po_' + v.portrait : 'po_scholar', undefined, v.hue) : '', !!v);
+  if (v) { const e = els.get('aid')!; e.querySelector('span')!.textContent = v.who === 'dog' ? 'Follow' : v.name; e.classList.toggle('wait', v.left > 0); }
   els.get('interact')!.querySelector('span')!.textContent = verb; els.get('item')!.querySelector('span')!.textContent = left ? `× ${left}` : sv.quick && !isTool(sv.quick) ? 'None' : 'Tool';
   // Buttons that are hidden must not be pressable either.
   layoutTouch(); input.buttons = input.buttons.filter((b) => !els.get(b.id)!.classList.contains('none'));

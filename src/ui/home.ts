@@ -19,8 +19,8 @@ export function photos(): Promise<unknown> {
     const show = (): void => redraw(box, () => {
       const p = all.find((q) => q.key === sel);
       box.replaceChildren(h('div', { class: 'cols bench' },
-        h('div', { class: 'left shots' }, ...all.map((q) => h('button', { class: 'shot' + (q.key === sel ? ' sel' : ''), 'data-f': 1, 'data-first': q.key === sel ? '1' : undefined, title: q.name, on: () => { sel = q.key; audio.sfx('ui', 0.6); show(); } }, portrait(q.portrait), q.dead ? sprite('keep_40', 0.5) : null))),
-        h('div', { class: 'right' }, p ? h('div', { class: 'detail' }, h('div', { class: 'polaroid' }, portrait(p.portrait), h('p', {}, p.line), p.dead ? sprite('keep_40', 0.8) : null), h('h4', {}, p.name), h('p', { class: 'fine' }, `${p.job} · ${p.where}`)) : none('Nobody yet.'))));
+        h('div', { class: 'left shots' }, ...all.map((q) => h('button', { class: 'shot' + (q.key === sel ? ' sel' : ''), 'data-f': 1, 'data-first': q.key === sel ? '1' : undefined, title: q.name, on: () => { sel = q.key; audio.sfx('ui', 0.6); show(); } }, portrait(q.portrait, '', q.hue), q.dead ? sprite('keep_40', 0.5) : null))),
+        h('div', { class: 'right' }, p ? h('div', { class: 'detail' }, h('div', { class: 'polaroid' }, portrait(p.portrait, '', p.hue), h('p', {}, p.line), p.dead ? sprite('keep_40', 0.8) : null), h('h4', {}, p.name), h('p', { class: 'fine' }, `${p.job} · ${p.where}`)) : none('Nobody yet.'))));
     });
     show();
   }, { cls: 'wide' });
@@ -115,7 +115,7 @@ export function lights(): Promise<[number, number] | undefined> {
       const side = h('div', { class: 'mapside' }, h('div', { class: 'wname' }, h('h4', {}, called(picked)), h('p', { class: 'fine' }, `${BIOME_INFO[G.profile(picked).biome].label} · ${picked}`)), v ? h('div', { class: 'speaks' }, portrait(v.portrait), h('p', {}, ask ? `${v.name} picks up. They’d like to see you, when you’ve got a minute.` : `${v.name} picks up.`)) : h('p', { class: 'fine' }, 'It rings. Nobody’s near it.'),
         h('h3', {}, 'On the line', h('small', {}, `${l.length}/${room2(picked)}`)), ...l.map((n) => h('div', { class: 'obj' }, h('p', {}, called(n)), button('Unplug', () => { unlink(picked, n); audio.sfx('uiBack'); G.toast(DOWN, 62); G.persist(); show(); }))), l.length ? '' : h('p', { class: 'fine' }, 'Nobody yet.'),
         h('h3', {}, 'Join them to'), free <= 0 ? h('p', { class: 'fine' }, 'Every socket under this one’s full.') : can.length ? h('div', { class: 'list' }, ...can.slice().reverse().map((n) => town(n, String(n), () => close([picked, n])))) : h('p', { class: 'fine' }, s.lit.length < 3 ? 'There’s only the two of them, for now.' : 'Nobody else has a socket free.'));
-      box.replaceChildren(h('div', { class: 'mapcols lightcols' }, h('div', { class: 'lightleft' }, h('div', { class: 'lightbox' }, c), h('p', { class: 'fine' }, `${s.lit.length} lights · ${s.links?.length ?? 0} lines · ${together()} together`), h('div', { class: 'list towns' }, ...s.lit.slice().reverse().map((n) => town(n, linked(n).length ? `on the line to ${linked(n).length}` : 'on its own', () => { picked = n; audio.sfx('ui', 0.6); show(); }, n === picked)))), side));
+      box.replaceChildren(h('div', { class: 'mapcols lightcols' }, h('div', { class: 'lightleft' }, h('div', { class: 'lightbox' }, c), h('p', { class: 'fine' }, `${s.lit.length === 1 ? 'One town' : `${s.lit.length} towns`} lit. ${s.links?.length ? `${s.links.length === 1 ? 'One line' : `${s.links.length} lines`} up, and ${together()} of them can all talk to each other.` : 'None of them are joined up yet.'}`), h('div', { class: 'list towns' }, ...s.lit.slice().reverse().map((n) => town(n, linked(n).length ? `on the line to ${linked(n).length}` : 'on its own', () => { picked = n; audio.sfx('ui', 0.6); show(); }, n === picked)))), side));
     });
     show(); paint(0); return { onClose: () => { on = false; } };
   }, { cls: 'wide' });

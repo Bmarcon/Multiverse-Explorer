@@ -111,7 +111,7 @@ export function foot(x: number, y: number): P2 {
   return G.map.nearestFree(x, y, 8);
 }
 /** They go in the notebook and on the board, with where they are to be found. */
-export function known(p: Person, seed = CITADEL): void { const m = S.mem(S.delta(G.save, CITADEL), p.id); m.met = true; m.card = JSON.stringify({ n: p.name, p: p.portrait, d: p.danger, j: p.title ?? 'Traveller', t: p.traits.map((t) => TRAIT_LABEL[t]), ...(seed >= 0 ? { w: seed } : {}) }); }
+export function known(p: Person, seed = CITADEL): void { const m = S.mem(S.delta(G.save, CITADEL), p.id); m.met = true; m.card = JSON.stringify({ n: p.name, p: p.portrait, d: p.danger, j: p.title ?? 'Traveller', t: p.traits.map((t) => TRAIT_LABEL[t]), ...(p.hue ? { h: p.hue } : {}), ...(seed >= 0 ? { w: seed } : {}) }); }
 /** Somebody from a mystery is one person wherever they are met, and is remembered at the Citadel. */
 export const own = (p: Person): Person => ({ ...p, from: { seed: CITADEL, id: p.id } });
 export function stand(p: Person, at: P2, face: P2 = G.player): Actor { const a = makeFolk(own(p), at.x, at.y); a.still = true; a.mode = 'idle'; a.tag = 'myst'; a.homeX = at.x; a.homeY = at.y; a.face(face.x, face.y); G.actors.push(a); return a; }

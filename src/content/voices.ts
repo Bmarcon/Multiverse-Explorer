@@ -18,6 +18,13 @@ export const NAMES: Record<string, string[]> = {
   floran: ['Peony', 'Sir Bumble', 'Dahlia', 'Clover', 'Pollen Ann', 'Marigold', 'Nectar', 'Buzz-in-Waiting', 'Thistledown', 'Sorrel'],
   ossian: ['Mister Femur', 'Lady Quietus', 'Knuckles', 'The Late Harold', 'Marrowby', 'Calcia', 'Grim Tidings', 'Patella', 'Dearly Departed', 'Wisp of Anne'],
 };
+/** For when a town runs out, and for anybody whose own didn’t suit them. The worlds are made from the list above, so that one never changes: new names go here. */
+export const SPARE_NAMES: Record<string, string[]> = {
+  human: ['Marguerite', 'Edwin', 'Philippa', 'Horace', 'Odette', 'Rufus'], oculi: ['Ennet', 'Sael', 'Blue-Behind-Blue', 'Ommo'], verdan: ['Nettle', 'Quib', 'Moss-Ear', 'Drim'], blip: ['Wobb', 'Plip', 'Gogo', 'Tum'], saurian: ['Krall', 'Ossk', 'Thessik', 'Brakka'],
+  mothkin: ['Candlewick', 'Old Flannel', 'Silka', 'Tapestry Tom', 'Porchlight', 'Muslin'], myconid: ['Button', 'Old Truffle', 'Parasol', 'Penny Bun'], automaton: ['Sprocket', 'Unit Thursday', 'Tin Lizzie', 'Wait-One-Moment'], tidefolk: ['Barnacle Bill', 'Whelk', 'Ripple', 'Old Herring'],
+  corvid: ['Ravenna', 'Tatters', 'One-for-Sorrow', 'Pica'], lithic: ['Flint', 'Dolomite', 'Pebble', 'Old Gritstone'], reefkin: ['Anchovy Sam', 'Nerida', 'Cuttle', 'Splash'], vulpin: ['Brush', 'Todd', 'Copper Meg', 'Reynard'],
+  skyfolk: ['Updraught', 'Cirrus', 'Windsock Wendy', 'Swift'], floran: ['Bramble', 'Primrose', 'Honey Jack', 'Petal-in-the-Post'], ossian: ['Old Rattle', 'Mrs Ribs', 'Rest-in-Pete', 'Pale Meg', 'Draughty Nora'],
+};
 export const PITCH: Record<string, number> = { human: 1, oculi: 1.25, verdan: 1.1, blip: 1.7, saurian: 0.7, mothkin: 1.35, myconid: 0.85, automaton: 1.5, tidefolk: 0.9, corvid: 1.15, lithic: 0.55, reefkin: 1.4, vulpin: 1.2, skyfolk: 0.95, floran: 1.55, ossian: 0.62 };
 
 export const JOBS: Record<string, { label: string; likes: string[]; sells: string[]; small: string[] }> = {

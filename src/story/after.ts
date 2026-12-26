@@ -236,7 +236,7 @@ export function peopleArchive(m: GameMap): Person[] {
   return [
     cast('juno', 'Juno Azar', 'juno', 'scholar', ['paranoid', 'loyal'], 6, door(m, 0, 50, 46), 0, { story: 'juno', still: true, title: 'Archivist', likes: ['tea', 'book', 'record'], pitch: 1.02, ties: [{ to: 'index', kind: 'friend' }] }),
     cast('index', 'Index', 'auto1', 'scholar', ['loyal', 'proud'], 4, door(m, 1, -40, 46), 1, { likes: ['book', 'record'], pitch: 0.85, trades: true, ties: [{ to: 'juno', kind: 'friend' }], quest: { kind: 'fetch', item: 'lens', n: 3 }, greet: st().quietDone || st().route ? ['Filed under HIM, pending review.', 'I sleep for her. Nice dreams.'] : ['Visitors may use any door to leave.'] }),
-    cast('tamsin', 'Tamsin', 'nomad', 'trader', ['joker', 'greedy'], 5, near(m, m.centre.x - 90, m.centre.y + 70), 1, { likes: ['whisky', 'watch'], trades: true, ties: [{ to: 'index', kind: 'friend' }], tip: { kind: 'poi', poi: 'poi3', text: 'poi:vault', need: 12, price: 26 }, quest: { kind: 'hunt', enemy: 'scorpion', n: 4 } }),
+    cast('tamsin', 'Tamsin', 'nomadw', 'trader', ['joker', 'greedy'], 5, near(m, m.centre.x - 90, m.centre.y + 70), 1, { likes: ['whisky', 'watch'], trades: true, ties: [{ to: 'index', kind: 'friend' }], tip: { kind: 'poi', poi: 'poi3', text: 'poi:vault', need: 12, price: 26 }, quest: { kind: 'hunt', enemy: 'scorpion', n: 4 } }),
   ];
 }
 // Her tapes hold the last digit, so she stays out of every fight until she has played them.
@@ -559,10 +559,10 @@ async function endStay(alive: boolean): Promise<void> {
   await G.ui.picture('c_stay', ['You carry the gun over the threshold and pull the cold handle until the wind stops. The latch won’t catch, so you brace your back against it.', 'Something heavy leans against your leg. Its breathing slows to match yours.', 'You start talking. You begin with the time Biscuit stole a whole string of sausages and the butcher helped her get away.']);
 }
 /** One card for each person at the other end, by what became of them and what you chose. */
-export function epilogueCards(P: S.Save, end: string): { name?: string; p?: string; t: string }[] {
-  const s = P.story, out: { name?: string; p?: string; t: string }[] = [], at = (seed: number, id: string) => P.worlds[seed]?.people[id];
+export function epilogueCards(P: S.Save, end: string): { name?: string; p?: string; hue?: number; t: string }[] {
+  const s = P.story, out: { name?: string; p?: string; hue?: number; t: string }[] = [], at = (seed: number, id: string) => P.worlds[seed]?.people[id];
   const dead = (seed: number, id: string) => !!at(seed, id)?.dead || !!P.worlds[-2]?.people[`m${seed}_${id}`]?.dead, grey = !!s.greyAlly;
-  const card = (name: string, p: string, t: string) => out.push({ name, p, t }), tell = (t: string) => out.push({ t });
+  const card = (name: string, p: string, t: string, hue?: number) => out.push({ name, p, t, hue }), tell = (t: string) => out.push({ t });
   card('Dr. Ilse Maren', 'ilse_smile', 'A second boiler now stands beside the first. Every afternoon, Doctor Maren does her rounds with a spanner, tapping the pipes to see who’s awake.');
   card('Pip', 'pip', s.pipHow === 'fear' ? 'Pip counts to a hundred thousand. When he tells the story, he includes the stranger who frightened him, and makes everyone wait for the apology.' : s.pipHow === 'none' ? 'Pip tells the whole village how he found a door in the air. This time he gets to finish before anybody runs off.' : 'Pip counts to a hundred thousand. He saves the very last number until Granny Osk is in the room to hear it.');
   if (at(HOLLOW, 'bram') && !dead(HOLLOW, 'bram')) card('Bram Holt', 'bram', { store: 'Ilse cuts Bram a second key to the fuel store. He wears it on a cord under his shirt. Ask who’s in charge and each one points at the other.', ice: 'The first boat back brings enough ember for a winter. The second brings Doctor Maren, who insists she was that green when she set off.', own: 'The Holt fuel tin has a new place by the door. When the river freezes, someone leaves it on a different neighbour’s step each morning.' }[String(s.fuel)] ?? 'Bram teaches his girl to mend a net. She asks for a chair of her own. By winter, he’s built her two.');
@@ -576,7 +576,7 @@ export function epilogueCards(P: S.Save, end: string): { name?: string; p?: stri
   else if (end === 'stay' && grey) card('Grey', 'greyopen', 'He goes to the Citadel, lays both hands flat on Nine’s counter and gives his real name. Then he draws them a plan of the door.');
   const others = Object.values(P.worlds).flatMap((w) => Object.entries(w.people).filter(([id, m]) => m.card && !m.dead && m.rel >= 45 && !['ilse', 'pip', 'bram', 'sable', 'oom', 'thessaly', 'juno', 'dot'].includes(id)).map(([, m]) => m)).sort((a, b) => b.rel - a.rel).slice(0, 4);
   const L = ['hangs a second coat peg by the door. Under it, in careful letters: COAT FROM ELSEWHERE.', 'can now do a convincing impression of a portal opening. It’s mostly elbows.', 'starts saying hello twice on the telephone, just to be safe.', 'puts a lamp in the window and starts getting visitors from very far away.'];
-  for (const [i, m] of others.entries()) { const c = JSON.parse(m.card!) as { n: string; p: string }; card(c.n, c.p, `${c.n} ${L[i % L.length]}`); }
+  for (const [i, m] of others.entries()) { const c = JSON.parse(m.card!) as { n: string; p: string; h?: number }; card(c.n, c.p, `${c.n} ${L[i % L.length]}`, c.h); }
   card('Dot', 'dot', 'Dot buys a bigger pot. When the shopkeeper asks how many she’s feeding, she says she’ll have to get back to him.');
   if (P.dog) card('Crumb', 'crumb', 'Crumb learns the noise the ring makes just before a visitor steps through. She’s usually there to greet them, sometimes with a slipper.');
   else tell('In world 808 the road is still empty. There are two sets of paw prints by the bowl, and one of them leads back to a ring in the air.');
@@ -589,7 +589,7 @@ async function epilogue(end: string): Promise<void> {
     await G.ui.fade(true);
     music('ending');
     if (end === 'stay') await tell('You scratch a mark in the wood for each day. At four hundred and twelve, you run out of room on the door.');
-    for (const c of epilogueCards(P, end)) await (c.name ? G.ui.say({ name: c.name, portrait: c.p!, pitch: 1 }, c.t) : tell(c.t));
+    for (const c of epilogueCards(P, end)) await (c.name ? G.ui.say({ name: c.name, portrait: c.p!, pitch: 1, hue: c.hue }, c.t) : tell(c.t));
     if (end === 'stay') {
       await tell('On day four hundred and thirteen, two hard knocks come through the wood, right against your spine.');
       await tell('You knock back once. “There you are!” shouts Dot. “Mind your head, love. We’ve brought a great big bar!”');

@@ -1,4 +1,5 @@
 // Atlas, pixel text and view sizing.
+import { recolour } from './hue.ts';
 import { lay } from './glyphs.ts';
 export type Rect = [page: number, x: number, y: number, w: number, h: number, ax: number, ay: number];
 interface AtlasJson { pages: string[]; s: Record<string, Rect>; f: Record<string, number> }
@@ -61,7 +62,7 @@ const sctx = scratch.getContext('2d', { willReadFrequently: false })!;
 export interface DrawOpt { flip?: boolean; scale?: number; sx?: number; sy?: number; alpha?: number; flash?: string; flashA?: number; rot?: number; hue?: number; clipB?: number }
 
 const hueCache = new Map<string, HTMLCanvasElement>();
-/** Recolours clothing only: skin, hair and grey stay as drawn. */
+/** Recolours clothing only: skin, hair and grey stay as drawn. In a portrait, so does anything as small as a pair of lips or the shine on a forehead. */
 function hued(name: string, r: Rect, deg: number): HTMLCanvasElement {
   const k = name + '|' + deg;
   const hit = hueCache.get(k);
@@ -73,17 +74,7 @@ function hued(name: string, r: Rect, deg: number): HTMLCanvasElement {
   const x = c.getContext('2d')!;
   x.drawImage(pages[r[0]]!, r[1], r[2], r[3], r[4], 0, 0, r[3], r[4]);
   const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
-  for (let i = 0; i < a.length; i += 4) {
-    if (!a[i + 3]) continue;
-    const R = a[i]! / 255, G = a[i + 1]! / 255, B = a[i + 2]! / 255, mx = Math.max(R, G, B), mn = Math.min(R, G, B), ch = mx - mn;
-    if (ch < 0.12) continue;
-    let h = mx === R ? ((G - B) / ch) % 6 : mx === G ? (B - R) / ch + 2 : (R - G) / ch + 4;
-    h = (h * 60 + 360) % 360;
-    if (h > 8 && h < 48) continue;
-    h = (h + deg + 360) % 360;
-    const s = ch / mx, f = (n: number) => { const q = (n + h / 60) % 6; return mx - mx * s * Math.max(0, Math.min(q, 4 - q, 1)); };
-    a[i] = f(5) * 255; a[i + 1] = f(3) * 255; a[i + 2] = f(1) * 255;
-  }
+  recolour(a, c.width, deg, name.startsWith('po_') ? 14 : 0);
   x.putImageData(d, 0, 0);
   hueCache.set(k, c);
   return c;
@@ -128,8 +119,8 @@ export function draw(ctx: CanvasRenderingContext2D, name: string, x: number, y: 
 
 /** Cuts one sprite out as a data URL so DOM menus can show it. */
 const urls = new Map<string, string>();
-export function spriteUrl(name: string, crop?: { x: number; y: number; w: number; h: number }): string {
-  const k = name + (crop ? JSON.stringify(crop) : '');
+export function spriteUrl(name: string, crop?: { x: number; y: number; w: number; h: number }, hue = 0): string {
+  const k = name + (crop ? JSON.stringify(crop) : '') + (hue || '');
   const hit = urls.get(k);
   if (hit) return hit;
   const r = S[name];
@@ -137,7 +128,8 @@ export function spriteUrl(name: string, crop?: { x: number; y: number; w: number
   const c = document.createElement('canvas');
   c.width = crop?.w ?? r[3];
   c.height = crop?.h ?? r[4];
-  c.getContext('2d')!.drawImage(pages[r[0]]!, r[1], r[2], r[3], r[4], -(crop?.x ?? 0), -(crop?.y ?? 0), r[3], r[4]);
+  if (hue) c.getContext('2d')!.drawImage(hued(name, r, hue), -(crop?.x ?? 0), -(crop?.y ?? 0));
+  else c.getContext('2d')!.drawImage(pages[r[0]]!, r[1], r[2], r[3], r[4], -(crop?.x ?? 0), -(crop?.y ?? 0), r[3], r[4]);
   const u = c.toDataURL();
   urls.set(k, u);
   return u;

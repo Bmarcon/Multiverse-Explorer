@@ -118,7 +118,7 @@ export function display(s: S.Save, key: string): boolean {
 }
 
 // ---- the photographs ----------------------------------------------------------------------------------------------------
-export interface Photo { key: string; seed: number; name: string; portrait: string; job: string; line: string; dead: boolean; where: string }
+export interface Photo { key: string; seed: number; name: string; portrait: string; hue: number; job: string; line: string; dead: boolean; where: string }
 /** Friends whose picture has its own story. */
 const KNOWN: Record<string, (s: S.Save) => string> = {
   '3:ilse': (s) => (s.story.quietDone ? 'She’s holding a spanner the way other people hold a glass.' : s.story.boiler ? 'It’s the first time you’ve seen her with her sleeves up.' : 'You can see her breath. She wouldn’t stop working for it.'),
@@ -155,16 +155,16 @@ function lineFor(s: S.Save, o: S.Origin, m: S.PersonMem, name: string, job: stri
 }
 /** Everyone you have come to know, once each, wherever they are living now. */
 export function album(s: S.Save): Photo[] {
-  const seen = new Map<string, { o: S.Origin; m: S.PersonMem; c: { n: string; p: string; j: string; w?: number } }>();
+  const seen = new Map<string, { o: S.Origin; m: S.PersonMem; c: { n: string; p: string; j: string; h?: number; w?: number } }>();
   for (const w of Object.values(s.worlds)) for (const [id, m] of Object.entries(w.people)) {
     if (!m.card || !m.met && !m.dead) continue;
     const o = S.origin(s, w.seed, id), k = `${o.seed}:${o.id}`, was = seen.get(k), home = o.seed === w.seed && o.id === id;
     if (was && !home) { if (m.dead && !was.m.dead) was.m = { ...was.m, dead: true }; continue; }
-    seen.set(k, { o, m: was?.m.dead ? { ...m, dead: true } : m, c: JSON.parse(m.card) as { n: string; p: string; j: string; w?: number } });
+    seen.set(k, { o, m: was?.m.dead ? { ...m, dead: true } : m, c: JSON.parse(m.card) as { n: string; p: string; j: string; h?: number; w?: number } });
   }
   const crew = (o: S.Origin) => (S.crewAt(s, o) ? 1 : 0);
   return [...seen.entries()].sort(([a, x], [b, y]) => crew(y.o) - crew(x.o) || y.m.rel - x.m.rel || (a < b ? -1 : 1))
-    .map(([key, { o, m, c }]) => ({ key, seed: o.seed, name: c.n, portrait: c.p, job: c.j, dead: !!m.dead, line: lineFor(s, o, m, c.n, c.j), where: (c.w ?? o.seed) >= 0 ? `${called(c.w ?? o.seed)} · ${c.w ?? o.seed}` : o.seed === -2 ? 'The Citadel' : 'Home' }));
+    .map(([key, { o, m, c }]) => ({ key, seed: o.seed, name: c.n, portrait: c.p, hue: Number(c.h) || 0, job: c.j, dead: !!m.dead, line: lineFor(s, o, m, c.n, c.j), where: (c.w ?? o.seed) >= 0 ? `${called(c.w ?? o.seed)} · ${c.w ?? o.seed}` : o.seed === -2 ? 'The Citadel' : 'Home' }));
 }
 
 // ---- weather -------------------------------------------------------------------------------------------------------------------

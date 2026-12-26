@@ -12,7 +12,7 @@ import { Actor } from './actor.ts';
 import * as S from './state.ts';
 import { rule } from './rare/rules.ts';
 
-export interface Speaker { name: string; portrait: string; pitch: number; actor?: Actor }
+export interface Speaker { name: string; portrait: string; pitch: number; actor?: Actor; /** What they’re wearing, if they aren’t in the room to be looked at. */ hue?: number }
 export interface Choice { t: string; tag?: string; off?: string; v?: string }
 export interface Ui {
   say(who: Speaker | null, text: string, o?: { emote?: number }): Promise<void>;
