@@ -4,6 +4,7 @@ import { image, loadAtlas, page, rect, spriteUrl } from './engine/gfx.ts';
 import { input } from './engine/input.ts';
 import { platform, quitApp, setHaptics, store } from './engine/storage.ts';
 import { ITEMS } from './content/items.ts';
+import { NEWS } from './content/news.ts';
 import { hurt, setPlayerDeath, useItem, updatePlayer, updateShots, playerState } from './game/combat.ts';
 import { updateFoes, updateGroups, recordClear } from './game/foes.ts';
 import { updateFolk } from './game/folk.ts';
@@ -74,7 +75,9 @@ let running = false, titleOff: (() => void) | null = null;
 
 function scaleUi(): void {
   const short = Math.min(window.innerWidth, window.innerHeight), r = document.documentElement.style, u = short < 420 ? 1.5 : short < 760 ? 2 : short < 1150 ? 2.5 : 3;
-  r.setProperty('--u', u + 'px'); r.setProperty('--fs', Math.max(14, Math.min(24, 9.5 + short / 78)).toFixed(1) + 'px');
+  const fs = Math.max(14, Math.min(24, 9.5 + short / 78)), k = Math.max(0.85, Math.min(1.35, G.set.text)), px = (n: number) => n.toFixed(1) + 'px';
+  // What people say, and the menus, can be as big as you like. What sits over the game has other things to fit round.
+  r.setProperty('--u', u + 'px'); r.setProperty('--fs', px(fs * k)); r.setProperty('--fh', px(fs * Math.min(1.08, k)));
 }
 let rz = 0;
 function onResize(): void { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { scaleUi(); resize(); layoutTouch(); }); }
@@ -162,6 +165,7 @@ function giveUp(): void {
   document.body.append(h('div', { class: 'gaveup', role: 'alert' }, h('div', {}, h('h3', {}, 'Something went wrong'), h('p', {}, 'The game hit a problem it can’t get past on its own. Your last save is safe. Restarting usually fixes it, and you’ll carry on from that save.'), button('Restart the game', () => { left = true; location.reload(); }, { cls: 'lit' }))));
 }
 
+const news = (b: HTMLElement): void => b.replaceChildren(h('dl', { class: 'scroll news' }, ...NEWS.list.map(([t, d]) => h('div', {}, h('dt', {}, t), h('dd', {}, d)))));
 const ENDINGS: Record<string, string> = { answered: 'The Answered', walk: 'The Long Walk Home', stay: 'Four Hundred and Thirteen' };
 // ---- title --------------------------------------------------------------------------------------------------------
 function title(say?: string): void {
@@ -181,7 +185,7 @@ function title(say?: string): void {
   const main = () => {
     const L = list(), recent = L.map((q, i) => ({ s: q.save, i })).filter((q) => q.s).sort((a, b) => Number(store.read('at' + b.i) ?? 0) - Number(store.read('at' + a.i) ?? 0))[0];
     const hurt = !recent && L.some((q) => BAD[q.state]);
-    show([recent ? button(`Continue as ${recent.s!.name}`, () => void play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((q) => q.state === 'empty'); if (free >= 0) create(free); else choose('Choose a save to replace', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent || hurt ? button('Load game', () => choose('Load game', (i) => { const q = G.slot(i); if (q.save) void play(q.save); else if (BAD[q.state]) broken(i); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b))), say ? h('p', { class: 'fine' }, say) : null, store.lasting() ? null : h('p', { class: 'fine' }, 'This window can’t keep files. Your progress will last until you close it.')]);
+    show([recent ? button(`Continue as ${recent.s!.name}`, () => void play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((q) => q.state === 'empty'); if (free >= 0) create(free); else choose('Choose a save to replace', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent || hurt ? button('Load game', () => choose('Load game', (i) => { const q = G.slot(i); if (q.save) void play(q.save); else if (BAD[q.state]) broken(i); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b))), recent ? button(`What’s new in ${NEWS.v}`, () => { store.write('news', NEWS.v); void panel('What’s new', news).then(main); }, { cls: store.read('news') === NEWS.v ? '' : 'fresh' }) : null, say ? h('p', { class: 'fine' }, say) : null, store.lasting() ? null : h('p', { class: 'fine' }, 'This window can’t keep files. Your progress will last until you close it.')]);
   };
   const choose = (label: string, on: (i: number) => void, del = false) => show([h('h3', {}, label), ...list().map((q, i) => slotRow(q, i, () => on(i))), del ? button('Delete a save', () => choose('Choose a save to delete', (i) => { if (G.slot(i).state !== 'empty') confirm(i, true); })) : null, button('Back', main)], main);
   const confirm = (i: number, del = false) => { const s = G.slot(i).save; show([h('p', {}, `This will permanently erase ${s?.name ?? 'this save'} and all progress in this slot.`), button(del ? 'Delete save' : 'Replace save', () => { if (del) erase(i); else create(i); }), button('Keep save', main, { cls: 'lit' })], main); };
@@ -254,8 +258,7 @@ async function art(bar: HTMLElement): Promise<void> {
 }
 async function boot(): Promise<void> {
   const bar = document.querySelector<HTMLElement>('#boot u')!;
-  scaleUi();
-  G.loadSettings(); setHaptics(G.set.haptics);
+  G.loadSettings(); setHaptics(G.set.haptics); scaleUi();
   await Promise.all([art(bar), document.fonts.load('16px "Jersey 15"', 'Ag 0123').catch(() => []), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);

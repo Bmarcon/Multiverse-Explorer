@@ -1,0 +1,13 @@
+// What’s changed since last time, for somebody coming back. One line each, and only things they’ll see or hear.
+export const NEWS: { v: string; list: [title: string, text: string][] } = { v: '1.6', list: [
+  ['Music', 'There are 28 songs now, played by instruments made for the game. They change with where you are, and the drums come in when a fight does.'],
+  ['Sounds', 'Fights, menus and rewards all sound better, and you can hear the birds, the frogs and the rain.'],
+  ['Fighting', 'Every swing looks like a swing. A button pressed a moment early still counts, and a roll goes the way you push.'],
+  ['The map', 'It’s a picture of the place now. Choose somewhere on it, or somebody, and an arrow takes you there.'],
+  ['The screen', 'Every menu has been redrawn, there’s a small map while you play, and Options lets you change the size of the writing.'],
+  ['Conversations', 'What people say is clearer, all the way through. The Journal can tell you the story so far, in case it’s been a while.'],
+  ['Finding things', 'The bag and the workbench tell you what each part is for, and which worlds have it.'],
+  ['Learning as you go', 'Short lessons turn up the first time you need them. If you’d rather they didn’t, turn off Hints in Options.'],
+  ['After dark', 'Lamps, windows and campfires glow at night, and a vault lights up a little more with every pylon you wake.'],
+  ['The Citadel', 'There’s more lying about, and people stop to talk to each other. Stand near enough and you’ll hear them.'],
+] };

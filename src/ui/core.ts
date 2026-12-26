@@ -164,8 +164,8 @@ function choose(list: Choice[], prompt?: string): Promise<number> {
     b.classList.add('choosing'); b.classList.remove('ready');
     advance = null;
     const fin = (i: number) => { audio.sfx('ui'); talkModal.ok = () => advance?.(); talkModal.back = undefined; box.replaceChildren(); b.classList.remove('choosing'); ok(i); };
-    box.replaceChildren(...list.map((c, i) => h('button', { class: 'opt t-' + (c.tag ?? 'bye'), 'data-f': 1, 'data-first': i === 0 ? 1 : undefined, disabled: !!c.off, on: () => fin(i) }, icon(TAG_ICON[c.tag ?? 'bye'] ?? 49, 0.6), h('span', {}, c.t), c.off ? h('small', {}, c.off) : null)));
-    box.scrollTop = 0;
+    box.replaceChildren(...list.map((c, i) => h('button', { class: 'opt t-' + (c.tag ?? 'bye'), 'data-f': 1, 'data-first': i === 0 ? 1 : undefined, disabled: !!c.off, on: () => fin(i) }, icon(TAG_ICON[c.tag ?? 'bye'] ?? 49, 0.6), h('span', {}, c.t), c.off ? h('small', {}, c.off) : null))); box.scrollTop = 0;
+    const fits = () => { box.classList.toggle('long', box.scrollHeight > box.clientHeight + 4); box.classList.toggle('end', box.scrollTop + box.clientHeight > box.scrollHeight - 8); }; fits(); box.onscroll = fits;
     const born = performance.now();
     talkModal.ok = () => { if (performance.now() - born < 160) return; const f = document.activeElement as HTMLElement; if (box.contains(f)) f.click(); else focusFirst(box); };
     const last = list[list.length - 1];

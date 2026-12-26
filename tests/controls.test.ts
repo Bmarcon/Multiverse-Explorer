@@ -46,3 +46,7 @@ test('nobody’s arm turns into a plank', () => {
     for (let i = 0; i < 5; i++) { const [, , , w, tall, ax] = s[`atk_${h}_${d}#${i}`]!; assert.ok(w! <= 36 && tall! <= 52, `${h} ${d} ${i}: ${w} by ${tall}`); assert.ok(ax! > 4 && ax! < w! - 4, `${h} ${d} ${i}: stands at ${ax} of ${w}`); }
   }
 });
+test('a burst stops if you change to something that has no shots', () => {
+  ready('nailer'); S.addWeapon(G.save, 'wrench'); G.save.hands = ['nailer', 'wrench', null] as typeof G.save.hands; input.tap('heavy'); step(3); for (let i = 0; i < 40 && !playerState.burst; i++) step(); assert.ok(playerState.burst > 0, 'it fires in a burst');
+  G.save.hand = 1; assert.doesNotThrow(() => step(10)); assert.equal(playerState.burst, 0);
+});

@@ -105,7 +105,7 @@ function topics(a: Actor, say: Say): Topic[] {
   else if (m.tip) out.push({ t: 'Can I hear that again?', tag: 'ask', run: async () => { await tell(a, say, true); } });
   // --- the hole in the air
   if (m.saw && !m.silenced && guilty(G.d ?? undefined)) out.push(...silence(a, say));
-  if (p.trades && !hostile) out.push({ t: 'Let’s trade', tag: 'coin', run: async () => { await G.ui.open('shop', { stock: stockOf(p), factor: S.priceFactor(m) * regard.price(), who: p.name, buys: true, portrait: p.portrait, seed: G.seed, id: p.id }); } });
+  if (p.trades && !hostile) out.push({ t: 'Let’s trade', tag: 'coin', run: async () => { await G.ui.open('shop', { stock: stockOf(p, from.seed), factor: S.priceFactor(m) * regard.price(), who: p.name, buys: true, portrait: p.portrait, seed: G.seed, id: p.id }); } });
   if (!hostile || a.yielded) out.push({ t: 'I’ve brought a gift', tag: 'gift', off: S.tier(m) === 'hostile' && !a.yielded ? 'Not now' : undefined, run: () => gift(a, say) });
   if (with_) out.unshift(...favourTopic(a, say));
   if (J && !hostile) out.push({ t: with_ ? 'How’s the road treating you?' : 'Tell me about life here', tag: 'talk', run: async () => { await say(lifeLine(a, J.small)); if (m.rel < 20 && Math.random() < 0.4) S.addRel(m, 1); } });
@@ -331,7 +331,8 @@ async function anchor(a: Actor, say: Say): Promise<void> {
 export interface StockLine { id: string; n: number; price: number; weapon?: boolean }
 /** What has come down the line from somewhere else. */
 export const goods = { f: (): StockLine[] => [] };
-export function stockOf(p: Person): StockLine[] {
-  const r = new Rng(hash32(G.seed ^ (p.x | 0), S.day(G.save))), J = JOBS[p.job], ids = new Set<string>(['sv_' + G.prof!.biome, ...(J?.sells ?? []), ...r.sample(BIOME_INFO[G.prof!.biome].res, 2), ...(r.chance(0.4) ? [r.pick(['tea', 'record', 'toy', 'book', 'whisky', 'scarf', 'watch', 'bread'])] : [])]);
+/** Somebody who has moved away still sells what they always sold, from wherever it is they’re from. */
+export function stockOf(p: Person, from = G.seed): StockLine[] {
+  const home = from >= 0 ? from : Number(/^guest(\d+)$/.exec(p.id)?.[1] ?? 0), land = (G.prof ?? G.profile(home)).biome, r = new Rng(hash32((G.prof ? G.seed : home) ^ (p.x | 0), S.day(G.save))), J = JOBS[p.job], ids = new Set<string>(['sv_' + land, ...(J?.sells ?? []), ...r.sample(BIOME_INFO[land].res, 2), ...(r.chance(0.4) ? [r.pick(['tea', 'record', 'toy', 'book', 'whisky', 'scarf', 'watch', 'bread'])] : [])]);
   return [...[...ids].map((id) => ({ id, n: r.int(1, ITEMS[id]!.price > 15 ? 3 : 7), price: ITEMS[id]!.price })), ...goods.f().filter((g) => !ids.has(g.id))];
 }

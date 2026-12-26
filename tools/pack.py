@@ -123,9 +123,19 @@ def whole(name, im):
 for pre, L in (('po_a', A), ('po_b', B), ('po_c', C), ('po_d', PO_D), ('po_e', D), ('po_f', E)):
     for i, n in enumerate(L): whole(f'po_{n}', load(f'{pre}_{i}'))
 for n in F: whole(f'po_{n}', load(f'po_{n}'))
+def cut(im):
+    """Some of the first portraits were drawn on a flat grey card. This takes the card away, from the edges inwards."""
+    a = np.array(im); h, w = a.shape[:2]
+    if a[0, 0, 3] < 200 or a[0, -1, 3] < 200 or np.abs(a[0, 0, :3].astype(int) - a[0, -1, :3]).sum() > 12: return im
+    near = np.abs(a.astype(int) - a[0, 0])[..., :3].sum(2) <= 14; seen = np.zeros((h, w), bool)
+    todo = [(x, 0) for x in range(w)] + [(x, y) for y in range(h) for x in (0, w - 1)]
+    while todo:
+        x, y = todo.pop()
+        if 0 <= x < w and 0 <= y < h and near[y, x] and not seen[y, x]: seen[y, x] = True; todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    a[seen] = 0; return Image.fromarray(a)
 for n in ['hero'] + REF:
     f = next((os.path.join(RAW, x) for x in (f'port_{n}.png',) if os.path.exists(os.path.join(RAW, x))), None)
-    whole(f'po_{n}', Image.open(f).convert('RGBA').resize((64, 64), Image.LANCZOS if Image.open(f).width > 130 else Image.NEAREST) if f else None)
+    whole(f'po_{n}', cut(Image.open(f).convert('RGBA')).resize((64, 64), Image.LANCZOS if Image.open(f).width > 130 else Image.NEAREST) if f else None)
 
 # ---- tiles: one 512x64 strip per biome, liquid row then path row, index NW8 NE4 SW2 SE1
 for b in BIOMES:

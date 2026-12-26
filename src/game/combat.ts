@@ -559,6 +559,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
     if (p.act === 'heavy' && !p.hitDone && p.actT > 0.2) { p.hitDone = true; landHeavy(); }
     if (p.actT >= p.actDur) { p.act = 'idle'; p.actT = 0; }
   }
+  if (P.burst > 0 && w?.def.kind !== 'ranged') P.burst = 0;               // swapped away in the middle of it
   if (P.burst > 0) { P.burstT -= dt; if (P.burstT <= 0 && w) { P.burst--; P.burstT = 0.07; fire(w.def, w.def.dmg * w.mul * 1.15, faceAng() + (P.burst - 1) * 0.05, { heavy: true }); G.sfx('shoot'); } }
 
   // Movement.

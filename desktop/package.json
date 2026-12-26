@@ -1,1 +1,1 @@
-{ "name": "multiverse-explorer", "productName": "Multiverse Explorer", "version": "1.5.0", "description": "Every number is a world.", "main": "main.cjs", "private": true }
+{ "name": "multiverse-explorer", "productName": "Multiverse Explorer", "version": "1.6.0", "description": "Every number is a world.", "main": "main.cjs", "private": true }
