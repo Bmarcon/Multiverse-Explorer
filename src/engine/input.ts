@@ -21,13 +21,18 @@ const PAD: Btn[][] = [
 ];
 
 const RIFT: Btn[] = ['rift'];
+/** The fighting keys under the right hand. It can't be there and on the mouse as well. */
+const RIGHT = /^Key[JKL]$/;
 
 export interface TouchLayoutButton { id: Btn; x: number; y: number; r: number }
 
 export class Input {
   move = { x: 0, y: 0 };
   aim = { x: 1, y: 0, active: false };
+  /** `used` while the right hand is on it: a click says so, and J, K or L says it isn’t any more. Blows go where the hand is. */
   mouse = { x: 0, y: 0, used: false };
+  /** They’ve fought with J, K or L at least once, so there’s no need to go on about the mouse. */
+  typed = false;
   source: 'touch' | 'keyboard' | 'pad' = 'keyboard';
   stick = { active: false, ox: 0, oy: 0, x: 0, y: 0, id: -1 };
   buttons: TouchLayoutButton[] = [];
@@ -50,6 +55,7 @@ export class Input {
         e.preventDefault();
         if (!e.repeat) {
           this.keysDown.add(e.code);
+          if (RIGHT.test(e.code) && this.gameplay) { this.mouse.used = false; this.typed = true; }
           b.forEach((x) => this.latched.add(x));
         }
         this.setSource('keyboard');

@@ -1,5 +1,6 @@
 // What’s changed since last time, for somebody coming back. One line each, and only things they’ll see or hear.
 export const NEWS: { v: string; list: [title: string, text: string][] } = { v: '1.6', list: [
+  ['Faces', 'People’s faces change with what they’re saying: over ninety new ones. There are four new pictures in the story, too.'],
   ['Music', 'There are 28 songs now, played by instruments made for the game. They change with where you are, and the drums come in when a fight does.'],
   ['Sounds', 'Fights, menus and rewards all sound better, and you can hear the birds, the frogs and the rain.'],
   ['Fighting', 'Every swing looks like a swing. A button pressed a moment early still counts, and a roll goes the way you push.'],

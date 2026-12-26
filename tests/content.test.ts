@@ -42,3 +42,13 @@ test('every picture and sprite that the code names is really there', () => {
   assert.ok(seen > 150, `only ${seen} names found`);
   assert.deepEqual([...new Set(bad)], []);
 });
+
+test('everybody’s other faces belong to somebody, and the hero has a full set either way', () => {
+  const s = (JSON.parse(readFileSync(join(ROOT, 'web/assets/atlas.json'), 'utf8')) as { s: Record<string, number[]> }).s;
+  const moods = Object.keys(s).filter((k) => /^po_.+_(glad|smile|sad|angry|shock|worry|scared)$/.test(k));
+  assert.ok(moods.length >= 95, `only ${moods.length} found`);
+  // The same size as the face it stands in for, or the head would jump when the mood changes.
+  for (const k of moods) { const base = s[k.replace(/_[a-z]+$/, '')]; assert.ok(base, `${k} belongs to nobody`); assert.deepEqual(s[k]!.slice(3), base.slice(3), k); }
+  for (const who of ['hero', 'herof']) for (const m of ['sad', 'angry', 'smile', 'shock']) assert.ok(s[`po_${who}_${m}`], `${who} ${m}`);
+  for (const who of ['ilse', 'pip', 'juno', 'bram', 'thessaly', 'oom', 'dot', 'greyopen']) assert.ok(moods.filter((k) => k.startsWith(`po_${who}_`)).length >= 1, who);
+});

@@ -64,7 +64,7 @@ STORY.nine = {
     if (s.nine) return;
     s.nine = 1; a.mem!.met = true;
     await say('Welcome back. Your last visit was 104 days ago, and you stayed for nine minutes.');
-    await hero('I’ve never been here in my life.');
+    await hero('I’ve never been here in my life.', 'shock');
     await say('Your handprint is on 411 of my entry forms, including a rather heated argument over a parking fee.');
     await say('Place your palm on the plate, please. Ah. It matches. You have already signed.', 60);
     await hero('If somebody’s been using my hand, I want to see those records.');
@@ -126,10 +126,10 @@ async function reveal(a: import('../game/actor.ts').Actor): Promise<void> {
     await say('Stand there. A little to the left. Good. Now nobody in the queue can see your face.');
     await say('I ran the sample nine times. The tenth time I tested myself, to see if my instrument was stuck. It wasn’t.', 45);
     await say('Give me your thumb, please. One fresh drop. Now look through here.');
-    await tell('Two red wheels sit on the glass. Each has the same little gap, like a missing tooth, in exactly the same place.');
+    await G.ui.picture('c_blood', ['Two red wheels sit on the glass. One’s his. The other’s the drop from your thumb.', 'Each has the same little gap, like a missing tooth, in exactly the same place.']);
     await say('Both samples are your blood. One of you is about twenty years older, and has been through a dreadful lot of doors.');
     evidence('blood');
-    await hero('No. Run it again.');
+    await hero('No. Run it again.', 'shock');
     await hero('He ducked under my crooked shelf without even looking.', 'sad');
     await hero('She was wagging before he’d finished tapping his leg.', 'sad');
     await say('You can sit here as long as you need. I’ll stand so nobody can see you.', 45);

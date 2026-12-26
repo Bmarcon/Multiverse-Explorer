@@ -27,6 +27,7 @@ Nothing in the story has changed. This one went through the game as somebody new
 - **Swings.** Everything that’s swung draws an arc of the right reach, and the hero has five poses for it instead of three.
 - **Numbers over people’s heads** drift aside and fade sooner. Nobody you’ve brought with you offers a chat in the middle of a fight.
 - **A long list of replies** says when there’s more to it.
+- **Mouse and keyboard together.** Swinging with J, K or L goes at the nearest enemy, and clicking goes at the pointer, whichever you used last. The pointer’s a crosshair over the game, and hides when it’s left alone.
 
 ## Music and sound
 
@@ -35,6 +36,8 @@ Nothing in the story has changed. This one went through the game as somebody new
 
 ## Nicer to look at
 
+- **Faces.** 42 people have more than one, and it follows the sign beside the line: glad, sad, angry, shocked or worried (`MOODS` in `src/ui/core.ts`, `po_<who>_<mood>` in `art/raw`). Anybody without that face keeps their own.
+- **Four more story pictures**: the first sight of the ash harbour, the choir and the empty street, and what the clinic finds in your blood.
 - Frames, buttons, tabs, bars and the New Game page, redrawn to fit a phone, a fold and a wide screen.
 - Lamps, windows, fires and signs glow after dark.
 - A vault shows how many of its pylons are awake, and stands open once you’ve been in.
@@ -44,6 +47,8 @@ Nothing in the story has changed. This one went through the game as somebody new
 
 - Something going wrong inside one frame froze the game for good. It carries on now, and says so if it keeps happening.
 - Rain couldn’t be heard after coming out of a house.
+- One click on the game made the J, K and L keys aim at the mouse pointer from then on.
+- Notices came up on top of the story pictures. They wait until the picture’s over now.
 - People who’d moved to the Citadel, or were visiting, couldn’t trade.
 - Changing weapon in the middle of a burst from the nail driver caused an error.
 - A few trees and six portraits had bits of their background left on them.

@@ -31,6 +31,7 @@ export async function enterCinder(): Promise<void> {
   if (s.cinder) return;
   s.cinder = 1;
   await scene(async () => {
+    await G.ui.picture('c_cinder', ['Ash is falling on a harbour town, soft and slow, like warm snow.', 'On the quay stands a stone gate, taller than any of the houses. The air inside it hums.']);
     await hero('There’s ash on my tongue already. What a lovely place to sell somebody a doorway.');
     const g = extra('gunner', G.player.x + 90, G.player.y - 60, G.player), b = extra('gunner', G.player.x + 120, G.player.y - 34, G.player);
     look(g); await wait(0.5);
@@ -196,7 +197,8 @@ export async function enterChoir(): Promise<void> {
   if (s.choirIn) return;
   s.choirIn = 1;
   await scene(async () => {
-    await hero('Wait. I know that tune. There’s meant to be a harmony underneath.');
+    await G.ui.picture('c_choir', ['The ground’s so soft that your boots don’t make a sound. Everything here is moss or mushroom, and some of the mushrooms have windows.', 'In the clearing, people are standing in a ring, singing. There’s a gap in it, just wide enough for one more.']);
+    await hero('Wait. I know that tune. There’s meant to be a harmony underneath.', 'smile');
     await wait(0.5);
     await tell('Twelve voices are weaving one chord. Then one takes a breath and never comes back in.');
     await hero('Now there are only eleven.', 'sad');
@@ -224,7 +226,7 @@ async function device(): Promise<void> {
   if (!s.device) {
     s.device = 1;
     await tell('Inside are three lenses, a coil, and a blob of solder right where your thumb always slips.');
-    await hero('I know this circuit. It’s my portal gun with the wires reversed.');
+    await hero('I know this circuit. It’s my portal gun with the wires reversed.', 'shock');
     await hero('It pulls their voices in. Where’s the wire to send them back?', 'angry');
     evidence('saint');
     log('The box in the temple draws the singers’ voices in. I could add a return wire. I should hear from both sides before I try.');
@@ -331,6 +333,7 @@ export async function enterHalden(): Promise<void> {
   if (s.halden) return;
   s.halden = 1;
   await scene(async () => {
+    await G.ui.picture('c_halden', ['You come out at the bottom of a street. Weeds are growing through the cars. There’s a bicycle on its side, and a football in the gutter.', 'Every door’s shut, and there’s nobody walking anywhere.']);
     await hero('Hello? Anybody home?');
     await wait(1);
     await tell('Somewhere a shop sign swings and hits the wall. You wait for the sound. It never comes.');

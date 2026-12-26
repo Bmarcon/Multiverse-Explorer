@@ -199,3 +199,5 @@ body.teaching:not(.touching) #toasts{max-width:30vw}
 .pickers .fine{color:var(--paper);text-shadow:1px 1px 0 var(--ink),-1px 0 0 var(--ink),0 -1px 0 var(--ink),1px 2px 5px var(--ink)}.looks{align-items:flex-start}
 .news{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:calc(6*var(--u)) calc(14*var(--u));padding:calc(3*var(--u))}.news dt{color:var(--teal);font-size:1.1em}.news dd{line-height:1.3}
 .title .btn.fresh{color:var(--amber)}
+/* A sight to aim with, for anybody with a mouse. */
+#stage{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1420' d='M10 0h6v10h-6zM10 16h6v10h-6zM0 10h10v6H0zM16 10h10v6H16z'/%3E%3Cpath fill='%23ffe9b8' d='M12 2h2v6h-2zM12 18h2v6h-2zM2 12h6v2H2zM18 12h6v2h-6z'/%3E%3C/svg%3E") 13 13,crosshair}.nomouse #stage{cursor:none}

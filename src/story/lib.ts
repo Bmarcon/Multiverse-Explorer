@@ -19,7 +19,7 @@ export const W = (seed: number) => S.delta(G.save, seed);
 export const M = (seed: number, id: string) => S.mem(W(seed), id);
 export const rel = (seed: number, id: string, n: number) => S.addRel(M(seed, id), n);
 
-type Mood = 'sad' | 'angry' | 'smile';
+type Mood = 'sad' | 'angry' | 'smile' | 'shock';
 export const hero = (t: string, mood?: Mood) => G.ui.say({ name: G.save.name, portrait: G.save.look + (mood ? '_' + mood : ''), pitch: 1.05 }, fill(t));
 export const tell = (t: string) => G.ui.say(null, fill(t));
 export type Say = (t: string, emote?: number) => Promise<void>;

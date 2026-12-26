@@ -36,6 +36,6 @@ test('it knows which way it ended, and a finished save has the whole of it', () 
 });
 test('the page about what’s new is about this version, and counts right', () => {
   const v = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version; assert.ok(v.startsWith(NEWS.v + '.'), `${NEWS.v} is not ${v}`);
-  for (const [t, d] of NEWS.list) { assert.ok(t.length < 24, t); assert.ok(d.length < 160 && /\.$/.test(d), d); } assert.match(NEWS.list[0]![1], new RegExp(`\\b${Object.keys(TUNES).length} songs`));
+  for (const [t, d] of NEWS.list) { assert.ok(t.length < 24, t); assert.ok(d.length < 160 && /\.$/.test(d), d); } assert.match(NEWS.list.find((q) => q[0] === 'Music')![1], new RegExp(`\\b${Object.keys(TUNES).length} songs`));
   for (const f of ['../android/app/build.gradle', '../README.md', '../desktop/package.json']) assert.ok(readFileSync(new URL(f, import.meta.url), 'utf8').includes(v), f);
 });

@@ -35,7 +35,7 @@ export async function benchScene(): Promise<void> {
       await hero('Get out of my chair.', 'angry');
       g.face(G.player.x, G.player.y);
       await say('I kept thinking one of you would come after me. I planned what I’d say the whole way over. Now it’s gone.');
-      await hero('Start with my dog.');
+      await hero('Start with my dog.', 'angry');
       await say('On Wednesday, in my garage, mine took the same wire with the same teeth marks. She ran straight through the ring. I laughed. First dog ever in another universe.');
       await say('A week later I heard her scratching at the kitchen door. I’d slept there every night, waiting. I let her in before I’d turned on the light.', 45);
       await say('Something was wearing her. It took my neighbour’s voice first. Then the whole street’s.');
@@ -110,7 +110,7 @@ export async function enterQuietHollow(): Promise<void> {
   if (!first) { for (const a of G.actors) if (a.person && a.mode === 'inside' && a.tag !== 'in') { a.mode = 'idle'; a.hidden = false; } s.siege = 0; delete d.flags.retry; G.ui.toast('The clinic is still holding. Go and see Doctor Ilse.', 55); return; }
   await scene(async () => {
     await G.ui.picture('c_quiet', ['The lamps are lit. People stand in their doorways, mouths open, silently collecting snow on their tongues.', 'A loose shutter hits a wall. You can see it, but it makes no sound.', 'Somewhere behind the red cross, someone is counting very fast.']);
-    await hero('Pip!');
+    await hero('Pip!', 'shock');
     await tell('“Seventy-one thousand and four, seventy-one thousand and five, seventy-one thousand and BOOTS! Doctor, I can hear boots!”');
   });
 }
@@ -122,7 +122,7 @@ export const quietIlse = async (a: Actor): Promise<'end' | 'menu' | void> => {
     await say('He said you’d come. He fitted it in between every hundred.', 45);
     await say('The first one to lose their voice slept in the bed your man used. Then the next bed. By morning it was half the village, trying to shout from their windows.');
     await say('Watch the frost. When a pipe knocks and Tam knocks back, it retreats an inch. When Tam sleeps, it creeps right up to the glass.');
-    await hero('So answering pushes it back. What if the whole street answers?');
+    await hero('So answering pushes it back. What if the whole street answers?', 'smile');
     await say('I can run the boiler hot enough to rattle every pan in Hollowmere. Pip knows what to do with a spoon.');
     await say('Keep those things off the clinic door while I build up pressure. If the heat goes out, we start again. Tell me when you’re ready.');
     log('The Quiet backs away when someone answers. I need to hold the clinic door while Ilse gets the boiler hot enough to rattle the whole village.');
@@ -521,7 +521,7 @@ async function finale(f: Actor): Promise<void> {
     await tell('Behind it, a door swings in mid-air. Every time the wind pulls it open, the thing draws another breath.');
     if (alive) await GREY(ally ?? undefined)('I can hold it shut from the far side. You go home. Just leave me the handle.', 45);
     else await hero('I can get a grip on it from the inside. I don’t think I can get back.', 'sad');
-    if (six) await hero('Wait. I’ve got six promises.');
+    if (six) await hero('Wait. I’ve got six promises.', 'smile');
     const o = await pick([
       six && { t: 'All six. Call in the promises.', tag: 'heart' },
       alive && { t: 'Let him hold the door', tag: 'side' },
@@ -555,7 +555,7 @@ async function endWalk(): Promise<void> {
 }
 async function endStay(alive: boolean): Promise<void> {
   if (alive) { await GREY(ally ?? undefined)('Give me the handle. You’ve got people waiting for you.', 47); await hero('Then tell them where I am.'); }
-  else await hero('If anybody can hear me, I’m going through.');
+  else await hero('If anybody can hear me, I’m going through.', 'sad');
   await G.ui.picture('c_stay', ['You carry the gun over the threshold and pull the cold handle until the wind stops. The latch won’t catch, so you brace your back against it.', 'Something heavy leans against your leg. Its breathing slows to match yours.', 'You start talking. You begin with the time Biscuit stole a whole string of sausages and the butcher helped her get away.']);
 }
 /** One card for each person at the other end, by what became of them and what you chose. */

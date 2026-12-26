@@ -23,7 +23,7 @@ export async function newGame(): Promise<void> {
     await G.ui.fade(false);
     await wait(0.4);
     await hero('Last few turns of wire on the coil. Then we find out if fourteen months of work can open a door into another universe.');
-    await hero('If my assistant hasn’t run off with the copper wire, that is.');
+    await hero('If my assistant hasn’t run off with the copper wire, that is.', 'smile');
     const b = G.actors.find((a) => a.sprite === 'biscuit');
     if (b) { b.face(G.player.x, G.player.y); b.emote(49, 1.8); G.sfx('bark'); }
     await tell('At the word “assistant”, one of Biscuit’s ears goes up. At “wire”, she turns and points her nose at the shelves.');
@@ -49,14 +49,14 @@ async function arrival(): Promise<void> {
   const s = st(), p = G.player, dog = G.actors.find((a) => a.sprite === 'biscuit');
   await scene(async () => {
     G.sfx('craft');
-    await hero('Copper’s on. Solder’s set. If that bulb lights up, assistant, we’re both walking to the butcher’s to celebrate.');
+    await hero('Copper’s on. Solder’s set. If that bulb lights up, assistant, we’re both walking to the butcher’s to celebrate.', 'smile');
     await wait(0.5);
     s.coil = 1; G.sfx('portalOpen'); G.shake(5); G.ringOpen = true;
     look(RING);
     await wait(0.9);
-    await hero('Oh. That is a LOT more than a light bulb.');
+    await hero('Oh. That is a LOT more than a light bulb.', 'shock');
     if (dog) { dog.mode = 'script'; void walkTo(dog, 330, 176, 120); G.sfx('bark'); }
-    await hero('Biscuit! Come back here. It’s hot, love. Hot!');
+    await hero('Biscuit! Come back here. It’s hot, love. Hot!', 'shock');
     G.sfx('portal'); G.shake(8); music('quiet');
     const g = extra('grey', 359, 140); g.fy = 1;
     G.addFx({ sprite: 'fx_3', x: 359, y: 112, dur: 0.6, scale: 1.6, grow: 1.4 });
@@ -64,7 +64,7 @@ async function arrival(): Promise<void> {
     await G.ui.picture('c_arrive', ['A man in a grey coat steps out through the ring. One of his eyes glows like a pilot light.', 'He ducks under your crooked shelf without looking up, as if he’s done it a thousand times.', 'He’s holding something in his hand, and he’s pointing it down at the floor.']);
     const grey = as('???', 'grey', 0.72, g);
     await grey('Tuesday? You finished the coil a day early.');
-    await hero('Stop right there. Who are you? How did you open my ring from the other side?');
+    await hero('Stop right there. Who are you? How did you open my ring from the other side?', 'shock');
     await grey('Four hundred and twelve.');
     if (dog) { dog.x = 326; dog.y = 178; dog.face(g.x, g.y); }
     await tell('He taps his leg twice. Your signal. Biscuit’s tail thumps early, just like it does for you, and she wags all over.');

@@ -123,6 +123,10 @@ def whole(name, im):
 for pre, L in (('po_a', A), ('po_b', B), ('po_c', C), ('po_d', PO_D), ('po_e', D), ('po_f', E)):
     for i, n in enumerate(L): whole(f'po_{n}', load(f'{pre}_{i}'))
 for n in F: whole(f'po_{n}', load(f'po_{n}'))
+# The same people in another mood. Whoever has one of these shows it when a line of theirs carries that sign: see MOODS in src/ui/core.ts.
+for f in sorted(glob.glob(os.path.join(RAW, 'po_*_*.png'))):
+    k = os.path.basename(f)[:-4]
+    if re.search(r'_(glad|smile|sad|angry|shock|worry)$', k): whole(k, load(k))
 def cut(im):
     """Some of the first portraits were drawn on a flat grey card. This takes the card away, from the edges inwards."""
     a = np.array(im); h, w = a.shape[:2]

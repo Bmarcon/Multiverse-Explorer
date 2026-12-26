@@ -279,6 +279,8 @@ async function boot(): Promise<void> {
   buildHud(); buildTouch();
   input.attach(document.getElementById('stage')!);
   input.onSource = () => { document.body.classList.toggle('touching', input.source === 'touch'); };
+  // The pointer gets out of the way of anybody who isn’t using it.
+  let rest = 0; window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || (!e.movementX && !e.movementY)) return; document.body.classList.remove('nomouse'); clearTimeout(rest); rest = window.setTimeout(() => document.body.classList.toggle('nomouse', !input.mouse.used), 2600); });
   if (matchMedia('(pointer: coarse)').matches) { input.source = 'touch'; document.body.classList.add('touching'); }
   audio.setVolumes(G.set.music, G.set.sfx);
   for (const e of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(e, () => audio.unlock(), { capture: true });

@@ -132,10 +132,13 @@ function face(who: Speaker | null): void {
   n.replaceChildren(h('b', {}, who.name));
   if (a?.person && a.mem && !a.ally) n.append(h('span', { class: 'tier ' + S.tier(a.mem) }, S.TIER_LABEL[S.tier(a.mem)]), h('span', { class: 'dng', title: 'Danger' }, icon(52, 0.5), String(a.person.danger)));
 }
+/** The faces that go with the little sign over somebody’s head: a heart, a broken one, crossness, a start, a worry. Not everybody has them all. */
+const MOODS: Record<number, string[]> = { 44: ['_glad', '_smile'], 45: ['_sad'], 46: ['_angry'], 47: ['_shock', '_scared'], 50: ['_worry', '_scared', '_sad'] };
+const mooded = (id: string, emote?: number): string => id + (MOODS[emote ?? 0]?.find((m) => rect('po_' + id + m)) ?? '');
 function say(who: Speaker | null, t: string, o: { emote?: number } = {}): Promise<void> {
   return new Promise((ok) => {
     const b = talkBox(), p = b.querySelector('p')!;
-    face(who);
+    face(who && { ...who, portrait: mooded(who.portrait, o.emote) });
     b.classList.remove('choosing'); b.querySelector('.opts')!.replaceChildren();
     b.querySelector('.emo')?.remove();
     if (o.emote && who) { b.querySelector('.face')!.append(icon(o.emote, 1, 'emo')); who.actor?.emote(o.emote, 2); }
@@ -176,12 +179,15 @@ function choose(list: Choice[], prompt?: string): Promise<number> {
 function endTalk(): void { clearInterval(typer); advance = null; talkOff?.(); talkOff = null; talkEl = null; talkModal.ok = () => advance?.(); talkModal.back = undefined; }
 
 // ---- notices -------------------------------------------------------------------------------------------------------
-const recent = new Map<string, number>();
+const recent = new Map<string, number>(), notes = new WeakMap<Element, [string, number?]>();
+/** Notices wait while a picture fills the screen, and come up when it’s gone. */
+let waiting: [string, number?][] | null = null;
 function toast(t: string, ic?: number): void {
+  if (waiting && document.querySelector('#ui .picture')) { if (waiting.length < 4 && !waiting.some((q) => q[0] === t)) waiting.push([t, ic]); return; }
   const now = performance.now(); if ((recent.get(t) ?? 0) > now - 1400) return;
   recent.set(t, now); if (recent.size > 40) recent.clear();
   const box = document.getElementById('toasts')!, e = h('div', { class: 'toast' }, ic !== undefined ? icon(ic, 0.6) : null, h('span', {}, t));
-  box.append(e); while (box.children.length > 4) box.firstChild!.remove();
+  notes.set(e, [t, ic]); box.append(e); while (box.children.length > 4) box.firstChild!.remove();
   // Long enough to be read once by somebody who was looking at something else.
   const ms = readTime(t); setTimeout(() => e.classList.add('out'), ms); setTimeout(() => e.remove(), ms + 400);
 }
@@ -195,7 +201,8 @@ function banner(t: string, sub?: string): void {
   clearTimeout(bannerT); bannerT = window.setTimeout(() => (b.className = ''), 3200);
 }
 async function picture(id: string, lines: string[]): Promise<void> {
-  endTalk();
+  endTalk(); const mine = !waiting; waiting ??= [];
+  for (const e of [...document.getElementById('toasts')!.children]) { if (!e.classList.contains('out')) { waiting.push(notes.get(e)!); recent.delete(e.textContent!); } e.remove(); }
   const female = G.save?.look === 'herof' && ['c_night', 'c_build', 'c_stay', 'c_home'].includes(id);
   let src = bgUrl(id); if (female) { try { await image(bgUrl(id + '_f')); src = bgUrl(id + '_f'); } catch { /* use the other */ } }
   // The picture fills the screen. What little of it a very wide or very tall screen would lose is shown, blurred, behind it.
@@ -209,6 +216,7 @@ async function picture(id: string, lines: string[]): Promise<void> {
     go = () => { if (performance.now() - born < 160) return; if (!done) { done = true; clearInterval(iv); p.textContent = t; el.classList.add('ready'); } else ok(); };
   });
   el.classList.add('out'); await new Promise((r) => setTimeout(r, 260)); off();
+  if (mine) { const l = waiting ?? []; waiting = null; for (const q of l) toast(...q); }
 }
 function fade(on: boolean, color = '#0b0710'): Promise<void> { const f = document.getElementById('fade')!; if (on) f.style.background = color; f.className = on ? 'on' : ''; return new Promise((ok) => setTimeout(ok, 360)); }
 
@@ -226,7 +234,11 @@ export function buildHud(): void {
 }
 /** What to press, as it’s written on whatever is in your hands. */
 const CAPS: Partial<Record<Btn, [string, string, string]>> = { light: ['J', 'X', 'Hit'], heavy: ['K', 'Y', 'Heavy'], dodge: ['Space', 'B', 'Roll'], shield: ['Shift', 'LT', 'Shield'], special: ['Q', 'RB', 'Special'], item: ['F', 'RT', 'Item'], swap: ['X', 'LB', 'Swap'], map: ['M', 'Back', 'Map'], menu: ['Tab', 'R3', 'Bag'] };
-export const cap = (b: Btn): string => (input.source === 'keyboard' && input.mouse.used && (b === 'light' || b === 'heavy') ? (b === 'light' ? 'Left click' : 'Right click') : CAPS[b]?.[input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2] ?? '');
+export function cap(b: Btn): string {
+  const i = input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2, key = CAPS[b]?.[i] ?? '', side = i ? '' : b === 'light' ? 'left' : b === 'heavy' ? 'right' : '';
+  // Until they’ve used one or the other there’s no telling which hand is where.
+  return !side ? key : input.mouse.used ? `${side[0]!.toUpperCase()}${side.slice(1)} click` : input.typed ? key : `${key} or ${side} click`;
+}
 const once = (k: string, v: string, f: () => void) => { if (hudKey[k] !== v) { hudKey[k] = v; f(); } };
 let ghost = 1;
 export function updateHud(dt: number): void {
@@ -255,7 +267,7 @@ export function updateHud(dt: number): void {
   once('aid', v ? v.id : '', () => { E.aid!.classList.toggle('on', !!v); if (v) { const f = portrait(v.portrait); if (v.hue) f.querySelector('img')!.style.filter = `hue-rotate(${v.hue * 0.5}deg)`; E.aid!.replaceChildren(h('i'), f, h('b'), h('span', {}, v.name)); hudKey.aidk = ''; } });
   if (v) { once('aidk', input.source, () => { const b = E.aid!.querySelector('b')!; b.className = input.source === 'pad' ? 'pad' : ''; b.textContent = input.source === 'pad' ? '' : 'C'; }); once('aidr', String(Math.ceil(v.left * 40)), () => { E.aid!.style.setProperty('--k', `${Math.round((1 - v.left) * 100)}%`); E.aid!.classList.toggle('wait', v.left > 0); }); }
   const L = hide ? null : lesson();
-  once('lesson', L ? [L.id, L.ok, L.text, input.source, input.mouse.used].join() : '', () => {
+  once('lesson', L ? [L.id, L.ok, L.text, input.source, input.mouse.used, input.typed].join() : '', () => {
     document.body.classList.toggle('teaching', !!L); E.lesson!.className = L ? 'on' + (L.ok ? ' ok' : '') : ''; if (L) E.lesson!.replaceChildren(h('b', {}, cap(L.btn)), h('span', {}, L.text));
     // With buttons on the glass, the button itself says so as well.
     for (const e of document.querySelectorAll('.teach')) e.classList.remove('teach'); if (L && !L.ok && input.source === 'touch') document.querySelector(`#touch .tb.${L.btn}, #sys [data-b="${L.btn}"]`)?.classList.add('teach');

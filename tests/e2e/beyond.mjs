@@ -1,6 +1,6 @@
 // Beyond the Dial, with real buttons: the gun in a fight, the bench and codex without a mouse, a mystery played through
 // the screen with the page closed half way, and every rare world on every sort of glass.
-//   node tests/e2e/beyond.mjs [keys|pad|touch|menus|letters|home|rare|legends]
+//   node tests/e2e/beyond.mjs [keys|hands|pad|touch|menus|letters|home|rare|legends]
 import { open, begin, talk, use, through } from './lib.mjs';
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 const glass = (w, h) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
@@ -31,6 +31,14 @@ const RUN = {
   keys: { opt: {}, async f(page, log) {
     await field(page); await page.waitForTimeout(150); await page.keyboard.press('v', { delay: 60 }); await until(page, moved, 'a tap does not step'); log.push('step');
     await field(page); await page.waitForTimeout(100); await page.evaluate(() => { MVX.input.mouse.used = false; MVX.G.player.fx = 1; MVX.G.player.fy = 0; }); await page.keyboard.down('v'); await until(page, () => WOLF.away > 0, 'holding it does not fold anybody'); await page.keyboard.up('v'); need(!(await page.evaluate(moved)), 'it stepped as well'); await until(page, () => WOLF.away <= 0 && !WOLF.hidden, 'the wolf never came back'); log.push('fold');
+  } },
+  /** A blow goes where the right hand is: on the mouse, towards the pointer; on J, K and L, at whoever’s there. */
+  hands: { opt: {}, async f(page, log) {
+    const { width: w, height: t } = page.viewportSize(), idle = () => until(page, () => MVX.G.player.act === 'idle' && MVX.G.combatT >= 0, 'never finished the swing'), put = () => page.evaluate(() => { const { G } = MVX; WOLF.x = G.player.x + 60; WOLF.y = G.player.y; G.player.fx = 1; G.player.fy = 0; });
+    await field(page); await until(page, () => /^J or left click$/.test(document.querySelector('#lesson.on b')?.textContent ?? ''), 'nobody mentions the mouse'); log.push('told');
+    await put(); await page.mouse.move(w * 0.2, t * 0.46); await page.mouse.down(); await page.waitForTimeout(50); await page.mouse.up(); await until(page, () => MVX.G.player.act === 'light' && MVX.G.player.fx < -0.7, 'a click doesn’t swing at the pointer'); await idle();
+    await put(); await page.keyboard.press('j', { delay: 50 }); await until(page, () => MVX.G.player.act === 'light' && MVX.G.player.fx > 0.7, 'J swings at the pointer'); await idle(); log.push('both hands');
+    await page.mouse.move(w * 0.3, t * 0.5); need(!(await page.evaluate(() => document.body.classList.contains('nomouse'))), 'the pointer’s gone'); await until(page, () => document.body.classList.contains('nomouse'), 'the pointer’s in the way'); log.push('pointer');
   } },
   pad: { opt: {}, async f(page, log) {
     await page.evaluate(() => { const p = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.PAD = p; navigator.getGamepads = () => [p]; });
@@ -72,7 +80,7 @@ const RUN = {
   } },
   legends: { opt: {}, async f(page, log) {
     for (const id of ['yesterday', 'argument', 'unfinished']) { await field(page); await page.evaluate((w) => { const { G, S } = MVX, s = G.save; s.weapons = []; s.hands = [null, null, null]; S.addWeapon(s, w, 3); s.hands[0] = w; s.hand = 0; if (w === 'unfinished') s.story.sword = 5; WOLF.x = G.player.x + 30; }, id); await page.waitForTimeout(150);
-      const hp = () => page.evaluate(() => WOLF.hp); const a = await hp(); await page.evaluate(() => { MVX.input.mouse.used = false; }); for (const k of ['j', 'k', 'l']) { await page.evaluate(() => { const { G } = MVX; G.save.energy = 100; WOLF.x = G.player.x + 34; WOLF.y = G.player.y; G.player.fx = 1; G.player.fy = 0; }); await page.keyboard.press(k, { delay: 60 }); await page.waitForTimeout(900); } await page.waitForTimeout(700); const b = await hp(); need(b < a, `${id} does nothing`); log.push(`${id} ${Math.round(a - b)}`); }
+      const hp = () => page.evaluate(() => WOLF.hp); const a = await hp(); for (const k of ['j', 'k', 'l']) { await page.evaluate(() => { const { G } = MVX; G.save.energy = 100; WOLF.x = G.player.x + 34; WOLF.y = G.player.y; G.player.fx = 1; G.player.fy = 0; }); await page.keyboard.press(k, { delay: 60 }); await page.waitForTimeout(900); } await page.waitForTimeout(700); const b = await hp(); need(b < a, `${id} does nothing`); log.push(`${id} ${Math.round(a - b)}`); }
   } },
 };
 const list = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(RUN); let good = true;
