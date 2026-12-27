@@ -1,5 +1,5 @@
 // The Door Wedge with real buttons: dialled, walked across, got caught on, and shut again; on a keyboard, a controller and the phone’s own glass.
-//   node tests/e2e/wedge.mjs [keys|pad|glass|pace] [shots=folder]
+//   node tests/e2e/wedge.mjs [keys|pad|glass|sorts|pace] [shots=folder]
 import { join } from 'node:path';
 import { open, begin, talk } from './lib.mjs';
 const need = (ok, what) => { if (!ok) throw new Error(what); };
@@ -9,7 +9,7 @@ const SHOTS = process.argv.find((a) => a.startsWith('shots='))?.slice(6), shot =
 /** On the bank of a real lake, across from a chest nobody can walk to, with the gun fitted and two cold worlds behind you. */
 const bank = (page) => page.evaluate(() => {
   const { G, S, places, profile, sealsOf } = MVX, s = G.save; s.act = 3; Object.assign(s.story, { gun: 1, dead: 1, intro: 1, wire: 1, citadel: 1, plan_wedge: 1, h_rift1: 1 }); Object.assign(s.up, { scan1: true, scan2: true, wedge: true, suit1: true }); s.bag = s.bag.map(() => null); S.give(s, 'rift', 12); s.clock = 20 * S.DAY + 700; delete s.ready; G.set.hints = false;
-  const pick = (n, f) => { for (; ; n++) { const p = profile(n, s.zero); if (!p.rare && !p.secret && !p.authored && f(p)) return n; } }; window.ICE = pick(1000, (p) => p.biome === 'frost' && !p.second && p.danger === 2); window.HARD = pick(1000, (p) => p.biome === 'frost' && p.danger === 9);
+  const pick = (n, f) => { for (; ; n++) { const p = profile(n, s.zero); if (!p.rare && !p.secret && !p.authored && f(p)) return n; } }; window.ICE = pick(1000, (p) => p.biome === 'frost' && !p.second && !p.law && p.danger === 2); window.HARD = pick(1000, (p) => p.biome === 'frost' && !p.second && !p.law && p.danger === 9);
   for (const n of [ICE, HARD]) S.delta(s, n).visits = 1; const k = pick(2000, (p) => ['meadow', 'verdant'].includes(p.biome) && !p.second && !p.law && sealsOf(p).includes('gap') && p.weather === 'clear'); places.enterWorld(k); G.busy = 0;
   const m = G.map, at = m.sites.find((q) => q.kind === 'gap'), c = m.byTag.get(at.tag + 'c'), P = G.player; window.CHEST = { x: c.x, y: c.y }; const clear = () => { m.groups.length = 0; for (const a of G.actors) if (a.team === 'foe') a.gone = true; G.combatT = 0; }; clear(); window.CLEAR = clear;
   const q = m.nearestFree(at.x, at.y + 12, 8); P.x = q.x; P.y = q.y; P.face(c.x, c.y); P.hp = P.maxHp; G.snapCam(); return k;
@@ -48,6 +48,22 @@ const RUN = {
       const row = page.locator('.rowb.ajar').first(), r = await row.boundingBox(); need(r && r.height >= 34 && r.y >= 0 && r.y + r.height <= h, `${w}x${h}: can’t reach it without scrolling ${JSON.stringify(r)}`); const over = await page.evaluate(() => [...document.querySelectorAll('.dial .btn,.dial .rowb')].filter((q) => q.offsetParent && q.scrollWidth > q.clientWidth + 2).map((q) => q.textContent)); need(!over.length, `${w}x${h}: ${over.join()}`); await shot(page, `dial-${w}x${h}`);
       await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await opened(page); await page.waitForTimeout(500); await shot(page, `ring-${w}x${h}`); log.push(`${w}x${h}`); await page.evaluate(() => MVX.wedge.shutAll());
     }
+  } },
+  /** One of everything there is: the sentence fits on both of the Fold’s screens, it opens, and it keeps up with a crowd in it. */
+  sorts: { opt: touch(840, 360), async f(page, log) {
+    await bank(page); await page.waitForTimeout(300); await talk(page);
+    const all = await page.evaluate(() => { const L = {}, long = []; for (let n = 1000; n < 9000; n++) { const p = MVX.profile(n, MVX.G.save.zero), w = MVX.wedgeOf(p); if (p.rare || p.secret || p.authored) continue; const k = (w.other ? 'half ' : '') + w.does.join('+'); if (!w.other && w.does.length === 1) L[k] ??= n; long.push([w.line.length + w.name.length * 2, n]); } long.sort((a, b) => b[0] - a[0]); window.LONG = long.slice(0, 3).map((q) => q[1]); for (const n of [...Object.values(L), ...LONG]) MVX.S.delta(MVX.G.save, n).visits = 1; window.SORTS = L; return Object.entries(L); }); need(all.length === 25, `only ${all.length} sorts`);
+    for (const [w, h] of [[840, 360], [360, 840], [840, 720], [720, 840], [390, 844], [360, 640]]) for (let i = 0; i < 3; i++) {
+      await page.setViewportSize({ width: w, height: h }); await page.touchscreen.tap(Math.round(w * 0.2), Math.round(h * 0.6)); await page.waitForTimeout(60); const b = await page.getByRole('button', { name: 'Portal gun' }).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForSelector('.panel .dial', { timeout: 5000 });
+      for (const d of String(await page.evaluate((k) => LONG[k], i))) await page.keyboard.press(d); await page.waitForTimeout(150); await shot(page, `long-${w}x${h}-${i}`);
+      const bad = await page.evaluate(() => [...document.querySelectorAll('.dial .btn,.dial .rowb,.dial .read,.dial .read *')].filter((q) => q.offsetParent && (q.scrollWidth > q.clientWidth + 2 && getComputedStyle(q).display !== 'inline' || q.getBoundingClientRect().right > innerWidth + 1)).map((q) => q.className + ': ' + q.textContent.slice(0, 60))); need(!bad.length, `${w}x${h}: too long for it: ${bad.join(' | ')}`);
+      const says = await page.evaluate(() => [...document.querySelectorAll('.dial .fit.ajar')].filter((q) => q.offsetParent).map((q) => { const r = q.getBoundingClientRect(); return [r.top >= 0 && r.bottom <= innerHeight, q.textContent]; })); need(says.length === 1 && says[0][0] && says[0][1].length > 40, `${w}x${h}: you can’t see what it does before you fire: ${JSON.stringify(says)}`);
+      need(await page.getByRole('button', { name: /Leave .*ajar/ }).count(), `${w}x${h}: nothing to press`); await page.keyboard.press('Escape'); await page.waitForTimeout(120);
+    }
+    // Each of them, with a crowd in it and the busiest second of its life, on the big screen.
+    await page.evaluate(() => { MVX.flush = document.querySelector('canvas').getContext('2d'); }); const cost = [];
+    for (const [k, n] of all) { const ms = await page.evaluate((n) => { const { G, S, wedge } = MVX, P = G.player; wedge.shutAll(); CLEAR(); G.actors = G.actors.filter((a) => a === P || a.team !== 'foe'); G.zones = []; G.teles = []; G.shots = []; S.give(G.save, 'rift', 9); P.hp = P.maxHp = 1e5; if (!wedge.leaveAjar(n)) return -1; const w = G.ajar[0]; for (let i = 0; i < 8; i++) { const q = G.map.nearestFree(w.x + Math.cos(i) * 60, w.y + Math.sin(i) * 45, 8), a = MVX.foe(['boar', 'wolf', 'drone', 'gunner'][i % 4], q.x, q.y); a.hp = a.maxHp = 1e5; a.aggro = true; G.actors.push(a); } const l = []; for (let i = 0; i < 260; i++) { const t = performance.now(); MVX.step(1 / 60); MVX.render(1 / 60); MVX.flush.getImageData(0, 0, 1, 1); if (i > 80) l.push(performance.now() - t); } l.sort((a, b) => a - b); return l[l.length >> 1]; }, n); need(ms > 0, `${k} wouldn’t open`); cost.push([k, ms]); }
+    cost.sort((a, b) => b[1] - a[1]); log.push(`${all.length} sorts open`, `dearest ${cost.slice(0, 4).map(([k, m]) => `${k} ${m.toFixed(1)}`).join(', ')} ms, cheapest ${cost.at(-1)[0]} ${cost.at(-1)[1].toFixed(1)}`); need(cost[0][1] < 12, `${cost[0][0]} takes ${cost[0][1].toFixed(1)} ms a frame`);
   } },
   /** What it costs to have one open: a frame with, against a frame without, and the worst single one. */
   pace: { opt: touch(840, 720), async f(page, log) {

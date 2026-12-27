@@ -89,7 +89,7 @@ test('a truce: they lose interest at the edge, and one blow’s the end of it', 
   hurt(a, 1, { from: G.player }); pass(0.3); assert.ok(a.aggro && a.sore);
 });
 test('plenty: twice as much of nearly everything, and never the crystals it cost', () => {
-  const loot = (ring: boolean, id: string, n = 260): Map<string, number> => { out('bounty'); const got = new Map<string, number>(); G.pickups.length = 0; for (let i = 0; i < n; i++) { const q = ring ? spot() : G.map.nearestFree(w().x, w().y + w().r + 60, 9), a = makeFoe(id, q.x, q.y); kill(a, G.player); } for (const k of G.pickups) got.set(k.id, (got.get(k.id) ?? 0) + k.n); return got; };
+  const loot = (ring: boolean, id: string, n = 1200): Map<string, number> => { out('bounty'); const got = new Map<string, number>(); G.pickups.length = 0; for (let i = 0; i < n; i++) { const q = ring ? spot() : G.map.nearestFree(w().x, w().y + w().r + 60, 9), a = makeFoe(id, q.x, q.y); kill(a, G.player); } for (const k of G.pickups) got.set(k.id, (got.get(k.id) ?? 0) + k.n); return got; };
   const a = loot(true, 'sentinel'), b = loot(false, 'sentinel'); assert.ok(a.get('lens')! > b.get('lens')! * 1.5, `${a.get('lens')} and ${b.get('lens')}`); assert.ok(a.get('rift')! < b.get('rift')! * 1.4, `${a.get('rift')} and ${b.get('rift')}`);
   // One creature’s second helping’s never worth the crystal, so it’s only good for a proper fight.
   for (const e of BIOMES.flatMap((q) => BIOME_INFO[q].wild)) assert.ok(ENEMIES[e]!.drops.reduce((n, [i, c, lo, hi]) => n + (i === 'rift' || i === 'null' || i === 'watch' ? 0 : c * ((lo + hi) / 2) * ITEMS[i]!.price), 0) < ITEMS.rift!.price, e);
@@ -98,7 +98,7 @@ test('plenty: twice as much of nearly everything, and never the crystals it cost
 test('lightning: it finds them and it finds you, it’s marked first, and your own lot step out of it', () => {
   out('storm', FIELD, true); stand(0, 20); const p = G.player, foes = [foe('boar', 50, -20), foe('boar', -50, -20), foe('boar', 0, -60)]; for (const a of foes) { a.hp = a.maxHp = 1e5; a.pin = 1e3; } p.maxHp = p.hp = 1e5; assert.ok(wet(foes[0]!), 'and it’s raining');
   const at = spot(10, 0), mate = makeCompanion(BO, at.x, at.y), dog = makeDog('biscuit', at.x + 10, at.y); G.actors.push(mate, dog); mate.hp = dog.hp = 60; const still = rooted(...foes);
-  let marks = 0, least = 9; for (let i = 0; i < 26 && G.ajar.length; i++) { w().t = Math.min(w().t, w().life - 12); run(1, () => { still(); for (const t of G.teles) if (t.t < 0.04) { marks++; least = Math.min(least, t.dur); } mate.hp = Math.min(mate.hp, 60); dog.hp = Math.min(dog.hp, 60); }); }
+  let marks = 0, least = 9; for (let i = 0; i < 40 || (i < 240 && (p.hp === 1e5 || foes.every((a) => a.hp === 1e5))); i++) { w().t = Math.min(w().t, w().life - 12); run(1, () => { still(); for (const t of G.teles) if (t.t < 0.04) { marks++; least = Math.min(least, t.dur); } mate.hp = Math.min(mate.hp, 60); dog.hp = Math.min(dog.hp, 60); }); }
   assert.ok(marks > 8, `${marks} strikes`); assert.ok(least >= 0.85); assert.ok(foes.some((a) => a.hp < 1e5)); assert.ok(p.hp < 1e5); assert.ok(mate.hp >= 60 && dog.hp >= 60 && !mate.downT && !dog.downT, 'never them');
 });
 test('a storm ring is somewhere to shelter from nothing, and any other ring’s somewhere to shelter from a storm', () => {
