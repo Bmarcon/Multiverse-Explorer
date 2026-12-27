@@ -1,6 +1,6 @@
 // Beyond the Dial, with real buttons: the gun in a fight, the bench and codex without a mouse, a mystery played through
 // the screen with the page closed half way, and every rare world on every sort of glass.
-//   node tests/e2e/beyond.mjs [keys|pad|touch|menus|letters|home|rare|legends]
+//   node tests/e2e/beyond.mjs [keys|hands|remap|pad|touch|menus|letters|home|rare|legends]
 import { open, begin, talk, use, through } from './lib.mjs';
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 const glass = (w, h) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
@@ -32,10 +32,29 @@ const RUN = {
     await field(page); await page.waitForTimeout(150); await page.keyboard.press('v', { delay: 60 }); await until(page, moved, 'a tap does not step'); log.push('step');
     await field(page); await page.waitForTimeout(100); await page.evaluate(() => { MVX.input.mouse.used = false; MVX.G.player.fx = 1; MVX.G.player.fy = 0; }); await page.keyboard.down('v'); await until(page, () => WOLF.away > 0, 'holding it does not fold anybody'); await page.keyboard.up('v'); need(!(await page.evaluate(moved)), 'it stepped as well'); await until(page, () => WOLF.away <= 0 && !WOLF.hidden, 'the wolf never came back'); log.push('fold');
   } },
+  /** A blow goes where the right hand is: on the mouse, towards the pointer; on J, K and L, at whoever’s there. */
+  hands: { opt: {}, async f(page, log) {
+    const { width: w, height: t } = page.viewportSize(), idle = () => until(page, () => MVX.G.player.act === 'idle' && MVX.G.combatT >= 0, 'never finished the swing'), put = () => page.evaluate(() => { const { G } = MVX; WOLF.x = G.player.x + 60; WOLF.y = G.player.y; G.player.fx = 1; G.player.fy = 0; });
+    await field(page); await until(page, () => /^J or left click$/.test(document.querySelector('#lesson.on b')?.textContent ?? ''), 'nobody mentions the mouse'); log.push('told');
+    await put(); await page.mouse.move(w * 0.2, t * 0.46); await page.mouse.down(); await page.waitForTimeout(50); await page.mouse.up(); await until(page, () => MVX.G.player.act === 'light' && MVX.G.player.fx < -0.7, 'a click doesn’t swing at the pointer'); await idle();
+    await put(); await page.keyboard.press('j', { delay: 50 }); await until(page, () => MVX.G.player.act === 'light' && MVX.G.player.fx > 0.7, 'J swings at the pointer'); await idle(); log.push('both hands');
+    await page.mouse.move(w * 0.3, t * 0.5); need(!(await page.evaluate(() => document.body.classList.contains('nomouse'))), 'the pointer’s gone'); await until(page, () => document.body.classList.contains('nomouse'), 'the pointer’s in the way'); log.push('pointer');
+  } },
+  /** Any of it can go on another key, and it’s still there tomorrow. */
+  remap: { opt: {}, async f(page, log) {
+    const cap = (t) => page.locator('.keys .key').filter({ hasText: new RegExp(`^${t}$`) }), options = async () => { await page.evaluate(() => void MVX.ui.open('menu', 7)); await page.waitForSelector('.keys summary'); if (!(await page.evaluate(() => document.querySelector('.keys').open))) await page.locator('.keys summary').click(); }, keys = () => page.evaluate(() => JSON.stringify(MVX.G.set.keys)), still = () => until(page, () => MVX.G.player.act === 'idle' && !MVX.G.busy, 'never stood still'), shut = async () => { await page.keyboard.press('Escape'); await until(page, () => !MVX.ui.modal(), 'the page won’t shut'); };
+    await field(page); await options(); await cap('Space').click(); await page.keyboard.press('Escape'); await page.waitForTimeout(80); need(await keys() === '{}' && await page.evaluate(() => !!MVX.ui.modal()), 'Escape did more than leave it alone'); await cap('Space').click(); await page.keyboard.press('F5'); await page.keyboard.press('g'); await page.waitForTimeout(80); need(await keys() === '{"dodge":"KeyG"}', `roll didn’t move: ${await keys()}`); await cap('J').click(); await page.keyboard.press('f'); await page.waitForTimeout(80); need(await cap('J').count() === 1 && await keys() === '{"light":"KeyF","dodge":"KeyG","item":"KeyJ"}', `they didn’t change places: ${await keys()}`); await shut(); log.push('moved');
+    await still(); await page.keyboard.press('Space', { delay: 60 }); await page.waitForTimeout(120); need(await page.evaluate(() => MVX.G.player.act === 'idle'), 'the space bar still rolls'); await page.keyboard.press('g', { delay: 60 }); await until(page, () => MVX.G.player.act === 'dodge', 'G doesn’t roll'); await still(); await page.keyboard.press('f', { delay: 60 }); await until(page, () => MVX.G.player.act === 'light', 'F doesn’t swing'); await still(); log.push('used');
+    await pages(page); need(await keys() === '{"light":"KeyF","dodge":"KeyG","item":"KeyJ"}', 'forgotten by morning'); await field(page); await still(); await page.keyboard.press('g', { delay: 60 }); await until(page, () => MVX.G.player.act === 'dodge', 'G doesn’t roll the next day'); await still(); await options(); await page.getByRole('button', { name: 'Put every key back' }).click(); need(await keys() === '{}' && await cap('Space').count() === 1, 'they don’t go back'); await shut(); await page.keyboard.press('Space', { delay: 60 }); await until(page, () => MVX.G.player.act === 'dodge', 'the space bar’s forgotten how to roll'); log.push('put back');
+  } },
   pad: { opt: {}, async f(page, log) {
     await page.evaluate(() => { const p = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.PAD = p; navigator.getGamepads = () => [p]; });
     const down = (i, on) => page.evaluate(([k, v]) => { PAD.buttons[k].pressed = v; }, [i, on]); await field(page); await down(4, true); await page.waitForTimeout(60); await down(4, false); await page.waitForTimeout(100);
     await field(page); await down(6, true); await down(2, true); await page.waitForTimeout(70); await down(2, false); await until(page, moved, 'no step on the controller'); await field(page); await page.waitForTimeout(100); await page.evaluate(() => { MVX.G.player.fx = 1; MVX.G.player.fy = 0; }); await down(2, true); await until(page, () => WOLF.away > 0, 'no fold on the controller'); await down(2, false); log.push('step and fold');
+    const told = (t, id) => page.evaluate((q) => { PAD.id = q; MVX.G.set.hints = true; for (const k of Object.keys(MVX.G.save.story)) if (k.startsWith('h_l_')) delete MVX.G.save.story[k]; }, id).then(() => down(6, true)).then(() => page.waitForTimeout(60)).then(() => down(6, false)).then(() => until(page, (w) => document.querySelector('#lesson.on b')?.textContent === w, `${id} isn’t told to press ${t}`, t));
+    await field(page); await told('X', 'Xbox Wireless Controller'); await told('Square', 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'); await told('Y', 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)'); log.push('names');
+    // A big knock is felt in the hands, unless they’d rather it wasn’t.
+    const felt = (on) => page.evaluate((v) => { let n = 0; PAD.vibrationActuator = { playEffect: (k, o) => { n += k === 'dual-rumble' && o.duration > 70 && o.strongMagnitude > 0 ? 1 : 0; return Promise.resolve('complete'); } }; MVX.G.set.haptics = v; MVX.G.shake(6); return n; }, on); need(await felt(true) === 1 && await felt(false) === 0, 'the controller doesn’t rumble when it should'); log.push('rumble');
   } },
   touch: { opt: glass(844, 390), async f(page, log) {
     for (const [w, h] of [[844, 390], [390, 844], [884, 1104], [667, 375], [360, 640]]) {
@@ -72,7 +91,7 @@ const RUN = {
   } },
   legends: { opt: {}, async f(page, log) {
     for (const id of ['yesterday', 'argument', 'unfinished']) { await field(page); await page.evaluate((w) => { const { G, S } = MVX, s = G.save; s.weapons = []; s.hands = [null, null, null]; S.addWeapon(s, w, 3); s.hands[0] = w; s.hand = 0; if (w === 'unfinished') s.story.sword = 5; WOLF.x = G.player.x + 30; }, id); await page.waitForTimeout(150);
-      const hp = () => page.evaluate(() => WOLF.hp); const a = await hp(); await page.evaluate(() => { MVX.input.mouse.used = false; }); for (const k of ['j', 'k', 'l']) { await page.evaluate(() => { const { G } = MVX; G.save.energy = 100; WOLF.x = G.player.x + 34; WOLF.y = G.player.y; G.player.fx = 1; G.player.fy = 0; }); await page.keyboard.press(k, { delay: 60 }); await page.waitForTimeout(900); } await page.waitForTimeout(700); const b = await hp(); need(b < a, `${id} does nothing`); log.push(`${id} ${Math.round(a - b)}`); }
+      const hp = () => page.evaluate(() => WOLF.hp); const a = await hp(); for (const k of ['j', 'k', 'l']) { await page.evaluate(() => { const { G } = MVX; G.save.energy = 100; WOLF.x = G.player.x + 34; WOLF.y = G.player.y; G.player.fx = 1; G.player.fy = 0; }); await page.keyboard.press(k, { delay: 60 }); await page.waitForTimeout(900); } await page.waitForTimeout(700); const b = await hp(); need(b < a, `${id} does nothing`); log.push(`${id} ${Math.round(a - b)}`); }
   } },
 };
 const list = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(RUN); let good = true;

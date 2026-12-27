@@ -5,10 +5,9 @@ import { Rng, hash32 } from '../engine/rng.ts';
 import { LIT_LINES, LIT_MILE } from '../content/events.ts';
 import { ITEMS } from '../content/items.ts';
 import { findSeed, profile } from '../world/profile.ts';
-import { makePeople } from '../world/people.ts';
 import type { Prop } from '../world/map.ts';
 import { blast, later, plantHook } from './combat.ts';
-import { makeFolk, walkTo } from './folk.ts';
+import { makeFolk, townsfolk, walkTo } from './folk.ts';
 import { makeFoe } from './foes.ts';
 import { did } from './deeds.ts';
 import { G } from './game.ts';
@@ -53,11 +52,11 @@ const holders = (): string[] => Object.values(G.save.worlds).flatMap((w) => Obje
 
 function plant(): boolean {
   const d = G.d, p = G.prof;
-  if (G.kind !== 'world' || !d || !p || siege) { G.toast('Use outdoors in a silent town', 122); return false; }
+  if (G.kind !== 'world' || !d || !p || siege) { G.toast('Use this outdoors, in a town that’s gone silent', 122); return false; }
   if (p.state !== 'lonely' || p.authored) { G.toast(G.save.lit.includes(G.seed) ? 'This world’s already lit' : 'The kit can’t take hold here', 122); return false; }
   if (!G.save.story.relight) { G.toast('The kit hums once and goes still.', 122); return false; }
   const c = G.map.centre;
-  if (dist(G.player.x, G.player.y, c.x, c.y) > 260) { G.toast('Move closer to the town centre', 122); return false; }
+  if (dist(G.player.x, G.player.y, c.x, c.y) > 260) { G.toast('Go nearer the middle of town', 122); return false; }
   const q = G.map.nearestFree(G.player.x + G.player.fx * 30, G.player.y + G.player.fy * 26, 14), prop = G.map.add({ sprite: 'pr_extra_1', x: q.x, y: q.y, bw: 0, bh: 0, kind: 'deco', light: { r: 90, c: '#4fe8d0', dy: -20 } });
   siege = { of: G.save, d, p: prop, charge: 0, hp: 100, wave: 0, t: 3, bell: 18 }; d.flags.siege = 1; d.flags.norecall = 1;
   G.sfx('portalOpen'); G.shake(4); G.ui.banner('Defend the anchor', 'Stay close to charge it faster'); G.cam.focus = null;
@@ -91,7 +90,7 @@ function tick(dt: number): void {
   }
   q.bell -= dt;
   if (q.bell <= 0) { q.bell = 17; const h = holders(); if (h.length) { const who = h[Math.floor(Math.random() * h.length)]!; G.toast(`${who} answers your call`, 54); P.hp = Math.min(P.maxHp, P.hp + 14 + h.length * 3); G.save.energy = Math.min(S.maxEnergy(G.save), G.save.energy + 30); blast(q.p.x, q.p.y, 120, 20 + h.length * 8, { team: 'player', push: 160 } as never); G.waves.push({ x: q.p.x, y: q.p.y, r: 10, speed: 260, max: 170, dmg: 0, hit: true, color: '#ffd98a' }); G.sfx('quest'); } }
-  if (q.hp <= 0) { endSiege(true); q.p.sprite = 'pr_extra_1'; q.p.light = undefined; for (const f of foes) f.gone = true; G.sfx('quiet'); G.shake(6); G.toast('Anchor down · recover the kit and try again', 45); G.map.removeProp(q.p); songOf(); return; }
+  if (q.hp <= 0) { endSiege(true); q.p.sprite = 'pr_extra_1'; q.p.light = undefined; for (const f of foes) f.gone = true; G.sfx('quiet'); G.shake(6); G.toast('The anchor’s broken · pick up the kit and try again', 45); G.map.removeProp(q.p); songOf(); return; }
   if (q.charge >= 100) { endSiege(false); void answered(q.p); }
 }
 async function answered(p: Prop): Promise<void> {
@@ -105,7 +104,7 @@ async function answered(p: Prop): Promise<void> {
   G.busy++;
   try {
     songOf();
-    G.people = makePeople(G.prof, G.map);
+    G.people = townsfolk(G.prof, G.map);
     { const g = G.people.find((q) => q.job !== 'child') ?? G.people[0]; if (g) s.story['guest:' + G.seed] = JSON.stringify(g); }
     // They come out of their own front doors, one at a time, blinking.
     const L = G.people.slice(0, 6); G.cam.focus = { x: p.x, y: p.y };
@@ -140,7 +139,7 @@ export function initRelight(): void {
     if (!p.tag?.startsWith('bell:')) return false;
     const n = Number(p.tag.slice(5)), f = profile(n, s0().zero);
     G.sfx('perfect', p.x, p.y); G.waves.push({ x: p.x, y: p.y - 14, r: 6, speed: 90, max: 90, dmg: 0, hit: true, color: '#ffd98a' });
-    await G.ui.say(null, [`The bell knows your hand. A single bright note. ${f.name}, seed ${n}.`, `You set the bell swinging. A moment later ${f.name} rings back.`, `Somebody from ${f.name} has tied a strip of cloth round the rope. It’s worn smooth at the height of a small hand.`][(n + S.day(s0())) % 3]!);
+    await G.ui.say(null, [`The bell knows your hand. A single bright note. ${f.name}, world ${n}.`, `You set the bell swinging. A moment later ${f.name} rings back.`, `Somebody from ${f.name} has tied a strip of cloth round the rope. It’s worn smooth at the height of a small hand.`][(n + S.day(s0())) % 3]!);
     return true;
   });
   G.hooks.tick.push(tick);

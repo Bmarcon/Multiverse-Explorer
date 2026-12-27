@@ -2,10 +2,11 @@
 import { G } from '../../game/game.ts';
 import type { Actor } from '../../game/actor.ts';
 import { stranger } from '../../game/echoes.ts';
+import { townsfolk } from '../../game/folk.ts';
 import * as S from '../../game/state.ts';
 import type { Task } from '../../game/track.ts';
 import { TILE, T_GROUND, T_PATH, type Building, type GameMap, type Prop } from '../../world/map.ts';
-import { makePeople, steady, type Person } from '../../world/people.ts';
+import type { Person } from '../../world/people.ts';
 import { seedOf, type Secret, type WorldProfile } from '../../world/profile.ts';
 
 export type P2 = { x: number; y: number };
@@ -52,5 +53,5 @@ export function hound(sprite: string, at: P2, o: Partial<Actor> = {}): Actor { r
 export const pick1 = <T,>(l: readonly T[], k: number): T => l[((k % l.length) + l.length) % l.length]!;
 /** Ordinary people, for a place that isn't. They've got their own lives, and nothing they'd ask a stranger to do that isn't here. */
 export function crowd(p: WorldProfile, m: GameMap): Person[] {
-  return steady(makePeople({ ...p, authored: undefined }, m)).map((q) => ({ ...q, canJoin: false, dispute: undefined, quest: q.quest && ['fetch', 'deliver'].includes(q.quest.kind) ? q.quest : undefined }));
+  return townsfolk({ ...p, authored: undefined }, m).map((q) => ({ ...q, canJoin: false, dispute: undefined, quest: q.quest && ['fetch', 'deliver'].includes(q.quest.kind) ? q.quest : undefined }));
 }

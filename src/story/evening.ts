@@ -42,7 +42,7 @@ export function voices(s = G.save): Voice[] {
   for (const p of L) {
     const m = at(s, p.key).m, id = p.key.slice(p.key.indexOf(':') + 1); if (!m) continue; const says = because(s, p, pile); if (!says && (S.tier(m) === 'hostile' || m.fear > 50 && m.rel < 40)) continue;
     const child = p.job === 'child', h = hash32(p.seed, id.length * 7 + p.name.length) >>> 0;
-    out.push({ key: p.key, seed: p.seed, name: p.name, town: p.seed >= 0 ? G.profile(p.seed).name : CITY.includes(id) ? 'The Citadel' : '', portrait: p.portrait, hue: 0, pitch: child ? 1.5 : 0.8 + (h % 60) / 100, child, says, rel: m.rel + (KNOWS[p.key] ? 60 : 0) + (m.anchor ? 40 : 0) });
+    out.push({ key: p.key, seed: p.seed, name: p.name, town: p.seed >= 0 ? G.profile(p.seed).name : CITY.includes(id) ? 'The Citadel' : '', portrait: p.portrait, hue: p.hue, pitch: child ? 1.5 : 0.8 + (h % 60) / 100, child, says, rel: m.rel + (KNOWS[p.key] ? 60 : 0) + (m.anchor ? 40 : 0) });
   }
   // Towns where you never stopped to ask anybody's name. Somebody there's got a radio all the same.
   for (const n of s.lit) { if (out.length >= 16) break; if (out.some((v) => v.seed === n)) continue; const p = answers(n, s); if (p) out.push({ key: `${n}:${p.id}`, seed: n, name: p.name, town: G.profile(n).name, portrait: p.portrait, hue: p.hue ?? 0, pitch: p.pitch, child: p.job === 'child', says: pile.lit.shift(), rel: 0 }); }

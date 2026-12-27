@@ -50,7 +50,7 @@ function tick(dt: number): void {
       if (b.hot < 0) { b.hot = Math.min(0, b.hot + dt); b.on = b.hot === 0; continue; } b.on = true; b.ang = (b.ang + dt * 0.62) % TAU;
       if (b.hot > 0) { b.hot -= dt; if (b.hot <= 0) b.hot = 0; continue; }
       const d = dist(b.x, b.y, p.x, p.y); if (d < 16 || d > b.len - 8 || Math.abs(angDiff(b.ang, Math.atan2(p.y - (b.y - 30), p.x - b.x))) > b.w / 2 || p.act === 'dodge' || G.buffs.dash > 0) continue;
-      b.hot = 9; G.sfx('alert'); G.toast('Seen', 47); const l = G.actors.filter((a) => a.team === 'foe' && !a.dead && !a.gone).length;
+      b.hot = 9; G.sfx('alert'); G.toast('They’ve seen you', 47); const l = G.actors.filter((a) => a.team === 'foe' && !a.dead && !a.gone).length;
       for (const a of G.actors) if (calm(a) && dist(a.x, a.y, p.x, p.y) < 320) a.aggro = true;
       if (l < 9) for (let i = 0; i < 2; i++) { const an = Math.random() * TAU, q = G.map.nearestFree(p.x + Math.cos(an) * 130, p.y + Math.sin(an) * 90, 9), f = makeFoe(i ? 'drone' : 'gearling', q.x, q.y, { tag: 'staff' }); f.aggro = true; f.cd = 1.4; G.addFx({ sprite: 'fx_6', x: q.x, y: q.y - 14, dur: 0.5, scale: 1, grow: 0.5 }); }
     }

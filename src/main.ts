@@ -2,14 +2,16 @@ import atlas from '../web/assets/atlas.json';
 import { audio } from './engine/audio.ts';
 import { image, loadAtlas, page, rect, spriteUrl } from './engine/gfx.ts';
 import { input } from './engine/input.ts';
+import { setKeys } from './engine/keys.ts';
 import { platform, quitApp, setHaptics, store } from './engine/storage.ts';
 import { ITEMS } from './content/items.ts';
+import { NEWS } from './content/news.ts';
 import { hurt, setPlayerDeath, useItem, updatePlayer, updateShots, playerState } from './game/combat.ts';
 import { updateFoes, updateGroups, recordClear } from './game/foes.ts';
 import { updateFolk } from './game/folk.ts';
 import { G } from './game/game.ts';
 import { dial, openGun, discover, findTarget, interact, updatePickups, useProp } from './game/interact.ts';
-import { initSights } from './game/sights.ts';
+import { bandstand, initSights } from './game/sights.ts';
 import * as yard from './game/yard.ts';
 import { initYard } from './game/yard.ts';
 import * as sealed from './game/sealed.ts';
@@ -62,10 +64,11 @@ import { canOffer, local, onKill, refreshFetch, questOf } from './game/quests.ts
 import { bgUrl, initRender, render, resize, setIconOf, setMarker, viewNow } from './game/render.ts';
 import { endSession, mend } from './game/session.ts';
 import * as S from './game/state.ts';
+import { initLessons } from './game/lessons.ts';
 import { initStory, objective, newGame } from './game/story.ts';
 import { initTrack } from './game/track.ts';
 import { backOut, button, buildHud, h, panel, push, setObjective, sprite, ui, updateHud, updateModals, modal, resetHud, portrait } from './ui/core.ts';
-import { optionsPane, setCrewChange, setLeave } from './ui/panels.ts';
+import { HARD, optionsPane, setCrewChange, setLeave } from './ui/panels.ts';
 import { buildTouch, layoutTouch, updateTouch } from './ui/touch.ts';
 
 const base = ((globalThis as { MVX_BASE?: string }).MVX_BASE ??= 'assets/');
@@ -73,7 +76,9 @@ let running = false, titleOff: (() => void) | null = null;
 
 function scaleUi(): void {
   const short = Math.min(window.innerWidth, window.innerHeight), r = document.documentElement.style, u = short < 420 ? 1.5 : short < 760 ? 2 : short < 1150 ? 2.5 : 3;
-  r.setProperty('--u', u + 'px'); r.setProperty('--fs', Math.max(14, Math.min(24, 9.5 + short / 78)).toFixed(1) + 'px');
+  const fs = Math.max(14, Math.min(24, 9.5 + short / 78)), k = Math.max(0.85, Math.min(1.35, G.set.text)), px = (n: number) => n.toFixed(1) + 'px';
+  // What people say, and the menus, can be as big as you like. What sits over the game has other things to fit round.
+  r.setProperty('--u', u + 'px'); r.setProperty('--fs', px(fs * k)); r.setProperty('--fh', px(fs * Math.min(1.08, k)));
 }
 let rz = 0;
 function onResize(): void { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { scaleUi(); resize(); layoutTouch(); }); }
@@ -99,6 +104,7 @@ function step(dt: number): void {
       world(dt);
     }
     audio.setCombat(G.boss ? 1 : G.inCombat() ? 0.6 : 0);
+    audio.guest(bandstand());
     updateHud(dt); drawAir();
   }
   audio.update();
@@ -126,7 +132,7 @@ function world(dt: number): void {
   for (const f of G.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += f.g * dt; }
   G.fx = G.fx.filter((f) => f.t < f.dur);
   for (const t of G.texts) t.t += dt;
-  G.texts = G.texts.filter((t) => t.t < 0.95);
+  G.texts = G.texts.filter((t) => t.t < (t.dur ?? 0.95));
   G.actors = G.actors.filter((a) => !a.gone);
   G.updateCam(dt);
   findTarget();
@@ -145,13 +151,25 @@ function looking(dt: number): boolean {
 function scripted(dt: number): void { const p = G.player, s = p.script!, d = Math.hypot(s.x - p.x, s.y - p.y); if (d < 5) { p.script = undefined; p.moving = false; s.done(); return; } p.face(s.x, s.y); p.x += ((s.x - p.x) / d) * s.speed * dt; p.y += ((s.y - p.y) / d) * s.speed * dt; p.moving = true; p.moveT += (dt * s.speed) / 100; }
 let story2: (dt: number) => void = () => {};
 function afterMenu(): void { if (!running) return; refreshFetch(); G.persist(); }
+/** How many frames in a row have gone wrong. One is a hiccup nobody need notice; a second of them is a game that has stopped. */
+let faults = 0, giving = false;
+/** With Save battery on, there’s at least this long between one frame and the next. It comes to 30 a second on an ordinary screen and 40 on a fast one, and always an even beat. */
+const LEAN = 20;
 function loop(t: number): void {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
-  step(dt);
-  if (running && G.map) render(G.lens ? 0 : dt);
+  // Asked for first, so that a frame that goes wrong is never the last one.
   requestAnimationFrame(loop);
+  if (G.set.lean && t - last < LEAN) return;
+  const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
+  try { step(dt); if (running && G.map) render(G.lens ? 0 : dt); faults = 0; }
+  catch (e) { faults++; if (faults === 1 || faults === 60) console.error(e); if (faults >= 60 && !giving) giveUp(); }
+}
+/** It has gone wrong for a whole second and is not going to come right. Says so, instead of leaving a still picture. */
+function giveUp(): void {
+  giving = true;
+  document.body.append(h('div', { class: 'gaveup', role: 'alert' }, h('div', {}, h('h3', {}, 'Something went wrong'), h('p', {}, 'The game hit a problem it can’t get past on its own. Your last save is safe. Restarting usually fixes it, and you’ll carry on from that save.'), button('Restart the game', () => { left = true; location.reload(); }, { cls: 'lit' }))));
 }
 
+const news = (b: HTMLElement): void => b.replaceChildren(h('dl', { class: 'scroll news' }, ...NEWS.list.map(([t, d]) => h('div', {}, h('dt', {}, t), h('dd', {}, d)))));
 const ENDINGS: Record<string, string> = { answered: 'The Answered', walk: 'The Long Walk Home', stay: 'Four Hundred and Thirteen' };
 // ---- title --------------------------------------------------------------------------------------------------------
 function title(say?: string): void {
@@ -166,12 +184,12 @@ function title(say?: string): void {
   const BAD: Record<string, [string, string]> = { corrupt: ['Damaged save', 'This file can’t be opened'], newer: ['Save from a newer version', 'Update the game to open it'], failed: ['Save won’t open here', 'The file looks whole, but this device can’t run it'], missing: ['Save file missing', 'An earlier copy is still here'], unreadable: ['Save can’t be read', 'The file is there, but the device won’t open it'] };
   let back: (() => void) | undefined;
   const m = { el, get back() { return back; } };
-  const show = (kids: (Node | null)[], b?: () => void) => { back = b; inner.replaceChildren(...head(), ...kids.filter((k): k is Node => !!k)); requestAnimationFrame(() => { if (input.source !== 'touch') inner.querySelector<HTMLElement>('[data-f]:not(:disabled)')?.focus(); }); };
+  const show = (kids: (Node | null)[], b?: () => void, cls = '') => { back = b; inner.className = 'inner ' + cls; inner.replaceChildren(...head(), ...kids.filter((k): k is Node => !!k)); requestAnimationFrame(() => { if (input.source !== 'touch') inner.querySelector<HTMLElement>('[data-f]:not(:disabled)')?.focus(); }); };
   const slotRow = (q: Row, i: number, on: () => void) => { const s = q.save, bad = BAD[q.state]; return h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? portrait(s.look, 'sm') : sprite(bad ? 'icons_47' : 'icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : bad ? bad[0] : `Empty save ${i + 1}`), h('p', {}, bad ? bad[1] : s ? `Day ${S.day(s) + 1} · ${s.story.ending ? `${ENDINGS[String(s.story.ending)] ?? 'Complete'} · ` : ''}Renown ${S.renown(s)} · ${S.visited(s)} worlds · ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start a story'))); };
   const main = () => {
     const L = list(), recent = L.map((q, i) => ({ s: q.save, i })).filter((q) => q.s).sort((a, b) => Number(store.read('at' + b.i) ?? 0) - Number(store.read('at' + a.i) ?? 0))[0];
     const hurt = !recent && L.some((q) => BAD[q.state]);
-    show([recent ? button(`Continue as ${recent.s!.name}`, () => void play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((q) => q.state === 'empty'); if (free >= 0) create(free); else choose('Choose a save to replace', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent || hurt ? button('Load game', () => choose('Load game', (i) => { const q = G.slot(i); if (q.save) void play(q.save); else if (BAD[q.state]) broken(i); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b))), say ? h('p', { class: 'fine' }, say) : null, store.lasting() ? null : h('p', { class: 'fine' }, 'This window can’t keep files. Your progress will last until you close it.')]);
+    show([recent ? button(`Continue as ${recent.s!.name}`, () => void play(recent.s!), { cls: 'lit' }) : null, button('New game', () => { const free = L.findIndex((q) => q.state === 'empty'); if (free >= 0) create(free); else choose('Choose a save to replace', (i) => confirm(i)); }, { cls: recent ? '' : 'lit' }), recent || hurt ? button('Load game', () => choose('Load game', (i) => { const q = G.slot(i); if (q.save) void play(q.save); else if (BAD[q.state]) broken(i); else create(i); }, true)) : null, button('Options', () => void panel('Options', (b) => optionsPane(b))), recent ? button(`What’s new in ${NEWS.v}`, () => { store.write('news', NEWS.v); void panel('What’s new', news).then(main); }, { cls: store.read('news') === NEWS.v ? '' : 'fresh' }) : null, say ? h('p', { class: 'fine' }, say) : null, store.lasting() ? null : h('p', { class: 'fine' }, 'This window can’t keep files. Your progress will last until you close it.')]);
   };
   const choose = (label: string, on: (i: number) => void, del = false) => show([h('h3', {}, label), ...list().map((q, i) => slotRow(q, i, () => on(i))), del ? button('Delete a save', () => choose('Choose a save to delete', (i) => { if (G.slot(i).state !== 'empty') confirm(i, true); })) : null, button('Back', main)], main);
   const confirm = (i: number, del = false) => { const s = G.slot(i).save; show([h('p', {}, `This will permanently erase ${s?.name ?? 'this save'} and all progress in this slot.`), button(del ? 'Delete save' : 'Replace save', () => { if (del) erase(i); else create(i); }), button('Keep save', main, { cls: 'lit' })], main); };
@@ -193,10 +211,10 @@ function title(say?: string): void {
     show([h('p', {}, `The copy couldn’t be put back. ${G.slot(i).backup ? 'Nothing is lost: the earlier copy is still here, and so is the file that won’t open.' : 'The files have been left where they are.'} Check free storage and try again.`), button('Try again', () => again(i), { cls: 'lit' }), button('Back', () => broken(i))], main);
   };
   const create = (slot: number) => {
-    let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' });
-    const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button({ story: 'Story', normal: 'Normal', hard: 'Hard' }[d], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); };
+    let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' }), means = h('p', { class: 'fine' });
+    const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button(HARD[d][0], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); means.textContent = HARD[G.set.difficulty][1]; };
     paint();
-    show([h('h3', {}, 'Choose your explorer'), looks, name, h('h3', {}, 'Difficulty'), diff, button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); void play(s, true); }, { cls: 'lit' }), button('Back', main)], main);
+    show([h('div', { class: 'pickers' }, h('h3', {}, 'Who are you?'), looks), h('div', { class: 'pickers' }, name, h('h3', {}, 'How hard should fights be?'), diff, means, h('div', { class: 'acts' }, button('Back', main), button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); void play(s, true); }, { cls: 'lit' })))], main, 'making');
   };
   titleOff?.(); titleOff = push(m);
   main();
@@ -244,15 +262,14 @@ async function art(bar: HTMLElement): Promise<void> {
 }
 async function boot(): Promise<void> {
   const bar = document.querySelector<HTMLElement>('#boot u')!;
-  scaleUi();
-  G.loadSettings(); setHaptics(G.set.haptics);
-  await Promise.all([art(bar), ...['8px Silkscreen', '16px "Pixelify Sans"'].map((f) => document.fonts.load(f, 'Ag 0123').catch(() => [])), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
+  G.loadSettings(); G.set.keys = setKeys(G.set.keys); setHaptics(G.set.haptics); scaleUi();
+  await Promise.all([art(bar), document.fonts.load('16px "Jersey 15"', 'Ag 0123').catch(() => []), ...['title', 'garage'].map((n) => image(bgUrl(n)).catch(() => null))]);
   G.ui = ui;
   setIconOf((id) => ITEMS[id]?.icon ?? 0);
   setMarker((a) => { const p = a.person!, q = a.from && questOf(a.from); if (a.ally || a.tag === 'crew') { if (asks(a)) return 49; if (a.ally) return 0; const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (local(a) && canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
   G.hooks.kill.push(recordClear, onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`${a.def.name} studied · +8% damage`, 60); } if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
-  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany(); initGun(); initMysteries(); initLines(); lives.initLives(); square.initSquare(); hunts.initHunts(); secret.initSecrets(); evening.initEvening(); initSword(); initRare(); initUnder(); initSurveys(); initSealed(); initVariants(); initYard(); initDaily();
+  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany(); initGun(); initMysteries(); initLines(); lives.initLives(); square.initSquare(); hunts.initHunts(); secret.initSecrets(); evening.initEvening(); initSword(); initRare(); initUnder(); initSurveys(); initSealed(); initVariants(); initYard(); initDaily(); initLessons();
   G.known = (n) => !!rect(n);
   setPlayerDeath(() => void die());
   setObjective(objective as never);
@@ -266,6 +283,8 @@ async function boot(): Promise<void> {
   buildHud(); buildTouch();
   input.attach(document.getElementById('stage')!);
   input.onSource = () => { document.body.classList.toggle('touching', input.source === 'touch'); };
+  // The pointer gets out of the way of anybody who isn’t using it.
+  let rest = 0; window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || (!e.movementX && !e.movementY)) return; document.body.classList.remove('nomouse'); clearTimeout(rest); rest = window.setTimeout(() => document.body.classList.toggle('nomouse', !input.mouse.used), 2600); });
   if (matchMedia('(pointer: coarse)').matches) { input.source = 'touch'; document.body.classList.add('touching'); }
   audio.setVolumes(G.set.music, G.set.sfx);
   for (const e of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(e, () => audio.unlock(), { capture: true });

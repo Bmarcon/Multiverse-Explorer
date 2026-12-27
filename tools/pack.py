@@ -21,6 +21,7 @@ C = 'oculi2 saurian2 moth2 myco2 myco3 auto1 auto2 tide2 corvid2 lithic2 goblin2
 D = 'neona cyber idol axol1 axol2 axol3 vulp1 vulp2 vulp3 avi1 avi2 avi3 flor1 flor2 oss1 oss2'.split()
 E = 'corin nela tolland hobb posy aurel bettany wrenkid wren ines odile oake finch tansy glassface smith'.split()
 F = 'toll pell vesper bodkin quill sabine teague eleven gale marn collie dachs shaggy pug'.split()                # A Thousand Lights
+F += 'sister reader guardw nomadw'.split()                                                                                     # more of the neighbours
 REF = 'granny goblin imp merc suit robot'.split()
 CREA_A = 'frostcrab wisp slagbeetle ashbat lurker golem puffer slime scorpion skimmer tidecrab eel sentinel drone shade hushhound'.split()
 CREA_B = 'wolf cinderhound boar stag shadeling turret icegolem jelly worm deer bird rabbit mothlet snail lizard gull'.split()
@@ -123,9 +124,23 @@ def whole(name, im):
 for pre, L in (('po_a', A), ('po_b', B), ('po_c', C), ('po_d', PO_D), ('po_e', D), ('po_f', E)):
     for i, n in enumerate(L): whole(f'po_{n}', load(f'{pre}_{i}'))
 for n in F: whole(f'po_{n}', load(f'po_{n}'))
+# The same people in another mood. Whoever has one of these shows it when a line of theirs carries that sign: see MOODS in src/ui/core.ts.
+for f in sorted(glob.glob(os.path.join(RAW, 'po_*_*.png'))):
+    k = os.path.basename(f)[:-4]
+    if re.search(r'_(glad|smile|sad|angry|shock|worry)$', k): whole(k, load(k))
+def cut(im):
+    """Some of the first portraits were drawn on a flat grey card. This takes the card away, from the edges inwards."""
+    a = np.array(im); h, w = a.shape[:2]
+    if a[0, 0, 3] < 200 or a[0, -1, 3] < 200 or np.abs(a[0, 0, :3].astype(int) - a[0, -1, :3]).sum() > 12: return im
+    near = np.abs(a.astype(int) - a[0, 0])[..., :3].sum(2) <= 14; seen = np.zeros((h, w), bool)
+    todo = [(x, 0) for x in range(w)] + [(x, y) for y in range(h) for x in (0, w - 1)]
+    while todo:
+        x, y = todo.pop()
+        if 0 <= x < w and 0 <= y < h and near[y, x] and not seen[y, x]: seen[y, x] = True; todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    a[seen] = 0; return Image.fromarray(a)
 for n in ['hero'] + REF:
     f = next((os.path.join(RAW, x) for x in (f'port_{n}.png',) if os.path.exists(os.path.join(RAW, x))), None)
-    whole(f'po_{n}', Image.open(f).convert('RGBA').resize((64, 64), Image.LANCZOS if Image.open(f).width > 130 else Image.NEAREST) if f else None)
+    whole(f'po_{n}', cut(Image.open(f).convert('RGBA')).resize((64, 64), Image.LANCZOS if Image.open(f).width > 130 else Image.NEAREST) if f else None)
 
 # ---- tiles: one 512x64 strip per biome, liquid row then path row, index NW8 NE4 SW2 SE1
 for b in BIOMES:

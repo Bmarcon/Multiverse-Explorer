@@ -47,7 +47,7 @@ export function follow(id: string | null): void { const s = G.save; if (id && s.
 const outdoors = () => G.kind === 'world', exit = () => G.map.byTag.get('exit'), ring = () => G.map.byTag.get('ring');
 const near = <T extends Spot>(l: T[]): T | undefined => { const p = G.player; let b: T | undefined, d = Infinity; for (const q of l) { const k = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (k < d) { d = k; b = q; } } return b; };
 /** Them if you can see them, their front door if they have gone in. */
-function person(o: S.Origin): (() => Spot | undefined) | undefined {
+export function whereIs(o: S.Origin): (() => Spot | undefined) | undefined {
   const is = (a: Actor) => !!a.person && !a.dead && !a.gone && (a.from ? a.from.seed === o.seed && a.from.id === o.id : a.person.id === o.id && G.seed === o.seed), a = G.actors.find(is);
   if (!a) return G.map.kind === 'interior' ? exit : undefined;
   return () => { if (!a.hidden) return a; const b = outdoors() && a.person ? G.map.buildings[a.person.home] : undefined; return b ? { x: b.doorX, y: b.doorY } : a; };
@@ -55,9 +55,9 @@ function person(o: S.Origin): (() => Spot | undefined) | undefined {
 function local(t: Task): { at?: () => Spot | undefined; person?: boolean } {
   const q = t.q; if (t.at) return G.kind === 'interior' ? { at: exit } : { at: t.at }; if (!q) return {};                                         // two of you and a landmark: the story already points at that
   if (q.kind === 'bounty' && q.state === 'ready') return { at: () => G.map.byTag.get('bounty') ?? (G.map.hall ? exit() : undefined) };
-  if (q.state === 'ready') return { at: person({ seed: q.seed, id: q.who }), person: true };
-  if (q.kind === 'deliver') return { at: person({ seed: q.seed, id: q.to! }), person: true };
-  if (q.kind === 'courier') { const p = G.people.find((x) => { const m = S.mem(G.d!, x.id); return !m.dead && !m.away && !m.moved; }); return { at: p && person({ seed: G.seed, id: p.id }), person: true }; }
+  if (q.state === 'ready') return { at: whereIs({ seed: q.seed, id: q.who }), person: true };
+  if (q.kind === 'deliver') return { at: whereIs({ seed: q.seed, id: q.to! }), person: true };
+  if (q.kind === 'courier') { const p = G.people.find((x) => { const m = S.mem(G.d!, x.id); return !m.dead && !m.away && !m.moved; }); return { at: p && whereIs({ seed: G.seed, id: p.id }), person: true }; }
   if (G.kind === 'interior') return { at: exit };
   if (!outdoors()) return {};
   const today = S.day(G.save), poi = G.map.pois.find((p) => p.tag === q.poi), out = (k: number) => { const c = G.d!.cleared[k]; return c === undefined || c !== -1 && c <= today; };
@@ -66,9 +66,24 @@ function local(t: Task): { at?: () => Spot | undefined; person?: boolean } {
     case 'hunt': case 'bounty': { const a = near(G.actors.filter((x) => x.def?.id === q.enemy && !x.dead && !x.gone)); if (a) return { at: () => a }; const g = near(G.map.groups.filter((x) => x.enemy === q.enemy && out(x.i))); return g ? { at: () => g } : {}; }
     case 'clear': { const a = poi && near(G.actors.filter((x) => x.team === 'foe' && !x.dead && !x.gone && Math.hypot(x.x - poi.x, x.y - poi.y) < 320)); return { at: () => a ?? poi }; }
     case 'find': return { at: () => { const p = G.map.byTag.get('find:' + q.who); return p && !p.gone ? p : poi; } };
-    case 'thief': { const who = q.clues === 9 ? q.who : near(G.actors.filter((a) => !!a.person && (a.from?.seed ?? G.seed) === q.seed && !!q.suspects?.includes(a.from?.id ?? a.person.id)))?.person?.id ?? q.who; return { at: person({ seed: q.seed, id: who }), person: true }; }
+    case 'thief': { const who = q.clues === 9 ? q.who : near(G.actors.filter((a) => !!a.person && (a.from?.seed ?? G.seed) === q.seed && !!q.suspects?.includes(a.from?.id ?? a.person.id)))?.person?.id ?? q.who; return { at: whereIs({ seed: q.seed, id: who }), person: true }; }
     default: return {};
   }
+}
+// ---- somewhere you picked off the map -------------------------------------------------------------------------------
+export interface Way { key: string; to: string; at: () => Spot | undefined; near: number; person?: boolean }
+let way: (Way & { place: string }) | null = null;
+const inRoom = () => G.kind === 'interior' || !!G.map.hall, placeNow = () => `${G.seed}:${G.map.hall ?? ''}`;
+export function headFor(w: Way | null): void { way = w && { ...w, place: G.kind === 'interior' ? `${G.seed}:` : placeNow() }; }
+/** Which way it is from here. From indoors, that starts with the door. Leaving the world altogether is changing your mind. */
+export function bound(): (Aim & { key: string }) | null {
+  if (!way) return null; const there = way.place === placeNow() && G.kind !== 'interior' && G.kind !== 'under';
+  if (!there && way.place !== `${G.seed}:`) { way = null; return null; }
+  const w = way, at = there ? w.at : G.kind === 'under' ? () => G.map.byTag.get('up') : exit; return at() ? { key: w.key, text: `To ${w.to}`, seed: G.seed, icon: 43, person: w.person, at } : null;
+}
+function arrive(): void {
+  if (!way || G.busy || inRoom() || G.kind === 'under' || way.place !== placeNow()) return; const q = way.at();
+  if (!q) { way = null; return; } if (Math.hypot(q.x - G.player.x, q.y - G.player.y) < way.near) { way = null; G.sfx('ui'); }
 }
 let kept: Aim | null = null, key = '', stale = 0;
 /** What the top of the screen should say while you follow something of your own choosing. */
@@ -93,11 +108,11 @@ export function aim(): Aim | null {
 export const guide: { f: () => { x?: number; y?: number; icon?: number; person?: boolean; mine?: boolean } | null } = { f: () => null };
 export function initTrack(): void {
   G.hooks.tick.push(() => {
-    if (G.save.track && !following()) delete G.save.track;
+    if (G.save.track && !following()) delete G.save.track; arrive();
     const o = G.busy || G.inCombat() || G.dead ? null : guide.f();
     if (!o || o.x === undefined || !o.mine && !G.set.hints) { unpoint('track'); return; }
     point('track', o.x, o.y!, o.icon ?? 53, 0.5, { far: true, quiet: !o.mine || !!o.person });
   });
-  G.hooks.end.push(() => { kept = null; key = ''; stale = 0; });
+  G.hooks.end.push(() => { kept = null; way = null; key = ''; stale = 0; });
 }
 export const marked = () => edges.find((e) => e.id === 'track');

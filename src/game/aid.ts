@@ -1,5 +1,6 @@
 // One thing each of them can do when you ask, and will do anyway if you are clearly not going to.
 import { input } from '../engine/input.ts';
+import { keyName } from '../engine/keys.ts';
 import { clamp, dist } from '../engine/math.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 import { ABILITY, CACHES, CACHE_HOME, NOSE } from '../content/abilities.ts';
@@ -18,7 +19,7 @@ import * as S from './state.ts';
 
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
 const hint = (id: string, t: string, icon: number) => { const s = G.save.story; if (!G.set.hints || s['h_' + id]) return; s['h_' + id] = 1; G.toast(t, icon); };
-export const aidKey = (who: string) => ({ keyboard: 'C', pad: 'the d-pad', touch: `${who}’s picture` })[input.source];
+export const aidKey = (who: string) => ({ keyboard: keyName('aid'), pad: 'the d-pad', touch: `${who}’s picture` })[input.source];
 
 // ---- who, and whether there is any point ---------------------------------------------------------------------------
 /** The friend beside you, if they are one of the four and on their feet. Somebody who only came to hold a door does not count. */

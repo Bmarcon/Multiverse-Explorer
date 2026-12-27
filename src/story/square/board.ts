@@ -1,9 +1,9 @@
 // The other board. Ott's has prices on it. This one has everything else.
-import { CARDS, NEWS_HALLS, SALE, SEEN } from '../../content/square.ts';
+import { CARDS, NEWS_HALLS, ODDITY, SALE, SEEN } from '../../content/square.ts';
 import { Rng, hash32 } from '../../engine/rng.ts';
 import { G } from '../../game/game.ts';
 import * as S from '../../game/state.ts';
-import { BIOME_INFO, LAWS, findSeed } from '../../world/profile.ts';
+import { LAWS, findSeed } from '../../world/profile.ts';
 import { going } from '../lives/index.ts';
 import { LIFE } from '../lives/lib.ts';
 import { follow, rumour } from '../mysteries/index.ts';
@@ -22,7 +22,7 @@ export function sighting(s: S.Save): { seed: number; t: string } {
   const d = Math.floor(S.day(s) / 2), r = new Rng(hash32(hash32(s.zero, s.born | 0), hash32(d, 0x5ee4))), top = Math.min(9, S.renown(s) + 2), kind = (['law', 'rich', 'vault', 'full'] as const)[d % 4]!;
   const put = String(s.story.sight ?? '').split(':').map(Number); let seed = put[0] === d ? put[1]! : 0;
   if (!seed) { for (let i = 0; i < 6; i++) { seed = findSeed(r, kind === 'law' ? { law: r.pick(Object.keys(LAWS)) as keyof typeof LAWS, maxDanger: top } : kind === 'rich' ? { minRich: 1.4, maxDanger: top } : kind === 'vault' ? { poi: 'vault', maxDanger: top } : { state: 'thriving', maxDanger: top }); if (!s.worlds[seed]?.visits) break; } s.story.sight = `${d}:${seed}`; }
-  const p = G.profile(seed), t = SEEN[kind][d % SEEN[kind].length]!.replaceAll('{s}', String(seed)).replaceAll('{b}', BIOME_INFO[p.biome].label).replaceAll('{l}', p.law ? LAWS[p.law].label.toLowerCase() : '').replaceAll('{p}', p.name);
+  const p = G.profile(seed), t = SEEN[kind][d % SEEN[kind].length]!.replaceAll('{s}', String(seed)).replaceAll('{l}', p.law ? ODDITY[p.law]! : '').replaceAll('{p}', p.name);
   return { seed, t };
 }
 export function cards(s = G.save): Card[] {

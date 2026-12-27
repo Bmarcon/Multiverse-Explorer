@@ -10,7 +10,7 @@ export function drawAir(): void {
   air.lanes.forEach((l, i) => {
     const el = box!.children[i] as HTMLElement; if (!air.on || !l) { el.classList.remove('on', 'old'); return; }
     if (el.dataset.id !== String(l.id)) {
-      el.dataset.id = String(l.id); const f = l.portrait ? portrait(l.portrait) : h('div', { class: 'portrait who' }, icon(48, 0.6)); f.hidden = !l.name; if (l.hue) { const g = f.querySelector('img'); if (g) g.style.filter = `hue-rotate(${l.hue * 0.5}deg)`; }
+      el.dataset.id = String(l.id); const f = l.portrait ? portrait(l.portrait, '', l.hue) : h('div', { class: 'portrait who' }, icon(48, 0.6)); f.hidden = !l.name;
       el.replaceChildren(f, h('p', {}, l.name ? h('b', {}, l.name, l.town ? h('small', {}, l.town) : '') : '', h('span', {}, l.t)));
     }
     el.classList.add('on'); el.classList.toggle('old', l.old);

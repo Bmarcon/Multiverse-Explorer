@@ -72,7 +72,7 @@ export function number(id: string, k: number, want: (p: WorldProfile) => boolean
 export const town = (p: WorldProfile): boolean => p.people >= 4;
 export const empty = (p: WorldProfile): boolean => p.people === 0;
 /** Kept on the dial without a fuss, when there are a handful at once. */
-export function jot(l: number[], why: string): void { const s = G.save; for (const q of l) { s.marks[q] ??= `${profile(q, s.zero).name} · ${why}`; if (!s.dialled.includes(q)) s.dialled.push(q); } G.toast(l.length > 1 ? `${l.length} numbers on your dial` : `Added seed ${l[0]}`, 62); }
+export function jot(l: number[], why: string): void { const s = G.save; for (const q of l) { s.marks[q] ??= `${profile(q, s.zero).name} · ${why}`; if (!s.dialled.includes(q)) s.dialled.push(q); } G.toast(l.length > 1 ? `${l.length} numbers on your dial` : `World ${l[0]} saved to your dial`, 62); }
 /** A list with one right answer in it, in an order that gives nothing away. `t` is the right one. */
 export function list(r: Rec, id: string, l: number[], s = G.save): void { r.d.t = l[0]!; new Rng(hash32(s.zero, id.length * 71 + l[0]!)).shuffle([...l]).forEach((q, i) => { r.d['n' + i] = q; }); }
 export const numbers = (r: Rec): number[] => [0, 1, 2, 3, 4, 5, 6].flatMap((i) => (r.d['n' + i] === undefined ? [] : [n(r, 'n' + i)]));

@@ -1,6 +1,7 @@
 // The two games that used to be the needle: something on the end of your line, and a voice under the static.
 import { audio } from '../engine/audio.ts';
 import { input } from '../engine/input.ts';
+import { KEYS } from '../engine/keys.ts';
 import { clamp } from '../engine/math.ts';
 import { button, h, icon, push } from './core.ts';
 
@@ -13,7 +14,7 @@ export function reel(a: ReelArg): Promise<number> {
     let alive = true, held = false, x = 0.2, v = 0, fish = 0.4, goal = 0.6, turn = 0.6, got = 0.3, over = 0, all = 0, last = performance.now(), grace = 0.9;
     const mine = h('i', { class: 'nzone' }), it = h('i', { class: 'nfish' }), bar = h('div', { class: 'nbar' }, mine, it), fill = h('i', { style: 'width:30%' }), line = h('div', { class: 'meter nline' }, fill), grip = button('Hold to reel', () => {}, { cls: 'lit' });
     const el = box('reel', a.title, a.hint, a.icon, bar, line, h('div', { class: 'nfoot' }, h('p', { class: 'fine' }, 'Let go to give it line'), grip)); mine.style.width = a.size * 100 + '%';
-    const on = (e: Event) => { held = true; e.preventDefault(); }, let_ = () => { held = false; }, kd = (e: KeyboardEvent) => { if ([' ', 'Enter', 'e', 'E', 'j', 'J'].includes(e.key)) { held = true; e.preventDefault(); e.stopPropagation(); } }, ku = () => { held = false; };
+    const on = (e: Event) => { held = true; e.preventDefault(); }, let_ = () => { held = false; }, kd = (e: KeyboardEvent) => { if (KEYS[e.code]?.some((b) => b === 'ok' || b === 'light')) { held = true; e.preventDefault(); e.stopPropagation(); } }, ku = () => { held = false; };
     el.addEventListener('pointerdown', on); window.addEventListener('pointerup', let_); window.addEventListener('pointercancel', let_); window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku);
     const finish = (n: number) => { if (!alive) return; alive = false; window.removeEventListener('pointerup', let_); window.removeEventListener('pointercancel', let_); window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku); off(); ok(n); };
     const off = push({ el, back: () => finish(0), ok: () => {} });

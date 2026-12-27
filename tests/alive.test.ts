@@ -5,6 +5,8 @@ import { G, P, S, heard, start, tick } from './help/play.ts';
 import { gust, lean, now, prints, PRINTS, squallAt, star, underfoot } from '../src/game/ambient.ts';
 import { makeFoe } from '../src/game/foes.ts';
 import { updateFolk } from '../src/game/folk.ts';
+import { CHATTER, CHATTER_PLAYER, CHATTER_RIVAL } from '../src/content/voices.ts';
+import type { Actor } from '../src/game/actor.ts';
 import { profile, type WorldProfile } from '../src/world/profile.ts';
 
 const D = 1 / 20;
@@ -41,4 +43,13 @@ test('nothing small stays for a fight', () => {
 test('a star falls at night, not in the rain, and not while you are talking', () => {
   const seed = some((q) => q.biome === 'meadow' && q.weather === 'clear' && !q.hush && !q.law && q.people > 2), s = open(seed); const till = (h: number) => { s.clock += ((h - G.hour + 24) % 24) * 60; }; till(13); now.star(); tick(D); assert.equal(star.t, -1, 'at lunchtime'); till(23); G.busy = 1; tick(D); assert.equal(star.t, -1); G.busy = 0; tick(D); assert.ok(star.t >= 0); let n = 0; for (let i = 0; i < 200; i++) { tick(D); if (star.t < 0) n++; } assert.ok(n > 170, 'it is over quickly'); void heard;
   const wet = some((q) => q.weather === 'rain' && !q.hush && !q.law); P.enterWorld(wet); for (let i = 0; i < 6000; i++) tick(D); assert.equal(star.t, -1);
+});
+test('small talk takes turns, gets to the end, and isn’t repeated while it’s still in the air', () => {
+  const seed = some((q) => q.state === 'village' && q.people >= 7 && !q.hush && !q.law && q.weather === 'clear'), s = open(seed); s.clock = Math.floor(s.clock / S.DAY) * S.DAY + 700; P.enterWorld(seed);
+  const all = [...CHATTER, ...CHATTER_RIVAL, ...Object.values(CHATTER_PLAYER).flat()], first = new Map(all.map((l) => [l[0] as string, l])), p = G.player, c = G.map.centre; p.x = c.x + 170; p.y = c.y + 150;
+  const heardNow = new Map<Actor, string>(), openers: string[] = [], going = new Map<string, number>(); let done = 0;
+  run(150, () => { for (const a of G.actors) { const t = a.bubble?.text; if (!t || heardNow.get(a) === t) continue; heardNow.set(a, t); if (first.has(t)) { openers.push(t); going.set(t, 1); } else for (const [o, k] of going) if (first.get(o)![k] === t) { if (k + 1 === first.get(o)!.length) { going.delete(o); done++; } else going.set(o, k + 1); } } });
+  assert.ok(openers.length >= 6, `only ${openers.length} chats`); assert.ok(done >= openers.length - 3, `${done} of ${openers.length} got to the end`);
+  for (let i = 0; i < openers.length; i++) assert.ok(!openers.slice(Math.max(0, i - 6), i).includes(openers[i]!), `${openers[i]} twice in a row`);
+  assert.equal(new Set(all.map((l) => l[0])).size, all.length, 'two exchanges start the same way'); for (const l of all) for (const t of l) assert.ok(t.length <= 30, `too long for a bubble: ${t}`);
 });

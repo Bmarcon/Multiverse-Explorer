@@ -32,7 +32,7 @@ async function answered(): Promise<void> {
     await tell('The same four notes. Then it stops, and it looks at the stones, and it looks at you.'); await tell('It’s always stopped there. You thought that was the end of the song. It’s a gap.');
     setFlag('song');
   });
-  look(null); busy = false; G.toast('Any of the four. It’s your bit', 60);
+  look(null); busy = false; G.toast('It’s your turn. Play any one of the four stones', 60);
 }
 async function yours(i: number): Promise<void> {
   busy = true; setFlag('note', i + 1); setFlag('song', 2);

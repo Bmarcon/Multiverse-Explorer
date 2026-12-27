@@ -19,8 +19,8 @@ export function photos(): Promise<unknown> {
     const show = (): void => redraw(box, () => {
       const p = all.find((q) => q.key === sel);
       box.replaceChildren(h('div', { class: 'cols bench' },
-        h('div', { class: 'left shots' }, ...all.map((q) => h('button', { class: 'shot' + (q.key === sel ? ' sel' : ''), 'data-f': 1, 'data-first': q.key === sel ? '1' : undefined, title: q.name, on: () => { sel = q.key; audio.sfx('ui', 0.6); show(); } }, portrait(q.portrait), q.dead ? sprite('keep_40', 0.5) : null))),
-        h('div', { class: 'right' }, p ? h('div', { class: 'detail' }, h('div', { class: 'polaroid' }, portrait(p.portrait), h('p', {}, p.line), p.dead ? sprite('keep_40', 0.8) : null), h('h4', {}, p.name), h('p', { class: 'fine' }, `${p.job} · ${p.where}`)) : none('Nobody yet.'))));
+        h('div', { class: 'left shots' }, ...all.map((q) => h('button', { class: 'shot' + (q.key === sel ? ' sel' : ''), 'data-f': 1, 'data-first': q.key === sel ? '1' : undefined, title: q.name, on: () => { sel = q.key; audio.sfx('ui', 0.6); show(); } }, portrait(q.portrait, '', q.hue), q.dead ? sprite('keep_40', 0.5) : null))),
+        h('div', { class: 'right' }, p ? h('div', { class: 'detail' }, h('div', { class: 'polaroid' }, portrait(p.portrait, '', p.hue), h('p', {}, p.line), p.dead ? sprite('keep_40', 0.8) : null), h('h4', {}, p.name), h('p', { class: 'fine' }, `${p.job} · ${p.where}`)) : none('Nobody yet.'))));
     });
     show();
   }, { cls: 'wide' });
@@ -32,7 +32,7 @@ export function keepsakes(box: HTMLElement): void {
     const all = keeps(G.save), p = all.find((q) => q.id === kept) ?? all[0];
     box.replaceChildren(h('div', { class: 'cols bench' },
       h('div', { class: 'left list' }, h('div', { class: 'grid five' }, ...all.map((q) => h('button', { class: 'cell keep' + (q === p ? ' sel' : ''), 'data-f': 1, title: q.name, on: () => { kept = q.id; audio.sfx('ui', 0.6); show(); } }, sprite(`keep_${q.art}`, 0.8))))),
-      h('div', { class: 'right' }, p ? h('div', { class: 'detail' }, h('div', { class: 'big' }, sprite(`keep_${p.art}`, 2)), h('h4', {}, p.name), h('p', {}, p.note)) : none('Nothing yet.'))));
+      h('div', { class: 'right' }, p ? h('div', { class: 'detail pic' }, h('div', { class: 'big' }, sprite(`keep_${p.art}`, 2)), h('h4', {}, p.name), h('p', {}, p.note)) : none('Nothing yet.'))));
   });
   show();
 }
@@ -44,7 +44,7 @@ export function cabinet(): Promise<unknown> {
       const cell = (k: string | undefined, cls = '') => { const q = k && shown(s, k); return h('button', { class: `cell keep ${cls} ${k && k === sel ? 'sel' : ''}`, 'data-f': 1, disabled: !q, title: q ? q.name : 'Empty', on: () => { sel = k!; audio.sfx('ui', 0.6); show(); } }, q ? sprite(q.sprite, 0.9) : null); };
       box.replaceChildren(all.length ? h('div', { class: 'cols bench' },
         h('div', { class: 'left list' }, h('h3', {}, 'Behind the glass', h('small', {}, `${inn.length}/${S.SHOW_MAX}`)), h('div', { class: 'grid three' }, ...Array.from({ length: S.SHOW_MAX }, (_, i) => cell(inn[i]))), h('h3', {}, 'Everything you could show'), h('div', { class: 'grid five' }, ...all.map((k) => cell(k, inn.includes(k) ? 'quick' : '')))),
-        h('div', { class: 'right' }, p ? h('div', { class: 'detail' }, h('div', { class: 'big' }, sprite(p.sprite, 2)), h('h4', {}, p.name), h('p', {}, p.note), h('div', { class: 'acts' }, button(on ? 'Take it out' : 'Put it in', () => { audio.sfx(display(s, sel) ? 'pickup' : 'uiBad'); show(); }, { cls: 'lit', off: !on && inn.length >= S.SHOW_MAX ? 'The cabinet’s full' : false }))) : null))
+        h('div', { class: 'right' }, p ? h('div', { class: 'detail pic' }, h('div', { class: 'big' }, sprite(p.sprite, 2)), h('h4', {}, p.name), h('p', {}, p.note), h('div', { class: 'acts' }, button(on ? 'Take it out' : 'Put it in', () => { audio.sfx(display(s, sel) ? 'pickup' : 'uiBad'); show(); }, { cls: 'lit', off: !on && inn.length >= S.SHOW_MAX ? 'The cabinet’s full' : false }))) : null))
         : none('Nine empty places. Relics go in here, and anything you’ve been given to remember somewhere by.'));
     });
     show();
@@ -60,7 +60,7 @@ export function jukebox(): Promise<unknown> {
       const w = sel >= 0 ? s.worlds[sel] : undefined, p = w && G.profile(sel);
       box.replaceChildren(h('div', { class: 'cols bench' },
         h('div', { class: 'left list' }, row(-1, 'The garage', 'As it was', sprite('keep_36', 0.6)), ...all.map((q) => row(q.seed, called(q.seed), String(q.seed), q.fav ? sprite('keep_60', 0.6) : icon(29, 0.8)))),
-        h('div', { class: 'right' }, h('div', { class: 'detail' }, h('div', { class: 'big' }, icon(29, 2)), h('h4', {}, p ? called(sel) : 'The garage'), h('p', { class: 'fine' }, p ? `${BIOME_INFO[p.biome].label} · ${sel}` : 'The one that was playing when it all started'), p ? h('p', {}, w!.visits === 1 ? 'You’ve heard it once.' : `You’ve heard it ${w!.visits} times.`) : null, p ? h('div', { class: 'acts' }, button(w!.fav ? 'Take it off the favourites' : 'Keep it near the front', () => { if (w!.fav) delete w!.fav; else w!.fav = 1; audio.sfx('ui'); show(); })) : null))));
+        h('div', { class: 'right' }, h('div', { class: 'detail pic' }, h('div', { class: 'big' }, icon(29, 2)), h('h4', {}, p ? called(sel) : 'The garage'), h('p', { class: 'fine' }, p ? `${BIOME_INFO[p.biome].label} · ${sel}` : 'The one that was playing when it all started'), p ? h('p', {}, w!.visits === 1 ? 'You’ve heard it once.' : `You’ve heard it ${w!.visits} times.`) : null, p ? h('div', { class: 'acts' }, button(w!.fav ? 'Take it off the favourites' : 'Keep it near the front', () => { if (w!.fav) delete w!.fav; else w!.fav = 1; audio.sfx('ui'); show(); })) : null))));
     });
     show();
   }, { cls: 'wide' });
@@ -115,7 +115,7 @@ export function lights(): Promise<[number, number] | undefined> {
       const side = h('div', { class: 'mapside' }, h('div', { class: 'wname' }, h('h4', {}, called(picked)), h('p', { class: 'fine' }, `${BIOME_INFO[G.profile(picked).biome].label} · ${picked}`)), v ? h('div', { class: 'speaks' }, portrait(v.portrait), h('p', {}, ask ? `${v.name} picks up. They’d like to see you, when you’ve got a minute.` : `${v.name} picks up.`)) : h('p', { class: 'fine' }, 'It rings. Nobody’s near it.'),
         h('h3', {}, 'On the line', h('small', {}, `${l.length}/${room2(picked)}`)), ...l.map((n) => h('div', { class: 'obj' }, h('p', {}, called(n)), button('Unplug', () => { unlink(picked, n); audio.sfx('uiBack'); G.toast(DOWN, 62); G.persist(); show(); }))), l.length ? '' : h('p', { class: 'fine' }, 'Nobody yet.'),
         h('h3', {}, 'Join them to'), free <= 0 ? h('p', { class: 'fine' }, 'Every socket under this one’s full.') : can.length ? h('div', { class: 'list' }, ...can.slice().reverse().map((n) => town(n, String(n), () => close([picked, n])))) : h('p', { class: 'fine' }, s.lit.length < 3 ? 'There’s only the two of them, for now.' : 'Nobody else has a socket free.'));
-      box.replaceChildren(h('div', { class: 'mapcols lightcols' }, h('div', { class: 'lightleft' }, h('div', { class: 'lightbox' }, c), h('p', { class: 'fine' }, `${s.lit.length} lights · ${s.links?.length ?? 0} lines · ${together()} together`), h('div', { class: 'list towns' }, ...s.lit.slice().reverse().map((n) => town(n, linked(n).length ? `on the line to ${linked(n).length}` : 'on its own', () => { picked = n; audio.sfx('ui', 0.6); show(); }, n === picked)))), side));
+      box.replaceChildren(h('div', { class: 'mapcols lightcols' }, h('div', { class: 'lightleft' }, h('div', { class: 'lightbox' }, c), h('p', { class: 'fine' }, `${s.lit.length === 1 ? 'One town' : `${s.lit.length} towns`} lit. ${s.links?.length ? `${s.links.length === 1 ? 'One line' : `${s.links.length} lines`} up, and ${together()} of them can all talk to each other.` : 'None of them are joined up yet.'}`), h('div', { class: 'list towns' }, ...s.lit.slice().reverse().map((n) => town(n, linked(n).length ? `on the line to ${linked(n).length}` : 'on its own', () => { picked = n; audio.sfx('ui', 0.6); show(); }, n === picked)))), side));
     });
     show(); paint(0); return { onClose: () => { on = false; } };
   }, { cls: 'wide' });

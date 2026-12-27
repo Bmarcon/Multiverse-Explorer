@@ -11,7 +11,7 @@ import { witness, witnesses, activeCompanion } from './folk.ts';
 import { did } from './deeds.ts';
 import { deepKey } from './foes.ts';
 import { G } from './game.ts';
-import { canRecall, enterRoom, leaveRoom, startRecall, story, travel, GARAGE, CITADEL } from './places.ts';
+import { canRecall, enterRoom, leaveRoom, startRecall, story, travel, vaultFace, GARAGE, CITADEL } from './places.ts';
 import { useClue } from './quests.ts';
 import * as S from './state.ts';
 import { compass, talkTo } from './talk.ts';
@@ -39,7 +39,7 @@ export function findTarget(): void {
   for (const a of G.actors) {
     if (a === p || a.gone || a.dead || a.hidden || a.team === 'foe' || a.passive || a.mode === 'flee') continue;
     if (a.pet) { if (!G.inCombat()) see(a.x, a.y, 30, () => (G.target = { actor: a, label: a.tag === 'critter' ? `Pat ${pet()?.name}` : a.sprite === 'biscuit' ? 'Pat Biscuit' : 'Pat Crumb' }), 16); continue; }
-    if (a.ally && p.moving) continue;
+    if (a.ally && (p.moving || G.inCombat())) continue;                    // there will be time to talk afterwards
     if (a.person) see(a.x, a.y, 50, () => (G.target = { actor: a, label: a.person!.name }), G.inCombat() ? 60 : a.ally ? 18 : -8);
   }
   for (const q of G.map.props) if (q.label && !q.gone) see(q.x, q.y, 44 + q.bw / 2, () => (G.target = { prop: q, label: q.label! }));
@@ -63,7 +63,7 @@ async function pat(a: Actor): Promise<void> {
   if (!G.inCombat()) { G.player.hp = Math.min(G.player.maxHp, G.player.hp + 4); if (Math.random() < 0.2 && a.tag !== 'critter') G.toast('Good girl', 63); }
 }
 
-const RARE: Record<string, string[]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'venom'], fungal: ['gel', 'ichor'], glass: ['lens', 'venom'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'], neon: ['circuit', 'battery'], reef: ['lens', 'gel'], autumn: ['ember', 'resin'], sky: ['rift', 'cloth'], bloom: ['resin', 'herb'], bone: ['bone', 'ichor'] };
+export const RARE: Record<string, string[]> = { frost: ['frost', 'herb'], ash: ['ember', 'alloy'], verdant: ['resin', 'venom'], fungal: ['gel', 'ichor'], glass: ['lens', 'venom'], drowned: ['battery', 'chitin'], meadow: ['resin', 'cloth'], crystal: ['rift', 'lens'], city: ['circuit', 'copper'], neon: ['circuit', 'battery'], reef: ['lens', 'gel'], autumn: ['ember', 'resin'], sky: ['rift', 'cloth'], bloom: ['resin', 'herb'], bone: ['bone', 'ichor'] };
 export function loot(tag: string, tier: number): S.Slot[] {
   const r = new Rng(hash32(G.seed, hash32(tag.length * 31, tag.charCodeAt(tag.length - 1) + tag.charCodeAt(3) * 7))), b = G.prof?.biome ?? 'meadow', d = G.danger, out: S.Slot[] = [];
   const add = (id: string, n: number) => { const x = out.find((o) => o.id === id); if (x) x.n += n; else out.push({ id, n }); };
@@ -88,7 +88,7 @@ export async function useProp(p: Prop): Promise<void> {
     if (p.kind === 'node') return harvest(p);
     if (p.kind === 'clue') { const t = useClue(p); if (t) await say(t); return; }
     if (tag === 'exit') { G.busy--; leaveRoom(); G.busy++; return; }
-    if (tag === 'home') { const i = await G.ui.choose([{ t: 'Return to the garage', tag: 'bye' }, { t: 'Dial another seed', tag: 'ask' }, { t: 'Stay here', tag: 'bye' }]); if (i === 0) void travel(GARAGE); if (i === 1) void dial(); return; }
+    if (tag === 'home') { const i = await G.ui.choose([{ t: 'Return to the garage', tag: 'bye' }, { t: 'Dial another world', tag: 'ask' }, { t: 'Stay here', tag: 'bye' }]); if (i === 0) void travel(GARAGE); if (i === 1) void dial(); return; }
     if (tag === 'board' || tag === 'bounty') { await G.ui.open('board', { bounty: tag === 'bounty' }); return; }
     if (tag === 'satchel') { try { const q = JSON.parse(d.flags.satchel as string) as { items: S.Slot[] }; const left: S.Slot[] = []; for (const i of q.items) { const n = G.gain(i.id, i.n); if (n) left.push({ id: i.id, n }); } if (left.length) d.flags.satchel = JSON.stringify({ x: p.x, y: p.y, items: left }); else { delete d.flags.satchel; G.map.removeProp(p); } } catch { delete d.flags.satchel; G.map.removeProp(p); } return; }
     if (tag.startsWith('search:')) return void (await search(p));
@@ -131,7 +131,7 @@ async function pylon(p: Prop): Promise<void> {
   G.sfx('upgrade'); G.sparks(p.x, p.y - 50, 16, '#4fe8d0', 80, -30);
   const n = [0, 1, 2].filter((i) => d.opened[`${base}p${i}`]).length;
   G.toast(n === 3 ? 'The vault’s unlocked' : `Pylons lit · ${n}/3`, 56);
-  if (n === 3) { G.shake(5); G.sfx('door'); }
+  vaultFace(G.map, d); if (n === 3) { G.shake(5); G.sfx('door'); }
 }
 const FROM = () => ({ x: G.map.centre.x, y: G.map.centre.y });
 async function landmark(p: Prop, kind: string, today: number): Promise<void> {
@@ -144,14 +144,14 @@ async function landmark(p: Prop, kind: string, today: number): Promise<void> {
       const i = await G.ui.choose([{ t: 'Rest a palm on the stone', tag: 'heart' }, { t: 'Offer 1 rift crystal', tag: 'gift', off: S.count(s, 'rift') ? undefined : 'No rift crystal' }, { t: 'Walk away', tag: 'bye' }], 'Worn smooth at the height of a resting hand. Warm under the dust.');
       if (i === 2 || i < 0) return;
       d.opened[tag] = today + 1; G.sfx('heal'); G.player.hp = G.player.maxHp; s.energy = S.maxEnergy(s); G.addFx({ sprite: 'fx_15', x: G.player.x, y: G.player.y - 18, dur: 0.7, scale: 1.3, grow: 0.5 });
-      if (i === 1) { S.take(s, 'rift', 1); G.buffs.stim = 90; G.buffs.stew = 30; for (const q of G.people) S.addRel(S.mem(d, q.id), 3); G.toast('Restored, quickened and better liked', 53); } else G.toast('Health and energy restored', 44);
+      if (i === 1) { S.take(s, 'rift', 1); G.buffs.stim = 90; G.buffs.stew = 30; for (const q of G.people) S.addRel(S.mem(d, q.id), 3); G.toast('Better, faster, and everybody here likes you more', 53); } else G.toast('Health and energy restored', 44);
       return;
     }
     case 'vault': {
-      if (!first) { await say('Empty. The hinges still hold a note.'); return; }
+      if (!first) { await say('Bare shelves, all the way back. You were very thorough.'); return; }
       const n = [0, 1, 2].filter((i) => d.opened[`${tag}p${i}`]).length;
       if (n < 3) { await say(`Lights above the wheel · ${n}/3. Wake the nearby pylons.`); return; }
-      d.opened[tag] = 1; G.sfx('door'); G.shake(6); await say('One finger’s enough to turn the wheel now.'); spill(loot(tag, 3), p.x, p.y); G.fame(8); S.log(s, `Opened the vault in ${G.prof!.name}.`); return;
+      d.opened[tag] = 1; G.sfx('door'); G.shake(6); await say('One finger’s enough to turn the wheel now.'); G.sfx('open'); vaultFace(G.map, d); spill(loot(tag, 3), p.x, p.y); G.fame(8); S.log(s, `Opened the vault in ${G.prof!.name}.`); return;
     }
     case 'monolith': await say(`“${MONOLITH[G.seed % MONOLITH.length]}”`); if (first) { d.opened[tag] = 1; G.fame(3); G.player.st.hush = 3; spill([{ id: 'ink', n: 1 + (G.danger > 5 ? 1 : 0) }, ...(G.danger >= 7 ? [{ id: 'null', n: 1 }] : [])], p.x, p.y); G.sfx('quiet'); S.log(s, `Stone at ${G.prof!.name}. “${MONOLITH[G.seed % MONOLITH.length]}”`); } return;
     case 'mast': if (!first) { await say('A slow count underneath the static.'); return; } d.opened[tag] = 1; G.sfx('dial'); await say('One turn of the dish and the landmarks light up like pins on a circuit board.'); for (const q of G.map.pois) if (!d.found.includes(q.tag)) d.found.push(q.tag); G.toast('All landmarks mapped', 43); G.fame(1); return;
@@ -189,7 +189,7 @@ export async function openGun(): Promise<void> {
 }
 /** Seed Zero, before anyone has been through and lived to say so. */
 export const lastDoor = (n: number): boolean => n === G.save.zero && !!G.save.up.null && !G.save.story.ending && !G.save.worlds[n]?.visits;
-export const zeroNote = (): string => `No recall until the door is sealed. Lines held in ${Math.min(6, S.pledgedWorlds(G.save))}/6 worlds.`;
+export const zeroNote = (): string => `You can’t come home until the door’s sealed. Lines held in ${Math.min(6, S.pledgedWorlds(G.save))}/6 worlds.`;
 async function choose(away: boolean): Promise<number | null> {
   const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | null;
   if (to === null || to === undefined) return null;

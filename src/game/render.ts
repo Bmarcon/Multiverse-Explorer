@@ -3,16 +3,19 @@ import { clamp, damp, dir8, dist, TAU } from '../engine/math.ts';
 import { noise2 } from '../engine/rng.ts';
 import { draw, frames, has, image, imageNow, rect, spriteUrl, text, textImg, viewFor, type View } from '../engine/gfx.ts';
 import { input } from '../engine/input.ts';
+import { keyName } from '../engine/keys.ts';
+import { padName } from '../engine/pads.ts';
 import { WEAPONS } from '../content/weapons.ts';
 import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
-import type { Actor } from './actor.ts';
+import type { Act, Actor } from './actor.ts';
 import { decoy } from './aid.ts';
 import { MINUTE, playerState, setMouseWorld } from './combat.ts';
 import { edges } from './edges.ts';
+import { lay, wash } from './floor.ts';
 import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
 import { homeFlash, homeThing, homeWalls } from './homeart.ts';
-import { G } from './game.ts';
+import { G, type Fx } from './game.ts';
 import { rule } from './rare/rules.ts';
 import { DOOR, HOLD } from './gun.ts';
 import { recallTime } from './places.ts';
@@ -51,37 +54,67 @@ export function resize(now = false): void {
 export const viewNow = () => view;
 
 // ---- ground ------------------------------------------------------------------------------------
+/** The square being painted ahead of time, a little in each frame. They all share the same few sheets of scrap paper, so there’s only ever one on the go. */
+let job: { k: string; it: Generator<void, void> } | null = null;
 function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
-  if (chunkMap !== m) { chunks.clear(); chunkMap = m; }
+  if (chunkMap !== m) { chunks.clear(); chunkMap = m; job = null; }
   const k = i + ',' + j, hit = chunks.get(k);
   if (hit) return hit;
-  if (chunks.size > 26) chunks.delete(chunks.keys().next().value!);
+  // Wanted now. Whatever was half done is finished first.
+  if (job) { while (!job.it.next().done); job = null; const done = chunks.get(k); if (done) return done; }
+  for (const it = paint(m, i, j); !it.next().done;);
+  return chunks.get(k)!;
+}
+/** Gets on with the nearest square that will be wanted soon, for a few thousandths of a second. */
+function ahead(m: GameMap, i0: number, j0: number, i1: number, j1: number): void {
+  if (!job) {
+    let best = 1e9, at: [number, number] | null = null; const px = G.player.x + G.player.fx * 160, py = G.player.y + G.player.fy * 160;
+    for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has(i + ',' + j)) { const d = Math.hypot((i + 0.5) * CH - px, (j + 0.5) * CH - py); if (d < best) { best = d; at = [i, j]; } }
+    if (!at) return; job = { k: at.join(), it: paint(m, at[0], at[1]) };
+  }
+  for (const until = performance.now() + 3.5; performance.now() < until;) if (job.it.next().done) { job = null; return; }
+}
+/** Paints one square, stopping for breath wherever it says `yield`. */
+function* paint(m: GameMap, i: number, j: number): Generator<void, void> {
   const c = document.createElement('canvas'), x = c.getContext('2d')!, r = rect('tiles_' + m.tiles)!, pg = atlasPage(r[0]), n = CH / TILE, raw = m.profile?.tint ?? 0, tint = m.tiles === 'fire' ? clamp(raw, -10, 10) : raw;  // lava is lava, wherever you are
   c.width = c.height = CH;
   if (tint) x.filter = `hue-rotate(${tint}deg)`;
-  if (m.organic) stitched(m, i, j, x);
+  // Painted first and tinted after, all at once, which is a great deal quicker than tinting every tile.
+  if (m.organic) { rawCv ??= scratch(); yield* stitched(m, i, j, rawCv.getContext('2d')!); x.drawImage(rawCv, 0, 0); }
   else for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
     const X = i * n + a, Y = j * n + b, q = [m.c(X, Y), m.c(X + 1, Y), m.c(X, Y + 1), m.c(X + 1, Y + 1)];
     if (X >= m.w || Y >= m.h || X < 0 || Y < 0) { x.fillStyle = '#000'; x.fillRect(a * TILE, b * TILE, TILE, TILE); continue; }
     const liq = q.includes(T_LIQUID), t = liq ? T_LIQUID : T_PATH, id = (q[0] === t ? 8 : 0) + (q[1] === t ? 4 : 0) + (q[2] === t ? 2 : 0) + (q[3] === t ? 1 : 0);
     x.drawImage(pg, r[1] + id * TILE, r[2] + (liq || id === 0 ? 0 : TILE), TILE, TILE, a * TILE, b * TILE, TILE, TILE);
   }
-  x.filter = 'none';
+  x.filter = 'none'; yield;
   // Broad light and dark patches stop the ground from reading as a grid.
   const s = (m.profile?.seed ?? 7) & 0xffff;
-  for (let b = 0; b < CH; b += 8) for (let a = 0; a < CH; a += 8) {
-    const v = noise2(s, (i * CH + a) / 150, (j * CH + b) / 130) * 0.65 + noise2(s + 5, (i * CH + a) / 46, (j * CH + b) / 40) * 0.35 - 0.5;
-    if (Math.abs(v) < 0.09) continue;
-    x.fillStyle = v < 0 ? '#1c1233' : '#fff3d0';
-    x.globalAlpha = Math.min(0.13, Math.abs(v) * 0.24);
-    x.fillRect(a, b, 8, 8);
-  }
-  x.globalAlpha = 1;
-  chunks.set(k, c);
-  return c;
+  wash(x, i * CH, j * CH, CH, (X, Y) => { const v = noise2(s, X / 150, Y / 130) * 0.65 + noise2(s + 5, X / 46, Y / 40) * 0.35 - 0.5, a = Math.min(0.15, Math.abs(v) * 0.3); return v < 0 ? [28, 18, 51, a] : [255, 243, 208, a]; });
+  if (chunks.size > 26) chunks.delete(chunks.keys().next().value!);
+  chunks.set(i + ',' + j, c);
 }
 const scratch = () => { const c = document.createElement('canvas'); c.width = c.height = CH; return c; };
-let maskCv: HTMLCanvasElement | null = null, layCv: HTMLCanvasElement | null = null;
+const seenCols = new Map<string, [string, string, string] | null>();
+/** What colour the ground, the water and the paths really are here, once this world has tinted them. The maps are drawn with these. Null when it cannot be read. */
+export function groundColours(m: GameMap): [string, string, string] | null {
+  const tint = m.tiles === 'fire' ? clamp(m.profile?.tint ?? 0, -10, 10) : m.profile?.tint ?? 0, k = m.tiles + tint, hit = seenCols.get(k); if (hit !== undefined) return hit;
+  let out: [string, string, string] | null = null; const r = rect('tiles_' + m.tiles);
+  try {
+    if (r) {
+      const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = TILE * 3; c.height = TILE; if (tint) x.filter = `hue-rotate(${tint}deg)`;
+      for (const [i, sx, sy] of [[0, 0, 0], [1, 15 * TILE, 0], [2, 15 * TILE, TILE]] as const) x.drawImage(atlasPage(r[0]), r[1] + sx, r[2] + sy, TILE, TILE, i * TILE, 0, TILE, TILE);
+      const mean = (i: number): [number, number, number] => { const d = x.getImageData(i * TILE, 0, TILE, TILE).data, q: [number, number, number] = [0, 0, 0]; for (let n = 0; n < d.length; n += 4) for (let j = 0; j < 3; j++) q[j] += d[n + j]! / (TILE * TILE); return q; };
+      const lum = (q: number[]) => q[0]! * 0.3 + q[1]! * 0.59 + q[2]! * 0.11, move = (q: [number, number, number], by: number): [number, number, number] => [q[0] + by, q[1] + by, q[2] + by];
+      const land = mean(0); let wet = mean(1), way = mean(2);
+      // Three things that are nearly one colour are no use on a map.
+      if (Math.abs(lum(way) - lum(land)) < 20) way = move(way, 26); if (Math.abs(lum(wet) - lum(land)) < 22) wet = move(wet, -34);
+      const css = (q: number[]) => `rgb(${q.map((v) => Math.round(clamp(v, 0, 255))).join()})`; out = [css(land), css(wet), css(way)];
+    }
+  } catch { /* a page that will not let its pictures be read back */ }
+  seenCols.set(k, out); return out;
+}
+let rawCv: HTMLCanvasElement | null = null, maskCv: HTMLCanvasElement | null = null, layCv: HTMLCanvasElement | null = null;
 const RIM: Record<string, { foam: string; bank: string }> = {
   frost: { foam: '#ffffff', bank: '#7fa6dc' }, ash: { foam: '#ffe27a', bank: '#1c0a10' }, glass: { foam: '#d8ffe9', bank: '#7c5638' }, fungal: { foam: '#d9b8ff', bank: '#101a2c' },
   drowned: { foam: '#e6fff6', bank: '#2b4038' }, crystal: { foam: '#ffe9ff', bank: '#2c1a44' }, zero: { foam: '#b9c4b4', bank: '#1c1a22' }, neon: { foam: '#7dfcff', bank: '#0c0a1c' },
@@ -89,19 +122,21 @@ const RIM: Record<string, { foam: string; bank: string }> = {
 };
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 /** Worlds with a seam are painted twice, once per side, and joined along a thin bright thread. */
-function stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D): void {
-  if (!m.tiles2) { organic(m, i, j, x, m.tiles); return; }
+function* stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D): Generator<void, void> {
+  if (!m.tiles2) { yield* organic(m, i, j, x, m.tiles); return; }
   const X0 = i * CH, Y0 = j * CH; let lo = 1e9, hi = -1e9;
   for (let b = 0; b <= CH; b += 32) for (let a = 0; a <= CH; a += 32) { const v = m.side(X0 + a, Y0 + b); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  if (hi < -0.25) { organic(m, i, j, x, m.tiles); return; }
-  if (lo > 0.25) { organic(m, i, j, x, m.tiles2); return; }
-  organic(m, i, j, x, m.tiles);
+  if (hi < -0.25) { yield* organic(m, i, j, x, m.tiles); return; }
+  if (lo > 0.25) { yield* organic(m, i, j, x, m.tiles2); return; }
+  yield* organic(m, i, j, x, m.tiles);
   secCv ??= scratch(); seamCv ??= scratch();
   const q = secCv.getContext('2d')!, z = seamCv.getContext('2d')!, mask = z.createImageData(CH, CH), line = z.createImageData(CH, CH), on = new Uint8Array(CH * CH);
   q.globalCompositeOperation = 'copy'; q.fillStyle = '#000'; q.fillRect(0, 0, CH, CH); q.globalCompositeOperation = 'source-over';
-  organic(m, i, j, q, m.tiles2);
+  yield* organic(m, i, j, q, m.tiles2); yield;
   for (let y = 0; y < CH; y += 2) for (let a = 0; a < CH; a += 2) if (m.side(X0 + a, Y0 + y) > 0) { const k = y * CH + a; on[k] = on[k + 1] = on[k + CH] = on[k + CH + 1] = 1; }
+  yield;
   for (let k = 0; k < CH * CH; k++) {
+    if (k % (CH * 64) === 0) yield;
     if (on[k]) mask.data[k * 4 + 3] = 255;
     const edge = on[k] !== on[k + 2] || on[k] !== on[k + CH * 2], near = on[k] !== on[k + 6] || on[k] !== on[k + CH * 6] || on[k] !== on[k - 6] || on[k] !== on[k - CH * 6];
     if (k % CH > CH - 8 || k > CH * (CH - 8) || k % CH < 8 || k < CH * 8) { if (!edge || k % CH > CH - 3 || k > CH * (CH - 3)) continue; }
@@ -115,15 +150,15 @@ function stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D)
 }
 let secCv: HTMLCanvasElement | null = null, seamCv: HTMLCanvasElement | null = null;
 /** Fills a chunk with ground, then lays paths and liquid over it along smooth, slightly ragged edges. */
-function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, tiles: string): void {
+function* organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, tiles: string): Generator<void, void> {
   const r = rect('tiles_' + tiles)!, pg = atlasPage(r[0]), sx = r[1], sy = r[2], n = CH / TILE, W = m.w + 1;
-  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) x.drawImage(pg, sx, sy, TILE, TILE, a * TILE, b * TILE, TILE, TILE);
+  const seed = m.profile?.seed ?? 7; lay(x, tiles, '', pg, sx, sy, seed, i * CH, j * CH, CH); yield;
   maskCv ??= scratch(); layCv ??= scratch();
   const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = CH + UP * 2;
   for (const t of [T_PATH, T_LIQUID]) {
     const f = m.field(t), on = new Uint8Array(R * R);
     let any = false;
-    for (let b = -1; b <= n; b++) for (let a = -1; a <= n; a++) {
+    for (let b = -1; b <= n; b++) { if (any) yield; for (let a = -1; a <= n; a++) {
       const tx = i * n + a, ty = j * n + b;
       if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
       const k = ty * W + tx, q0 = f[k]!, q1 = f[k + 1]!, q2 = f[k + W]!, q3 = f[k + W + 1]!, lo = Math.min(q0, q1, q2, q3), hi = Math.max(q0, q1, q2, q3);
@@ -138,10 +173,10 @@ function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, 
           if (q >= 0.8 || q > 0.2 && q + m.wobble(tx * TILE + u, ty * TILE + v) > 0.5) on[py * R + px] = 1;
         }
       }
-    }
+    } }
     if (!any) continue;
     const mask = mx.createImageData(CH, CH), rim = x.createImageData(CH, CH), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
-    for (let y = 0; y < CH; y++) for (let z = 0; z < CH; z++) {
+    for (let y = 0; y < CH; y++) { if (y % 32 === 0) yield; for (let z = 0; z < CH; z++) {
       const p = (y + UP) * R + z + UP, o = (y * CH + z) * 4, me = on[p]!;
       if (me) md[o + 3] = 255;
       let c: [number, number, number] | null = null, al = 0;
@@ -152,12 +187,13 @@ function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, 
       } else if (on[p - 1] || on[p + 1] || on[p - R] || on[p + R]) { c = liq ? bank : [22, 12, 30]; al = liq ? 120 : 46; }
       else if (liq && on[p + R * 2]) { c = [255, 250, 230]; al = 70; }
       if (c) { rd[o] = c[0]; rd[o + 1] = c[1]; rd[o + 2] = c[2]; rd[o + 3] = al; }
-    }
+    } }
+    yield;
     mx.putImageData(mask, 0, 0);
     l.globalCompositeOperation = 'copy'; l.drawImage(maskCv, 0, 0); l.globalCompositeOperation = 'source-in';
     if (!fillCv) { fillCv = scratch(); }
     const g = fillCv.getContext('2d')!;
-    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) g.drawImage(pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), TILE, TILE, a * TILE, b * TILE, TILE, TILE);
+    lay(g, tiles, liq ? '~' : '-', pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), seed, i * CH, j * CH, CH); yield;
     l.drawImage(fillCv, 0, 0);
     x.drawImage(layCv, 0, 0);
     mx.putImageData(rim, 0, 0);
@@ -166,17 +202,26 @@ function organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, 
 }
 let fillCv: HTMLCanvasElement | null = null;
 let ox = 0, oy = 0;
+const smudges = new Map<string, HTMLCanvasElement>();
+/** A room smaller than the screen sits in the glow of itself, not in a black box. Shrinking the picture to a stamp and stretching it back is the cheapest blur there is. */
+function surround(m: GameMap, im: HTMLImageElement): void {
+  const w = 32, h = 24; let c = smudges.get(m.bg!);
+  if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d')!; q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, w, h); smudges.set(m.bg!, c); }
+  const k = Math.max(cv.width / (w - 6), cv.height / (h - 6));
+  cx.imageSmoothingEnabled = true; cx.globalAlpha = 0.42; cx.drawImage(c, (cv.width - w * k) / 2, (cv.height - h * k) / 2, w * k, h * k); cx.globalAlpha = 1; cx.imageSmoothingEnabled = false;
+  for (const e of [14, 9, 5, 2]) { cx.fillStyle = 'rgba(7,6,11,.3)'; cx.fillRect(-ox - e, -oy - e, m.pw + e * 2, m.ph + e * 2); }
+}
 function ground(m: GameMap): void {
   if (m.bg) {
     cx.fillStyle = '#07060b'; cx.fillRect(0, 0, cv.width, cv.height);
     const im = imageNow(bgUrl(m.bg));
-    if (im) cx.drawImage(im, -ox, -oy); else void image(bgUrl(m.bg)).catch(() => {});
+    if (im) { if (m.pw < cv.width - 4 || m.ph < cv.height - 4) surround(m, im); cx.drawImage(im, -ox, -oy); } else void image(bgUrl(m.bg)).catch(() => {});
     return;
   }
   const i0 = Math.floor(ox / CH), j0 = Math.floor(oy / CH), i1 = Math.floor((ox + cv.width) / CH), j1 = Math.floor((oy + cv.height) / CH);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cx.drawImage(chunk(m, i, j), i * CH - ox, j * CH - oy);
-  // Paint one neighbouring chunk ahead of the player per few frames, so walking never waits for ground.
-  if (frameNo % 4 === 0) scan: for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has(i + ',' + j)) { chunk(m, i, j); break scan; }
+  // The ground just out of sight gets painted before anybody’s walked to it, so walking never waits.
+  ahead(m, i0, j0, i1, j1);
   // Glints on water, ice, lava, void.
   const t = G.time, col = ({ ash: '#ffcf75', frost: '#ffffff', glass: '#fff6d8', fungal: '#d8b8ff', citadel: '#8fd8ff', zero: '#c8d0c0', neon: '#ff8fe0', reef: '#d6fff6', bloom: '#fff2b0', bone: '#ff9a9a', sky: '#ffffff' } as Record<string, string>)[m.tiles] ?? '#e8fbff';
   cx.fillStyle = col;
@@ -208,17 +253,27 @@ function tracks(): void {
 // ---- things --------------------------------------------------------------------------------------------
 function shadow(x: number, y: number, rx: number, ry: number, a = 0.26): void { cx.globalAlpha = a; cx.fillStyle = '#140c1e'; cx.beginPath(); cx.ellipse(Math.round(x), Math.round(y), rx, ry, 0, 0, TAU); cx.fill(); cx.globalAlpha = 1; }
 const castOf = () => { const t = G.map.profile?.tint ?? 0; return Math.abs(t) > 16 ? t : undefined; };
+/** Anything tall goes thin while you, or somebody who is after you, is behind it, and fills in again afterwards. */
+const veil = new WeakMap<Prop, number>(); let behind: Actor[] = [], veilDt = 0;
+function veiled(p: Prop): number {
+  const r = rect(p.sprite), k = p.scale ?? 1; if (!r || r[4] * k < 44) return 1;
+  const w = r[3] * k, x0 = p.x - (p.flip ? r[3] - r[5] : r[5]) * k + w * 0.12, top = p.y - r[6] * k, was = veil.get(p) ?? 1, hid = behind.some((a) => a.y < p.y - 4 && a.y - 20 > top && a.x > x0 && a.x < x0 + w * 0.76); if (was === 1 && !hid) return 1;
+  const v = damp(was, hid ? 0.42 : 1, 9, veilDt); if (v > 0.99) { veil.delete(p); return 1; } veil.set(p, v); return v;
+}
 function drawProp(p: Prop): void {
   if (!p.sprite) return;
-  const x = p.x - ox, y = p.y - oy, near = p.kind === 'tree' && Math.abs(G.player.x - p.x) < 34 && G.player.y < p.y - 4 && G.player.y > p.y - 104;
+  const x = p.x - ox, y = p.y - oy, v = p.floor ? 1 : veiled(p);
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
   const l = lean.get(p);
-  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { rot: l?.k ?? p.rot, flip: p.flip, scale: p.scale, alpha: near ? 0.5 : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
-  if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip });
+  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { rot: l?.k ?? p.rot, flip: p.flip, scale: p.scale, alpha: v < 1 ? v * (p.alpha ?? 1) : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
+  if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip, ...(v < 1 ? { alpha: v } : {}) });
   if (p.tag && G.kind === 'garage') homeThing(cx, p, x, y);
 }
 const isChar = (s: string) => has(`ch_${s}_s`);
+/** A swing in five poses: back, going, there, past it, and up again. A heavy one hangs back longer, to go with whatever is in the hand. */
+const POSE: Partial<Record<Act, number[]>> = { light: [0.1, 0.22, 0.52, 0.76], heavy: [0.4, 0.47, 0.72, 0.88], special: [0.14, 0.28, 0.62, 0.84] };
+const pose = (act: Act, t: number): number => { const c = POSE[act]; if (!c) return 0; const i = c.findIndex((v) => t < v); return i < 0 ? c.length : i; };
 function drawActor(a: Actor): void {
   if (a.gone || a.hidden) return;
   let x = Math.round(a.x - ox), y = Math.round(a.y - oy); const S0 = a.scale * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
@@ -234,9 +289,9 @@ function drawActor(a: Actor): void {
   let name = `ch_${n}_${d}`, flip = false, by = 0;
   const side = up ? (a.fy < 0 ? 'n' : 's') : 'e', left = side === 'e' && a.fx < 0;
   if (a.pet && !a.moving && a.act === 'idle' && frames(`sit_${n}`) && G.kind === 'garage') { name = `sit_${n}#${Math.floor(G.time * 5) % frames(`sit_${n}`)}`; }
-  else if ((me || a.tag === 'reflection') && (a.act === 'light' || a.act === 'heavy' || a.act === 'special' || a.act === 'shoot')) {
+  else if ((me || a.tag === 'reflection') && (a.act === 'light' || a.act === 'heavy' || a.act === 'special' || a.act === 'shoot' || a.act === 'charge' && !a.moving)) {
     const w = S.weaponOf(G.save), k = w && WEAPONS[w.id]!.kind === 'ranged' ? 'aim' : 'atk', c = frames(`${k}_${n}_${side}`);
-    if (c) { name = `${k}_${n}_${side}#${Math.min(c - 1, Math.floor((a.actT / a.actDur) * c))}`; flip = left; }
+    if (c) { const t = a.act === 'charge' ? 1 : a.actT / a.actDur; name = `${k}_${n}_${side}#${Math.min(c - 1, k === 'aim' ? Math.floor(t * c) : pose(a.act, t))}`; flip = side === 'e' ? left : k === 'atk' && a.act === 'light' && playerState.combo % 2 === 1; }
   } else if (a.moving || (me && a.act === 'dodge')) {
     const dd = me && frames(`wk_${n}_${d.replace('w', 'e')}`) ? d.replace('w', 'e') : side, c = frames(`wk_${n}_${dd}`);
     if (c) { name = `wk_${n}_${dd}#${Math.floor(a.moveT * 11) % c}`; flip = (me && dd === d.replace('w', 'e') ? d.includes('w') : left); }
@@ -357,11 +412,31 @@ function groundMarks(): void {
   }
   for (const w of G.waves) { const x = w.x - ox, y = w.y - oy; cx.globalAlpha = 0.85 * (1 - w.r / w.max * 0.6); cx.strokeStyle = w.color; cx.lineWidth = 7; cx.beginPath(); cx.ellipse(x, y, w.r, w.r * 0.86, 0, 0, TAU); cx.stroke(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.beginPath(); cx.ellipse(x, y, w.r + 2, w.r * 0.86 + 2, 0, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
 }
+/** What a swing leaves in the air: bright where the edge is now, thin where it was a moment ago, and it goes along with whoever is swinging. */
+function sweep(f: Fx, k: number): void {
+  const q = f.sweep!, x = q.a.x - ox, y = q.a.y - 15 * q.a.scale - oy, far = 0.84, go = (v: number) => { const c = clamp(v, 0, 1); return 1 - (1 - c) ** 2; }, N = 14, fade = 1 - k * k * k;
+  const coats = [[q.w + 3, PAL.ink, 0.4], [q.w, f.color, 0.8], [q.w * 0.42, '#ffffff', 1]] as const;
+  if (q.from === q.to) {
+    // Straight in, and out at the point.
+    const c = Math.cos(q.from), s = Math.sin(q.from) * far, r1 = q.r * (0.45 + 0.55 * go(k * 2.4)), r0 = q.r * (0.12 + 0.75 * go(k * 2 - 0.7));
+    for (const [w, colour, al] of coats) { const h = w * 0.32, at = r0 + (r1 - r0) * 0.72; cx.globalAlpha = al * fade; cx.fillStyle = colour; cx.beginPath(); cx.moveTo(x + c * r0, y + s * r0); cx.lineTo(x + c * at - s * h, y + s * at + c * h); cx.lineTo(x + c * (r1 + w * 0.2), y + s * (r1 + w * 0.2)); cx.lineTo(x + c * at + s * h, y + s * at - c * h); cx.fill(); }
+  } else {
+    const a0 = q.from + (q.to - q.from) * go(k * 1.8 - 0.7), a1 = q.from + (q.to - q.from) * go(k * 2.1 + 0.12), d = a1 - a0; if (Math.abs(d) < 0.04) { cx.globalAlpha = 1; return; }
+    for (const [w, colour, al] of coats) {
+      const out = q.r + (w - q.w) / 2; cx.globalAlpha = al * fade; cx.fillStyle = colour; cx.beginPath();
+      for (let i = 0; i <= N; i++) { const an = a0 + (d * i) / N; cx.lineTo(x + Math.cos(an) * out, y + Math.sin(an) * out * far); }
+      for (let i = N; i >= 0; i--) { const u = i / N, an = a0 + d * u, r = out - w * u ** 1.3 * (u > 0.9 ? (1 - u) * 10 : 1); cx.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r * far); }
+      cx.fill();
+    }
+  }
+  cx.globalAlpha = 1;
+}
 function effects(groundOnly: boolean): void {
   for (const f of G.fx) {
     if (!!f.ground !== groundOnly) continue;
     const k = f.t / f.dur, x = f.x - ox, y = f.y - oy;
-    if (f.sprite) draw(cx, f.sprite, x, y, { rot: f.rot, flip: f.flip, scale: Math.max(0.05, (f.scale ?? 1) + (f.grow ?? 0) * k), alpha: k < 0.5 ? 1 : (1 - k) * 2, flash: f.tint, flashA: 0.45 });
+    if (f.sweep) sweep(f, k);
+    else if (f.sprite) draw(cx, f.sprite, x, y, { rot: f.rot, flip: f.flip, scale: Math.max(0.05, (f.scale ?? 1) + (f.grow ?? 0) * k), alpha: k < 0.5 ? 1 : (1 - k) * 2, flash: f.tint, flashA: 0.45 });
     else { const s = Math.max(1, Math.round(f.size * (1 - k * 0.6))); cx.globalAlpha = 1 - k * k; cx.fillStyle = f.color; cx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); cx.globalAlpha = 1; }
   }
 }
@@ -440,8 +515,8 @@ const glows = new Map<string, HTMLCanvasElement>();
 function glow(c: string): HTMLCanvasElement {
   const hit = glows.get(c); if (hit) return hit;
   const g = document.createElement('canvas'), x = g.getContext('2d')!; g.width = g.height = 128;
-  // Stepped rings: light that belongs to pixels.
-  for (let i = 0; i < 9; i++) { x.globalAlpha = 0.16; x.fillStyle = c; x.beginPath(); x.arc(64, 64, 63 * (1 - i / 9), 0, TAU); x.fill(); }
+  // Stepped rings: light that belongs to pixels. Enough of them that you’d have to look for the steps, even on snow.
+  for (let i = 0; i < 18; i++) { x.globalAlpha = 0.0835; x.fillStyle = c; x.beginPath(); x.arc(64, 64, 63 * (1 - i / 18), 0, TAU); x.fill(); }
   glows.set(c, g); return g;
 }
 /** Whatever is out there, you can see it looking. */
@@ -467,6 +542,13 @@ export function darkness(): { a: number; c: string } {
   const dusk = Math.max(0, 1 - Math.abs(h - 18.6) / 1.6), base = G.prof?.hush || G.d?.flags.quiet ? 0.24 : G.prof?.weather === 'fog' || G.prof?.weather === 'rain' ? 0.1 : 0;
   return { a: Math.min(0.66, base + gust.v * 0.22 + night * 0.56 + (G.gloom > 0 ? Math.min(1, G.gloom / 3, 1) * 0.5 : 0)), c: dusk > 0.2 && night < 0.7 ? '58,22,46' : '14,16,52' };
 }
+/** Things drawn with a light in them, which ought to give some off: how far, what colour, and how high up it is. Only a matter of drawing, so no world is any different for it. */
+export const GLOWS: Record<string, [number, string, number]> = {
+  tr_neon_1: [50, '#ff8a9a', -84], tr_neon_2: [62, '#ffb07a', -92], tr_ash_1: [52, '#ff8a3a', -14], tr_ash_0: [30, '#ff7a3a', -4], tr_city_1: [84, '#ffe0a0', -110], tr_crystal_1: [58, '#4fe8a8', -78], tr_fungal_1: [66, '#66ffe3', -74],
+  tr_verdant_2: [54, '#ffcf75', -54], tr_glass_2: [46, '#5affa0', -48], pr_neon_3: [34, '#4fe8f0', -20], pr_neon_15: [46, '#9ff5ff', -32], pr_fungal_3: [30, '#4fe8d0', -26], pr_fungal_5: [24, '#66ffe3', -8], pr_fungal_8: [34, '#c8fff0', -24],
+  pr_bone_15: [46, '#ffc36b', -30], pr_ash_0: [24, '#ff7a3a', -14], pr_works_5: [46, '#8a9aff', -26], pr_myst_2: [50, '#ff9a4a', -18], pr_loft_5: [30, '#ffe9a8', -26],
+};
+let glowMap: GameMap | null = null, glowers: GameMap['props'] = [];
 function lighting(): void {
   const { a, c } = darkness();
   if (a < 0.03) return;
@@ -476,6 +558,8 @@ function lighting(): void {
   const list: [number, number, number, string][] = [], add = (x: number, y: number, r: number, col: string) => { const X = x - ox, Y = y - oy; if (X > -r && Y > -r && X < W + r && Y < H + r) list.push([X, Y, r, col]); };
   if (!rule.shut) for (const q of panes) add(q.x, q.y, q.r, '#ffcf75');
   for (const p of G.map.props) if (p.light && !p.gone && !(rule.shut && p.kind === 'building')) add(p.x, p.y + (p.light.dy ?? 0), p.light.r * (p.light.flicker ? 0.95 + Math.sin(G.time * 11 + p.x) * 0.04 + Math.sin(G.time * 23 + p.y) * 0.025 : 1), p.light.c);
+  if (glowMap !== G.map) { glowMap = G.map; glowers = G.map.props.filter((p) => !p.light && p.sprite in GLOWS); }
+  for (const p of glowers) if (!p.gone && !p.light) { const [r, c2, dy] = GLOWS[p.sprite] ?? [0, '', 0]; if (r) add(p.x, p.y + dy, r + Math.sin(G.time * 1.7 + p.x) * 1.5, c2); }
   add(G.player.x, G.player.y - 16, rule.lamp, '#ffe2b0');
   // In a dark as thick as that one, a light has to be held up twice.
   if (a > 0.7) for (const q of [...list]) list.push(q);
@@ -506,13 +590,15 @@ function bubble(a: Actor): void {
   const b = a.bubble!; if (a.hidden || G.busy && a === G.talking) return;
   const k = Math.min(1, b.t * 8, (b.dur - b.t) * 6), top = a.y - oy - (isChar(a.sprite) ? 54 * a.scale : a.def?.boss ? 118 : 44) - a.hover, x = Math.round(a.x - ox);
   if (k <= 0) return;
+  // Talk from somebody you can’t see is just a box on the edge of the screen. Your own lot, and anything trying to kill you, are different.
+  const foot = a.y - oy; if ((x < -16 || x > cv.width + 16 || foot < 6 || foot > cv.height + 60) && !a.ally && !a.def?.boss && !G.busy) return;
   if (!b.text) { draw(cx, `icons_${b.emote}`, x, top - 6 - Math.sin(Math.min(1, b.t * 5) * Math.PI) * 5, { scale: 0.62, alpha: k }); return; }
-  const ls = wrap(b.text, 128), w = Math.max(...ls.map((l) => textImg(l, '#2a1c28', 'body', '').width)) + 10, h = ls.length * 12 + 9, X = Math.round(clamp(x - w / 2, 3, cv.width - w - 3)), Y = Math.round(Math.max(3, top - h - 4 + (1 - k) * 4));
-  spoken.push([X, Y, w, h]);
+  const ls = wrap(b.text, 128), w = Math.max(...ls.map((l) => textImg(l, '#2a1c28', 'body', '').width)) + 8, h = ls.length * 11 + 5, X = Math.round(clamp(x - w / 2, 3, cv.width - w - 3)), Y = Math.round(Math.max(3, top - h - 4 + (1 - k) * 4));
+  const tip = Math.round(clamp(x, X + 6, X + w - 6)); spoken.push([X, Y, w, h]);
   cx.globalAlpha = k;
-  cx.fillStyle = PAL.ink; cx.fillRect(X + 1, Y - 1, w - 2, h + 2); cx.fillRect(X - 1, Y + 1, w + 2, h - 2); cx.fillRect(x - 4, Y + h, 8, 2); cx.fillRect(x - 2, Y + h + 2, 4, 2);
-  cx.fillStyle = a.team === 'foe' ? '#ffd9cf' : PAL.paper; cx.fillRect(X + 1, Y, w - 2, h); cx.fillRect(X, Y + 1, w, h - 2); cx.fillRect(x - 3, Y + h - 1, 6, 2); cx.fillRect(x - 1, Y + h + 1, 2, 1);
-  ls.forEach((l, i) => cx.drawImage(textImg(l, '#2a1c28', 'body', ''), X + 5, Y + 2 + i * 12));
+  cx.fillStyle = PAL.ink; cx.fillRect(X + 1, Y - 1, w - 2, h + 2); cx.fillRect(X - 1, Y + 1, w + 2, h - 2); cx.fillRect(tip - 4, Y + h, 8, 2); cx.fillRect(tip - 2, Y + h + 2, 4, 2);
+  cx.fillStyle = a.team === 'foe' ? '#ffd9cf' : PAL.paper; cx.fillRect(X + 1, Y, w - 2, h); cx.fillRect(X, Y + 1, w, h - 2); cx.fillRect(tip - 3, Y + h - 1, 6, 2); cx.fillRect(tip - 1, Y + h + 1, 2, 1);
+  ls.forEach((l, i) => cx.drawImage(textImg(l, '#2a1c28', 'body', ''), X + 4, Y + 1 + i * 11));
   if (b.emote) draw(cx, `icons_${b.emote}`, X + w - 1, Y + 1, { scale: 0.5 });
   cx.globalAlpha = 1;
 }
@@ -533,15 +619,16 @@ function labels(): void {
   if (t && !G.busy) {
     const x = t.actor?.x ?? t.prop?.x ?? t.building?.doorX ?? G.player.x, y = t.actor ? t.actor.y - (t.actor.pet ? 34 : 56) : t.prop ? t.prop.y - Math.min(64, (rect(t.prop.sprite)?.[4] ?? 34) + 6) : t.building ? t.building.doorY - 46 : G.player.y - 58;
     if (!(t.actor?.bubble)) {
-      const k = input.source === 'pad' ? 'A' : input.source === 'touch' ? '' : 'E', l = textImg(t.label, '#fff3d8', 'body'), kw = k ? 13 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)); let Y = Math.round(Math.max(4, y - oy - 14));
+      const k = input.source === 'pad' ? padName('interact', input.make) : input.source === 'touch' ? '' : keyName('interact'), cw = k.length > 1 ? Math.ceil(textImg(k, '#2a1c28', 'body', '').width) + 2 : 10, l = textImg(t.label, '#fff3d8', 'body'), kw = k ? cw + 3 : 0, w = l.width + kw + 2, X = Math.round(clamp(x - ox - w / 2, 2, cv.width - w - 2)); let Y = Math.round(Math.max(4, y - oy - 14));
       // Under their feet instead, when somebody else is talking up there.
       if (t.actor && spoken.some(([a, b, c, d]) => X < a + c + 3 && X + w > a - 3 && Y < b + d + 5 && Y + 13 > b - 3)) Y = Math.round(t.actor.y - oy + 7);
-      if (k) { cx.fillStyle = PAL.ink; cx.fillRect(X - 1, Y, 12, 13); cx.fillStyle = PAL.amber; cx.fillRect(X, Y + 1, 10, 10); text(cx, k, X + 6, Y + 10, '#2a1c28', { align: 'c', outline: '' }); }
+      if (k) { cx.fillStyle = PAL.ink; cx.fillRect(X - 1, Y, cw + 2, 13); cx.fillStyle = PAL.amber; cx.fillRect(X, Y + 1, cw, 10); text(cx, k, X + (cw >> 1) + 1, Y + 10, '#2a1c28', { align: 'c', outline: '' }); }
       cx.drawImage(l, X + kw, Y - 2);
     }
   }
-  for (const f of G.texts) text(cx, f.text, f.x - ox, f.y - oy - f.t * 26 - (f.big ? 4 : 0), f.color, { align: 'c', font: f.big ? 'body' : 'small', alpha: clamp(2.2 - f.t * 2.4, 0, 1) });
-  if (G.door && !G.busy) { const q = G.door; text(cx, q.to === -1 ? 'Home' : q.to === -2 ? 'The Citadel' : `Seed ${q.to}`, q.x - ox, q.y - oy - 92, PAL.teal, { align: 'c', font: 'small' }); }
+  // A number lands a size too big, shrinks to its own, and slows as it rises.
+  for (const f of G.texts) { const pop = f.t < 0.075 && /^\+?\d/.test(f.text), k = Math.min(1, f.t / (f.dur ?? 0.95)), up = 1 - (1 - k) ** 3; text(cx, f.text, f.x - ox + (f.dx ?? 0) * up, f.y - oy - up * 26 + (f.big ? 3 : 0), f.color, { align: 'c', font: f.big ? (pop ? 'huge' : 'big') : pop ? 'big' : 'small', alpha: clamp(2.2 - k * 2.3, 0, 1) }); }
+  if (G.door && !G.busy) { const q = G.door; text(cx, q.to === -1 ? 'Home' : q.to === -2 ? 'The Citadel' : `World ${q.to}`, q.x - ox, q.y - oy - 92, PAL.teal, { align: 'c', font: 'small' }); }
   if (playerState.rift > 0.1) { const x = Math.round(G.player.x - ox), y = Math.round(G.player.y - oy - 20), k = Math.min(1, playerState.rift / HOLD); cx.lineWidth = 3; cx.strokeStyle = PAL.teal; cx.globalAlpha = 0.9; cx.beginPath(); cx.arc(x, y, 24, -Math.PI / 2, -Math.PI / 2 + TAU * k); cx.stroke(); cx.globalAlpha = 1; }
   if (G.recallT >= 0) { const q = G.door ?? G.player, w = 44, x = Math.round(q.x - ox - w / 2), y = Math.round(q.y - oy + 9); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = PAL.teal; cx.fillRect(x, y, Math.min(w, (w * G.recallT) / recallTime()), 3); }
   if (G.minute > 0) { const x = Math.round(G.player.x - ox), y = Math.round(G.player.y - oy - 62), k = G.minute / MINUTE; cx.lineWidth = 5; cx.strokeStyle = PAL.ink; cx.beginPath(); cx.arc(x, y, 9, 0, TAU); cx.stroke(); cx.lineWidth = 3; cx.strokeStyle = '#ff5a5a'; cx.beginPath(); cx.arc(x, y, 9, -Math.PI / 2, -Math.PI / 2 + TAU * k); cx.stroke(); text(cx, String(Math.ceil(G.minute)), x, y + 4, '#fff', { align: 'c', font: 'small' }); }
@@ -605,6 +692,7 @@ function wish(W: number, H: number): void {
 }
 let marker: (a: Actor) => number = () => 0;
 export const setMarker = (f: typeof marker) => { marker = f; };
+export const markerOf = (a: Actor): number => marker(a);
 
 // ---- one frame ---------------------------------------------------------------------------------------------------------
 export function render(dt: number): void {
@@ -625,6 +713,7 @@ export function render(dt: number): void {
   groundMarks();
   effects(true);
   const W = cv.width, H = cv.height, list: { y: number; f: () => void }[] = [];
+  veilDt = dt; behind = [G.player]; for (const a of G.actors) if (a.team === 'foe' && a.aggro && !a.dead && !a.gone && !a.hidden) behind.push(a);
   for (const p of G.map.props) { if (p.gone || !p.sprite || p.x < ox - 130 || p.x > ox + W + 130 || p.y < oy - 20 || p.y > oy + H + 250) continue; if (p.floor) drawProp(p); else list.push({ y: p.y - (p.bw === 0 ? 3 : 0), f: () => drawProp(p) }); }
   for (const a of G.actors) if (a.x > ox - 90 && a.x < ox + W + 90 && a.y > oy - 40 && a.y < oy + H + 130) list.push({ y: a.y, f: () => drawActor(a) });
   for (const k of G.pickups) list.push({ y: k.y, f: () => { shadow(k.x - ox, k.y - oy, 5, 2, 0.25); draw(cx, `icons_${k.id === 'credits' ? 36 : iconOf(k.id)}`, k.x - ox, k.y - oy - 9 - k.z + (k.z ? 0 : Math.round(Math.sin(G.time * 4 + k.x) * 1.4)), { scale: 0.62, alpha: k.t > 230 ? 0.5 : undefined }); } });

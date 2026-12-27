@@ -13,8 +13,8 @@ Somebody stepped into your garage, killed your dog, and vanished. You build a po
 
 | Where | How |
 | --- | --- |
-| Android 8 or newer | Copy `MultiverseExplorer-1.5.0.apk` to the phone, open it, and allow installing from that source when Android asks. |
-| Windows 10 or 11 | Unzip `MultiverseExplorer-1.5.0-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
+| Android 8 or newer | Copy `MultiverseExplorer-1.6.0.apk` to the phone, open it, and allow installing from that source when Android asks. |
+| Windows 10 or 11 | Unzip `MultiverseExplorer-1.6.0-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
 
 Neither version uses the internet. The Android app does not even hold the permission for it.
 
@@ -75,6 +75,7 @@ npm run e2e -- only=story            # just the jobs with this in their name
 npm run e2e -- jobs=1                # one browser at a time, for a small or busy computer. MVX_JOBS=1 does the same for any one script
 node tests/e2e/recovery.mjs          # an old browser engine, a full disk, a failed restore, a picture that will not load
 node tests/e2e/touch.mjs             # presses everything with a finger on six screens, and looks for spills and loops
+node tests/e2e/fit.mjs               # nothing on the playing screen lies on anything else, on nineteen screens, in either hand
 node tests/e2e/lights.mjs             # lit towns, the Citadel’s halls, a named bounty and an evening in, on a forty-day save
 node tests/e2e/depth.mjs             # the desk, the tools, what’s shut, the undergrounds and the yard. shots=DIR keeps pictures
 node tests/e2e/real.mjs              # the garage fight, tasks and lights, using only real buttons
@@ -107,4 +108,4 @@ The browser tests use the Playwright version pinned in `package.json`. After `np
 | `docs/DESIGN.md` | The design, including the whole story. It gives everything away |
 | `docs/updates` | What each update set out to do, and what it did. `SPOILERS-2.md` and `SPOILERS-3.md` are what they say they are |
 
-Pictures were made with PixelLab. Fonts are Pixelify Sans, VT323, Silkscreen and Jersey 10, under the SIL Open Font License (`web/fonts`).
+Pictures were made with PixelLab. The font is Jersey 15, under the SIL Open Font License (`web/fonts`). The small lettering in the world itself, and the frames round the menus, are drawn by hand in `src/engine/glyphs.ts` and `tools/frames.py`.

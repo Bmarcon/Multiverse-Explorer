@@ -1,34 +1,28 @@
-// Touch, keyboard, mouse and controller all reduce to the same set of actions.
+// Touch, keyboard, mouse and controller all reduce to the same set of actions. What each key does is in keys.ts, and each controller button in pads.ts.
+import { KEYS } from './keys.ts';
+import { makeOf, PAD, type Make } from './pads.ts';
 import { clamp } from './math.ts';
 
 export type Btn =
   | 'light' | 'heavy' | 'special' | 'dodge' | 'shield' | 'item' | 'interact' | 'swap' | 'recall' | 'rift' | 'aid' | 'photo'
   | 'menu' | 'map' | 'pause' | 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabL' | 'tabR';
 
-const KEYS: Record<string, Btn[]> = {
-  KeyJ: ['light'], KeyK: ['heavy'], KeyL: ['special'], KeyQ: ['special'], Space: ['dodge', 'ok'], ShiftLeft: ['shield'], ShiftRight: ['shield'],
-  KeyE: ['interact', 'ok'], Enter: ['interact', 'ok'], KeyF: ['item'], KeyX: ['swap'], KeyR: ['recall'], KeyV: ['rift'], KeyC: ['aid'],
-  Tab: ['menu'], KeyI: ['menu'], KeyM: ['map'], KeyP: ['photo'], Escape: ['pause', 'back'], Backspace: ['back'],
-  ArrowUp: ['up'], ArrowDown: ['down'], ArrowLeft: ['left'], ArrowRight: ['right'],
-  KeyW: ['up'], KeyS: ['down'], KeyA: ['left'], KeyD: ['right'], BracketLeft: ['tabL'], BracketRight: ['tabR'], PageUp: ['tabL'], PageDown: ['tabR'],
-};
-// Standard mapping: A B X Y LB RB LT RT Back Start L3 R3 up down left right
-const PAD: Btn[][] = [
-  ['interact', 'ok'], ['dodge', 'back'], ['light'], ['heavy'], ['swap', 'tabL'], ['special', 'tabR'], ['shield'], ['item'],
-  ['map'], ['pause'], ['recall'], ['menu'],
-  // Any way you press it. In play the pad has nothing else to do, and a thumb that has left the stick is in a hurry.
-  ['up', 'aid'], ['down', 'aid'], ['left', 'aid'], ['right', 'aid'],
-];
-
 const RIFT: Btn[] = ['rift'];
+/** The keys under the right hand. It can’t be fighting with one of these and be on the mouse as well. */
+const RIGHT = /^(Key[HJKLYUIOPNM]|Semicolon|Quote|Comma|Period|Slash|Minus|Equal|Digit[7890]|Numpad.+)$/, BLOW: Btn[] = ['light', 'heavy', 'special'];
 
 export interface TouchLayoutButton { id: Btn; x: number; y: number; r: number }
 
 export class Input {
   move = { x: 0, y: 0 };
   aim = { x: 1, y: 0, active: false };
+  /** `used` while the right hand is on it: a click says so, and J, K or L says it isn’t any more. Blows go where the hand is. */
   mouse = { x: 0, y: 0, used: false };
+  /** They’ve fought with J, K or L at least once, so there’s no need to go on about the mouse. */
+  typed = false;
   source: 'touch' | 'keyboard' | 'pad' = 'keyboard';
+  /** Whose controller it is, which decides what its buttons are called. */
+  make: Make = 'xbox';
   stick = { active: false, ox: 0, oy: 0, x: 0, y: 0, id: -1 };
   buttons: TouchLayoutButton[] = [];
   leftHanded = false;
@@ -50,6 +44,7 @@ export class Input {
         e.preventDefault();
         if (!e.repeat) {
           this.keysDown.add(e.code);
+          if (RIGHT.test(e.code) && this.gameplay && b.some((x) => BLOW.includes(x))) { this.mouse.used = false; this.typed = true; }
           b.forEach((x) => this.latched.add(x));
         }
         this.setSource('keyboard');
@@ -82,6 +77,11 @@ export class Input {
     this.move.x = this.move.y = 0;
   }
 
+  /** Shakes the controller in their hands, if that’s what they’re using and it can. The same length of buzz would hardly be felt in something that size, so it’s longer and it fades. */
+  rumble(ms: number): void {
+    if (this.source !== 'pad') return;
+    for (const p of navigator.getGamepads?.() ?? []) { const m = p?.connected ? (p as unknown as { vibrationActuator?: { playEffect?(k: string, o: object): Promise<unknown> } }).vibrationActuator : null; void m?.playEffect?.('dual-rumble', { duration: 70 + ms * 3, strongMagnitude: Math.min(1, ms / 45), weakMagnitude: Math.min(1, ms / 30) })?.catch?.(() => {}); }
+  }
   /** Menus and tests can press a button directly. */
   tap(b: Btn): void {
     this.latched.add(b);
@@ -181,11 +181,9 @@ export class Input {
     for (const c of this.keysDown) KEYS[c]?.forEach((b) => d.add(b));
     for (const s of this.srcDown.values()) s.forEach((b) => d.add(b));
     let mx = 0, my = 0;
-    const k = this.keysDown;
-    if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) mx += 1;
-    if (k.has('KeyW') || k.has('ArrowUp')) my -= 1;
-    if (k.has('KeyS') || k.has('ArrowDown')) my += 1;
+    const going = (x: Btn) => { for (const c of this.keysDown) if (KEYS[c]?.includes(x)) return 1; return 0; };
+    mx += going('right') - going('left');
+    my += going('down') - going('up');
     this.aim.active = false;
     const pads = navigator.getGamepads?.() ?? [];
     for (const p of pads) {
@@ -196,6 +194,7 @@ export class Input {
       if (px || py) {
         mx = px;
         my = py;
+        this.make = makeOf(p.id ?? '');
         this.setSource('pad');
         if (!this.gameplay) {
           if (py < -0.6) d.add('up');
@@ -213,6 +212,7 @@ export class Input {
         if (b.pressed) {
           // Left trigger and X together is the portal gun. The forcefield could not have swung anything anyway.
           (i === 2 && p.buttons[6]?.pressed ? RIFT : PAD[i])?.forEach((x) => d.add(x));
+          this.make = makeOf(p.id ?? '');
           this.setSource('pad');
         }
       });

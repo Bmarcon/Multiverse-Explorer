@@ -1,6 +1,6 @@
 import { Rng, hash32 } from '../engine/rng.ts';
 import { GIFTS } from '../content/items.ts';
-import { DISPUTES, JOBS, NAMES, PITCH, TRAITS, type Trait } from '../content/voices.ts';
+import { DISPUTES, JOBS, NAMES, PITCH, SPARE_NAMES, TRAITS, type Trait } from '../content/voices.ts';
 import { ENEMIES } from '../content/enemies.ts';
 import type { GameMap } from './map.ts';
 import { BIOME_INFO, findRaw, findSeed, odd, profile, type Species, type TipQuery, type WorldProfile } from './profile.ts';
@@ -108,6 +108,34 @@ export function steady(l: Person[], zero = -1): Person[] {
     if (t.seed !== undefined && odd(t.seed)) { const w = TIPS.find((x) => x[1] === t.text); if (w) p.tip = { ...t, seed: findSeed(new Rng(hash32(t.seed, 0x7e55)), w[0]) }; }
     if (q?.kind === 'courier' && q.seed !== undefined && (q.seed === zero || odd(q.seed))) p.quest = { ...q, seed: letterFor(q.seed, zero) };
   }
+  return l;
+}
+
+/** Names are dealt without a look at who’s getting them. These are the ones people would notice. */
+const HERS = new Set(['Bea', 'Dalia', 'Fenna', 'Hattie', 'Jessamy', 'Lotte', 'Nell', 'Petra', 'Rosalind', 'Tamsin', 'Vera', 'Yara', 'Maud', 'Agnes', 'Marguerite', 'Philippa', 'Odette']);
+const HER = new Set(['farmerw', 'hunter', 'mechanic', 'granny', 'neona', 'idol', 'sister', 'reader', 'guardw', 'nomadw']), HIM = new Set(['farmerm', 'guard', 'priest', 'nomad', 'punk', 'scholar', 'oldman', 'cyber']);
+/** The same trade, and somebody else doing it. */
+const OTHER: Record<string, string> = { farmerw: 'farmerm', farmerm: 'farmerw', granny: 'oldman', oldman: 'granny', priest: 'sister', scholar: 'reader', guard: 'guardw', nomad: 'nomadw' };
+const ONLY: Record<string, string[]> = {
+  'Hoot': ['avi1'], 'Woolsey': ['avi2'], 'Brother Thermals': ['avi1', 'avi2'], 'Tailwind Tess': ['avi3'], 'Sir Bumble': ['flor2'], 'Buzz-in-Waiting': ['flor2'], 'Peony': ['flor1'], 'Dahlia': ['flor1'], 'Marigold': ['flor1'], 'Bramble': ['flor1'], 'Primrose': ['flor1'], 'Petal-in-the-Post': ['flor1'], 'Honey Jack': ['flor2'], 'Windsock Wendy': ['avi3'],
+  'Mister Suckers': ['axol2'], 'Seventh Arm': ['axol2'], 'Puff': ['axol3'], 'Mudpuppy': ['axol1'], 'Bubbles the Elder': ['axol1', 'axol2'], 'Old Tanu': ['vulp2'], 'Shiro': ['vulp3'], 'Akane': ['vulp1'], 'Russet': ['vulp1'], 'Nine-Tails-Minus-Two': ['vulp1', 'vulp3'],
+  'Mister Femur': ['oss1'], 'Knuckles': ['oss1'], 'The Late Harold': ['oss1'], 'Patella': ['oss1'], 'Lady Quietus': ['oss2'], 'Wisp of Anne': ['oss2'], 'Old Rattle': ['oss1'], 'Mrs Ribs': ['oss1'], 'Rest-in-Pete': ['oss1'], 'Pale Meg': ['oss2'], 'Draughty Nora': ['oss2'], 'Old Model': ['auto1'],
+};
+export const suits = (name: string, sprite: string): boolean => (ONLY[name] ? ONLY[name]!.includes(sprite) : !(HERS.has(name) ? HIM : NAMES.human!.includes(name) || SPARE_NAMES.human!.includes(name) ? HER : new Set()).has(sprite));
+/** Puts right whatever name doesn’t go with its face: somebody else who does the same job, or a swap with a neighbour, or a name nobody here has. Done once the town is finished, like everything else that isn’t in the number. */
+export function suit(l: Person[]): Person[] {
+  const short = (n: string) => 'Other ' + n.replace(/^(Old|Lady|Sir|Mister|Captain|Brother) /, ''), twins = l.filter((p) => p.name.startsWith('Other ')).map((p) => [p, l.find((q) => q !== p && q.sprite === p.sprite && short(q.name) === p.name)] as const);
+  const all = l.filter((p) => !p.name.startsWith('Other ')), names = new Set(all.map((p) => p.name)), fresh = (p: Person) => { const free = [...NAMES[p.species]!, ...SPARE_NAMES[p.species]!].filter((n) => !names.has(n) && suits(n, p.sprite)); if (free.length) { p.name = free[hash32(Math.round(p.x), Math.round(p.y)) % free.length]!; names.add(p.name); } }, looks = new Set(all.map((p) => p.sprite));
+  for (const p of all) {
+    if (suits(p.name, p.sprite)) continue; const o = OTHER[p.sprite];
+    if (o && !looks.has(o)) { looks.add(o); p.sprite = p.portrait = o; continue; }
+    const q = all.find((x) => x !== p && x.species === p.species && suits(x.name, p.sprite) && suits(p.name, x.sprite)); if (q) { [p.name, q.name] = [q.name, p.name]; continue; }
+    fresh(p);
+  }
+  // A big town can run through all the names there are for a people, and start again.
+  all.forEach((p, i) => { if (all.findIndex((q) => q.name === p.name) < i) fresh(p); });
+  for (const p of all) if (p.species === 'human') p.pitch *= HER.has(p.sprite) ? 1.1 : HIM.has(p.sprite) ? 0.9 : 1;
+  for (const [p, q] of twins) if (q) { p.name = short(q.name); p.sprite = p.portrait = q.sprite; p.pitch = q.pitch; }
   return l;
 }
 

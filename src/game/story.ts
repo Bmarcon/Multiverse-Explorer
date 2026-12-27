@@ -4,7 +4,7 @@ import { G } from './game.ts';
 import { CITADEL, GARAGE, story } from './places.ts';
 import { STORY } from './talk.ts';
 import { quietSeed, relightState } from './relight.ts';
-import { aim, guide } from './track.ts';
+import { aim, bound, guide } from './track.ts';
 import * as S from './state.ts';
 import type { Person } from '../world/people.ts';
 import { dressGarage, newGame, peopleGarage } from '../story/garage.ts';
@@ -37,7 +37,7 @@ story.entered = async () => {
 };
 story.block = (seed) => {
   if (seed !== G.save.zero || G.save.up.null) return undefined;
-  return S.knownDigits(G.save) === 5 ? 'Fit a Null Stabilizer. There’s no ground left to open onto.' : 'The needle hits the stop. There’s nothing for the ring to catch.';
+  return S.knownDigits(G.save) === 5 ? 'Fit a Null Stabilizer. There’s no solid ground there to open onto.' : 'The needle hits the stop. There’s nothing for the ring to catch on.';
 };
 story.mark = (p) => {
   const s = st(), A = G.save.act;
@@ -65,7 +65,7 @@ type Goal = { text: string; seed?: number; at?: () => Spot } | null;
 function goal(): Goal {
   const s = st(), A = G.save.act;
   if (!s.gun) return s.wire ? { text: 'Wind the coil at the workbench', at: () => prop('bench') } : { text: 'Find copper wire on the shelves', at: () => prop('locker') };
-  if (A === 0) return { text: 'Dial seed 3 at the ring', seed: HOLLOW, at: () => prop('ring') };
+  if (A === 0) return { text: 'Dial world 3 at the ring', seed: HOLLOW, at: () => prop('ring') };
   if (A === 1) return G.seed === HOLLOW ? goalHollow() : { text: 'Return to Hollowmere · 3', seed: HOLLOW };
   if (A === 2) return (!s.nine || !s.vial ? goalCitadel() : goalNames() ?? goalCitadel());
   const g = goalAfter();
@@ -75,13 +75,14 @@ function goal(): Goal {
     const k = G.save.lit.length, bag = S.count(G.save, 'anchor');
     if (G.seed === n && G.kind === 'world') return { text: relightState() ? 'Stay close and defend the light' : bag ? 'Use an Anchor Kit in the town centre' : 'Get an Anchor Kit from home', seed: n, at: () => G.map.centre };
     if (!bag && !S.countAll(G.save, 'anchor')) return S.owed(G.save, 'anchor') ? { text: 'Make room for your free Anchor Kit at the garage.' } : { text: 'Build an Anchor Kit at the bench', at: () => (G.kind === 'garage' ? prop('bench') : undefined) };
-    return { text: `Seed ${n} is ringing · ${k} answered`, seed: n };
+    return { text: `World ${n} is ringing · ${k} answered`, seed: n };
   }
   return A >= 6 ? { text: 'The dial’s live. Pick a number.' } : null;
 }
 export interface Objective { text: string; x?: number; y?: number; seed?: number; icon?: number; person?: boolean; mine?: boolean }
 /** What you are following: something of your own if you picked one, and otherwise the story. */
 export function objective(): Objective | null {
+  const w = bound(); if (w) { const at = w.at!(); return { text: w.text, x: at?.x, y: at?.y, icon: w.icon, person: w.person, mine: true }; }
   const e = favourSpot();
   if (e) return { text: `Go together to ${e.spot}`, x: e.x, y: e.y, icon: 44, mine: true };
   const t = aim(); if (t) { const at = t.at?.(); return { text: t.text, seed: t.seed, x: at?.x, y: at?.y, icon: t.icon, person: t.person, mine: true }; }

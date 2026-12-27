@@ -1,6 +1,8 @@
 // Small tools that scenes are written with.
 import { audio } from '../engine/audio.ts';
 import { input, type Btn } from '../engine/input.ts';
+import { keyName } from '../engine/keys.ts';
+import { padName } from '../engine/pads.ts';
 import type { GameMap, Prop } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
 import { Actor } from '../game/actor.ts';
@@ -19,7 +21,7 @@ export const W = (seed: number) => S.delta(G.save, seed);
 export const M = (seed: number, id: string) => S.mem(W(seed), id);
 export const rel = (seed: number, id: string, n: number) => S.addRel(M(seed, id), n);
 
-type Mood = 'sad' | 'angry' | 'smile';
+type Mood = 'sad' | 'angry' | 'smile' | 'shock';
 export const hero = (t: string, mood?: Mood) => G.ui.say({ name: G.save.name, portrait: G.save.look + (mood ? '_' + mood : ''), pitch: 1.05 }, fill(t));
 export const tell = (t: string) => G.ui.say(null, fill(t));
 export type Say = (t: string, emote?: number) => Promise<void>;
@@ -76,8 +78,8 @@ export function heardLive(id: string): void { const s = st(), l = String(s.heard
 export const lives = (seed: number, id: string): boolean => !G.save.worlds[seed]?.people[id]?.dead;
 
 // ---- hints, in the language of whatever is in the player's hands ----------------------------------
-const KEY: Partial<Record<Btn, [string, string, string]>> = { light: ['J or left click', 'X', 'the red button'], heavy: ['K or right click', 'Y', 'Heavy'], dodge: ['Space', 'B', 'Roll'], shield: ['Shift', 'LT', 'Field'], interact: ['E', 'A', 'the amber button'], item: ['F', 'RT', 'Item'], swap: ['X', 'LB', 'the swap button'], recall: ['R', 'the left stick', 'the portal button'], rift: ['V', 'LT and X', 'Rift'], menu: ['Tab', 'the right stick', 'the menu button'], special: ['Q', 'RB', 'Special'] };
-export const key = (b: Btn) => KEY[b]![input.source === 'keyboard' ? 0 : input.source === 'pad' ? 1 : 2];
+const GLASS: Partial<Record<Btn, string>> = { light: 'the red button', heavy: 'Heavy', dodge: 'Roll', shield: 'Field', interact: 'the amber button', item: 'Item', swap: 'the swap button', recall: 'the portal button', rift: 'Rift', menu: 'the menu button', special: 'Special' }, STICK: Partial<Record<Btn, string>> = { recall: 'the left stick', menu: 'the right stick' };
+export const key = (b: Btn): string => (input.source === 'keyboard' ? keyName(b) + (b === 'light' ? ' or left click' : b === 'heavy' ? ' or right click' : '') : input.source === 'pad' ? STICK[b] ?? padName(b, input.make) : GLASS[b] ?? '');
 export function hint(id: string, t: string, icon = 48): void { if (!G.set.hints || st()['h_' + id]) return; st()['h_' + id] = 1; G.toast(t, icon); }
 
 // ---- casting ------------------------------------------------------------------------------------------

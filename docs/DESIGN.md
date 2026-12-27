@@ -151,6 +151,10 @@ raising it at the last moment reflects shots and staggers), **Item** quick slot.
 Running away is a real choice: enemies have leashes, sprinting breaks aggro, smoke breaks it at
 once, and an emergency recall fires the portal gun if you survive the channel.
 
+**Buttons that listen.** A press that comes up to a quarter of a second early, in the middle of a swing or a stagger, is kept until there’s
+a hand free for it. A roll goes the way the stick is pushed and can cut a swing short, but not a heavy one that hasn’t landed.
+Each button is taught once, the first time there’s a use for it (`src/game/lessons.ts`).
+
 Status effects: burn, chill, shock, poison, hush. Every enemy attack has a visible wind-up: a ring that closes over
 the attacker, and a hatched mark on the ground where it’ll land. Nothing depends on colour or sound alone. Hits
 answer by what they land on, and Options can turn flashing and shake down.
@@ -209,8 +213,13 @@ through for a day or two. None of it is needed for anything.
 * **Keeping track.** Any world can have a name of yours, a star and a note. The dial, map and journal use your
   name; people go on using the real one. The dial can be searched by number, either name, terrain, law or note.
   Any open job can be followed, with an arrow at the edge of the screen and a distance. The story is what’s followed otherwise.
+* **The map page** draws the place from above and lists what you know about, nearest first. Choose any of it and the arrow goes
+  there instead, until you arrive or leave the world (`src/game/spots.ts`). It only ever lists what you’ve found or who you’ve met.
 * **Photo mode** hides everything, holds the moment, and lets the view be nudged.
-* Options: difficulty, text speed, screen shake, volumes, button size, left-handed layout.
+* Options, in groups: sound; difficulty, running on long walks and hints; text speed and size; the small map, screen shake, less flashing and Save battery; button size, left-handed layout, vibration and the keys.
+* Nothing on the playing screen may lie on anything else: health, the small map, the goal, where you are, a lesson, notices and the buttons, at any size, in either hand, with the largest text and the longest words. `tests/e2e/fit.mjs` checks it. On a short screen the left-handed layout moves the small map and the notices to the right as well.
+* **Amounts and places in plain words.** `src/content/amounts.ts` writes “3 glass lenses” and “some cloth”. `src/game/stuff.ts` says what a
+  thing is for and which world you’ve been to that has it. Use both, rather than building a sentence with a number in it.
 
 ## 11. Technical plan
 
@@ -226,6 +235,17 @@ src/ui       hud, dialogue, menus, title
 tools        art pipeline and packing
 tests        determinism, persistence, economy, a bot that finishes the story
 ```
+
+**Music** is written, not recorded: 28 tunes in `src/engine/tunes.ts`, each a line of chords and a line of melody, played by the instruments in
+`src/engine/band.ts`. A song belongs to a place. A fight adds the parts marked `fight`, and a boss, the arena and the circus borrow the band
+and give it back. `src/engine/audio.ts` makes the short sounds, and puts rewards in the key of whatever’s playing.
+
+**The ground** is painted in squares of 512 pixels, a little ahead of the player and a few milliseconds a frame (`ahead` and `paint` in `src/game/render.ts`).
+Never set a canvas `filter` for more than one drawing at a time: it’s slow enough to see. How each country’s floor is laid, and what’s lying on it, is in `src/game/floor.ts`.
+
+**Light and clutter are laid on at draw time.** A world is the same for ever, down to its props, so nothing that only changes how it looks may
+be added when it’s generated. Glows after dark are in `src/game/render.ts` (`GLOWS`). What’s lying about at the Citadel is in
+`src/game/places.ts` (`CLUTTER`), and so is the face a vault shows (`vaultFace`).
 
 ## 12. Definition of done
 

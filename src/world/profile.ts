@@ -66,18 +66,18 @@ export const BIOME_INFO: Record<Biome, { label: string; weather: [Weather, numbe
 };
 
 export const LAWS: Record<Law, { label: string; scan: string; arrive: string }> = {
-  lowgrav: { label: 'Low gravity', scan: 'Weak gravity', arrive: 'You land. Your stomach takes the next lift.' },
-  night: { label: 'Endless night', scan: 'No sunrise detected', arrive: 'Every lamp has a spare hanging ready beside it.' },
-  noon: { label: 'Endless noon', scan: 'Sun fixed overhead', arrive: 'A whole row of feet planted in the same narrow bar of shade.' },
-  giants: { label: 'Giants', scan: 'Oversized wildlife', arrive: 'A print in the dirt. You’re standing in the heel.' },
-  tiny: { label: 'Small things', scan: 'Small, numerous wildlife', arrive: 'Something barks at your ankle. A whole pocketful answers.' },
-  storm: { label: 'Loaded sky', scan: 'Electrical storms', arrive: 'Your sleeve crackles. A spark jumps from a button to your wrist.' },
-  bounty: { label: 'Rich seam', scan: 'Double drops', arrive: 'Something glitters in the soil. Under it, something else.' },
-  gentle: { label: 'Peaceable', scan: 'Wildlife won’t attack first', arrive: 'A mouthful of teeth parts gently around a flower.' },
-  swift: { label: 'Quick time', scan: 'Accelerated time', arrive: 'You check your watch. A cloud crosses the whole sky.' },
-  doubles: { label: 'Everything twice', scan: 'Paired readings', arrive: 'Two birds land on the same branch and lift the same foot.' },
-  brittle: { label: 'Brittle', scan: 'Weak material bonds', arrive: 'You tread on a twig. The crack runs all the way up the tree.' },
-  garden: { label: 'Overgrown', scan: 'Abundant healing herbs', arrive: 'Crushed mint underfoot. Green shoots in the seams of the road.' },
+  lowgrav: { label: 'Low gravity', scan: 'Weak gravity', arrive: 'Low gravity. Your rolls float, and anything you hit flies twice as far.' },
+  night: { label: 'Endless night', scan: 'No sunrise detected', arrive: 'The sun never comes up here. Every lamp has a spare hanging beside it.' },
+  noon: { label: 'Endless noon', scan: 'Sun fixed overhead', arrive: 'It’s always midday here. Everybody’s crowded into the same strip of shade.' },
+  giants: { label: 'Giants', scan: 'Oversized wildlife', arrive: 'The creatures here are enormous. You’re standing in a footprint, and that’s only the heel.' },
+  tiny: { label: 'Small things', scan: 'Small, numerous wildlife', arrive: 'The creatures here are tiny, and there are twice as many. One’s barking at your ankle.' },
+  storm: { label: 'Loaded sky', scan: 'Electrical storms', arrive: 'Lightning strikes all the time here. When the ground’s marked, don’t be standing on it.' },
+  bounty: { label: 'Rich seam', scan: 'Double drops', arrive: 'This world’s rich. There’s more in the ground, and whatever you beat drops twice as much.' },
+  gentle: { label: 'Peaceable', scan: 'Wildlife won’t attack first', arrive: 'The animals are peaceful here. They’ll leave you alone if you leave them alone.' },
+  swift: { label: 'Quick time', scan: 'Everything moves faster', arrive: 'Time runs fast here. You’re quicker on your feet, and so is everything else.' },
+  doubles: { label: 'Everything twice', scan: 'People come in pairs', arrive: 'Everything comes in twos here. Don’t be surprised to meet somebody twice.' },
+  brittle: { label: 'Brittle', scan: 'Every hit hurts more', arrive: 'Things break easily here. Every hit does more harm, yours and theirs.' },
+  garden: { label: 'Overgrown', scan: 'Healing herbs everywhere', arrive: 'Everything grows here. There’s mint underfoot, and healing herbs wherever you look.' },
 };
 
 /** What went differently. Shown by the Echo Reader and spoken about by locals. */

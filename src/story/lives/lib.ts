@@ -2,6 +2,7 @@
 import { Rng, hash32 } from '../../engine/rng.ts';
 import type { Actor } from '../../game/actor.ts';
 import { ITEMS } from '../../content/items.ts';
+import { amount, plural } from '../../content/amounts.ts';
 import { did } from '../../game/deeds.ts';
 import { doorOf, put, seat, spot } from '../../game/echoes.ts';
 import { makeFolk } from '../../game/folk.ts';
@@ -110,6 +111,6 @@ export function abroad(seed: number, r: Rng): Facts | null {
 /** Handing over what a job needs, out of your bag. */
 export function bring(t: string, need: [id: string, n: number][], run: () => Promise<void>): Topic {
   const s = G.save, short = need.filter(([id, n]) => S.count(s, id) < n), list = (l: [string, number][], f: (id: string, n: number) => string) => l.map(([id, n]) => f(id, n)).join(', ');
-  return { t: `${t} · ${list(need, (id, n) => `${n} ${ITEMS[id]!.name.toLowerCase()}`)}`, tag: 'gift', off: short.length ? `In your bag: ${list(short, (id, n) => `${S.count(s, id)}/${n} ${ITEMS[id]!.name.toLowerCase()}`)}` : undefined, run: async () => { for (const [id, n] of need) S.take(s, id, n); G.sfx('craft'); await run(); } };
+  return { t: `${t} · ${list(need, (id, n) => amount(ITEMS[id]!.name, n))}`, tag: 'gift', off: short.length ? `In your bag: ${list(short, (id, n) => `${S.count(s, id)}/${n} ${(n === 1 ? ITEMS[id]!.name : plural(ITEMS[id]!.name)).toLowerCase()}`)}` : undefined, run: async () => { for (const [id, n] of need) S.take(s, id, n); G.sfx('craft'); await run(); } };
 }
 export { known, own, Rng, hash32 };
