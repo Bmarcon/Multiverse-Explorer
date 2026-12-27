@@ -33,17 +33,17 @@ export function afflict(a: Actor, st: [Status, number] | undefined, force = fals
 }
 /** The portal gun’s other button. It lives in gun.ts, which needs everything in here. */
 export const rift = { f: (_dt: number, _mx: number, _my: number, _free: boolean): void => {}, unfold: (_a: Actor): void => {} };
-export interface Hit { proof?: boolean; from?: Actor; kx?: number; ky?: number; status?: [Status, number]; stagger?: number; pure?: boolean; /** A slow one, with everything behind it. */ heavy?: boolean; own?: boolean; /** What sort of blow, when it isn’t your weapon’s own. */ by?: Force; worth?: number }
+export interface Hit { proof?: boolean; from?: Actor; kx?: number; ky?: number; status?: [Status, number]; stagger?: number; pure?: boolean; /** No luck in it, good or bad. The water isn’t aiming. */ steady?: boolean; /** A slow one, with everything behind it. */ heavy?: boolean; own?: boolean; /** What sort of blow, when it isn’t your weapon’s own. */ by?: Force; worth?: number }
 export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (a.dead || a.gone || a.mode === 'inside' || a.away > 0) return;
   if (a === G.player) return hurtPlayer(dmg, h);
   if (a.downT > 0 || a.held) return;
   if (a.guard) { G.sfx('block', a.x, a.y, 1.2); G.sparks(a.x, a.y - 18, 5, '#ffd0ec', 110); a.kx += (h.kx ?? 0) * 0.25; a.ky += (h.ky ?? 0) * 0.25; if (h.from === G.player) G.float(a.x, a.y - 44, 'Blocked', '#ffd0ec'); return; }
-  if (h.from === G.player) { h = { ...h }; dmg = weigh(a, dmg * edge(a), h); } else if (h.from?.ally && S.ate(G.save, 'dine_dumpling')) dmg *= 1.25;
-  if (a.expose > 0 && (h.from === G.player || h.from?.ally)) dmg *= a.def?.boss ? 1.2 : 1.35;
-  if (G.law('brittle')) dmg *= 1.4;
+  if (h.steady) h = { ...h }; else if (h.from === G.player) { h = { ...h }; dmg = weigh(a, dmg * edge(a), h); } else if (h.from?.ally && S.ate(G.save, 'dine_dumpling')) dmg *= 1.25;
+  if (!h.steady && a.expose > 0 && (h.from === G.player || h.from?.ally)) dmg *= a.def?.boss ? 1.2 : 1.35;
+  if (!h.steady && G.law('brittle')) dmg *= 1.4;
   if (G.law('lowgrav')) { h = { ...h, kx: (h.kx ?? 0) * 1.9, ky: (h.ky ?? 0) * 1.9 }; }
-  const crit = Math.random() < (h.from === G.player && G.wears('eye') ? 0.17 : 0.08), n = Math.max(1, Math.round(dmg * (0.92 + Math.random() * 0.16) * (crit ? 1.6 : 1) * (a.st.hush && !a.def?.hush ? 1.15 : 1)));
+  const crit = !h.steady && Math.random() < (h.from === G.player && G.wears('eye') ? 0.17 : 0.08), n = Math.max(1, Math.round(dmg * (h.steady ? 1 : 0.92 + Math.random() * 0.16) * (crit ? 1.6 : 1) * (!h.steady && a.st.hush && !a.def?.hush ? 1.15 : 1)));
   a.hp -= n;
   a.flash = 0.12;
   a.hurtT = 1;

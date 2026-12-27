@@ -94,7 +94,7 @@ function dunk(a: Actor, quiet: boolean): void {
     if (!linked(q.x, q.y)) G.toast(G.save.up.line ? 'You’re cut off. The Rift Line will reach' : 'You’re cut off. The gun can still take you home', 62);
   } else if (a.team === 'foe') {
     // Whoever was after you takes it harder. A guardian just stands up again.
-    const boss = !!a.def?.boss; if (!boss) a.start('stun', 1.4); a.soak = 5; hurt(a, a.maxHp * (boss ? 0.03 : a.elite ? 0.2 : 0.4), { from: p, by: 'blunt', pure: true });
+    const boss = !!a.def?.boss; if (!boss) a.start('stun', 1.4); a.soak = 5; if (boss && a.hp < 4) return; const n = a.maxHp * (boss ? 0.03 : a.elite ? 0.2 : 0.4); hurt(a, boss ? Math.min(n, a.hp - 2) : n, { from: p, by: 'blunt', pure: true, steady: true });
   } else if (a.person && !a.ally) a.say('I’m soaked!', 2, 50);
 }
 /** Lets these squares go. Another door may still be holding some of them. */
