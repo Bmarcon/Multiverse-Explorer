@@ -12,6 +12,8 @@ import type { Act, Actor } from './actor.ts';
 import { decoy } from './aid.ts';
 import { MINUTE, playerState, setMouseWorld } from './combat.ts';
 import { edges } from './edges.ts';
+import { between } from '../world/tide.ts';
+import { fill, patches, sheet, stale, type Sheet } from './tidewater.ts';
 import { lay, wash } from './floor.ts';
 import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
@@ -64,7 +66,7 @@ export const viewNow = () => view;
 /** The square being painted ahead of time, a little in each frame. They all share the same few sheets of scrap paper, so there’s only ever one on the go. */
 let job: { k: string; it: Generator<void, void> } | null = null;
 function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
-  if (chunkMap !== m) { chunks.clear(); chunkMap = m; job = null; }
+  if (chunkMap !== m) { chunks.clear(); seas.clear(); chunkMap = m; job = null; }
   const k = i + ',' + j, hit = chunks.get(k);
   if (hit) return hit;
   // Wanted now. Whatever was half done is finished first.
@@ -98,8 +100,24 @@ function* paint(m: GameMap, i: number, j: number): Generator<void, void> {
   // Broad light and dark patches stop the ground from reading as a grid.
   const s = (m.profile?.seed ?? 7) & 0xffff;
   wash(x, i * CH, j * CH, CH, (X, Y) => { const v = noise2(s, X / 150, Y / 130) * 0.65 + noise2(s + 5, X / 46, Y / 40) * 0.35 - 0.5, a = Math.min(0.15, Math.abs(v) * 0.3); return v < 0 ? [28, 18, 51, a] : [255, 243, 208, a]; });
-  if (chunks.size > 26) chunks.delete(chunks.keys().next().value!);
+  if (m.tide) seas.set(i + ',' + j, yield* sheet(atlasPage, CH, i * CH, j * CH, (X, Y) => m.tide!.at(X, Y), m.tiles, m.profile?.seed ?? 7, tint, patches(s, i * CH, j * CH, CH)));
+  if (chunks.size > 26) { const old = chunks.keys().next().value!; chunks.delete(old); seas.delete(old); }
   chunks.set(i + ',' + j, c);
+}
+/** The water for each square, in a world where it comes and goes. */
+const seas = new Map<string, Sheet>();
+const shoreOf = (tiles: string): [[number, number, number], [number, number, number]] => [hex(RIM[tiles]?.foam ?? '#e8fbff'), hex(RIM[tiles]?.bank ?? '#2c2430')];
+function tideOver(m: GameMap, i0: number, j0: number, i1: number, j1: number): void {
+  // It breathes a little even when it’s stopped. There’s only time for one square in each frame, so it’s whichever’s furthest behind.
+  const lv = m.tide!.lv, now = lv <= 0.004 ? -0.2 : lv + (G.set.lean ? 0 : Math.sin(G.time * 1.3) * 0.014), [foam, bank] = shoreOf(m.tiles), l: Sheet[] = [];
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = seas.get(i + ',' + j); if (!q) continue; if (q.at < 0) fill(q, now, foam, bank); else if (stale(q, now)) l.push(q); }
+  l.sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0)); for (const q of l.slice(0, 1)) { fill(q, now, foam, bank); q.seen = frameNo; }
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = seas.get(i + ',' + j); if (q && q.at > q.lo - 9) cx.drawImage(q.out, i * CH - ox, j * CH - oy); }
+}
+/** How far up something the water’s come. */
+function deep(x: number, y: number): number {
+  const m = G.map, w = G.ajar.find((q) => q.sea && q.k >= 1 && within(q, x, y)); if (w) { const s = w.sea!; return Math.max(0, s.lv - between(s.h, s.W, s.W, x - s.X0, y - s.Y0)) * 92; }
+  return m.tide && !m.held.has(m.cell(x, y)) ? Math.max(0, m.tide.lv - Math.max(0, m.tide.at(x, y))) * 92 : 0;
 }
 const scratch = () => { const c = document.createElement('canvas'); c.width = c.height = CH; return c; };
 const seenCols = new Map<string, [string, string, string] | null>();
@@ -166,9 +184,11 @@ function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2
   const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = size + UP * 2;
   // With the water off it, wherever there was water there’s the bottom instead.
   for (const [t, low] of (dry ? [[T_PATH], [T_LIQUID, true]] : m.flats ? [[T_PATH], [T_FLAT, true], [T_LIQUID]] : [[T_PATH], [T_LIQUID]]) as [number, boolean?][]) {
-    const f = m.field(t), on = new Uint8Array(R * R);
-    let any = false;
-    for (let b = -1; b <= n; b++) { if (any) yield; for (let a = -1; a <= n; a++) {
+    const f = m.field(t), on = new Uint8Array(R * R), sand = low && !dry && m.tide && tiles === m.tiles ? m.tide : undefined;
+    let any = !!sand;
+    // Wherever the sea ever gets to looks as if it has. You can tell what’s going under by what you’re standing on.
+    if (sand) for (let v = 0; v < R; v++) { if (v % 12 === 0) yield; for (let u = 0; u < R; u++) { const X = X0 + u - UP, Y = Y0 + v - UP; if (sand.at(X, Y) + (m.wobble(X, Y) - 0.02) * 0.2 < 0.95) on[v * R + u] = 1; } }
+    else for (let b = -1; b <= n; b++) { if (any) yield; for (let a = -1; a <= n; a++) {
       const tx = X0 / TILE + a, ty = Y0 / TILE + b;
       if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
       const k = ty * W + tx, q0 = f[k]!, q1 = f[k + 1]!, q2 = f[k + W]!, q3 = f[k + W + 1]!, lo = Math.min(q0, q1, q2, q3), hi = Math.max(q0, q1, q2, q3);
@@ -232,13 +252,14 @@ function ground(m: GameMap): void {
   }
   const i0 = Math.floor(ox / CH), j0 = Math.floor(oy / CH), i1 = Math.floor((ox + cv.width) / CH), j1 = Math.floor((oy + cv.height) / CH);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cx.drawImage(chunk(m, i, j), i * CH - ox, j * CH - oy);
+  if (m.tide) tideOver(m, i0, j0, i1, j1);
   // The ground just out of sight gets painted before anybody’s walked to it, so walking never waits.
   ahead(m, i0, j0, i1, j1);
   // Glints on water, ice, lava, void.
   const t = G.time, col = ({ ash: '#ffcf75', frost: '#ffffff', glass: '#fff6d8', fungal: '#d8b8ff', citadel: '#8fd8ff', zero: '#c8d0c0', neon: '#ff8fe0', reef: '#d6fff6', bloom: '#fff2b0', bone: '#ff9a9a', sky: '#ffffff' } as Record<string, string>)[m.tiles] ?? '#e8fbff';
   cx.fillStyle = col;
   for (let y = Math.floor(oy / TILE); y <= (oy + cv.height) / TILE; y++) for (let x = Math.floor(ox / TILE); x <= (ox + cv.width) / TILE; x++) {
-    if (m.c(x, y) !== T_LIQUID || m.c(x + 1, y + 1) !== T_LIQUID || m.c(x + 1, y) !== T_LIQUID || m.c(x, y + 1) !== T_LIQUID) continue;
+    if ((m.c(x, y) !== T_LIQUID || m.c(x + 1, y + 1) !== T_LIQUID || m.c(x + 1, y) !== T_LIQUID || m.c(x, y + 1) !== T_LIQUID) && !(m.tide && m.underAt(x * TILE + 8, y * TILE + 8) && m.underAt(x * TILE + 24, y * TILE + 24))) continue;
     const h = noise2(77, x * 3.7, y * 5.3), p = (t * (0.24 + h * 0.2) + h * 9) % 1;
     if (h < 0.34 || p > 0.4) continue;
     const a = Math.sin((p / 0.4) * Math.PI);
@@ -250,7 +271,7 @@ function ground(m: GameMap): void {
 }
 // ---- a door left ajar ---------------------------------------------------------------------------------------------
 /** The ground on the other side, laid over the shape of the ground on this one: their snow, and their ice wherever there’s water here. */
-interface Win { c: HTMLCanvasElement; X0: number; Y0: number; done: boolean; flakes: { x: number; y: number; v: number; t: number; s: number }[] }
+interface Win { sea?: Sheet; c: HTMLCanvasElement; X0: number; Y0: number; done: boolean; flakes: { x: number; y: number; v: number; t: number; s: number }[] }
 const wins = new Map<Ajar, Win>();
 /** What each country’s air does to the colour of the ground, and the light that comes off it. */
 const VEIL: Record<Biome, [number, number, number, number]> = { frost: [206, 230, 255, 0.13], glass: [255, 206, 130, 0.14], ash: [255, 120, 60, 0.12], verdant: [150, 230, 120, 0.1], fungal: [190, 140, 255, 0.14], drowned: [110, 170, 190, 0.16], meadow: [255, 244, 170, 0.12], crystal: [170, 200, 255, 0.14], city: [180, 180, 200, 0.12], neon: [255, 120, 220, 0.12], reef: [80, 220, 230, 0.18], autumn: [255, 170, 80, 0.13], sky: [220, 240, 255, 0.14], bloom: [255, 170, 210, 0.13], bone: [240, 214, 170, 0.14] };
@@ -265,8 +286,9 @@ function* paintWin(m: GameMap, w: Ajar, q: Win): Generator<void, void> {
   const x = q.c.getContext('2d')!, size = q.c.width, tint = G.profile(w.seed).tint, s = w.seed & 0xffff;
   for (const f of w.other ? [w, w.other] : [w]) {
     const c = document.createElement('canvas'), z = c.getContext('2d')!; c.width = c.height = size;
-    yield* organic(m, q.X0, q.Y0, z, f.biome, size, w.seed & 0xffffff, f.does.includes('ebb'));
+    yield* organic(m, q.X0, q.Y0, z, f.biome, size, w.seed & 0xffffff, f.does.includes('ebb') || f.does.includes('tide'));
     const [r, g, b, k] = VEIL[f.biome]; wash(z, q.X0, q.Y0, size, (X, Y) => { const v = noise2(s, X / 90, Y / 80); return [r, g, b, k * (0.5 + v)]; });
+    if (w.sea && f.does.includes('tide')) { const h = w.sea; q.sea = yield* sheet(atlasPage, size, q.X0, q.Y0, (X, Y) => between(h.h, h.W, h.W, X - h.X0, Y - h.Y0), f.biome, w.seed & 0xffffff, tint, (z) => { z.fillStyle = `rgba(${r},${g},${b},${k * 0.6})`; z.fillRect(0, 0, size, size); }); }
     x.save(); if (f !== w) { seamed(w, x, w.x - q.X0, w.y - q.Y0); x.clip(); } if (tint) x.filter = `hue-rotate(${tint}deg)`; x.drawImage(c, 0, 0); x.restore(); yield;
   }
   // The stitching.
@@ -279,6 +301,12 @@ function* paintWin(m: GameMap, w: Ajar, q: Win): Generator<void, void> {
 function edge(w: Ajar, grow = 0): void {
   const N = 64, t = G.time; cx.beginPath();
   for (let i = 0; i <= N; i++) { const an = (i / N) * TAU, r = rimOf(w, an) * w.k + Math.sin(an * 4 + t * 2.1) * 1.7 + Math.sin(an * 7 - t * 3.3) * 1.1 + grow, x = w.x - ox + Math.cos(an) * r, y = w.y - oy + Math.sin(an) * r; if (i) cx.lineTo(x, y); else cx.moveTo(x, y); }
+}
+/** The sea in a ring. If half of it’s from somewhere else, it stops at the seam. */
+function waves(w: Ajar, q: Win): void {
+  const s = q.sea!, lv = w.sea!.lv; if (lv <= 0.004) { s.at = -1; return; } const tiles = w.does.includes('tide') ? w.biome : w.other!.biome, [foam, bank] = shoreOf(tiles); fill(s, lv + (G.set.lean ? 0 : Math.sin(G.time * 2) * 0.012), foam, bank);
+  cx.save(); if (w.other && w.does.includes('tide') !== w.other.does.includes('tide')) { seamed(w, cx, w.x - ox, w.y - oy); if (w.does.includes('tide')) { const R = w.r * 1.5; cx.rect(w.x - ox + R, w.y - oy - R, -R * 2, R * 2); cx.clip('evenodd'); } else cx.clip(); }
+  cx.drawImage(s.out, q.X0 - ox, q.Y0 - oy); cx.restore();
 }
 function windows(m: GameMap): void {
   for (const w of wins.keys()) if (!G.ajar.includes(w)) wins.delete(w);
@@ -299,9 +327,9 @@ function windows(m: GameMap): void {
     const g = glowOf(w), going = leftOf(w) < GOES, X = w.x - ox, Y = w.y - oy; if (X < -w.r - 30 || Y < -w.r - 30 || X > cv.width + w.r + 30 || Y > cv.height + w.r + 30) continue;
     const half = () => { if (!going) return; const f = front(w), ux = Math.cos(w.an), uy = Math.sin(w.an), R = w.r * 1.4; cx.beginPath(); cx.moveTo(X + ux * f - uy * R, Y + uy * f + ux * R); cx.lineTo(X + ux * f + uy * R, Y + uy * f - ux * R); cx.lineTo(X - ux * R + uy * R, Y - uy * R - ux * R); cx.lineTo(X - ux * R - uy * R, Y - uy * R + ux * R); cx.closePath(); cx.clip(); };
     cx.save(); edge(w); cx.clip();
-    if (q.done) { cx.globalAlpha = going ? 1 : 0.72 + 0.28 * g; cx.drawImage(q.c, q.X0 - ox, q.Y0 - oy); cx.globalAlpha = 1; } else { cx.fillStyle = SKY[w.biome] ?? '#dff'; cx.globalAlpha = 0.8; cx.fillRect(X - w.r * 1.2, Y - w.r * 1.2, w.r * 2.4, w.r * 2.4); cx.globalAlpha = 1; }
+    if (q.done) { cx.globalAlpha = going ? 1 : 0.72 + 0.28 * g; cx.drawImage(q.c, q.X0 - ox, q.Y0 - oy); if (q.sea) waves(w, q); cx.globalAlpha = 1; } else { cx.fillStyle = SKY[w.biome] ?? '#dff'; cx.globalAlpha = 0.8; cx.fillRect(X - w.r * 1.2, Y - w.r * 1.2, w.r * 2.4, w.r * 2.4); cx.globalAlpha = 1; }
     // Light catching on it, where there’s anything to catch.
-    if (!going) { for (let i = 0; i < 14; i++) { const h = noise2(91, i * 3.1 + w.s, 4.7), v = noise2(92, i * 5.3, w.s), p = (G.time * (0.2 + h * 0.2) + h * 9) % 1; if (p > 0.4) continue; const a = h * TAU * 2, d = Math.sqrt(v) * w.r * 0.9, wx = w.x + Math.cos(a) * d, wy = w.y + Math.sin(a) * d, c = GLINT[sideOf(w, wx, wy).does.find((e) => GLINT[e])!]; if (!c) continue; const sx = Math.round(wx - ox), sy = Math.round(wy - oy); cx.fillStyle = c; cx.globalAlpha = Math.sin((p / 0.4) * Math.PI) * 0.8; cx.fillRect(sx, sy - 2, 1, 5); cx.fillRect(sx - 2, sy, 5, 1); } cx.globalAlpha = 1; }
+    if (!going) { for (let i = 0; i < 14; i++) { const h = noise2(91, i * 3.1 + w.s, 4.7), v = noise2(92, i * 5.3, w.s), p = (G.time * (0.2 + h * 0.2) + h * 9) % 1; if (p > 0.4) continue; const a = h * TAU * 2, d = Math.sqrt(v) * w.r * 0.9, wx = w.x + Math.cos(a) * d, wy = w.y + Math.sin(a) * d, c = GLINT[sideOf(w, wx, wy).does.find((e) => GLINT[e])!]; if (!c || w.sea && !m.underAt(wx, wy)) continue; const sx = Math.round(wx - ox), sy = Math.round(wy - oy); cx.fillStyle = c; cx.globalAlpha = Math.sin((p / 0.4) * Math.PI) * 0.8; cx.fillRect(sx, sy - 2, 1, 5); cx.fillRect(sx - 2, sy, 5, 1); } cx.globalAlpha = 1; }
     cx.restore();
     // The edge itself, in the gun’s own colour.
     cx.save(); half(); cx.lineJoin = 'round';
@@ -312,7 +340,7 @@ function windows(m: GameMap): void {
   }
 }
 /** What twinkles, and in what colour. */
-const GLINT: Partial<Record<Does, string>> = { ice: '#ffffff', bounty: '#ffd75e', split: '#e6d0ff', live: '#fff08a', noon: '#fff6d0', thirst: '#ffc8dc' };
+const GLINT: Partial<Record<Does, string>> = { ice: '#ffffff', bounty: '#ffd75e', split: '#e6d0ff', live: '#fff08a', noon: '#fff6d0', thirst: '#ffc8dc', tide: '#e8fbff' };
 /** How each sort of weather moves and what it looks like: how fast it goes, its colour, how strong, and how big a speck. */
 type Speck = [vx: number, vy: number, c: string, a: number, w: number, h: number];
 const FALLS: Record<Weather, (v: number, t: number, s: number) => Speck> = {
@@ -362,7 +390,7 @@ export const bgUrl = (n: string) => `${(globalThis as { MVX_BASE?: string }).MVX
 const DENT = { snow: ['#6489bd', '#ffffff', 0.74], sand: ['#7d5231', '#ffeec2', 0.52], ash: ['#120a10', '#8a7a80', 0.4] } as const;
 function tracks(): void {
   for (const q of prints) {
-    const x = Math.round(q.x - ox), y = Math.round(q.y - oy), left = 1 - q.t / PRINT_LIFE; if (left <= 0 || x < -4 || y < -4 || x > cv.width + 4 || y > cv.height + 4) continue;
+    const x = Math.round(q.x - ox), y = Math.round(q.y - oy), left = 1 - q.t / PRINT_LIFE; if (left <= 0 || x < -4 || y < -4 || x > cv.width + 4 || y > cv.height + 4 || G.map.underAt(q.x, q.y)) continue;
     const [dark, lip, k] = DENT[q.on], up = Math.abs(Math.sin(q.a)) > 0.7, a = k * Math.min(1, left * 2.2);
     cx.globalAlpha = a; cx.fillStyle = dark;
     if (q.paw) { cx.fillRect(x - 1, y, 2, 2); cx.fillRect(x + (up ? -2 : Math.cos(q.a) > 0 ? 2 : -3), y - 1, 1, 1); cx.fillRect(x + (up ? 1 : Math.cos(q.a) > 0 ? 2 : -3), y + (up ? -1 : 1), 1, 1); }
@@ -380,9 +408,17 @@ function veiled(p: Prop): number {
   const w = r[3] * k, x0 = p.x - (p.flip ? r[3] - r[5] : r[5]) * k + w * 0.12, top = p.y - r[6] * k, was = veil.get(p) ?? 1, hid = behind.some((a) => a.y < p.y - 4 && a.y - 20 > top && a.x > x0 && a.x < x0 + w * 0.76); if (was === 1 && !hid) return 1;
   const v = damp(was, hid ? 0.42 : 1, 9, veilDt); if (v > 0.99) { veil.delete(p); return 1; } veil.set(p, v); return v;
 }
+let drowning = false;
 function drawProp(p: Prop): void {
   if (!p.sprite) { if (p.tag === 'rack') cardRack(cx, p.x - ox, p.y - oy); return; }
   const x = p.x - ox, y = p.y - oy, v = p.floor ? 1 : veiled(p);
+  // Up to its middle in it, or right under. A buoy’s the only thing that comes up with the water.
+  const d = drowning || p.kind === 'building' ? 0 : deep(p.x, p.y - 4); if (d > 3) {
+    if (p.floor) return; const X = Math.round(x), up = Math.round(d); if (p.sprite === 'pr_tide_6') { draw(cx, p.sprite, X, y - Math.min(up, 34) + 10 + Math.sin(G.time * 2.1) * 1.5, { rot: Math.sin(G.time * 1.4) * 0.09 }); return; }
+    const r = rect(p.sprite), tall = (r?.[4] ?? 32) * (p.scale ?? 1), wide = Math.max(8, Math.min((r?.[3] ?? 32) * (p.scale ?? 1) * 0.42, p.kind === 'tree' ? 9 : 60)); if (up >= tall && p.wild) return; drowning = true;
+    if (up < tall) { cx.save(); cx.beginPath(); cx.rect(0, 0, cv.width + 2, y - up); cx.clip(); drawProp(p); cx.restore(); } if (!p.wild) { const was = p.alpha; cx.save(); cx.beginPath(); cx.rect(0, y - up, cv.width + 2, cv.height); cx.clip(); p.alpha = 0.2; drawProp(p); p.alpha = was; cx.restore(); } drowning = false;
+    if (up < tall) { cx.fillStyle = '#ffffff'; cx.globalAlpha = 0.5 + Math.sin(G.time * 3 + p.x) * 0.2; cx.fillRect(Math.round(X - wide), Math.round(y - up), Math.round(wide * 2), 1); cx.globalAlpha = 1; } return;
+  }
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
   const l = lean.get(p);

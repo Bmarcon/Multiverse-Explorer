@@ -43,6 +43,7 @@ import * as home from './game/home.ts';
 import * as ideas from './game/ideas.ts';
 import * as idea from './world/ideas.ts';
 import * as kickabout from './game/kickabout.ts';
+import * as swept from './game/swept.ts';
 import './story/echoes.ts';
 import { initMysteries } from './story/mysteries/index.ts';
 import * as secret from './story/secret/index.ts';
@@ -316,7 +317,7 @@ async function boot(): Promise<void> {
   // Closing the window is held back only when the last save did not go through.
   window.addEventListener('beforeunload', (e) => { if (!running || left) return; if (!G.busy) G.persist(); if (!G.unsaved) return; e.preventDefault(); if (platform() === 'desktop') void unsaved(() => { left = true; running = false; quitApp(); }); });
   document.getElementById('boot')!.classList.add('gone');
-  Object.assign(globalThis, { MVX: { G, S, routes, lives, rare, secret, hurt, input, places, quests, ui, talkTo, step, render, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile, deeds, echoes, home, aid, co, amb, edges, myst, hunts, evening, yard, sealed, surveys, daily, wedge, pocket, lodgers, ideas, kickabout, idea, wedgeOf, useProp, sealsOf, themeOf, versionOf } });
+  Object.assign(globalThis, { MVX: { G, S, routes, lives, rare, secret, hurt, input, places, quests, ui, talkTo, step, render, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile, deeds, echoes, home, aid, co, amb, edges, myst, hunts, evening, yard, sealed, surveys, daily, wedge, pocket, lodgers, ideas, kickabout, swept, idea, wedgeOf, useProp, sealsOf, themeOf, versionOf } });
   title();
   requestAnimationFrame(loop);
 }

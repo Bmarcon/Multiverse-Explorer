@@ -40,7 +40,7 @@ test('neither of them touches a number that was already something, and they’re
   const n: Record<string, number> = {}; for (let i = 1000; i < 61000; i++) { const r = rareOf(i); if (r) n[r] = (n[r] ?? 0) + 1; }
   for (const k of ['still', 'backwards'] as const) { assert.ok(n[k]! > 60000 / 2100 && n[k]! < 60000 / 800, `${k} ${n[k]}`); assert.ok(n[k]! < n.sleeping!); for (let i = 0; i < 5; i++) { const p = profile(of(k, i)); assert.ok(p.people >= 4 && p.state !== 'lonely' && !p.authored); } }
   // Some that were there before there was anything else. They’re written down because they mustn’t ever move.
-  const old: [number, Rare | undefined][] = []; for (let i = 1000, k = 0; k < 40; i++) { const r = rareOf(i); if (r && !['still', 'backwards'].includes(r)) { old.push([i, r]); k++; } } assert.equal(new Set(old.map((q) => q[1])).size, 3);
+  const old: [number, Rare | undefined][] = []; for (let i = 1000, k = 0; k < 40; i++) { const r = rareOf(i); if (r && !['still', 'backwards', 'flooded'].includes(r)) { old.push([i, r]); k++; } } assert.equal(new Set(old.map((q) => q[1])).size, 3);
 });
 
 // ---- still ---------------------------------------------------------------------------------------------------------------------------

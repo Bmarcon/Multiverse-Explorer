@@ -81,6 +81,16 @@ When you put two towns through on the Exchange, you can give them something to t
 - **They get about.** Now and then a town that’s known something for five days tells another one on the wire that’s got room for it. One time in four it turns up where there isn’t a wire. You hear about it on the party line. They never push anything out by themselves.
 - **Somebody’s cousin.** Sometimes the party line has a rumour about a strange number, and it leans towards a kind you haven’t seen. It’s always somewhere real. Each town on the wire that you ask knows one digit. When you’ve got them all it’s on your dial, and there’s a card for it on the rack if you’d sooner walk.
 
+## Flooded
+
+The sea goes out and comes back, all day long, and the people who live there set their watches by it. It’s always somewhere with a shore. Sand is what goes under, and anything green doesn’t, so you can tell what’s safe by what you’re standing on.
+
+- **The place.** At low water there are weed, wrecks, chests and one or two odd things out on the bottom, and ways across that aren’t there at high water. A bell goes before it turns, and you can hear it from anywhere. Houses, roads and the way into town are always dry.
+- **Being caught** carries you to the nearest dry ground. You’re cold and a bit slow for a moment. It never hurts.
+- **What it’s for.** Somebody there has a job for you that can only be done at low water, and it ends in a choice. One way round, the world’s ordinary afterwards.
+- **Left ajar.** The water’s out when the ring opens, for about four seconds. Then it comes in from the middle, stops for about four more, and goes out again. A lake shows its bottom while it’s out. Whatever’s in there when it comes in gets carried to the side that’s furthest from you, and doesn’t enjoy it. Doorsteps stay dry.
+- **A door on anywhere ordinary, opened in Flooded,** keeps the sea out of it for as long as it’s open.
+
 ## How it’s made
 
 - What comes out, keeping it and letting it go is `src/game/pocket.ts`. How a place changes around one is `src/game/lodgers.ts`, which is told by the same code that remembers everything else you’ve done somewhere (`src/game/deeds.ts`). What each of the eight is like is in `src/content/strays.ts`. Something let out of the gun is still an enemy, and it only chooses who to go for differently (`marks` in `src/game/combat.ts`).
@@ -92,6 +102,8 @@ When you put two towns through on the Exchange, you can give them something to t
 
 - A route’s one record on the save, and everything about it is in `src/game/route.ts`. Other parts of the game only tell it when something’s been done (`G.worked`), ask it whether a way out goes the right way (`detour`), and let it say what falling costs (`fallen`). With no route, none of them do anything.
 - Time in Still is `src/game/pace.ts`: one answer to how much of a frame anybody gets, whoever’s asking. Backwards is `src/game/wane.ts`. Both ask about the ground under somebody’s feet, so the world and the ring are the same code.
+- The tide is `src/world/tide.ts`. Nothing in a map says how high the ground is, so it’s worked out from how far each square is from the shore: two tiles out and two tiles in. Three cut towns in half. `src/game/swept.ts` carries off whoever it catches, in the world or in a ring.
+- The bottom’s painted once, with the water out. The water is drawn over it (`src/game/tidewater.ts`), one square of the screen at a time.
 - The map is never laid again. Only the squares in the ring are changed, and changed back (`freeze` and `thaw` in `src/world/map.ts`). Everything that asks about the ground gets the right answer without knowing why: walking, creatures finding their way, shots, the Pocket Door.
 - The picture is the other world’s own ground, painted on the shape of this one’s, a bit each frame while the ring opens (`windows` in `src/game/render.ts`). The weather, the light and the dark over there are drawn on top, inside the edge only (`spill`).
 

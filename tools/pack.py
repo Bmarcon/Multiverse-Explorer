@@ -111,7 +111,7 @@ for i in range(16): centred(f'weapons_{16 + i}', load(f'weapons2_{i}')); centred
 for i in range(16): put(f'pr_echo_{i}', load(f'pr_echo_{i}')); put(f'pr_home_{i}', load(f'pr_home_{i}')); put(f'pr_tale_{i}', load(f'pr_tale_{i}'))
 for i in range(32): put(f'pr_myst_{i}', load(f'pr_myst_{i}'))
 for i in range(1, 9): put(f'pr_idea_{i}', load(f'pr_idea_{i}'))                                                         # What They Know
-for i in range(1, 8): put(f'pr_tide_{i}', load(f'pr_tide_{i}'))                                                         # Flooded
+for i in (1, 2, 5, 6, 7): put(f'pr_tide_{i}', load(f'pr_tide_{i}'))                                                       # Flooded
 for i in range(26): put(f'pr_life_{i}', load(f'pr_life_{i}'))
 for i in range(88): centred(f'keep_{i}', load(f'keep_{i}'))
 for i in range(16): centred(f'weapons_{i}', load(f'weapons_{i}')); centred(f'fx_{i}', load(f'fx_{i}'))

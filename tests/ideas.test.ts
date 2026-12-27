@@ -9,6 +9,7 @@ import { makeFoe, updateFoes } from '../src/game/foes.ts';
 import { abed } from '../src/game/folk.ts';
 import { flung } from '../src/game/ground.ts';
 import * as I from '../src/game/ideas.ts';
+import { RARE_LIST } from '../src/game/rare/index.ts';
 import { HALF, kickOff, playing } from '../src/game/kickabout.ts';
 import { OPENS, leaveAjar, mine, shutAll } from '../src/game/wedge.ts';
 import * as R from '../src/game/route.ts';
@@ -138,7 +139,7 @@ test('it gets about, a wire at a time, never to a full house, and you hear about
 });
 test('a rumour’s always somewhere real, and enough kitchens get you the number', () => {
   const kinds = new Set<string>(); for (let i = 0; i < 12; i++) { const s = board(); s.clock += i * S.DAY; s.zero += i; const q = I.start(s)!; assert.ok(q, 'no rumour'); assert.equal(rareOf(q.n), q.k); assert.ok(q.n >= 1000 && q.n <= 9999); kinds.add(q.k); } assert.ok(kinds.size >= 3);
-  const s = board(); s.codex.rare = ['midnight', 'mirror', 'sleeping', 'backwards']; const q = I.start(s)!; assert.equal(q.k, 'still', 'it leans towards one you haven’t seen'); assert.equal(I.start(s), undefined, 'one at a time'); assert.equal(I.said(q), '_ _ _ _'); assert.equal(tasks().find((t) => t.id === 'rumour')!.ready, false);
+  const s = board(); s.codex.rare = RARE_LIST.map((r) => r.id).filter((k) => k !== 'still'); const q = I.start(s)!; assert.equal(q.k, 'still', 'it leans towards one you haven’t seen'); assert.equal(I.start(s), undefined, 'one at a time'); assert.equal(I.said(q), '_ _ _ _'); assert.equal(tasks().find((t) => t.id === 'rumour')!.ready, false);
   const all: string[] = []; for (const n of [A, B, C]) { const t = I.hear(n)!; assert.ok(t); all.push(t); assert.equal(I.hear(n), undefined, 'they’ve said what they know'); } assert.ok(!I.whole(q)); assert.equal(I.said(q).replace(/[^_]/g, '').length, 1); days(2); all.push(I.hear(A)!); assert.ok(I.whole(q)); assert.equal(I.said(q).replace(/ /g, ''), String(q.n)); assert.equal(new Set(all).size, 4); for (const t of all) assert.match(t, /\d\.$/); assert.ok(s.dialled.includes(q.n) && s.marks[q.n]); const job = tasks().find((t) => t.id === 'rumour')!; assert.ok(job.ready && job.seed === q.n);
   P.enterWorld(q.n); assert.equal(s.rumour, undefined); assert.equal(I.start(s), undefined, 'they need a few days'); days(6); s.codex.rare = []; assert.ok(I.start(s)); for (const k of Object.keys(RUMOUR)) assert.equal(RUMOUR[k as keyof typeof RUMOUR].more.length, 5);
 });

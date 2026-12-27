@@ -12,6 +12,7 @@ import { RARE_LIST, hearsay } from '../src/game/rare/index.ts';
 import { COUNT, lampAt, lampsLit, ninth } from '../src/game/rare/midnight.ts';
 import { reflection } from '../src/game/rare/mirror.ts';
 import { hunted, noisy } from '../src/game/rare/sleeping.ts';
+import { shore } from '../src/game/rare/flooded.ts';
 import { rule } from '../src/game/rare/rules.ts';
 import { canReach } from '../src/story/mysteries/lib.ts';
 import { WEAPONS } from '../src/content/weapons.ts';
@@ -42,7 +43,7 @@ test('each has an arrival, a page and a way to be told about it', () => {
 });
 test('what the story needs can always be walked to', () => {
   for (const r of RARE_LIST) for (let k = 0; k < 14; k++) {
-    start(42, 0, 40 + k); const n = of(r.id, 20 + k, 0); P.enterWorld(n); const L = G.map.props.filter((p) => p.tag?.startsWith('echo:') && p.label && p.sprite !== 'pr_myst_26');
+    start(42, 0, 40 + k); const n = of(r.id, 20 + k, 0); P.enterWorld(n); shore().sea?.to(0); const L = G.map.props.filter((p) => p.tag?.startsWith('echo:') && p.label && p.sprite !== 'pr_myst_26');
     for (const q of L) assert.ok(canReach(q.x, q.y, 26), `${r.id} ${n}: ${q.label}`); for (const a of G.actors) if (a.tag === 'myst') assert.ok(canReach(a.x, a.y, 26), `${r.id} ${n}: ${a.person?.name}`);
   }
 });

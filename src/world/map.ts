@@ -1,6 +1,7 @@
 import { noise2 } from '../engine/rng.ts';
 import type { Site } from './sealed.ts';
 import type { Biome, PoiKind, WorldProfile } from './profile.ts';
+import type { Tide } from './tide.ts';
 
 export const TILE = 32;
 export const CELL = 16;          // collision grid
@@ -56,6 +57,10 @@ export class GameMap {
   readonly iced = new Set<number>();
   /** Squares the water’s drawn back from, for now. You can stand on the bottom. */
   readonly bared = new Set<number>();
+  /** Squares that are under water for now, and squares the water’s being kept off. */
+  readonly flooded = new Set<number>(); readonly held = new Set<number>();
+  /** The sea, where it won’t keep still. */
+  tide?: Tide;
   /** Whether any of the bottom shows by itself. */
   flats = false;
   tiles2?: string;                                        // the other half of a stitched world
@@ -108,6 +113,7 @@ export class GameMap {
     }
   }
   private liquidCell(x: number, y: number): boolean {
+    if (this.flooded.size || this.tide) { const i = y * this.w * 2 + x; if (this.iced.has(i)) return false; if (this.swamped(i)) return true; }
     if (this.slickAt(x * CELL + 8, y * CELL + 8) || this.bareAt(x * CELL + 8, y * CELL + 8)) return false;
     if (this.organic) return this.wet(x * CELL + 8, y * CELL + 8);
     return this.c(Math.round((x * CELL + 8) / TILE), Math.round((y * CELL + 8) / TILE)) === T_LIQUID;
@@ -152,6 +158,13 @@ export class GameMap {
   /** The same two things for the bottom of a lake. */
   bare(i: number): void { if (i < 0 || this.bared.has(i)) return; this.bared.add(i); if (this.solid[i] === 2) this.solid[i] = 0; }
   drown(i: number): void { if (!this.bared.delete(i)) return; const W = this.w * 2; if (this.solid[i] === 0 && this.liquidCell(i % W, Math.floor(i / W))) this.solid[i] = 2; }
+  /** Is there water on this square that isn’t always there? */
+  swamped(i: number): boolean { return this.flooded.has(i) || !!this.tide && this.tide.over(i) && !this.held.has(i); }
+  underAt(px: number, py: number): boolean { return (this.flooded.size > 0 || !!this.tide) && this.swamped(this.cell(px, py)); }
+  /** Works one square out again, water or floor. Anything standing on it’s still standing on it. */
+  redo(i: number): void { if (i < 0 || this.solid[i] === 1) return; const W = this.w * 2; this.solid[i] = this.liquidCell(i % W, Math.floor(i / W)) ? 2 : 0; }
+  flood(i: number, on: boolean): void { if (i < 0 || this.flooded.has(i) === on) return; if (on) this.flooded.add(i); else this.flooded.delete(i); this.redo(i); }
+  hold(i: number, on: boolean): void { if (i < 0 || this.held.has(i) === on) return; if (on) this.held.add(i); else this.held.delete(i); this.redo(i); }
   /** The sea goes out by so many squares, all the way round, and stays out. Says how much of the bottom that shows. */
   recede(k: number): number {
     const W = this.w + 1, H = this.h + 1, out: number[] = [], R = Math.ceil(k);
@@ -167,7 +180,7 @@ export class GameMap {
     return (noise2(s, px / 34, py / 34) - 0.5) * 0.34 + (noise2(s + 9, px / 9, py / 9) - 0.5) * 0.12;
   }
   wet(px: number, py: number): boolean {
-    if (this.bared.size && this.bareAt(px, py)) return false;
+    if (this.underAt(px, py)) return true; if (this.bared.size && this.bareAt(px, py)) return false;
     const f = this.field(T_LIQUID), W = this.w + 1, x = Math.max(0, Math.min(this.w - 0.01, px / TILE)), y = Math.max(0, Math.min(this.h - 0.01, py / TILE));
     const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, k = j * W + i;
     const q = (f[k]! * (1 - u) + f[k + 1]! * u) * (1 - v) + (f[k + W]! * (1 - u) + f[k + W + 1]! * u) * v;

@@ -11,10 +11,11 @@ import { mirror } from './mirror.ts';
 import { sleeping } from './sleeping.ts';
 import { still } from './still.ts';
 import { backwards, hello } from './backwards.ts';
+import { flooded, seaside } from './flooded.ts';
 import { plainRules, rule, strangeHello, strangeSong } from './rules.ts';
 
 /** Each is a file, a word in `Rare`, and a line here. New ones go on the end. */
-export const RARE: Record<Rare, RareDef> = { midnight, mirror, sleeping, still, backwards };
+export const RARE: Record<Rare, RareDef> = { midnight, mirror, sleeping, still, backwards, flooded };
 export const RARE_LIST = Object.values(RARE);
 const here = (): RareDef | undefined => (G.kind === 'world' || G.kind === 'interior') && G.prof?.rare ? RARE[G.prof.rare] : undefined;
 
@@ -44,9 +45,10 @@ export function initRare(): void {
   G.hooks.enter.push(arrive);
   G.hooks.end.push(() => { plainRules(); for (const r of RARE_LIST) r.end?.(); });
   G.hooks.tick.push((dt) => { const big = rule.big; plainRules(); rule.big = big; const r = here(); if (r) { if (G.kind === 'interior') r.indoors?.(); else r.tick(dt); } lantern(); });
-  strangeHello.f = (a) => (rule.back && G.prof?.rare === 'backwards' && !a.person?.story && !a.ally ? hello(a) : undefined);
+  strangeHello.f = (a) => (rule.back && G.prof?.rare === 'backwards' && !a.person?.story && !a.ally ? hello(a) : G.prof?.rare === 'flooded' && !a.person?.story && !a.ally ? seaside(a) : undefined);
   strangeSong.f = () => { const r = here(); return r && G.kind === 'world' && !r.over() ? r.song : undefined; };
 }
 export { rareOf } from '../../world/profile.ts';
 export { moments } from './still.ts';
 export { grown } from './backwards.ts';
+export { shore } from './flooded.ts';

@@ -3,10 +3,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { begin, open, talk } from '../tests/e2e/lib.mjs';
-const NAME = 'Creature test', out = resolve(process.argv[2] ?? 'release/page'), { page, errors, close } = await open();
+const NAME = 'Idea test', out = resolve(process.argv[2] ?? 'release/page'), { page, errors, close } = await open();
 await begin(page); await talk(page);
 const told = await page.evaluate((name) => {
-  const { G, S, places, profile, wedge, wedgeOf, rare } = MVX, RARES = rare.RARE, s = G.save; s.name = name; s.act = 2;
+  const { G, S, places, profile, wedge, wedgeOf, rare, idea, ideas, yard } = MVX, RARES = rare.RARE, s = G.save; s.name = name; s.act = 3; Object.assign(s.story, { citadel: 1, ex: 3, ideaDay: 6 });
   Object.assign(s.story, { walk: 0, intro: 1, wire: 1, coil: 0, gun: 1, dead: 1, plan_wedge: 1 }); for (const k of ['move', 'use', 'dial', 'talk', 'recall', 'rift1']) s.story['h_' + k] = 1;
   Object.assign(s.up, { scan1: true, scan2: true, suit1: true, suit2: true, blink: true, wedge: true, scan3: true, trap: true, pocket: true, pocket2: true }); Object.assign(s.story, { plan_pocket: 1, plan_pocket2: 1 }); for (const w of ['baton', 'nailer', 'hammer']) S.addWeapon(s, w, 3); s.credits = 200; s.clock = 6 * S.DAY; for (const [k, n] of [['rift', 80], ['medgel', 6]]) S.give(s, k, n);
   const plain = (n) => { const p = profile(n, s.zero); return p.rare || p.secret || p.authored || n === s.zero ? null : p; }, pick = (n, f) => { for (const end = n + 300000; n < end; n++) { const p = plain(n); if (p && f(p, wedgeOf(p))) return n; } throw new Error('nowhere like that: ' + f); };
@@ -26,6 +26,10 @@ const told = await page.evaluate((name) => {
   town(pick(40000, (p) => calm(p) && p.biome === 'autumn'), 'A moss golem, three days in', 'golem', 3.2); town(pick(41000, (p) => calm(p) && p.biome === 'crystal'), 'An advert, six days in', 'adbot', 6.2); town(pick(42000, (p) => calm(p) && p.biome === 'autumn'), 'A bone slime, six days in', 'slime', 6.2);
   town(pick(43000, (p) => { if (!calm(p) || p.biome !== 'verdant' || p.danger < 4) return false; const m = places.buildWorld(p.seed).map; return m.groups.filter((g) => g.tag === 'camp').length > 1; }), 'Raiders. Nobody’s let one go here yet');
   s.pocket = [{ id: 'beeknight', from: 12000, lvl: 5, hp: 1, day: 6, won: 2 }, { id: 'wolf', from: 12001, lvl: 5, hp: 1, day: 6 }]; S.give(s, 'circuit', 2); S.give(s, 'bread', 2);
+  // Towns on the switchboard. Two haven’t been told a thing, and the rest have had one long enough for it to show.
+  const quiet = (p) => p.state === 'village' && !p.second && !p.law && p.danger >= 2 && p.danger <= 5 && p.people >= 4 && p.weather === 'clear' && !idea.bornWith(p), said = [['meadow', 'Told nothing yet'], ['autumn', 'Nor have they'], ['verdant', 'They’ve got half-time', ['level']], ['bloom', 'A party every night', ['wake', 'cake']], ['meadow', 'The sea’s gone out', ['sorry', 'song']], ['autumn', 'Snowballs', ['winter', 'level']]], on = [];
+  said.forEach(([b, name, l], i) => { const n = pick(50000 + i * 3000, (p) => quiet(p) && p.biome === b && (!l?.includes('sorry') || p.landform === 'lakes') && !on.includes(p.seed)); on.push(n); const d = S.delta(s, n); d.visits = 1; d.name = name; s.dialled.push(n); if (l) d.ideas = l.map((k, j) => ({ k, d: s.clock / S.DAY - 6 + j * 0.1 })); if (l?.length > 1) wedge.keep(n, true); });
+  s.story.wired = JSON.stringify(on); for (const k of idea.IDEA_LIST) s.story['idea:' + k] = on[3]; { const q = ideas.start(s); if (q) { q.got = [...String(q.n)].map((_, i) => i).slice(0, -1); } }
   // At home, next to the card rack, in the morning.
   s.clock = 6 * S.DAY + 9 * 60; places.enterGarage(); { const r = G.map.byTag.get('rack'), p = G.player; p.x = r.x; p.y = r.y + 16; p.face(r.x, r.y); G.snapCam(); } G.busy = 0; s.hp = G.player.hp = G.player.maxHp; G.persist();
   return { worlds: L.length, with: s.crew[0]?.name, crystals: S.count(s, 'rift') };

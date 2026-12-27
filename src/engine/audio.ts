@@ -7,7 +7,7 @@ export type Sfx =
   | 'step' | 'swing' | 'swingHeavy' | 'hit' | 'hitHeavy' | 'hurt' | 'kill' | 'shoot' | 'zap' | 'burn' | 'freeze' | 'acid' | 'boom' | 'rail'
   | 'shieldUp' | 'block' | 'perfect' | 'shieldBreak' | 'dodge' | 'pickup' | 'coin' | 'craft' | 'upgrade' | 'heal' | 'ui' | 'uiBack' | 'uiBad'
   | 'open' | 'portal' | 'portalOpen' | 'dial' | 'talk' | 'quest' | 'level' | 'bark' | 'whine' | 'alert' | 'quiet' | 'door' | 'throw' | 'break' | 'kettle' | 'thunder' | 'growl' | 'pulse' | 'rustle'
-  | 'blink' | 'catch' | 'fold' | 'foldShot' | 'unfold' | 'clank' | 'whirr' | 'hollow' | 'finish' | 'tick' | 'ajar' | 'groan' | 'crack' | 'splash';
+  | 'blink' | 'catch' | 'fold' | 'foldShot' | 'unfold' | 'clank' | 'whirr' | 'hollow' | 'finish' | 'tick' | 'ajar' | 'groan' | 'crack' | 'splash' | 'toll';
 
 /** How hard each thing gets hit, next to the others. */
 const LOUD: Record<Hit, number> = { kick: 0.6, thud: 0.55, taiko: 0.6, snare: 0.5, brush: 0.3, hat: 0.16, open: 0.16, shaker: 0.17, wood: 0.24, rim: 0.2, tom: 0.6, clap: 0.4, crash: 0.3, tri: 0.12, knock: 0.45 };
@@ -337,6 +337,8 @@ export class Audio {
     const H = (h: Hit, vv: number, rate = 1, at = 0) => this.hit(h, t + at, vv * v, this.sfxBus, rate * p);
     switch (name) {
       case 'step': N(0.05, 700, 0.05, 'lowpass'); break;
+      // A bell with some weight to it. A low pitch is one with the sea on top of it.
+      case 'toll': for (const [f, len, vv] of [[196, 3.2, 0.17], [392.6, 2.2, 0.09], [466, 1.6, 0.06], [588, 1.2, 0.04], [1046, 0.5, 0.03]] as const) T(f, len, 'sine', vv); N(0.05, 1800, 0.05); break;
       case 'rustle': N(0.12, 3400, 0.05, 'bandpass', 2200); N(0.09, 4200, 0.03, 'bandpass', 3000, 0.07); break;
       case 'swing': N(0.13, 1400, 0.22, 'bandpass', 500); break;
       case 'swingHeavy': N(0.24, 900, 0.34, 'bandpass', 240); break;

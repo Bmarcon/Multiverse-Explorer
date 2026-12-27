@@ -27,7 +27,7 @@ export const theirs = (id: string): boolean => { const st = G.save.story, k = 'r
 export const flag = (k: string): number => Number(G.d?.flags[k] ?? 0);
 export const setFlag = (k: string, v = 1): void => { if (G.d) G.d.flags[k] = v; };
 /** What’s left behind in a world like this once you’ve been all the way through it. */
-export const DONE: Record<Rare, readonly string[]> = { midnight: ['dawn'], mirror: ['mirror'], sleeping: ['woke', 'sat'], still: ['won'], backwards: ['won'] };
+export const DONE: Record<Rare, readonly string[]> = { midnight: ['dawn'], mirror: ['mirror'], sleeping: ['woke', 'sat'], still: ['won'], backwards: ['won'], flooded: ['won'] };
 export const seenThrough = (s: S.Save, id: Rare): boolean => Object.values(s.worlds).some((w) => w.visits > 0 && DONE[id].some((k) => !!w.flags[k]));
 /** You’ve been through it once, so what goes on here will come along if you leave the door ajar. */
 export function earn(name: string): void {

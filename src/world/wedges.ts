@@ -3,7 +3,7 @@
 import type { Biome, Law, Rare, Weather, WorldProfile } from './profile.ts';
 
 /** One thing a circle of ground can go by: a law, or something about the country. Mint underfoot and long grass come to the same. */
-export type Own = Exclude<Law, 'garden'> | 'ice' | 'embers' | 'spores' | 'roots' | 'wet' | 'fog' | 'mend' | 'split' | 'live' | 'thick' | 'loose' | 'wind' | 'thirst' | 'finish' | 'still' | 'back';
+export type Own = Exclude<Law, 'garden'> | 'ice' | 'embers' | 'spores' | 'roots' | 'wet' | 'fog' | 'mend' | 'split' | 'live' | 'thick' | 'loose' | 'wind' | 'thirst' | 'finish' | 'still' | 'back' | 'tide';
 /** And what a town’s taken to can bring along as well. ideas.ts knows which does what. */
 export type Does = Own | 'late' | 'half' | 'ebb' | 'song' | 'cheer' | 'party' | 'snowballs' | 'shanty';
 export interface Side { does: Does[]; /** The country whose ground shows through. */ biome: Biome; /** What’s in the air. */ air: Weather }
@@ -47,10 +47,11 @@ export const SAYS: Record<Own, Says> = {
   thirst: { name: 'Thirsty flowers', word: 'flowers', line: 'Whoever lands a blow in there gets a bit of life back. That’s them as well.', bit: 'whoever lands a blow gets a bit of life back', icon: 226, sort: 'fight' },
   finish: { name: 'Close to the bone', word: 'bones', line: 'Anybody in there who’s nearly finished is hurt far worse. Keep an eye on your own health.', bit: 'anybody who’s nearly finished is hurt far worse', icon: 211, sort: 'fight' },
   still: { name: 'Nothing moves', word: 'stillness', line: 'Nobody in there moves unless you do, and nor does anything they’ve thrown. Stand still and have a think. Swinging counts as moving.', bit: 'nobody moves unless you do', icon: 89, sort: 'fight' },
+  tide: { name: 'In and out', word: 'tide', line: 'The water goes right out in there, and then it comes right in. Cross while it’s out. Whoever’s in the middle when it turns gets washed to the edge.', bit: 'the tide goes out and comes back in', icon: 122, sort: 'ground' },
   back: { name: 'The wrong way round', word: 'backwards', line: 'Whatever’s hurt in there mends when it’s hit, and fades when it’s left alone. Land one blow, then get well away.', bit: 'whatever’s hurt mends when it’s hit', icon: 75, sort: 'fight' },
 };
 /** What a strange number does, once you’ve been all the way through it. Until then it only does what the ordinary country underneath would. */
-export const BEYOND: Partial<Record<Rare, Own>> = { still: 'still', backwards: 'back' };
+export const BEYOND: Partial<Record<Rare, Own>> = { still: 'still', backwards: 'back', flooded: 'tide' };
 export function strange(p: WorldProfile, d: Own): Wedge { const w = wedgeOf(p), q = SAYS[d]; return { r: w.r + 8, life: w.life + 6, hard: w.hard, does: [d], biome: p.biome, air: w.air === 'clear' ? AIR[d] ?? 'motes' : w.air, name: q.name, line: q.line, icon: q.icon }; }
 /** What a country does when nobody’s passed a law about it. Rain comes first: a wet world’s a wet world. */
 function land(b: Biome, w: Weather): Own {

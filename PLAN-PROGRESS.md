@@ -10,7 +10,7 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 | 4 | Still and Backwards | Built and tested |
 | 5 | Creatures from wedges | Built and tested |
 | 6 | What They Know | Built and tested |
-| 7 | Flooded | |
+| 7 | Flooded | Built and tested |
 | 8 | The Endless Road | |
 | 9 | All of it together | |
 
@@ -46,10 +46,14 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 - One rumour at a time. A town tells you one digit every two days.
 - Trains, arches and doors in the wild go your way if it’s one digit off, and then they’re free. Otherwise they say so.
 - Today’s route pays the once. After that it’s for the count.
+- **Flooded.** You can be carried ashore and you can’t be hurt. Sand goes under and grass doesn’t.
+- In a ring the roads do go under, because there’s nowhere to stand otherwise. Doorsteps don’t.
+- An ordinary door opened in Flooded holds the sea back. It’s the only way to stand on the bottom at high water.
+- The tide stops while anybody’s talking to you.
 - **New pictures** are made with PixelLab from step 6 on, in the style of the ones that are here. Effects are still drawn in code.
 - The version number, What’s new and the README wait for the last step.
 
 ## To do later, so it isn’t forgotten
 
-- Strange and rare worlds only do what the ordinary country under them would, until their own steps (7 and 8).
+- Strange and rare worlds only do what the ordinary country under them would, until their own steps (only the Endless Road’s left).
 - Sounds have been checked for playing at the right moments. Nobody’s listened to them yet.
