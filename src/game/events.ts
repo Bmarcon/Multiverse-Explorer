@@ -16,6 +16,7 @@ import { leaks } from './ground.ts';
 import { linked, rally, watched } from './lines.ts';
 import { rule } from './rare/rules.ts';
 import { caravanStock, extraTargets, loot, propHooks, spill } from './interact.ts';
+import { guarded } from './lodgers.ts';
 import * as S from './state.ts';
 
 const say = (t: string) => G.ui.say(null, t);
@@ -84,7 +85,7 @@ const EVENT: Record<string, { w: () => number; go: () => void }> = {
       later(1.1, () => { if (G.kind !== 'world') return; blast(q.x, q.y, 40, 12 + G.danger * 3, { team: 'foe', status: ['burn', 0.5] }); G.addFx({ sprite: 'fx_3', x: q.x, y: q.y - 10, dur: 0.5, scale: 1.3, grow: 0.8 }); G.shake(6); G.sfx('boom', q.x, q.y); if (i % 3 === 0) { const t = `star${today()}:${i}`; if (!G.map.byTag.get(t)) G.map.add({ ...LOOK.meteor, x: q.x, y: q.y, bw: 0, bh: 0, kind: 'use', tag: `way9:${i}:meteor`, label: 'Fallen star' }); } });
     });
   } },
-  raid: { w: () => (G.people.filter((p) => !S.mem(G.d!, p.id).dead).length >= 3 && G.prof!.state !== 'cartel' && G.danger >= 2 && !watched(G.seed) ? 3 : 0), go: () => {
+  raid: { w: () => (G.people.filter((p) => !S.mem(G.d!, p.id).dead).length >= 3 && G.prof!.state !== 'cartel' && G.danger >= 2 && !watched(G.seed) && !guarded() ? 3 : 0), go: () => {
     const c = G.map.centre, n = 3 + Math.floor(G.danger / 3), L: Actor[] = [];
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU, q = G.map.nearestFree(c.x + Math.cos(a) * 170, c.y + 40 + Math.sin(a) * 120, 9), f = makeFoe(i === 0 ? 'gunner' : 'raider', q.x, q.y, { tag: 'raid', elite: i === 0 && G.danger > 4 }); L.push(f); puff(q.x, q.y); }
     raid = { foes: L, t: 100 }; G.sfx('alert'); G.ui.banner('Smoke over town', 'Raiders closing in');
@@ -94,7 +95,7 @@ const EVENT: Record<string, { w: () => number; go: () => void }> = {
   rift: { w: () => 3, go: () => {
     const q = nearby(190), other = any(BIOMES.filter((b) => b !== G.prof!.biome)), L: Actor[] = [];
     rift = { foes: L, x: q.x, y: q.y, t: 0 }; G.sfx('portalOpen'); G.ui.banner('A tear in the air', `Something’s crossing from ${BIOME_INFO[other].label.toLowerCase()}`);
-    for (let i = 0; i < 3 + Math.floor(G.danger / 4); i++) later(0.8 + i * 0.6, () => { if (!rift || G.kind !== 'world') return; const f = G.map.nearestFree(q.x + (Math.random() - 0.5) * 70, q.y + (Math.random() - 0.5) * 50, 9), e = makeFoe(any(BIOME_INFO[other].wild), f.x, f.y, { tag: 'rift', elite: i === 0 }); e.aggro = true; e.cd = 0.6; L.push(e); puff(f.x, f.y, 'fx_12'); G.sfx('portal', f.x, f.y); });
+    for (let i = 0; i < 3 + Math.floor(G.danger / 4); i++) later(0.8 + i * 0.6, () => { if (!rift || G.kind !== 'world') return; const f = G.map.nearestFree(q.x + (Math.random() - 0.5) * 70, q.y + (Math.random() - 0.5) * 50, 9), e = makeFoe(any(BIOME_INFO[other].wild), f.x, f.y, { tag: 'rift', elite: i === 0 }); e.stray = -1; e.aggro = true; e.cd = 0.6; L.push(e); puff(f.x, f.y, 'fx_12'); G.sfx('portal', f.x, f.y); });
     G.save.story.riftFrom = other;
   } },
   herd: { w: () => (G.prof!.hush ? 0 : 3), go: () => {

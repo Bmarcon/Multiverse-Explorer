@@ -18,6 +18,7 @@ import { G } from './game.ts';
 import { loot, propHooks, spill } from './interact.ts';
 import { GARAGE, detour, fallen, startRecall, travel } from './places.ts';
 import { later } from './combat.ts';
+import { handle } from './pocket.ts';
 import * as S from './state.ts';
 import { leaveAjar, pack, ready } from './wedge.ts';
 
@@ -102,7 +103,9 @@ export function haul(s = G.save): Haul {
   let odd1 = true; for (const q of l) { q.lose = Math.floor(q.n / 2); if (q.n % 2) { if (odd1) q.lose++; odd1 = !odd1; } }
   const credits = Math.max(0, s.credits - r.cr); return { items: l, credits, fee: Math.floor(credits / 2) };
 }
-function shed(s: S.Save): S.Slot[] { const h = haul(s), l = h.items.filter((q) => q.lose > 0).map((q) => ({ id: q.id, n: q.lose })); for (const q of l) S.take(s, q.id, q.n); s.credits -= h.fee; return l; }
+/** Anything you’ve folded up on the way gets out if you don’t walk the rest of it. */
+export const strayed = (s = G.save): S.Kept[] => (s.route ? (s.pocket ?? []).filter((q) => q.way) : []);
+function shed(s: S.Save): S.Slot[] { const h = haul(s), l = h.items.filter((q) => q.lose > 0).map((q) => ({ id: q.id, n: q.lose })); for (const q of l) S.take(s, q.id, q.n); s.credits -= h.fee; if (s.pocket) { s.pocket = s.pocket.filter((q) => !q.way); if (!s.pocket.length) delete s.pocket; } return l; }
 const amount = (l: S.Slot[], fee: number): string => { const n = l.reduce((k, q) => k + q.n, 0); return [n ? `${n} thing${n > 1 ? 's' : ''}` : '', fee ? `${fee} credits` : ''].filter(Boolean).join(' and '); };
 
 /** Home, now, from wherever you are. It costs half of what you’ve found, and it always works. */
@@ -203,8 +206,8 @@ async function climb(): Promise<void> {
 export async function gun(): Promise<void> {
   if (G.busy || G.dead || G.recallT >= 0 || !G.save.route) return;
   const stuck = G.d?.flags.norecall ? 'Nothing opens from here' : G.kind === 'interior' ? 'Step outside to go on' : G.kind === 'under' ? 'Back up the stairs to go on' : undefined;
-  const to = (await G.ui.open('route', { stuck })) as number | 'call' | { ajar: number } | null; if (to === null || to === undefined) return;
-  if (to === 'call') await callIn(); else if (typeof to === 'object') leaveAjar(to.ajar); else step(to);
+  const to = (await G.ui.open('route', { stuck })) as number | 'call' | { ajar: number } | { pocket: number } | null; if (to === null || to === undefined) return;
+  if (to === 'call') await callIn(); else if (typeof to === 'object') { if ('pocket' in to) await handle(to.pocket); else leaveAjar(to.ajar); } else step(to);
 }
 
 // ---- whoever’s with you -------------------------------------------------------------------------------------------------------------------------

@@ -4,7 +4,7 @@ import { BOSS, BROOD, ENEMIES, dmgScale, hpScale, type EnemyDef } from '../conte
 import type { SpawnGroup } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
-import { blast, fair, hurt, later, leak, rift, shoot, statuses } from './combat.ts';
+import { blast, fair, hurt, later, leak, marks, rift, shoot, statuses } from './combat.ts';
 import { FIRM, grip } from './footing.ts';
 import { drift, fleet, given, holds, murk, pushed } from './ground.ts';
 import { G, type Tele } from './game.ts';
@@ -51,6 +51,8 @@ export function spawnGroup(g: SpawnGroup): Actor[] {
 }
 /** Groups wake when you get near and sleep when you leave, so a big world stays cheap. */
 export const deepKey = (k: string) => `u${G.deep?.poi}:${G.deep?.depth}:${k}`;
+/** Something living here that the others would sooner not meet. lodgers.ts knows. */
+export const shoo = { f: (_g: SpawnGroup): boolean => false };
 export function updateGroups(): void {
   if ((G.kind !== 'world' && G.kind !== 'under') || !G.d) return;
   if (G.kind === 'under') { for (const g of G.map.groups) if (!G.spawned.has(g.i) && dist(G.player.x, G.player.y, g.x, g.y) < 520 && !(g.tag === 'deepboss' && G.d.opened[deepKey('boss')])) { G.spawned.add(g.i); spawnGroup(g); } return; }
@@ -61,6 +63,7 @@ export function updateGroups(): void {
       const c = G.d.cleared[g.i];
       if (c !== undefined && (c === -1 || c > today)) continue;
       if (c !== undefined && d < 420) continue;                // never pop in on screen
+      if (shoo.f(g)) continue;
       G.spawned.add(g.i);
       spawnGroup(g);
     } else if (d > 980 && G.spawned.has(g.i)) {
@@ -76,8 +79,16 @@ export function groupCleared(i: number): boolean { return !G.actors.some((a) => 
 export const dmgOf = (a: Actor, k = 1) => (a.scale > 1.5 ? 1.3 : a.scale < 0.7 ? 0.6 : 1) * a.def!.dmg * (a.def!.boss ? BOSS.dmg : 1) * dmgScale(a.level) * k * (a.elite ? 1.25 : 1) * (a.enraged ? 1.12 : 1) * given(a);
 export const tele = (t: Partial<Tele> & { shape: Tele['shape']; x: number; y: number; dur: number }): Tele => { const q: Tele = { r: 40, ang: 0, w: 24, t: 0, foe: true, own: doer.a, ...t }; G.teles.push(q); return q; };
 
+/** Something you’ve let out goes for whatever’s nearest. You count as a bit further off than you are. */
+function prey(a: Actor): Actor | undefined {
+  let best: Actor | undefined, bd = 340; for (const q of G.actors) if (q !== a && q.team === 'foe' && !q.dead && !q.gone && !q.hidden && !q.held && !q.yielded && !(q.wild > 0) && q.away <= 0) { const d = dist(a.x, a.y, q.x, q.y); if (d < bd) { best = q; bd = d; } }
+  const d = dist(a.x, a.y, G.player.x, G.player.y) * 1.25; return !G.dead && !G.busy && d < Math.min(bd, 150) ? G.player : best;
+}
+/** What happens when it’s had enough. pocket.ts knows. */
+export const spent = { f: (_a: Actor): void => {} };
 /** Player first, but a companion in its face will do. Somebody asking for trouble comes before either. */
 function target(a: Actor): Actor {
+  if (a.wild > 0) return prey(a) ?? G.player;
   const l = a.lure; if (l && l.t > 0 && !l.at.downT && !l.at.gone) return l.at;
   let best = G.player, bd = dist(a.x, a.y, G.player.x, G.player.y) * 0.85;
   for (const q of G.actors) if (fair(q) && !q.gone && !q.hidden) { const d = dist(a.x, a.y, q.x, q.y); if (d < bd) { best = q; bd = d; } }
@@ -112,7 +123,7 @@ export function wind(a: Actor, t: number, strike: () => void, recover = 0.35): v
 }
 function hitCone(a: Actor, reach: number, half: number, k = 1, push = 150): void {
   const an = Math.atan2(a.fy, a.fx);
-  for (const q of [G.player, ...G.actors.filter(fair)]) {
+  for (const q of marks(a)) {
     const d = dist(a.x, a.y, q.x, q.y) - q.r;
     if (d < reach && (Math.abs(angDiff(an, Math.atan2(q.y - a.y, q.x - a.x))) < half || d < a.r * 0.7)) hurt(q, dmgOf(a, k), { from: a, kx: Math.cos(an) * push, ky: Math.sin(an) * push, status: a.def!.status });
   }
@@ -231,7 +242,7 @@ export function updateFoes(real: number): void { try { each(real); } finally { d
 function each(real: number): void {
   const p = G.player;
   let winding = 0;
-  for (const a of G.actors) if (a.team === 'foe' && !a.dead && a.away <= 0 && a.act === 'wind' && !a.def?.boss) winding++;
+  for (const a of G.actors) if (a.team === 'foe' && !a.dead && a.away <= 0 && a.act === 'wind' && !a.def?.boss && !(a.wild > 0)) winding++;
   const tokens = 2 + (G.danger > 6 ? 1 : 0);
   G.boss = null;
   for (const a of G.actors) {
@@ -252,6 +263,7 @@ function each(real: number): void {
     a.pin = Math.max(0, a.pin - dt); a.expose = Math.max(0, a.expose - dt); if (a.lure && ((a.lure.t -= dt) <= 0 || a.lure.at.gone || a.lure.at.downT > 0)) a.lure = undefined;
     if (e.boss && a.aggro) { G.boss = a; if (!a.enraged && a.hp < a.maxHp * 0.5) { a.enraged = true; G.shake(7); G.sfx(e.hush ? 'quiet' : 'alert', a.x, a.y, 0.5); G.addFx({ sprite: 'fx_3', x: a.x, y: a.y - 20, dur: 0.5, scale: 1.6, grow: 1 }); a.queue.length = 0; a.cd = 0.5; } }
     if (a.hidden) continue;
+    if (a.wild > 0) { if ((a.wild -= dt) <= 0) { a.wild = 0; spent.f(a); } else a.aggro = !!prey(a); }
     const t = target(a), d = dist(a.x, a.y, t.x, t.y) - a.r * 0.6;
     const slow = fleet(a) * (a.st.chill ? 0.55 : 1) * (a.enraged ? 1.18 : 1) * (a.pin > 0 ? (e.boss ? 0.6 : 0) : 1);
     if (a.st.shock || a.act === 'stun') {
@@ -266,7 +278,7 @@ function each(real: number): void {
       if (a.dashing && !a.hover && pushed('roots', a)) leak.trip(a);
       if (a.dashing) {
         a.vx = a.dashX; a.vy = a.dashY;
-        if (!a.hitDone) for (const q of [p, ...G.actors.filter(fair)]) if (dist(a.x, a.y, q.x, q.y) < a.r + q.r + 5) { a.hitDone = true; const m = Math.hypot(a.dashX, a.dashY); hurt(q, dmgOf(a, a.tick), { from: a, kx: (a.dashX / m) * 260, ky: (a.dashY / m) * 260, status: e.status }); break; }
+        if (!a.hitDone) for (const q of marks(a)) if (dist(a.x, a.y, q.x, q.y) < a.r + q.r + 5) { a.hitDone = true; const m = Math.hypot(a.dashX, a.dashY); hurt(q, dmgOf(a, a.tick), { from: a, kx: (a.dashX / m) * 260, ky: (a.dashY / m) * 260, status: e.status }); break; }
         if (Math.random() < 0.4) G.addFx({ sprite: 'fx_13', x: a.x, y: a.y, dur: 0.3, scale: 0.4, grow: 0.3, ground: true });
       } else stop(a, dt);
       if (a.actT >= a.actDur) { a.act = 'idle'; if (a.dashing) { a.dashing = false; a.tick = 0; } }
@@ -282,7 +294,7 @@ function each(real: number): void {
         if (a.modeT <= 0) { a.modeT = 1.5 + Math.random() * 3; const an = Math.random() * TAU, r = e.boss ? 0 : 20 + Math.random() * 50; a.tx = a.homeX + Math.cos(an) * r; a.ty = a.homeY + Math.sin(an) * r; }
         if (e.speed && dist(a.x, a.y, a.tx, a.ty) > 10 && dist(a.x, a.y, a.homeX, a.homeY) < 400) steer(a, a.tx, a.ty, e.speed * 0.4 * slow, dt, true); else if (dist(a.x, a.y, a.homeX, a.homeY) > 200) steer(a, a.homeX, a.homeY, e.speed * slow, dt, true); else stop(a, dt);
         const sight = ((e.boss ? 190 : e.human ? 185 : 150) + a.level * 5) * (G.wears('moth') && !e.boss ? 0.65 : 1) * rule.sight * (murk(p) || murk(a) ? 0.38 : pushed('noon', p) ? 1.35 : 1);
-        if (a.lostT <= 0 && far < sight && !(G.kind === 'world' && !a.sore && holds('gentle', a) && !e.human && !e.boss && !e.hush) && !G.busy && !G.dead && G.map.clear(a.x, a.y, p.x, p.y)) alert(a);
+        if (a.lostT <= 0 && !(a.wild > 0) && far < sight && !(G.kind === 'world' && !a.sore && holds('gentle', a) && !e.human && !e.boss && !e.hush) && !G.busy && !G.dead && G.map.clear(a.x, a.y, p.x, p.y)) alert(a);
       }
     } else {
       a.cd -= dt; a.foeT += dt;
@@ -291,7 +303,7 @@ function each(real: number): void {
         else if (e.speed) { const want = e.human ? 88 : 46; if (d > want) steer(a, t.x, t.y, e.speed * slow, dt); else if (e.human) steer(a, t.x + (a.y - t.y) * a.strafe * 2, t.y - (a.x - t.x) * a.strafe * 2, e.speed * 0.7 * slow, dt, true); else { stop(a, dt); a.fx = damp(a.fx, (t.x - a.x) / (d + 1), 6, dt); } }
       } else {
         const see = e.ai === 'melee' || e.ai === 'flyer' ? d < e.range + 4 : d < e.range && G.map.clear(a.x, a.y, t.x, t.y);
-        if (a.cd <= 0 && see && (winding < tokens || e.ai === 'turret') && !(a.pin > 0 && e.ai === 'charger')) { attack(a, t, d); winding++; }
+        if (a.cd <= 0 && see && (winding < tokens || e.ai === 'turret' || a.wild > 0) && !(a.pin > 0 && e.ai === 'charger')) { attack(a, t, d); winding++; }
         else if (e.ai === 'ranged' || e.ai === 'lobber') {
           const keep = e.range * 0.72;
           if (d > keep + 22 || !G.map.clear(a.x, a.y, t.x, t.y)) steer(a, t.x, t.y, e.speed * slow, dt);
@@ -305,10 +317,10 @@ function each(real: number): void {
         }
       }
       // Leash: far from home or out of sight for a while, and they give up. Never while they are still being hit.
-      const lost = far > (e.boss ? 460 : 330) || (a.hurtT <= 0 && dist(a.x, a.y, a.homeX, a.homeY) > (a.tag === 'hunt' || a.tag === 'siege' ? 9999 : e.boss ? 820 : 560));
+      const lost = !(a.wild > 0 || t.wild > 0) && (far > (e.boss ? 460 : 330) || (a.hurtT <= 0 && dist(a.x, a.y, a.homeX, a.homeY) > (a.tag === 'hunt' || a.tag === 'siege' ? 9999 : e.boss ? 820 : 560)));
       a.lostT = lost ? a.lostT + dt : 0;
       if (a.lostT > (e.boss ? 4 : 2.2)) { a.aggro = false; a.lostT = 2; a.act = 'idle'; a.queue.length = 0; if (!e.boss && !turned(a)) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.3); a.emote(48, 1); }
-      else if (!lost && far < 420) G.combatT = Math.max(G.combatT, 1.4);
+      else if (!lost && far < 420 && !(a.wild > 0 && t !== p)) G.combatT = Math.max(G.combatT, 1.4);
     }
     if (rule.lights.length && !a.human && (!e.boss || G.prof?.rare === 'midnight')) shy(a);
     const ox = a.x, oy = a.y, g = grip(a), blown = drift(a); move(G.map, a, (a.vx + a.kx + (blown ? blown.x : 0)) * dt, (a.vy + a.ky + (blown ? blown.y : 0)) * dt);

@@ -15,6 +15,8 @@ import { canRecall, enterRoom, leaveRoom, startRecall, story, travel, vaultFace,
 import { gun } from './route.ts';
 import { peek, useClue } from './quests.ts';
 import { leaveAjar } from './wedge.ts';
+import { bolted, regrow } from './lodgers.ts';
+import { handle } from './pocket.ts';
 import * as S from './state.ts';
 import { compass, talkTo } from './talk.ts';
 import { pet } from './pets.ts';
@@ -55,7 +57,7 @@ export function interact(): boolean {
   if (!t) return false;
   if (t.actor) { if (t.actor.pet) void pat(t.actor); else void talkTo(t.actor); return true; }
   if (t.run) { t.run(); return true; }
-  if (t.building) { const no = story.shut(t.building); if (no) { G.sfx('uiBad'); G.toast(no, 37); } else enterRoom(t.building); return true; }
+  if (t.building) { const no = story.shut(t.building) ?? bolted(t.building); if (no) { G.sfx('uiBad'); G.toast(no, 37); } else enterRoom(t.building); return true; }
   void useProp(t.prop!);
   return true;
 }
@@ -103,7 +105,7 @@ export async function useProp(p: Prop): Promise<void> {
 function harvest(p: Prop): void {
   const n = p.n ?? 1, id = p.res!;
   G.map.removeProp(p); G.worked(1);
-  if (G.kind === 'under') G.d!.opened[deepKey(p.tag!)] = S.day(G.save) + 3; else G.d!.gone[p.id] = S.day(G.save) + 3;
+  if (G.kind === 'under') G.d!.opened[deepKey(p.tag!)] = S.day(G.save) + 3; else G.d!.gone[p.id] = S.day(G.save) + regrow(id);
   G.sfx(id === 'herb' ? 'pickup' : 'break', p.x, p.y);
   G.sparks(p.x, p.y - 10, 10, id === 'herb' ? '#8df59a' : p.light?.c ?? '#d8c8a8', 80);
   for (let i = 0; i < n; i++) G.drop(id, id === 'screws' && i === 0 ? n : 1, p.x, p.y);
@@ -188,13 +190,13 @@ export async function openGun(): Promise<void> {
   if (G.save.route) return gun();
   if (!canRecall()) return;
   const to = await choose(true);
-  if (to !== null && typeof to === 'object') leaveAjar(to.ajar); else if (to !== null) startRecall(to);
+  if (to !== null && typeof to === 'object') { if ('pocket' in to) await handle(to.pocket); else leaveAjar(to.ajar); } else if (to !== null) startRecall(to);
 }
 /** Seed Zero, before anyone has been through and lived to say so. */
 export const lastDoor = (n: number): boolean => n === G.save.zero && !!G.save.up.null && !G.save.story.ending && !G.save.worlds[n]?.visits;
 export const zeroNote = (): string => `You can’t come home until the door’s sealed. Lines held in ${Math.min(6, S.pledgedWorlds(G.save))}/6 worlds.`;
-async function choose(away: boolean): Promise<number | { ajar: number } | null> {
-  const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | { ajar: number } | null;
+async function choose(away: boolean): Promise<number | { ajar: number } | { pocket: number } | null> {
+  const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | { ajar: number } | { pocket: number } | null;
   if (to === null || to === undefined) return null;
   if (typeof to === 'object') return to;                                    // nobody’s going anywhere, so nobody can object
   if (to === 'home') return GARAGE;

@@ -8,7 +8,7 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 | 2 | The rest of the ordinary wedges: every world does something | Built, tested and merged. In the preview, and in an Android package still numbered 1.7.0 |
 | 3 | The Long Way Home: the card rack, charges, calling it in, today’s route | Built and tested |
 | 4 | Still and Backwards | Built and tested |
-| 5 | Creatures from wedges | |
+| 5 | Creatures from wedges | Built and tested |
 | 6 | What They Know | |
 | 7 | Flooded | |
 | 8 | The Endless Road | |
@@ -33,12 +33,16 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 - Holding the forcefield up counts as moving in Still, so there’s a way to let something come to you. Standing still doesn’t mend you or fill you up.
 - In Backwards you have to get away as well as stop hitting. The first blow never finishes anything.
 - Mend Still and it goes ordinary. Backwards stays as it is.
+- **Creatures.** One in three rings or so has something come out of it, and more from worse places. It’s never more than one for each ring.
+- You keep one by folding it with the Rift Trap and walking up to it. Only something that’s come through can be kept.
+- In a fight it goes for whatever’s nearest, and you count as a bit further off than you are. After half a minute it’s had enough, and you can fold it up again. If it dies or you leave it behind, it’s gone.
+- Eight kinds will settle. One to a world, in ordinary worlds only. It’s there at once, does its one thing after two days, and is a nuisance after five if anybody lives there. Nobody’s ever hurt.
+- The job to put it right pays nothing, because it’s your fault. You can always fold it up and take it away again.
 - Trains, arches and doors in the wild go your way if it’s one digit off, and then they’re free. Otherwise they say so.
 - Today’s route pays the once. After that it’s for the count.
 - The version number, What’s new and the README wait for the last step.
 
 ## To do later, so it isn’t forgotten
 
-- Things coming through from dangerous worlds (step 5). Until then the dial doesn’t promise any.
 - Strange and rare worlds only do what the ordinary country under them would, until their own steps (7 and 8).
 - Sounds have been checked for playing at the right moments. Nobody’s listened to them yet.

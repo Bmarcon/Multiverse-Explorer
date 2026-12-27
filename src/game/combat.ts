@@ -45,6 +45,8 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (a.downT > 0 || a.held) return;
   if (a.guard) { G.sfx('block', a.x, a.y, 1.2); G.sparks(a.x, a.y - 18, 5, '#ffd0ec', 110); a.kx += (h.kx ?? 0) * 0.25; a.ky += (h.ky ?? 0) * 0.25; if (h.from === G.player) G.float(a.x, a.y - 44, 'Blocked', '#ffd0ec'); return; }
   if (h.steady) h = { ...h }; else if (h.from === G.player) { h = { ...h }; dmg = weigh(a, dmg * edge(a), h); } else if (h.from?.ally && S.ate(G.save, 'dine_dumpling')) dmg *= 1.25;
+  // Bitten by something from somewhere else entirely. It hadn’t planned for that.
+  if (h.from && h.from.wild > 0 && a.team === 'foe') dmg *= WILD * (a.def?.boss ? 0.5 : 1);
   if (!h.steady && a.expose > 0 && (h.from === G.player || h.from?.ally)) dmg *= a.def?.boss ? 1.2 : 1.35;
   if (!h.steady) dmg *= taken(a) * (h.from === G.player || h.from?.ally ? given(h.from) : 1);
   // Somebody you walked up to in the dark.
@@ -64,7 +66,7 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (h.stagger && !a.def?.boss && a.act === 'wind') a.start('stun', h.stagger);
   G.float(a.x, a.y - 34 * a.scale - a.hover, String(n), crit ? '#ffd75e' : a.team === 'player' ? '#ff8a80' : (h.worth ?? 1) >= 1.2 ? '#c8ffb0' : (h.worth ?? 1) <= 0.85 ? '#b4b4c8' : '#fff', crit);
   if (h.from === G.player) after(a, h, n, crit);
-  if (h.from === G.player || h.from?.ally) { G.combatT = 5; a.aggro = true; a.lostT = 0; }
+  if (h.from === G.player || h.from?.ally) { G.combatT = 5; a.aggro = true; a.lostT = 0; } else if (h.from && h.from.wild > 0) { a.aggro = true; a.lostT = 0; }
   if (G.ajar.length) leak.hit(a, n, h);
   if (G.minute > 0 && a.def?.boss && (G.minuteHurt += n) >= a.maxHp * 0.08) spare();
   // People give up before they die. What happens after that is a choice, made in words.
@@ -135,6 +137,7 @@ export function kill(a: Actor, from?: Actor): void {
     if (cr && (a.human || a.def.boss || Math.random() < 0.4)) G.drop('credits', cr, a.x, a.y);
   }
   if (from === G.player || from?.ally) { finisher(a); felled(a); }
+  if (from?.kept) from.kept.won = (from.kept.won ?? 0) + 1;
   a.onDeath?.();
   G.hooks.kill.forEach((k) => k(a));
   if (from === G.player || from?.ally) { G.save.kills++; if (G.wears('fork')) G.player.hp = Math.min(G.player.maxHp, G.player.hp + 3); }
@@ -198,12 +201,16 @@ let onPlayerDeath: () => void = () => {};
 export const setPlayerDeath = (f: () => void) => { onPlayerDeath = f; };
 
 /** Who a foe may go for, besides you. Nothing in any universe goes for Crumb. */
-export const fair = (q: Actor): boolean => (q.ally || q.pet && q.tag === 'critter') && !q.downT;
+export const fair = (q: Actor): boolean => (q.ally || q.pet && q.tag === 'critter') && !q.downT || q.wild > 0 && !q.dead && !q.gone && q.away <= 0;
+/** How much harder something let out of the gun hits the rest of them than it would you, so that a brawl’s over before you’ve got bored. */
+export const WILD = 2.2;
+/** Everybody a blow of theirs could land on. Something you’ve let out isn’t on anybody’s side, so it’s you and all the rest of them, and never itself. */
+export const marks = (by?: Actor): Actor[] => (by && by.wild > 0 ? [G.player, ...G.actors.filter((q) => q !== by && q.team === 'foe' && !q.dead && !q.gone)] : [G.player, ...G.actors.filter(fair)]);
 /** Everything the player's side may hit. Folk are only hit by melee aimed right at them. */
 export function foesNear(x: number, y: number, r: number): Actor[] { return G.actors.filter((a) => a.team === 'foe' && !a.dead && !a.gone && a.away <= 0 && dist(a.x, a.y - 8, x, y) < r + a.r); }
 export function blast(x: number, y: number, r: number, dmg: number, o: { status?: [Status, number]; team?: 'player' | 'foe'; push?: number; from?: Actor; force?: boolean; heavy?: boolean; by?: Force } = {}): void {
   const foe = o.team === 'foe';
-  for (const a of foe ? [G.player, ...G.actors.filter(fair)] : foesNear(x, y, r)) {
+  for (const a of foe ? marks(o.from) : foesNear(x, y, r)) {
     const d = dist(a.x, a.y - 8, x, y);
     if (d > r + a.r) continue;
     const an = Math.atan2(a.y - y, a.x - x), k = o.push ?? 120;
@@ -665,14 +672,15 @@ export function updateShots(real: number): void {
         if (s.pierce-- <= 0) { s.life = 0; break; }
       }
     } else {
-      for (const a of [p, ...G.actors.filter(fair)]) {
+      const by = s.own && s.own.wild > 0 ? s.own : undefined;
+      for (const a of marks(by)) {
         if (s.hit.has(a.id) || dist(a.x, a.y - 6, s.x, s.y) > a.r + s.r) continue;
         if (a === p && (p.act === 'dodge' && p.actT < 0.24 || G.buffs.dash > 0)) continue;
         s.hit.add(a.id);
         if (a === p && G.buffs.cover > 0) { s.team = 'player'; s.vx *= -1.2; s.vy *= -1.2; s.life = 1; s.hit.clear(); G.sfx('block'); break; }
         if (a === p && P.shield && !s.proof && P.shieldT < (G.save.up.field1 ? 0.26 : 0.18)) { s.team = 'player'; s.vx *= -1.4; s.vy *= -1.4; s.dmg *= 2.2; s.life = 1; s.hit.clear(); G.sfx('perfect'); G.save.energy = Math.min(S.maxEnergy(G.save), G.save.energy + 10); G.addFx({ sprite: 'fx_3', x: p.x, y: p.y - 18, dur: 0.25, scale: 0.6, grow: 1 }); break; }
         const v = Math.hypot(s.vx, s.vy) || 1;
-        hurt(a, s.dmg, { kx: (s.vx / v) * 90, ky: (s.vy / v) * 90, status: s.status, from: undefined, proof: s.proof });
+        hurt(a, s.dmg, { kx: (s.vx / v) * 90, ky: (s.vy / v) * 90, status: s.status, from: a === p ? undefined : by, proof: s.proof });
         s.life = 0;
         break;
       }

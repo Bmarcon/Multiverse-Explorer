@@ -1,7 +1,7 @@
 import type { EnemyDef } from '../content/enemies.ts';
 import type { Status } from '../content/weapons.ts';
 import type { Person } from '../world/people.ts';
-import type { PersonMem } from './state.ts';
+import type { Kept, PersonMem } from './state.ts';
 import type { GameMap } from '../world/map.ts';
 
 export type Team = 'player' | 'foe' | 'folk' | 'wild';
@@ -48,6 +48,8 @@ export class Actor {
   // what somebody else’s ground is doing to them: how big it’s made them, how long they’ve been breathing it, how long since they could see you, and whether you broke a truce
   size = 1; air = 0; blind = 0; sore = false; left = 0;   // wet, lately shocked, lately steamed, still sliding, and has it been said what it’s made of
   pin = 0; expose = 0; steady = false; lure?: { at: Actor; t: number };
+  // come through a door left ajar: which number from, how much longer it’ll go for anybody at all, and its place in the gun if it’s got one
+  stray?: number; wild = 0; kept?: Kept;
   onDeath?: () => void;
   strike?: () => void; dashX = 0; dashY = 0; dashing = false; yielded = false; stop?: number; held = false; foeT = 0; queue: (() => void)[] = []; script?: { x: number; y: number; speed: number; done: () => void };
   constructor(team: Team, sprite: string, x: number, y: number) {

@@ -50,7 +50,20 @@ These don’t give anything away about how they end.
 - **You earn the door.** Until you’ve seen one through, leaving it ajar brings the ordinary country underneath, and the dial says there’s more to it. After that its own rule comes along. Each number’s earned by itself.
 - **How often.** Each is about half as common as Midnight, Mirror or Sleeping. They were picked from numbers that were ordinary, so none of the old ones moved. Anywhere a save already knew stays as it was.
 
+## Bring it with you
+
+Something lives on the other side of the door, and sometimes one of them wanders out. It looks round for a second or so first, and that’s your chance to fold it up. The dial says how likely it is and what it might be, for anywhere you’ve been or can see that far into.
+
+- **Keeping one.** Fold it with the Rift Trap and walk up to it before it’s back. The Side Pocket holds one, and the Other Pocket holds one more. You think of the first when something first comes through, and the second when one you’ve let go has settled down. The things that come out of a tear in the air can be kept as well. People and guardians can’t.
+- **In a fight.** It’s at the top of the dial, and it comes out in front of you in one press. It goes for whatever’s nearest, and that might be you. After half a minute it’s had enough, and it’s just a wild one again until you fold it up. It rests in the gun, about a third of the way back each day.
+- **For good.** Out of a fight you’re asked. Eight kinds will settle somewhere: the Hive Lancer, Moss Golem, Snow Wolf, Slag Beetle, Lantern Angler, Angry Advert, Blue-Flame Fox and Bone Slime. Each does one thing to the place, and you find out what by trying it. Once you’ve seen it, it’s on that creature’s page.
+- **When it goes wrong.** After five days, if anybody lives there, it’s a nuisance to one of them, and there’s a notice about it on the board. Bring it the one thing it wants, or fold it up and take it away. There’s no pay. People ring you about it, and the pedlar’s heard.
+- **Not everywhere.** It won’t settle in the story’s own worlds, or strange ones, or where its kind already lives, and there’s only ever one to a world.
+- **On a route,** one you folded up on the way is part of what stays behind if you call it in.
+
 ## How it’s made
+
+- What comes out, keeping it and letting it go is `src/game/pocket.ts`. How a place changes around one is `src/game/lodgers.ts`, which is told by the same code that remembers everything else you’ve done somewhere (`src/game/deeds.ts`). What each of the eight is like is in `src/content/strays.ts`. Something let out of the gun is still an enemy, and it only chooses who to go for differently (`marks` in `src/game/combat.ts`).
 
 - What rules hold *here* is one place to ask (`src/game/ground.ts`). Everything that used to ask what world it was in now asks about where somebody’s feet are. With no ring open the answers are the old ones, and so are the dice.
 - What a ring does by itself, and what it does to a blow or a shot, is in `src/game/leaks.ts`.
@@ -74,8 +87,11 @@ All optional. A save from any version since 1.1.0 opens.
 |---|---|---|
 | `ready` | The numbers you keep to hand for leaving ajar | 3 |
 | `route` | The route you’re on: both numbers, every world so far, charges, and what you had when you set off. Only there while you’re walking it | 400 worlds |
+| `pocket` | What’s folded up in the gun: its kind, where it’s from, how it is and how many it’s seen off. If one was out when you stopped, it’s back in | 2 |
 | `routes` | How many you’ve finished, which cards have been dealt, and today’s best | |
 
 `story.kinds` is how many sorts of strange number there were when the save was last opened. When there are more, the list of places to leave alone is filled in again.
+
+Letting one go is one more thing you’ve done somewhere, kept with the others in that world’s `deeds` (`loose`, `calm` and `took`), and never one of those that gets forgotten to make room.
 
 An open ring is never saved. A route that doesn’t add up is let go of when the game’s opened, and nothing found on it is lost.

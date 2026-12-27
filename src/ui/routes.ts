@@ -8,12 +8,13 @@ import { UPGRADE } from '../content/weapons.ts';
 import { G } from '../game/game.ts';
 import { called } from '../game/home.ts';
 import { RARE } from '../game/rare/index.ts';
-import { another, beyond, cards, filling, haul, hops, notNow, short, ways, type Card, type Walked, type Way } from '../game/route.ts';
+import { another, beyond, cards, filling, haul, hops, notNow, short, strayed, ways, type Card, type Walked, type Way } from '../game/route.ts';
+import { nameOf } from '../game/pocket.ts';
 import { costOf, keep, offer, ready } from '../game/wedge.ts';
 import * as S from '../game/state.ts';
 import { input } from '../engine/input.ts';
 import { button, h, icon, panel, redraw } from './core.ts';
-import { scanLines } from './panels.ts';
+import { pocketRows, scanLines } from './panels.ts';
 
 /** A number in five little windows. `like` lights the digits that are already where they’re going, and `at` marks the one that’s different. */
 const wheels = (n: number, like?: number, at = -1) => { const t = String(n), q = like === undefined ? '' : String(like); return h('span', { class: 'wheels' }, ...[...t].map((d, i) => h('b', { class: (q && q[i] === d ? 'in' : '') + (i === at ? ' turn' : '') }, d))); };
@@ -49,8 +50,8 @@ export function rackPanel(): Promise<Card | undefined> {
 }
 
 // ---- out on one ----------------------------------------------------------------------------------------------------------------------------
-export function routePanel(a: { stuck?: string }): Promise<number | 'call' | { ajar: number } | undefined> {
-  return panel<number | 'call' | { ajar: number }>('The long way home', (box, close) => {
+export function routePanel(a: { stuck?: string }): Promise<number | 'call' | { ajar: number } | { pocket: number } | undefined> {
+  return panel<number | 'call' | { ajar: number } | { pocket: number }>('The long way home', (box, close) => {
     const s = G.save, r = s.route!, lv = S.scanLevel(s), here = r.on[r.on.length - 1]!, far = (n: number) => [...String(n)].filter((d, i) => d !== String(r.b)[i]).length;
     // The end first if you can see it, then whatever’s new, nearest first, then wherever you’ve been.
     const L = ways(s).sort((x, y) => Number(y.end) - Number(x.end) || Number(x.back) - Number(y.back) || Number(x.been) - Number(y.been) || far(x.n) - far(y.n) || x.n - y.n);
@@ -77,13 +78,13 @@ export function routePanel(a: { stuck?: string }): Promise<number | 'call' | { a
     const take = (w: Way, fire: boolean) => { sel = w; audio.sfx('dial', 0.7); upd(); if (fire && input.source !== 'touch' && !go.disabled) go.focus(); };
     const row = (w: Way) => { const e = h('button', { class: `rowb way${w.end ? ' own' : ''}${w.been ? ' was' : ''}${w.strange ? ' odd' : ''}`, 'data-f': 1, on: () => take(w, true) }, wheels(w.n, r.b, changed(here, w.n)), h('span', {}, w.end ? 'The end' : w.back && !w.why ? 'The way you came' : why(w.why), h('small', {}, glance(w))), w.cost ? h('em', { class: short(w, s) ? 'no' : '' }, ...Array.from({ length: w.cost }, () => h('i'))) : null); e.dataset.n = String(w.n); e.addEventListener('focus', () => { if (input.source !== 'touch') { sel = w; upd(); } }); return e; };
     const hand = s.up.wedge ? [...new Set([...r.pack, ...r.on.slice(0, -1).reverse()])].filter((n) => n !== here && offer(n).w).slice(0, 9) : [];
-    rows.replaceChildren(...(a.stuck ? [h('p', { class: 'warn' }, a.stuck + '.')] : []), ...L.map(row), ...(hand.length ? [h('h3', {}, 'Leave ajar'), ...hand.map((n) => { const { w, off } = offer(n); return h('button', { class: 'rowb ajar', 'data-f': 1, disabled: !!off, title: `Leave ${n} ajar`, on: () => { audio.sfx('dial'); close({ ajar: n }); } }, icon(w!.icon, 0.7), h('span', {}, w!.name, h('small', {}, off ?? `${called(n)} · ${n}`)), h('em', {}, icon(ITEMS.rift!.icon, 0.45), `${costOf(w!)}`)); })] : []));
+    rows.replaceChildren(...(a.stuck ? [h('p', { class: 'warn' }, a.stuck + '.')] : []), ...(G.inCombat() ? pocketRows(close) : []), ...L.map(row), ...(G.inCombat() ? [] : pocketRows(close)), ...(hand.length ? [h('h3', {}, 'Leave ajar'), ...hand.map((n) => { const { w, off } = offer(n); return h('button', { class: 'rowb ajar', 'data-f': 1, disabled: !!off, title: `Leave ${n} ajar`, on: () => { audio.sfx('dial'); close({ ajar: n }); } }, icon(w!.icon, 0.7), h('span', {}, w!.name, h('small', {}, off ?? `${called(n)} · ${n}`)), h('em', {}, icon(ITEMS.rift!.icon, 0.45), `${costOf(w!)}`)); })] : []));
     left.replaceChildren(h('div', { class: 'ticket small' }, h('div', {}, h('small', {}, 'Here'), wheels(here, r.b)), h('div', {}, h('small', {}, 'To'), wheels(r.b, here))), dots(r.ch, filling(s)), h('div', { class: 'ways' }, go, button('Call it in', () => { sure(); }, { cls: 'call' })));
     // It says exactly what stays behind before you do it.
     const sure = (): void => redraw(box, () => {
       const q = haul(s), l = q.items.filter((x) => x.lose), n = l.reduce((k, x) => k + x.lose, 0), kept = q.items.filter((x) => x.n > x.lose);
       const pile = (t: string, l: { id: string; k: number }[], cr: number) => h('div', { class: 'pile' }, h('h3', {}, t), h('div', { class: 'piled' }, ...l.map((x) => h('span', { title: ITEMS[x.id]!.name }, icon(ITEMS[x.id]!.icon, 0.7), `${x.k}`)), cr ? h('span', { title: 'Credits' }, icon(36, 0.7), String(cr)) : null, l.length || cr ? null : h('p', { class: 'fine' }, 'Nothing')));
-      box.replaceChildren(h('div', { class: 'sure' }, h('p', {}, n || q.fee ? 'You’ll be home at once. Half of what you’ve found since you set off stays behind, and it’s gone for good.' : 'You’ll be home at once. You haven’t found anything yet, so there’s nothing to leave behind.'), n || q.fee ? h('div', { class: 'cols' }, pile('Stays behind', l.map((x) => ({ id: x.id, k: x.lose })), q.fee), pile('Comes with you', kept.map((x) => ({ id: x.id, k: x.n - x.lose })), q.credits - q.fee)) : null, h('p', { class: 'fine' }, 'Whatever you had before you set off is safe, and so is your key ring, and anything you’ve learned.'), h('div', { class: 'acts end' }, button('Carry on', () => { box.replaceChildren(dial); upd(); }, { cls: 'go' }), button('Call it in', () => close('call'), { cls: 'call' }))));
+      box.replaceChildren(h('div', { class: 'sure' }, h('p', {}, n || q.fee ? 'You’ll be home at once. Half of what you’ve found since you set off stays behind, and it’s gone for good.' : 'You’ll be home at once. You haven’t found anything yet, so there’s nothing to leave behind.'), n || q.fee ? h('div', { class: 'cols' }, pile('Stays behind', l.map((x) => ({ id: x.id, k: x.lose })), q.fee), pile('Comes with you', kept.map((x) => ({ id: x.id, k: x.n - x.lose })), q.credits - q.fee)) : null, ...strayed(s).map((x) => h('p', { class: 'warn' }, `The ${nameOf(x.id)} stays behind too. It’ll be fine. It lives out here.`)), h('p', { class: 'fine' }, 'Whatever you had before you set off is safe, and so is your key ring, and anything you’ve learned.'), h('div', { class: 'acts end' }, button('Carry on', () => { box.replaceChildren(dial); upd(); }, { cls: 'go' }), button('Call it in', () => close('call'), { cls: 'call' }))));
     });
     const top = rows.querySelector<HTMLElement>('.way'); if (top) top.dataset.first = '1';
     box.replaceChildren(dial); upd();

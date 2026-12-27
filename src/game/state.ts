@@ -1,6 +1,7 @@
 // Saved state and the rules that change it. No drawing, no DOM: everything here runs in tests.
 import { EV } from '../content/evidence.ts';
 import { ITEMS, type Cost, type Recipe } from '../content/items.ts';
+import { ENEMIES } from '../content/enemies.ts';
 import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
 import { FIND, FIT_COST, MAX_SLOTS, slotsAt } from '../content/finds.ts';
 import { COAT, HAIR, chosen } from '../content/wardrobe.ts';
@@ -98,9 +99,14 @@ export interface Save {
   route?: Walk;
   /** The rack of cards: how many you’ve walked, which cards have been dealt, and how few hops today’s has taken you. */
   routes?: { done: number; dealt: number[]; day?: string; best?: number };
+  /** Whatever’s folded up in the gun. */
+  pocket?: Kept[];
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
 }
+/** Something folded up small enough to carry. `from` is the number it came out of, or less than nothing if nobody knows. `out` is while it’s been let out and hasn’t come back. */
+export interface Kept { id: string; from: number; lvl: number; hp: number; day: number; /** How many it’s seen off for you. */ won?: number; /** Folded up on the way somewhere, so it’s part of what you stand to lose. */ way?: 1; out?: 1 }
+export const POCKETS = 2;
 /** `on` is every world in the order you came to it, the first one included, and `from` is where you first came to each of them from. `had` and `cr` are what was in your bag and your pocket when you set off. */
 export interface Walk { a: number; b: number; par: number; /** Whose place on the rack the card came from. */ at: number; day?: string; on: number[]; from: Record<number, number>; ch: number; got: Record<number, number>; had: Record<string, number>; cr: number; found: Record<string, number>; pack: number[]; stair?: number }
 const ON_MAX = 400;
@@ -244,6 +250,8 @@ export function buyUpgrade(s: Save, id: string): string | null {
   s.up[id] = true;
   return null;
 }
+/** How many you can have folded up at once. */
+export const pockets = (s: Save): number => (s.up.pocket2 ? POCKETS : s.up.pocket ? 1 : 0);
 export const scanLevel = (s: Save) => (s.up.scan5 ? 5 : s.up.scan4 ? 4 : s.up.scan3 ? 3 : s.up.scan2 ? 2 : s.up.scan1 ? 1 : 0);
 export const maxHp = (s: Save) => 100 + (s.up.suit1 ? 25 : 0) + (s.up.suit2 ? 35 : 0) + (s.up.suit3 ? 45 : 0) + (renown(s) - 1) * 5 + (wears(s, 'globe') ? 30 : 0);
 export const maxEnergy = (s: Save) => 100 + (s.up.cap1 ? 30 : 0) + (s.up.cap2 ? 40 : 0) + (wears(s, 'fuse') ? 25 : 0);
@@ -446,6 +454,8 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.cards !== undefined) { s.cards = [...new Set(texts(s.cards).filter((c) => c.length <= 24))].slice(-CARDS_MAX); if (!s.cards.length) delete s.cards; }
   if (s.ready !== undefined) { s.ready = [...new Set((Array.isArray(s.ready) ? s.ready : []).filter((n) => Number.isInteger(n) && !!s.worlds[n]?.visits))].slice(-READY_MAX); if (!s.ready.length) delete s.ready; }
   if (s.route !== undefined) { const r = mendWalk(s.route, s); if (r) s.route = r; else delete s.route; }
+  // Whatever was out when you stopped is back where you keep it.
+  if (s.pocket !== undefined) { s.pocket = (Array.isArray(s.pocket) ? s.pocket : []).filter((q) => isObj(q) && typeof q.id === 'string' && !!ENEMIES[q.id] && !ENEMIES[q.id]!.boss && !ENEMIES[q.id]!.human).sort((a, b) => Number(!!a.out) - Number(!!b.out)).slice(0, POCKETS).map((q) => ({ id: q.id, from: num(q.from, -1), lvl: num(q.lvl, 1, 1, 10), hp: num(q.hp, 1, 0.05, 1), day: num(q.day, 1, 0), ...(num(q.won, 0, 0) ? { won: num(q.won, 0, 0) } : {}), ...(q.way && s.route ? { way: 1 as const } : {}) })); if (!s.pocket.length) delete s.pocket; }
   if (s.routes !== undefined) { const q: unknown = s.routes; if (isObj(q)) s.routes = { done: num(q.done, 0, 0), dealt: [0, 1, 2].map((i) => Math.floor(num(Array.isArray(q.dealt) ? q.dealt[i] : 0, 0, 0))), ...(typeof q.day === 'string' ? { day: q.day.slice(0, 10), best: num(q.best, 99, 1) } : {}) }; else delete s.routes; }
   // Places you had already been keep the landmarks you found there. Everywhere else gets whichever version it was always going to have.
   if (!s.story.v15) { for (const w of Object.values(s.worlds)) if (w.visits > 0) w.flags.old = 1; s.story.v15 = 1; }
