@@ -1,11 +1,11 @@
 # The Door Wedge: where it’s got to
 
-Branch `claude/gracious-einstein-xofpq0`. Main is untouched. No secrets in here. What’s been built is written up in `docs/updates/8-the-door-wedge.md`.
+Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. What comes next stays on the branch until it’s asked for. No secrets in here. What’s been built is written up in `docs/updates/8-the-door-wedge.md`.
 
 | Step | | |
 |---|---|---|
 | 1 | The first wedge: the ring, the look, the dial, opening, closing, everybody in it | Done. It’s fun |
-| 2 | The rest of the ordinary wedges: every world does something | Built and tested, and in the preview |
+| 2 | The rest of the ordinary wedges: every world does something | Built, tested and merged. In the preview, and in an Android package still numbered 1.7.0 |
 | 3 | The Long Way Home | |
 | 4 | Still and Backwards | |
 | 5 | Creatures from wedges | |
