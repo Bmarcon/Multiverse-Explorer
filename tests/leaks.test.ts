@@ -36,7 +36,9 @@ function out(d: Does | number, seed = FIELD, bad = false): S.Save {
 }
 function pass(secs: number, f?: () => void): void { for (let t = 0; t < secs - 1e-6; t += 0.05) { tick(0.05); f?.(); } }
 /** Everything runs, the way it does when you’re playing, with your hands off the keys. */
-const run = (secs: number, f?: () => void) => { for (let t = 0; t < secs - 1e-6; t += 1 / 30) { updatePlayer(1 / 30, () => false); updateFoes(1 / 30); updateFolk(1 / 30); updateShots(1 / 30); tick(1 / 30); G.time += 1 / 30; f?.(); } };
+/** Whatever wanders out of a ring has tests of its own, and it bites. It’s sent home before it can join in. */
+const unbidden = () => { G.actors = G.actors.filter((a) => a.stray === undefined); };
+const run = (secs: number, f?: () => void) => { for (let t = 0; t < secs - 1e-6; t += 1 / 30) { updatePlayer(1 / 30, () => false); updateFoes(1 / 30); updateFolk(1 / 30); updateShots(1 / 30); tick(1 / 30); G.time += 1 / 30; unbidden(); f?.(); } };
 const spot = (dx = 0, dy = 0) => G.map.nearestFree(w().x + dx, w().y + dy, 9);
 const foe = (id = 'boar', dx = 0, dy = 0): Actor => { const q = spot(dx, dy), a = makeFoe(id, q.x, q.y); a.cd = 99; return a; };
 /** Keeps them where they are, however hard they lunge, since a rule stops at the edge. */

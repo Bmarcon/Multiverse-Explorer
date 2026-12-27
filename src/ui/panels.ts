@@ -45,7 +45,8 @@ import { rackPanel, routePanel, walkedPanel } from './routes.ts';
 import { layoutTouch, refreshTouch } from './touch.ts';
 import type { Walked } from '../game/route.ts';
 import { reel, tune, type ReelArg } from './games.ts';
-import { album, exchange, fittings, forceLine, stove } from './workshop.ts';
+import { album, exchange, fittings, forceLine, plugs, stove } from './workshop.ts';
+import { knowing } from '../game/ideas.ts';
 import { material } from '../content/enemies.ts';
 import { FINDS } from '../content/finds.ts';
 import { COMBOS, COMBO_LIST, FORCES, MADE_NAME, MATCH, forceOf, type Force } from '../content/forces.ts';
@@ -315,7 +316,7 @@ function bench(): Promise<unknown> {
 // ---- dial and scanner ---------------------------------------------------------------------------------------------------------
 export function scanLines(p: WorldProfile, lv: number, known: boolean): [string, string][] {
   const L: [string, string][] = [], info = BIOME_INFO[p.biome];
-  if (known) L.push(['Name', p.name]);
+  if (known) { L.push(['Name', p.name]); const k = knowing(p.seed); if (k) L.push(['They know about', k]); }
   if (lv >= 1 || known) L.push(['Terrain', `${info.label}, ${{ island: 'one island', valley: 'broken valley', river: 'river country', ring: 'ring lake', archipelago: 'islands', plain: 'open plain', spiral: 'spiral water', delta: 'river delta', lakes: 'lake country', causeway: 'stepping islands' }[p.landform]}${p.second ? `, stitched to ${BIOME_INFO[p.second].label.toLowerCase()}` : ''}`], ['Weather', { clear: 'clear', snow: 'snow', ashfall: 'ashfall', rain: 'rain', spores: 'spores', dust: 'dust', fog: 'fog', motes: 'light motes', petals: 'falling petals', leaves: 'falling leaves', bubbles: 'rising bubbles', neonrain: 'lit rain', embers: 'embers' }[p.weather]]);
   if (p.law && (lv >= 1 || known)) L.push(['Local law', known ? LAWS[p.law].label : LAWS[p.law].scan]);
   if (lv >= 2 || known) L.push(['Population', p.folk ? p.folk : p.people ? `about ${p.people}, ${p.species.map(([s]) => s).join(' and ')}` : 'No reply'], ['Settlement', { thriving: 'thriving', village: 'village', outpost: 'outpost', cartel: 'held by a cartel', feud: 'divided', hermit: 'one household', lonely: 'empty' }[p.state]]);
@@ -493,6 +494,7 @@ setOpener(async (p, a) => {
     case 'reel': return reel(a as ReelArg);
     case 'tune': return tune(a as ReelArg);
     case 'exchange': return (await exchange()) ?? null;
+    case 'plugs': return (await plugs()) ?? null;
     case 'cook': return stove();
     case 'letterbox': return (await album()) ?? null;
     case 'rack': return (await rackPanel()) ?? null;

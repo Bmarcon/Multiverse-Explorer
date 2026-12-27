@@ -11,7 +11,7 @@ import { Actor } from './actor.ts';
 import { cold } from './ambient.ts';
 import { changes, did, milestones, mood, now, type Change, type Mood } from './deeds.ts';
 import { gossip } from './events.ts';
-import { manners, provoke, flee, fill } from './folk.ts';
+import { manners, provoke, flee, fill, late } from './folk.ts';
 import { makeFoe } from './foes.ts';
 import { G } from './game.ts';
 import { settle, vacate, victim } from './lodgers.ts';
@@ -67,7 +67,7 @@ export function chatter(a: Actor, lines: string[], pair?: Actor, every = 7): voi
 /** Runs about a spot. Children, dogs, and one machine. */
 export function roam(a: Actor, at: P2, r: number, sp = 92): void { a.mode = 'script'; runners.push({ a, at, r, sp }); }
 export function meet(a: Actor, name: string, run: () => Promise<void> | void): void { spoken.push({ a, label: name, run }); }
-export const daytime = () => G.prof?.law === 'night' || G.hour >= 6 && G.hour < 21.5;
+export const daytime = () => late.f() || G.prof?.law === 'night' || G.hour >= 6 && G.hour < 21.5;
 const mid = (a: P2, b: P2): P2 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 export const doorOf = (p: Person | undefined): P2 => { const b = p && G.map.buildings[p.home]; return b ? { x: b.doorX, y: b.doorY + 30 } : p ? { x: p.x, y: p.y } : G.map.centre; };
 /** Leaves the player and whoever is with them standing on open ground. */

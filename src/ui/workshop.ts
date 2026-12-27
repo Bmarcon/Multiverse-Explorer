@@ -14,7 +14,9 @@ import { today as daily, dailyOf } from '../game/daily.ts';
 import { G } from '../game/game.ts';
 import { called } from '../game/home.ts';
 import * as S from '../game/state.ts';
-import { HOOKUP, cooked, couldWire, give, hookUp, knows, lacking, ready, roomFor, stage, stir, wired } from '../game/yard.ts';
+import { HOOKUP, cooked, couldWire, give, hookUp, knows, lacking, met, ready, roomFor, stage, stir, wired, type Through } from '../game/yard.ts';
+import { cant, forgets, known, knowing, learnt } from '../game/ideas.ts';
+import { IDEAS, IDEA_LIST, THIRDS, THIRD_LIST, mixed, type Idea } from '../world/ideas.ts';
 import { VARIANT } from '../content/variants.ts';
 import { versionOf } from '../world/variants.ts';
 import { button, h, icon, panel, redraw, sprite } from './core.ts';
@@ -29,7 +31,7 @@ export function exchange(): Promise<unknown> {
       const s = G.save, n = S.exStage(s);
       if (tab === 1) {
         const on = wired(), could = couldWire(), left = roomFor() - on.length;
-        box.replaceChildren(h('div', { class: 'scroll' }, h('h3', {}, 'On the wire', h('small', {}, `${on.length}/${roomFor()}`)), on.length ? h('div', { class: 'list short' }, ...on.map((q) => h('div', { class: 'rowb' }, icon(252, 0.7), h('span', {}, called(q)), h('small', {}, `${q} · sends ${BIOME_INFO[G.profile(q).biome].label.toLowerCase()} parcels`)))) : h('p', { class: 'empty' }, n ? 'Nobody yet.' : 'Build the pole first. Then you can connect towns here.'),
+        box.replaceChildren(h('div', { class: 'scroll' }, h('h3', {}, 'On the wire', h('small', {}, `${on.length}/${roomFor()}`)), on.length ? h('div', { class: 'list short' }, ...on.map((q) => h('div', { class: 'rowb' }, icon(252, 0.7), h('span', {}, called(q)), h('small', {}, `${q} · sends ${BIOME_INFO[G.profile(q).biome].label.toLowerCase()} parcels${knowing(q) ? ` · knows about ${knowing(q)}` : ''}`)))) : h('p', { class: 'empty' }, n ? 'Nobody yet.' : 'Build the pole first. Then you can connect towns here.'),
           h('h3', {}, 'Towns you could connect'), h('p', { class: 'fine' }, 'Anywhere you’ve got a friend. A town on the wire sends you something every day, for up to three days, until you unload it.'), could.length ? h('div', { class: 'list short' }, ...could.slice(0, 30).map((q) => h('div', { class: 'good' }, icon(252, 0.9), h('div', {}, h('h4', {}, called(q)), h('p', {}, `${q} · ${BIOME_INFO[G.profile(q).biome].label}`)), h('div', { class: 'acts' }, button('Connect', () => { void hookUp(q).then(show); }, { off: left <= 0 ? 'No room on the board' : !S.canPay(s, HOOKUP) && 'Parts missing' }))))) : h('p', { class: 'empty' }, 'Make a friend in a town, and it’ll turn up here.'), could.length ? costRow(HOOKUP) : ''));
         return;
       }
@@ -39,6 +41,26 @@ export function exchange(): Promise<unknown> {
         costRow(q.cost), q.credits ? h('p', { class: 'credits ' + (s.credits >= q.credits ? 'ok' : 'no') }, icon(36, 0.6), `${q.credits} Rift Credits`) : null, h('div', { class: 'acts' }, button('Build it', () => close('build'), { cls: 'lit', off: ready(q) ? undefined : lacking(q, s).length ? 'A sealed treasure is still missing' : 'Parts or credits missing' }))) : h('div', { class: 'detail' }, h('h4', {}, 'Finished'), h('p', {}, 'He’d have liked it. He’d have moved one of the wires.'), h('p', { class: 'fine' }, STAGES.map((x) => x.gives).join(' ')))));
     });
     return { tabs: [{ label: 'Building it', icon: 252 }, { label: 'On the wire', icon: 243 }], onTab: (i) => { tab = i; show(); } };
+  }, { cls: 'wide' });
+}
+
+// ---- a plug in each hand -------------------------------------------------------------------------------------------------------
+/** Who’s talking, who’s listening, and what about. It says what’ll come of it before you do it. */
+export function plugs(): Promise<Through | undefined> {
+  return panel<Through>('Put two towns through', (box, close) => {
+    let a = -1, b = -1, k: Idea | null = null; const on = wired(), mine = learnt();
+    const show = (): void => redraw(box, () => {
+      const pick = (n: number) => { if (n === a) { a = b; b = -1; } else if (n === b) b = -1; else if (a < 0) a = n; else b = n; if (b < 0) k = null; else if (k && cant(b, k)) k = null; audio.sfx(n === a || n === b ? 'dial' : 'ui', 0.8); show(); };
+      const town = (n: number) => h('button', { class: `rowb plug${n === a ? ' sel' : n === b ? ' sel hears' : ''}`, 'data-f': 1, 'data-n': n, on: () => pick(n) }, icon(n === a ? 49 : n === b ? 239 : 252, 0.75), h('span', {}, called(n), h('small', {}, knowing(n) ? `Knows about ${knowing(n)}` : BIOME_INFO[G.profile(n).biome].label)), h('em', {}, n === a ? 'talking' : n === b ? 'listening' : ''));
+      const idea = (i: Idea) => { const q = IDEAS[i], no = b < 0 ? undefined : cant(b, i); return mine.includes(i) ? h('button', { class: `rowb idea${k === i ? ' sel' : ''}`, 'data-f': 1, 'data-k': i, disabled: b < 0 || !!no, on: () => { k = k === i ? null : i; audio.sfx('ui'); show(); } }, icon(q.icon, 0.8), h('span', {}, q.short, h('small', {}, no ?? q.town))) : h('div', { class: 'rowb lock' }, icon(48, 0.8), h('span', {}, '?', h('small', {}, 'Somebody somewhere’s got one of these. You’ll know it when you’re there.'))); };
+      const out = k && b >= 0 ? forgets(b) : undefined, mix = k && b >= 0 ? mixed([...known(b).map((q) => q.k).filter((q) => q !== out), k]) : undefined, tried = mix && G.save.story['mix:' + mix];
+      const about = k ? h('div', { class: 'detail tells' }, h('p', {}, h('b', {}, 'In the town: '), IDEAS[k].town), h('p', {}, h('b', {}, 'Left ajar: '), IDEAS[k].ring), out ? h('p', { class: 'warn' }, `They’ve only room for two. They’ll forget about ${IDEAS[out].word}.`) : null, mix ? h('p', { class: tried ? 'fine' : 'odd' }, tried ? `With what they know already, that makes ${THIRDS[mix].word}.` : 'They already know something that sounds a bit like this.') : null)
+        : h('p', { class: 'fine' }, a < 0 ? 'Pick who’s talking.' : b < 0 ? 'Now pick who’s listening. They’re the ones it’ll change.' : met(a, b) ? 'Pick something for them to talk about.' : 'They’ve never spoken. They’ll say hello first. Pick something for them to talk about.');
+      const can = b >= 0 && (!!k || !met(a, b));
+      box.replaceChildren(h('div', { class: 'cols plugs' }, h('div', { class: 'left' }, h('h3', {}, 'On the wire'), h('div', { class: 'list' }, ...on.map(town))),
+        h('div', { class: 'right' }, h('h3', {}, 'What about?', h('small', {}, `${mine.length}/${IDEA_LIST.length}${THIRD_LIST.some((m) => G.save.story['mix:' + m]) ? ` · ${THIRD_LIST.filter((m) => G.save.story['mix:' + m]).length} odd mixtures` : ''}`)), h('div', { class: 'list' }, ...IDEA_LIST.map(idea)), about, h('div', { class: 'acts' }, button(k || b < 0 || met(a, b) ? 'Put them through' : 'Just say hello', () => close({ a, b, ...(k ? { k } : {}) }), { cls: 'lit', off: can ? undefined : b < 0 ? 'Pick two towns' : 'Pick something to talk about' })))));
+    });
+    show();
   }, { cls: 'wide' });
 }
 

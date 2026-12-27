@@ -60,7 +60,10 @@ export const hushed = (a: Actor): boolean => !!a.person?.quiet || !!G.d?.flags.q
 const BREATHS = HUSHED.filter((t) => !t.startsWith('('));
 /** Speech has just come back, or just gone: nobody should be left holding half a sentence. */
 export function clearBubbles(): void { for (const a of [...G.actors, ...(G.outside?.actors ?? [])]) if (a.person) a.bubble = undefined; chats.clear(); }
-const bed = () => (G.hour >= 22 || G.hour < 6) && G.kind === 'world';
+/** Nobody here’s been to bed in years. ideas.ts knows where. */
+export const late = { f: (): boolean => false };
+export const abed = (): boolean => (G.hour >= 22 || G.hour < 6) && !late.f();
+const bed = () => abed() && G.kind === 'world';
 
 /** Something the person walking with you may want to remark on. True if they will. */
 export const witness = { f: (_on: Happening, _x?: string): boolean => false };

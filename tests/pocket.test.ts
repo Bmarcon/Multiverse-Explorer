@@ -47,11 +47,11 @@ test('worse places send more through, and nowhere quiet sends anything', () => {
   for (const b of BIOMES) for (const [id] of locals(b)) assert.ok(BIOME_INFO[b].wild.includes(id)); assert.match(company(WILD), /^[A-Z].*: .* or .*\.$/); assert.ok(company(WILD).length < 130);
 });
 test('something comes out while it’s open, it’s from there, and it looks round first', () => {
-  const keepR = Math.random; let out = 0, tries = 0;
+  const keepR = Math.random; let out = 0, tries = 0, plan = false;
   try {
-    for (let k = 0; k < 24; k++) { ready(); assert.ok(leaveAjar(WILD)); tries++; let when = 0, t = 0; while (G.ajar.length && t < 60) { tick(0.05); t += 0.05; const a = G.actors.find((q) => q.stray !== undefined); if (a && !when) { when = t; out++; assert.ok(t > OPENS); assert.equal(a.stray, WILD); assert.ok(BIOME_INFO.verdant.wild.includes(a.def!.id)); assert.equal(a.level, G.profile(WILD).danger); assert.equal(a.act, 'stun'); } } assert.ok(G.actors.filter((q) => q.stray !== undefined).length <= 1, 'one door, one of them'); }
+    for (let k = 0; k < 24; k++) { ready(); assert.ok(leaveAjar(WILD)); tries++; let when = 0, t = 0; while (G.ajar.length && t < 60) { tick(0.05); t += 0.05; const a = G.actors.find((q) => q.stray !== undefined); if (a && !when) { when = t; out++; assert.ok(t > OPENS); assert.equal(a.stray, WILD); assert.ok(BIOME_INFO.verdant.wild.includes(a.def!.id)); assert.equal(a.level, G.profile(WILD).danger); assert.equal(a.act, 'stun'); } } assert.ok(G.actors.filter((q) => q.stray !== undefined).length <= 1, 'one door, one of them'); plan ||= !!G.save.story.plan_pocket; }
   } finally { Math.random = keepR; }
-  assert.ok(out > 5 && out < 24, `${out} of ${tries}`); assert.ok(G.save.story.plan_pocket);
+  assert.ok(out > 5 && out < 24, `${out} of ${tries}`); assert.ok(plan);
   ready(); leaveAjar(WILD); tick(3); for (let i = 0; i < 9; i++) wander(G.ajar[0]!); assert.ok(CROWD === 2);
 });
 test('only what’s come through can be kept, only folded, and there’s one pocket', () => {

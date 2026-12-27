@@ -76,6 +76,8 @@ async function find(p: Prop, kind: Way): Promise<void> {
 
 // ---- big events -------------------------------------------------------------------------------------------------------
 let next = 60, storm = 6, raid: { foes: Actor[]; t: number } | null = null, rift: { foes: Actor[]; x: number; y: number; t: number } | null = null, self: Actor | null = null, peddler: { a: Actor; t: number } | null = null, lead: Actor | null = null;
+/** A town with ideas of its own about raids. ideas.ts knows them. `play` says how likely they are to turn up for a match, if that’s what they do here, and `match` starts one. With `doors`, there’s nothing for them to take. */
+export const trouble = { play: (): number | undefined => undefined, match: (): boolean => false, doors: (): boolean => false };
 const EVENT: Record<string, { w: () => number; go: () => void }> = {
   meteors: { w: () => 3, go: () => {
     G.ui.banner('Falling stars', 'Move clear of the impacts'); G.sfx('alert');
@@ -85,8 +87,8 @@ const EVENT: Record<string, { w: () => number; go: () => void }> = {
       later(1.1, () => { if (G.kind !== 'world') return; blast(q.x, q.y, 40, 12 + G.danger * 3, { team: 'foe', status: ['burn', 0.5] }); G.addFx({ sprite: 'fx_3', x: q.x, y: q.y - 10, dur: 0.5, scale: 1.3, grow: 0.8 }); G.shake(6); G.sfx('boom', q.x, q.y); if (i % 3 === 0) { const t = `star${today()}:${i}`; if (!G.map.byTag.get(t)) G.map.add({ ...LOOK.meteor, x: q.x, y: q.y, bw: 0, bh: 0, kind: 'use', tag: `way9:${i}:meteor`, label: 'Fallen star' }); } });
     });
   } },
-  raid: { w: () => (G.people.filter((p) => !S.mem(G.d!, p.id).dead).length >= 3 && G.prof!.state !== 'cartel' && G.danger >= 2 && !watched(G.seed) && !guarded() ? 3 : 0), go: () => {
-    const c = G.map.centre, n = 3 + Math.floor(G.danger / 3), L: Actor[] = [];
+  raid: { w: () => trouble.play() ?? (G.people.filter((p) => !S.mem(G.d!, p.id).dead).length >= 3 && G.prof!.state !== 'cartel' && G.danger >= 2 && !watched(G.seed) && !guarded() ? 3 : 0), go: () => {
+    if (trouble.match()) return; const c = G.map.centre, n = 3 + Math.floor(G.danger / 3), L: Actor[] = [];
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU, q = G.map.nearestFree(c.x + Math.cos(a) * 170, c.y + 40 + Math.sin(a) * 120, 9), f = makeFoe(i === 0 ? 'gunner' : 'raider', q.x, q.y, { tag: 'raid', elite: i === 0 && G.danger > 4 }); L.push(f); puff(q.x, q.y); }
     raid = { foes: L, t: 100 }; G.sfx('alert'); G.ui.banner('Smoke over town', 'Raiders closing in');
     for (const a of G.actors) if (a.person && a.team === 'folk' && !a.still) { a.mode = 'flee'; a.modeT = 5; }
@@ -153,7 +155,7 @@ function tickEvents(dt: number): void {
   if (raid) {
     raid.t -= dt; const left = raid.foes.filter((f) => !f.dead && !f.gone).length;
     if (!left) { raid = null; did(G.save, G.seed, 'raid'); G.fame(6); G.save.helped++; G.sfx('quest'); G.ui.banner('Town defended', 'Word travels fast'); for (const q of G.people) S.addRel(S.mem(G.d!, q.id), 9); const a = G.actors.find((q) => q.person && q.team === 'folk' && !q.hidden); a?.say(any(RAID_WIN), 4, 44); G.gain('credits', 20 + G.danger * 8); }
-    else if (raid.t <= 0) { for (const f of raid.foes) if (!f.dead && !f.aggro) f.gone = true; raid = null; did(G.save, G.seed, 'raidlost'); for (const q of G.people) S.addRel(S.mem(G.d!, q.id), -3); G.toast('The raiders got away with the goods', 45); }
+    else if (raid.t <= 0) { for (const f of raid.foes) if (!f.dead && !f.aggro) f.gone = true; raid = null; if (trouble.doors()) { G.toast('They couldn’t get a door open. They’ve gone home', 51); return; } did(G.save, G.seed, 'raidlost'); for (const q of G.people) S.addRel(S.mem(G.d!, q.id), -3); G.toast('The raiders got away with the goods', 45); }
   }
   if (rift && !rift.foes.length && (rift.t += dt) > 20) rift = null;          // you left before anything came through
   if (self && dist(self.x, self.y, G.player.x, G.player.y) > 900) { self.gone = true; self = null; }

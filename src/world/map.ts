@@ -5,6 +5,8 @@ import type { Biome, PoiKind, WorldProfile } from './profile.ts';
 export const TILE = 32;
 export const CELL = 16;          // collision grid
 export const T_GROUND = 0, T_LIQUID = 1, T_PATH = 2;
+/** The bottom, with the water off it. */
+export const T_FLAT = 3;
 
 export type PropKind = 'deco' | 'tree' | 'rock' | 'node' | 'chest' | 'building' | 'landmark' | 'light' | 'clue' | 'log' | 'use' | 'stall' | 'fence';
 export interface Prop {
@@ -21,6 +23,7 @@ export interface Prop {
   gone?: boolean;
   over?: { s: string; dx: number; dy: number; k?: number; flip?: boolean }[];   // pinned to the front of it
   hue?: number; alpha?: number; rot?: number;
+  lift?: number;                                          // off the ground by this much, for the moment
   building?: number;
   data?: Record<string, unknown>;
 }
@@ -51,6 +54,10 @@ export class GameMap {
   slick2 = false;
   /** Squares of ground that are following another world’s rules for now, and are frozen over. Water in them is a floor. */
   readonly iced = new Set<number>();
+  /** Squares the water’s drawn back from, for now. You can stand on the bottom. */
+  readonly bared = new Set<number>();
+  /** Whether any of the bottom shows by itself. */
+  flats = false;
   tiles2?: string;                                        // the other half of a stitched world
   seam?: { a: number; off: number; patchy: boolean; s: number };
   dark = 0;                                               // indoor darkness 0..1, -1 follows the clock
@@ -101,28 +108,28 @@ export class GameMap {
     }
   }
   private liquidCell(x: number, y: number): boolean {
-    if (this.slickAt(x * CELL + 8, y * CELL + 8)) return false;
+    if (this.slickAt(x * CELL + 8, y * CELL + 8) || this.bareAt(x * CELL + 8, y * CELL + 8)) return false;
     if (this.organic) return this.wet(x * CELL + 8, y * CELL + 8);
     return this.c(Math.round((x * CELL + 8) / TILE), Math.round((y * CELL + 8) / TILE)) === T_LIQUID;
   }
   // Shorelines and paths are smooth curves through the corner grid. The picture and the collision
   // grid both ask these two functions, so what looks like water is water.
-  private soft: [Float32Array, Float32Array] | null = null;
+  private soft: [Float32Array, Float32Array, Float32Array?] | null = null;
   get organic(): boolean { return this.kind === 'world' || this.kind === 'under'; }
   field(t: number): Float32Array {
-    if (!this.soft) {
+    if (!this.soft || t === T_FLAT && !this.soft[2]) {
       const W = this.w + 1, H = this.h + 1;
-      this.soft = [T_LIQUID, T_PATH].map((k) => {
+      const [a, b, c] = (this.flats ? [T_LIQUID, T_PATH, T_FLAT] : [T_LIQUID, T_PATH]).map((k) => {
         const f = new Float32Array(W * H);
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
           let s = 0;
-          for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.c(x + i, y + j) === k) s += (i ? 1 : 2) * (j ? 1 : 2);
+          for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = this.c(x + i, y + j); if (q === k || k === T_FLAT && q === T_LIQUID) s += (i ? 1 : 2) * (j ? 1 : 2); }
           f[y * W + x] = s / 16;
         }
         return f;
-      }) as [Float32Array, Float32Array];
+      }); this.soft = [a!, b!, c];
     }
-    return this.soft[t === T_LIQUID ? 0 : 1];
+    return this.soft[t === T_LIQUID ? 0 : t === T_FLAT ? 2 : 1] ?? this.soft[0];
   }
   /** Which side of the seam a point is on. Positive is the second world. */
   side(px: number, py: number): number {
@@ -141,11 +148,26 @@ export class GameMap {
   /** Freezes one square, or lets it go again. Only that square’s worked out: doing the whole map takes long enough for a phone to stumble. */
   freeze(i: number): void { if (i < 0 || this.iced.has(i)) return; this.iced.add(i); if (this.solid[i] === 2) this.solid[i] = 0; }
   thaw(i: number): void { if (!this.iced.delete(i)) return; const W = this.w * 2; if (this.solid[i] === 0 && this.liquidCell(i % W, Math.floor(i / W))) this.solid[i] = 2; }
+  bareAt(px: number, py: number): boolean { return this.bared.size > 0 && this.bared.has(this.cell(px, py)); }
+  /** The same two things for the bottom of a lake. */
+  bare(i: number): void { if (i < 0 || this.bared.has(i)) return; this.bared.add(i); if (this.solid[i] === 2) this.solid[i] = 0; }
+  drown(i: number): void { if (!this.bared.delete(i)) return; const W = this.w * 2; if (this.solid[i] === 0 && this.liquidCell(i % W, Math.floor(i / W))) this.solid[i] = 2; }
+  /** The sea goes out by so many squares, all the way round, and stays out. Says how much of the bottom that shows. */
+  recede(k: number): number {
+    const W = this.w + 1, H = this.h + 1, out: number[] = [], R = Math.ceil(k);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (this.terr[y * W + x] !== T_LIQUID) continue; let near = false;
+      for (let j = -R; j <= R && !near; j++) for (let i = -R; i <= R; i++) { const a = x + i, b = y + j; if (a < 0 || b < 0 || a >= W || b >= H || i * i + j * j > (k + 0.35) ** 2) continue; const q = this.terr[b * W + a]; if (q !== T_LIQUID) { near = true; break; } }
+      if (near) out.push(y * W + x);
+    }
+    for (const i of out) this.terr[i] = T_FLAT; if (out.length) this.flats = true; this.soft = null; return out.length;
+  }
   wobble(px: number, py: number): number {
     const s = (this.profile?.seed ?? 5) & 0xfff;
     return (noise2(s, px / 34, py / 34) - 0.5) * 0.34 + (noise2(s + 9, px / 9, py / 9) - 0.5) * 0.12;
   }
   wet(px: number, py: number): boolean {
+    if (this.bared.size && this.bareAt(px, py)) return false;
     const f = this.field(T_LIQUID), W = this.w + 1, x = Math.max(0, Math.min(this.w - 0.01, px / TILE)), y = Math.max(0, Math.min(this.h - 0.01, py / TILE));
     const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, k = j * W + i;
     const q = (f[k]! * (1 - u) + f[k + 1]! * u) * (1 - v) + (f[k + W]! * (1 - u) + f[k + W + 1]! * u) * v;

@@ -20,8 +20,8 @@ export interface Ajar extends Wedge {
   /** Which way the gun was pointing, a number that gives the edge its own shape, how long it’s been there, and how far open it is. */
   an: number; s: number; t: number; k: number;
   /** The squares it covers that haven’t gone back yet. `d` is how far they are from the middle, and "at" how far along they are the way the gun was pointing. */
-  cells: { i: number; x: number; y: number; d: number; at: number; ice: boolean }[];
-  /** Where you could walk to before it opened. Only if there’s ice in it, since nothing else makes a floor. */
+  cells: { i: number; x: number; y: number; d: number; at: number; ice: boolean; bare?: boolean }[];
+  /** Where you could walk to before it opened. Only if there’s ice in it, or the water’s drawn back, since nothing else makes a floor. */
   home?: FlowField;
   /** Squares that have gone back since the picture was last touched up. */
   lost: { x: number; y: number }[];

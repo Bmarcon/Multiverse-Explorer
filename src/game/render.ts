@@ -7,7 +7,7 @@ import { input } from '../engine/input.ts';
 import { keyName } from '../engine/keys.ts';
 import { padName } from '../engine/pads.ts';
 import { WEAPONS } from '../content/weapons.ts';
-import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
+import { TILE, T_FLAT, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
 import type { Act, Actor } from './actor.ts';
 import { decoy } from './aid.ts';
 import { MINUTE, playerState, setMouseWorld } from './combat.ts';
@@ -156,13 +156,16 @@ function* stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D
   x.drawImage(seamCv, 0, 0);
 }
 let secCv: HTMLCanvasElement | null = null, seamCv: HTMLCanvasElement | null = null;
+/** What’s at the bottom, once it’s had a look at the sky. */
+const SILT: Record<string, string> = { meadow: '182,164,140', verdant: '156,146,121', autumn: '175,151,127', bloom: '204,175,156', reef: '233,218,182', drowned: '145,146,135', fungal: '140,129,151', crystal: '164,151,182', city: '151,148,151', neon: '121,114,140', frost: '202,218,234', ash: '118,103,103', glass: '226,198,154', bone: '212,194,169', sky: '222,226,242', zero: '150,150,145' };
 /** Fills a chunk with ground, then lays paths and liquid over it along smooth, slightly ragged edges. */
-function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2D, tiles: string, size = CH, seed = m.profile?.seed ?? 7): Generator<void, void> {
+function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2D, tiles: string, size = CH, seed = m.profile?.seed ?? 7, dry = false): Generator<void, void> {
   const r = rect('tiles_' + tiles)!, pg = atlasPage(r[0]), sx = r[1], sy = r[2], n = size / TILE, W = m.w + 1;
   lay(x, tiles, '', pg, sx, sy, seed, X0, Y0, size); yield;
   maskCv ??= scratch(); layCv ??= scratch();
   const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = size + UP * 2;
-  for (const t of [T_PATH, T_LIQUID]) {
+  // With the water off it, wherever there was water there’s the bottom instead.
+  for (const [t, low] of (dry ? [[T_PATH], [T_LIQUID, true]] : m.flats ? [[T_PATH], [T_FLAT, true], [T_LIQUID]] : [[T_PATH], [T_LIQUID]]) as [number, boolean?][]) {
     const f = m.field(t), on = new Uint8Array(R * R);
     let any = false;
     for (let b = -1; b <= n; b++) { if (any) yield; for (let a = -1; a <= n; a++) {
@@ -182,7 +185,7 @@ function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2
       }
     } }
     if (!any) continue;
-    const mask = mx.createImageData(size, size), rim = x.createImageData(size, size), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
+    const mask = mx.createImageData(size, size), rim = x.createImageData(size, size), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID && !low;
     for (let y = 0; y < size; y++) { if (y % 32 === 0) yield; for (let z = 0; z < size; z++) {
       const p = (y + UP) * R + z + UP, o = (y * size + z) * 4, me = on[p]!;
       if (me) md[o + 3] = 255;
@@ -190,6 +193,7 @@ function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2
       if (me) {
         const up = !on[p - R] ? 1 : !on[p - R * 2] ? 2 : !on[p - R * 3] ? 3 : !on[p - R * 4] ? 4 : !on[p - R * 5] ? 5 : !on[p - R * 6] ? 6 : 0, near = !on[p - 1] || !on[p + 1] || !on[p + R], near2 = !on[p - 2] || !on[p + 2] || !on[p + R * 2];
         if (liq) { if (up && up < 5) { c = bank; al = up < 4 ? 215 : 150; } else if (up || near) { c = foam; al = 165; } else if (near2) { c = foam; al = 60; } }
+        else if (low) { if (up && up < 6) { c = bank; al = up < 3 ? 190 : 110 - up * 12; } else if (near) { c = bank; al = 90; } }
         else if (up && up < 3 || near) { c = [22, 12, 30]; al = up ? 70 : 38; }
       } else if (on[p - 1] || on[p + 1] || on[p - R] || on[p + R]) { c = liq ? bank : [22, 12, 30]; al = liq ? 120 : 46; }
       else if (liq && on[p + R * 2]) { c = [255, 250, 230]; al = 70; }
@@ -200,7 +204,8 @@ function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2
     l.globalCompositeOperation = 'copy'; l.drawImage(maskCv, 0, 0); l.globalCompositeOperation = 'source-in';
     if (!fillCv) { fillCv = scratch(); }
     const g = fillCv.getContext('2d')!;
-    lay(g, tiles, liq ? '~' : '-', pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), seed, X0, Y0, size); yield;
+    if (low) { const bed = rect('tiles_bed'); if (bed) lay(g, 'bed', '', atlasPage(bed[0]), bed[1], bed[2], seed, X0, Y0, size); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${SILT[tiles] ?? SILT.meadow})`; g.fillRect(0, 0, size, size); g.globalCompositeOperation = 'source-over'; }
+    else lay(g, tiles, liq ? '~' : '-', pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), seed, X0, Y0, size); yield;
     l.drawImage(fillCv, 0, 0);
     x.drawImage(layCv, 0, 0);
     mx.putImageData(rim, 0, 0);
@@ -260,7 +265,7 @@ function* paintWin(m: GameMap, w: Ajar, q: Win): Generator<void, void> {
   const x = q.c.getContext('2d')!, size = q.c.width, tint = G.profile(w.seed).tint, s = w.seed & 0xffff;
   for (const f of w.other ? [w, w.other] : [w]) {
     const c = document.createElement('canvas'), z = c.getContext('2d')!; c.width = c.height = size;
-    yield* organic(m, q.X0, q.Y0, z, f.biome, size, w.seed & 0xffffff);
+    yield* organic(m, q.X0, q.Y0, z, f.biome, size, w.seed & 0xffffff, f.does.includes('ebb'));
     const [r, g, b, k] = VEIL[f.biome]; wash(z, q.X0, q.Y0, size, (X, Y) => { const v = noise2(s, X / 90, Y / 80); return [r, g, b, k * (0.5 + v)]; });
     x.save(); if (f !== w) { seamed(w, x, w.x - q.X0, w.y - q.Y0); x.clip(); } if (tint) x.filter = `hue-rotate(${tint}deg)`; x.drawImage(c, 0, 0); x.restore(); yield;
   }
@@ -381,7 +386,8 @@ function drawProp(p: Prop): void {
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
   const l = lean.get(p);
-  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { rot: l?.k ?? p.rot, flip: p.flip, scale: p.scale, alpha: v < 1 ? v * (p.alpha ?? 1) : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
+  if (p.lift !== undefined) shadow(x, y - 1, 7, 3, 0.26);
+  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y - (p.lift ?? 0), { rot: l?.k ?? p.rot, flip: p.flip, scale: p.scale, alpha: v < 1 ? v * (p.alpha ?? 1) : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
   if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip, ...(v < 1 ? { alpha: v } : {}) });
   if (p.tag && G.kind === 'garage') homeThing(cx, p, x, y);
 }

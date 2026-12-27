@@ -49,7 +49,7 @@ export class Actor {
   size = 1; air = 0; blind = 0; sore = false; left = 0;   // wet, lately shocked, lately steamed, still sliding, and has it been said what it’s made of
   pin = 0; expose = 0; steady = false; lure?: { at: Actor; t: number };
   // come through a door left ajar: which number from, how much longer it’ll go for anybody at all, and its place in the gun if it’s got one
-  stray?: number; wild = 0; kept?: Kept;
+  stray?: number; wild = 0; kept?: Kept; /** And it’s pleased to see you. */ glad?: boolean;
   onDeath?: () => void;
   strike?: () => void; dashX = 0; dashY = 0; dashing = false; yielded = false; stop?: number; held = false; foeT = 0; queue: (() => void)[] = []; script?: { x: number; y: number; speed: number; done: () => void };
   constructor(team: Team, sprite: string, x: number, y: number) {

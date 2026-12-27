@@ -34,6 +34,9 @@ export function company(n: number): string {
   return `${k > 0.55 ? 'As often as not, something’ll follow it through' : k > 0.36 ? 'Something might follow it through' : 'Now and then something follows it through'}: ${l.slice(0, -1).join(', ')}${l.length > 1 ? ' or ' : ''}${l[l.length - 1]}.`;
 }
 const due = new WeakMap<Ajar, number>();
+/** It’s been to a birthday. It comes through more often than not, and it comes through on your side. */
+const jolly = (w: Ajar): boolean => w.does.includes('cheer') || w.does.includes('party');
+const cheered = (w: Ajar): number => { const k = odds(G.profile(w.seed)); return k && jolly(w) ? Math.max(k, 0.9) : k; };
 const strays = (): Actor[] => G.actors.filter((a) => a.stray !== undefined && !a.dead && !a.gone);
 function puff(x: number, y: number, big = 1): void { G.addFx({ sprite: 'fx_12', x, y: y - 16, dur: 0.45, scale: 0.4 * big, grow: 1.2 }); for (let i = 0; i < 14; i++) { const a = Math.random() * TAU, v = 30 + Math.random() * 90; G.addFx({ x, y: y - 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, dur: 0.35 + Math.random() * 0.3, size: 2, color: i % 3 ? '#66ffe3' : '#ffffff' }); } }
 /** Out it comes, and has a look round. That’s your chance, one way or the other. */
@@ -41,7 +44,8 @@ export function wander(w: Ajar): Actor | undefined {
   const p = G.profile(w.seed), a = Math.random() * TAU, q = G.map.nearestFree(w.x + Math.cos(a) * w.r * 0.45, w.y + Math.sin(a) * w.r * 0.4, 9), side = sideOf(w, q.x, q.y) === w.other && p.second ? p.second : p.biome;
   let k = Math.random() * locals(side).reduce((s, [, n]) => s + n, 0), id = locals(side)[0]![0]; for (const [i, n] of locals(side)) if ((k -= n) <= 0) { id = i; break; }
   const f = makeFoe(id, q.x, q.y, { tag: 'stray', danger: p.danger }); f.stray = w.seed; f.start('stun', 1.3); f.lostT = 1.6; f.face(G.player.x, G.player.y); f.emote(48, 1.2);
-  puff(q.x, q.y); G.sfx('portalOpen', q.x, q.y, 1.3); G.shake(2); G.toast(`Something’s come through · ${nameOf(id)}`, UPGRADE.wedge!.icon); met(f); return f;
+  if (jolly(w)) { f.glad = true; f.wild = SPELL; f.lostT = 0; f.emote(44, 1.6); }
+  puff(q.x, q.y); G.sfx('portalOpen', q.x, q.y, 1.3); G.shake(2); G.toast(`Something’s come through · ${nameOf(id)}${f.glad ? ', and it’s had cake' : ''}`, UPGRADE.wedge!.icon); met(f); return f;
 }
 /** The first one gives you an idea. */
 function met(a: Actor): void {
@@ -52,7 +56,7 @@ function met(a: Actor): void {
 // ---- folding one up ---------------------------------------------------------------------------------------------------
 export const holding = (s = G.save): S.Kept[] => (s.pocket ?? []).filter((q) => !q.out);
 /** Come through from somewhere else, folded, and hanging there for a moment. */
-const ripe = (a: Actor): boolean => a.stray !== undefined && a.away > 0 && !a.dead && !a.gone && !!a.def && !a.def.human && !a.elite;
+const ripe = (a: Actor): boolean => a.stray !== undefined && (a.away > 0 || !!a.glad) && !a.dead && !a.gone && !!a.def && !a.def.human && !a.elite;
 export function keep(a: Actor): S.Kept | undefined {
   const s = G.save, room = S.pockets(s); if (!ripe(a) || !room) return undefined;
   const q: S.Kept = a.kept ?? { id: a.def!.id, from: a.stray!, lvl: a.level, hp: 1, day: S.day(s) }; q.hp = clamp(a.hp / a.maxHp, 0.05, 1); q.day = S.day(s); delete q.out; if (s.route && !a.kept) q.way = 1;
@@ -82,7 +86,7 @@ export function letOut(i: number): Actor | undefined {
   if (p.act === 'idle') p.start('shoot', 0.25); const a = release(q, x, y); hint('pocket3', 'It goes for whatever’s nearest. Make sure that isn’t you', UPGRADE.pocket!.icon); return a;
 }
 /** Had enough. It’s forgotten what all that was about, and that includes you. */
-function enough(a: Actor): void { a.aggro = false; a.lostT = 2.6; a.act = 'idle'; a.queue.length = 0; a.homeX = a.x; a.homeY = a.y; a.emote(49, 1.8); G.teles = G.teles.filter((t) => t.by !== a); if (dist(a.x, a.y, G.player.x, G.player.y) < 420) G.toast(`The ${nameOf(a.def!.id)}’s had enough. Fold it up, or keep out of its way`, UPGRADE.pocket!.icon); }
+function enough(a: Actor): void { a.aggro = false; a.lostT = 2.6; a.act = 'idle'; a.queue.length = 0; a.homeX = a.x; a.homeY = a.y; a.emote(a.glad ? 44 : 49, 1.8); G.teles = G.teles.filter((t) => t.by !== a); if (dist(a.x, a.y, G.player.x, G.player.y) < 420) G.toast(`The ${nameOf(a.def!.id)}’s had enough. ${a.glad ? 'It’s still pleased to see you' : 'Fold it up, or keep out of its way'}`, UPGRADE.pocket!.icon); }
 
 // ---- letting it go ------------------------------------------------------------------------------------------------------------
 /** Why it wouldn’t stay here, if it wouldn’t. */
@@ -121,7 +125,7 @@ function tick(dt: number): void {
   const s = G.save; if (!s) return; if (s.pocket && !s.route) for (const q of s.pocket) delete q.way;
   if (G.kind === 'garage' || G.kind === 'citadel') left(); if (G.busy || G.dead || G.kind !== 'world') return;
   for (const w of G.ajar) {
-    if (!due.has(w)) due.set(w, Math.random() < odds(G.profile(w.seed)) ? OPENS + 2.2 + Math.random() * Math.max(1, w.life * 0.55 - GOES) : Infinity);
+    if (!due.has(w)) due.set(w, Math.random() < cheered(w) ? OPENS + 2.2 + Math.random() * (jolly(w) ? 3.5 : Math.max(1, w.life * 0.55 - GOES)) : Infinity);  // friends don’t hang about
     if (w.t >= due.get(w)! && w.k >= 1) { due.set(w, Infinity); if (strays().length < CROWD) wander(w); }
   }
   if ((look -= dt) > 0) return; look = 0.7;

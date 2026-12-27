@@ -42,7 +42,7 @@ export interface Hit { proof?: boolean; from?: Actor; kx?: number; ky?: number; 
 export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (a.dead || a.gone || a.mode === 'inside' || a.away > 0) return;
   if (a === G.player) return hurtPlayer(dmg, h);
-  if (a.downT > 0 || a.held) return;
+  if (a.downT > 0 || a.held || a.glad && (h.from === G.player || h.from?.ally)) return;
   if (a.guard) { G.sfx('block', a.x, a.y, 1.2); G.sparks(a.x, a.y - 18, 5, '#ffd0ec', 110); a.kx += (h.kx ?? 0) * 0.25; a.ky += (h.ky ?? 0) * 0.25; if (h.from === G.player) G.float(a.x, a.y - 44, 'Blocked', '#ffd0ec'); return; }
   if (h.steady) h = { ...h }; else if (h.from === G.player) { h = { ...h }; dmg = weigh(a, dmg * edge(a), h); } else if (h.from?.ally && S.ate(G.save, 'dine_dumpling')) dmg *= 1.25;
   // Bitten by something from somewhere else entirely. It hadn’t planned for that.
@@ -205,7 +205,7 @@ export const fair = (q: Actor): boolean => (q.ally || q.pet && q.tag === 'critte
 /** How much harder something let out of the gun hits the rest of them than it would you, so that a brawl’s over before you’ve got bored. */
 export const WILD = 2.2;
 /** Everybody a blow of theirs could land on. Something you’ve let out isn’t on anybody’s side, so it’s you and all the rest of them, and never itself. */
-export const marks = (by?: Actor): Actor[] => (by && by.wild > 0 ? [G.player, ...G.actors.filter((q) => q !== by && q.team === 'foe' && !q.dead && !q.gone)] : [G.player, ...G.actors.filter(fair)]);
+export const marks = (by?: Actor): Actor[] => (by && by.wild > 0 ? [...(by.glad ? [] : [G.player]), ...G.actors.filter((q) => q !== by && q.team === 'foe' && !q.dead && !q.gone)] : [G.player, ...G.actors.filter(fair)]);
 /** Everything the player's side may hit. Folk are only hit by melee aimed right at them. */
 export function foesNear(x: number, y: number, r: number): Actor[] { return G.actors.filter((a) => a.team === 'foe' && !a.dead && !a.gone && a.away <= 0 && dist(a.x, a.y - 8, x, y) < r + a.r); }
 export function blast(x: number, y: number, r: number, dmg: number, o: { status?: [Status, number]; team?: 'player' | 'foe'; push?: number; from?: Actor; force?: boolean; heavy?: boolean; by?: Force } = {}): void {

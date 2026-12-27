@@ -1,7 +1,7 @@
 // The Long Way Home on glass: the rack of cards by the ring, what the gun shows while you’re walking one, and what there is to show for it at the end.
 import { audio } from '../engine/audio.ts';
 import { ITEMS } from '../content/items.ts';
-import { LENGTH, TODAY } from '../content/routes.ts';
+import { COUSIN, LENGTH, TODAY } from '../content/routes.ts';
 import { BIOME_INFO, LAWS, profile } from '../world/profile.ts';
 import { changed, type Shared } from '../world/routes.ts';
 import { UPGRADE } from '../content/weapons.ts';
@@ -29,16 +29,16 @@ export function rackPanel(): Promise<Card | undefined> {
   let sel = 0;
   return panel<Card>('The card rack', (box, close) => {
     const s = G.save, no = notNow(s);
-    const name = (c: Card) => (c.day ? TODAY.name : LENGTH[c.kind].name), note = (c: Card) => (c.day ? TODAY.note : LENGTH[c.kind].note);
+    const own = (c: Card) => (c.cousin ? COUSIN : c.day ? TODAY : LENGTH[c.kind]), name = (c: Card) => own(c).name, note = (c: Card) => own(c).note;
     const pick = (): void => redraw(box, () => {
       const L = cards(s), c = L[sel]!;
-      box.replaceChildren(h('div', { class: 'cols rack' }, h('div', { class: 'left list' }, ...L.map((q, i) => h('button', { class: `rowb card-row${i === sel ? ' sel' : ''}${q.day ? ' today' : ''}`, 'data-f': 1, on: () => { sel = i; audio.sfx('ui'); pick(); } }, icon(q.day ? 242 : 241, 0.8), h('span', {}, name(q), h('small', {}, `${q.a} to ${q.b}`)), q.best ? h('em', {}, `Best ${q.best}`) : null))),
+      box.replaceChildren(h('div', { class: 'cols rack' }, h('div', { class: 'left list' }, ...L.map((q, i) => h('button', { class: `rowb card-row${i === sel ? ' sel' : ''}${q.day ? ' today' : ''}`, 'data-f': 1, on: () => { sel = i; audio.sfx('ui'); pick(); } }, icon(q.cousin ? 49 : q.day ? 242 : 241, 0.8), h('span', {}, name(q), h('small', {}, `${q.a} to ${q.b}`)), q.best ? h('em', {}, `Best ${q.best}`) : null))),
         h('div', { class: 'right' }, h('div', { class: 'ticket' }, h('div', {}, h('small', {}, 'From'), wheels(c.a), h('p', {}, ground(c.a), been(c.a) ? ` · ${called(c.a)}` : '')), h('div', {}, h('small', {}, 'To'), wheels(c.b), h('p', {}, ground(c.b), been(c.b) ? ` · ${called(c.b)}` : ''))),
           h('p', { class: 'fine' }, `${note(c)} It can be done in ${c.par} hops. ${c.best ? `Your best is ${c.best}. ` : ''}${c.day && c.best ? 'You’ve been paid for it once, so this time’s for the count.' : 'You’re paid at the end, and more for going through bad places.'}`),
           h('p', { class: 'fine' }, 'One digit at a time, and only where two places share a country or a law. Every new world costs a charge, and you earn those by doing things. Until you get there the gun won’t take you home. It’ll call it in, and you’ll lose half of what you found on the way.'),
           s.up.wedge ? h('p', { class: 'packed' }, icon(UPGRADE.wedge!.icon, 0.5), h('span', {}, 'Packed: ', ready(s).length ? ready(s).map((n) => offer(n).w?.name ?? String(n)).join(', ') : 'nothing', '.')) : null,
           no ? h('p', { class: 'warn' }, no) : null,
-          h('div', { class: 'acts end' }, button('Set off', () => close(c), { cls: 'go', off: no }), c.day ? null : button('Another card', () => { another(c.at, s); G.persist(); audio.sfx('open', 0.5); pick(); }), s.up.wedge ? button('Change what’s packed', () => { bag(); }) : null))));
+          h('div', { class: 'acts end' }, button('Set off', () => close(c), { cls: 'go', off: no }), c.at > 2 ? null : button('Another card', () => { another(c.at, s); G.persist(); audio.sfx('open', 0.5); pick(); }), s.up.wedge ? button('Change what’s packed', () => { bag(); }) : null))));
     });
     // Three to take with you. On the way there’s only these, and wherever you’ve just been.
     const bag = (): void => redraw(box, () => {

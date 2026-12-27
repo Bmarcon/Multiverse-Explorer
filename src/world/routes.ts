@@ -71,6 +71,12 @@ export function deal(r: Rng, kind: Length, not = -1): Route {
   }
   return { a: 41207, b: 68355, par: 9, kind };
 }
+/** One that ends at a number you’ve already got in mind, and starts five hops short of it. Nothing, if there’s nowhere good to set off from. */
+export function towards(r: Rng, b: number, not = -1): Route | null {
+  if (!walkable(b, not)) return null; const l = ring(b, PAR.plain, not); if (!l.length) return null;
+  for (let i = 0; i < 400; i++) { const a = r.pick(l); if (odd(a) || steps(a, not).length < 3) continue; const p = profile(a); if (p.danger <= FIRST.plain && p.people >= 2) return { a, b, par: PAR.plain, kind: 'plain' }; }
+  return null;
+}
 const dealt = new Map<string, Route>();
 /** The one everybody gets today. Only ever different for somebody it would have taken somewhere they mustn’t be sent. */
 export function daily(day: string, not = -1): Route {

@@ -39,6 +39,7 @@ import { initUnder } from '../../src/game/under.ts';
 import { initVariants } from '../../src/game/variants.ts';
 import { initYard } from '../../src/game/yard.ts';
 import { initDaily } from '../../src/game/daily.ts';
+import { initIdeas } from '../../src/game/ideas.ts';
 export { G, S, P, Q, STORY, talkTo };
 export const heard: string[] = [], toasts: string[] = [];
 export let menu: string[] = [];
@@ -51,7 +52,7 @@ G.ui = {
   choose: async (o) => { menu = o.map((x) => x.t); const want = clicks.shift(); if (want === undefined) return o.length - 1; const i = o.findIndex((x) => x.t.includes(want) && !x.off); if (i < 0) throw new Error(`no choice "${want}" in ${JSON.stringify(o.map((x) => x.t + (x.off ? ' [off]' : '')))}`); return i; },
 };
 export const storyTick = initStory();
-initRelight(); initFavours(); initEchoes(); initAmbient(); initHome(); initEdges(); initTrack(); initAid(); initCompany(); initGun(); initWedge(); initMysteries(); initLines(); initLives(); initSquare(); initHunts(); initSecrets(); initEvening(); initSword(); initRare(); initSealed(); initSurveys(); initUnder(); initVariants(); initYard(); initDaily(); initRoutes(); initPocket(); initLodgers();
+initRelight(); initFavours(); initEchoes(); initAmbient(); initHome(); initEdges(); initTrack(); initAid(); initCompany(); initGun(); initWedge(); initMysteries(); initLines(); initLives(); initSquare(); initHunts(); initSecrets(); initEvening(); initSword(); initRare(); initSealed(); initSurveys(); initUnder(); initVariants(); initYard(); initDaily(); initIdeas(); initRoutes(); initPocket(); initLodgers();
 G.hooks.kill.push(recordClear, onKill);
 export const disk = new Map<string, string>();
 export let full = false;

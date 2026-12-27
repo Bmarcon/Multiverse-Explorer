@@ -7,7 +7,7 @@ import { CHALK, LETTER, LENGTH, NOTES, OPINION, STRANGE, TODAY } from '../conten
 import { POI_NAME } from '../content/voices.ts';
 import { FlowField, type GameMap, type Prop } from '../world/map.ts';
 import { odd } from '../world/profile.ts';
-import { ahead, changed, daily, deal, shared, solve, steps, walkable, type Length, type Route, type Shared } from '../world/routes.ts';
+import { ahead, changed, daily, deal, shared, solve, steps, walkable, type Length, type Route, type Shared, LO, towards } from '../world/routes.ts';
 import { altName } from '../world/variants.ts';
 import { crewOf } from './crew.ts';
 import { today } from './daily.ts';
@@ -43,13 +43,15 @@ export function notNow(s = G.save): string | undefined {
   if (q.greyFight || s.act === 3 && q.blood && !q.benchTalk) return 'There’s somebody in your garage. The cards will keep.';
   return undefined;
 }
-export interface Card extends Route { /** Which place on the rack it came from. The last is today’s. */ at: number; day?: string; best?: number }
+export interface Card extends Route { /** Which place on the rack it came from. The last is today’s. */ at: number; day?: string; best?: number; /** Where somebody’s cousin went. */ cousin?: true }
 const KINDS: Length[] = ['short', 'plain', 'long'];
 /** What’s on the rack. A card stays until it’s been walked, or you ask for another. */
 export function cards(s = G.save): Card[] {
   const n = s.routes?.dealt ?? [], day = today();
   const l: Card[] = KINDS.map((k, i) => ({ ...rackCard(s.born | 0, i, n[i] ?? 0, k, s.zero), at: i }));
-  l.push({ ...daily(day, s.zero), at: 3, day, ...(s.routes?.day === day && s.routes.best ? { best: s.routes.best } : {}) }); return l;
+  l.push({ ...daily(day, s.zero), at: 3, day, ...(s.routes?.day === day && s.routes.best ? { best: s.routes.best } : {}) });
+  const q = s.rumour; if (q && q.n >= LO && q.got.length >= 5) { const key = `cousin:${q.n}:${s.zero}`; let c = kept.get(key); if (!c) { const d = towards(new Rng(hash32(q.n, 0xc051)), q.n, s.zero); if (d) kept.set(key, (c = d)); } if (c) l.push({ ...c, at: 3, cousin: true }); }
+  return l;
 }
 const kept = new Map<string, Route>();
 function rackCard(born: number, i: number, n: number, k: Length, zero: number): Route { const key = `${born}:${i}:${n}:${zero}`; let q = kept.get(key); if (!q) kept.set(key, (q = deal(new Rng(hash32(hash32(born, 0x10ca + i), n)), k, zero))); return q; }
@@ -156,7 +158,7 @@ function arrive(): void {
   if (n !== was) {
     if (!walkable(n, s.zero)) { delete s.route; paid = null; G.toast('You’ve come off the route. You keep what you’ve found', 62); return; }
     const been = r.on.includes(n); if (paid?.n === n) r.ch = Math.max(0, r.ch - paid.cost); paid = null; r.on.push(n); if (!been) r.from[n] = was;
-    if (n === r.b) { finish(s, r); later(1.1, () => { void show(); }); return; }
+    if (n === r.b) { finish(s, r); const up = (): void => { if (G.busy) later(0.6, up); else void show(); }; later(1.1, up); return; }
     if (!been && !G.resumed) { chalk = 1.4; opine = hops(r) > 1 && (hops(r) + n) % 2 === 0 ? 5 : 0; }
   } else if (!G.resumed && r.on.length === 1) chalk = 1.4;
   lay();

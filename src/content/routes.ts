@@ -4,6 +4,8 @@ import type { Trait } from './voices.ts';
 /** Pinned to the first card. */
 export const LETTER = ['There’s a wooden rack by the ring that wasn’t there this morning. It’s got cards in it, and a note.', '“Everybody dials. Nobody walks. I’ve got every place there is on one table, and I’ve no idea what’s between any of them.”', '“So here’s two numbers. Get from one to the other a digit at a time. The gun will only catch where two places have something in common, a country or a law. The rest you’ll have to work out.”', '“It won’t take you home while you’re at it. It’ll call it in, which is quicker, and you’ll leave half of what you’ve found behind. L. Rule, Survey Desk.”'];
 export const LENGTH = { short: { name: 'A stroll', note: 'Somewhere easy to start from.' }, plain: { name: 'A walk', note: 'Long enough to want sandwiches.' }, long: { name: 'A long walk', note: 'It doesn’t start gently and it doesn’t end that way.' } } as const;
+/** Once you’ve got all of a number out of people. */
+export const COUSIN = { name: 'Somebody’s cousin', note: 'The long way round to wherever it was they went.' };
 export const TODAY = { name: 'Today’s route', note: 'The same two numbers for everybody, until midnight.' };
 
 /** Chalked where you come in, when somebody before you had to call it in and left half their things. `{p}` is where. */

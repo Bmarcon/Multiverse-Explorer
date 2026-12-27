@@ -61,9 +61,31 @@ Something lives on the other side of the door, and sometimes one of them wanders
 - **Not everywhere.** It won’t settle in the story’s own worlds, or strange ones, or where its kind already lives, and there’s only ever one to a world.
 - **On a route,** one you folded up on the way is part of what stays behind if you call it in.
 
+## What they know
+
+When you put two towns through on the Exchange, you can give them something to talk about. The first town you pick is talking and the second’s listening, and the second’s the one it changes. It takes two days, and by five they’re doing all of it.
+
+- **Six ideas.** You can pass one on once you’ve been somewhere they do it. Everything here is something to use, either in the town or in the ring.
+
+| Idea | In the town | Left ajar |
+|---|---|---|
+| A cure for sleep | Nobody goes to bed, and there’s a stall open all night | It stays open half as long again |
+| Every war ended level | Raiders turn up with a ball. You can play, and you can ask for a match | People have half-time. Hit one and it’s off. Animals never heard of it |
+| Winter, sold by the day | A machine sells you snow till this time tomorrow, and the water freezes over | It brings its winter, wherever it’s from |
+| The sea awaits an apology | The shore goes out, a tile and then two, and leaves things to find | The water goes, and you can walk on the bottom |
+| Music holds up the buildings | They sing when there’s trouble near the houses, and it mends you. Raiders don’t get a door down | You take less, and nothing knocks you over |
+| One birthday for everyone | Every five days there’s cake, a quarter off, and a parcel | What follows it through is on your side for a while |
+
+- **Some go together.** If a town knows the right two, they turn into something else. The game says when a pair might, and you find out by trying.
+- **Room for two.** A third pushes out the oldest one you gave them, and the screen says which before you do it. What a town always knew it never forgets.
+- **They get about.** Now and then a town that’s known something for five days tells another one on the wire that’s got room for it. One time in four it turns up where there isn’t a wire. You hear about it on the party line. They never push anything out by themselves.
+- **Somebody’s cousin.** Sometimes the party line has a rumour about a strange number, and it leans towards a kind you haven’t seen. It’s always somewhere real. Each town on the wire that you ask knows one digit. When you’ve got them all it’s on your dial, and there’s a card for it on the rack if you’d sooner walk.
+
 ## How it’s made
 
 - What comes out, keeping it and letting it go is `src/game/pocket.ts`. How a place changes around one is `src/game/lodgers.ts`, which is told by the same code that remembers everything else you’ve done somewhere (`src/game/deeds.ts`). What each of the eight is like is in `src/content/strays.ts`. Something let out of the gun is still an enemy, and it only chooses who to go for differently (`marks` in `src/game/combat.ts`).
+
+- What a town knows is `src/game/ideas.ts`, and `src/world/ideas.ts` says what each idea is and what it does to a number. The match is `src/game/kickabout.ts`. The sea going out is one more kind of ground (`T_FLAT` in `src/world/map.ts`), laid over the country when you arrive, so the world itself is as it always was.
 
 - What rules hold *here* is one place to ask (`src/game/ground.ts`). Everything that used to ask what world it was in now asks about where somebody’s feet are. With no ring open the answers are the old ones, and so are the dice.
 - What a ring does by itself, and what it does to a blow or a shot, is in `src/game/leaks.ts`.
@@ -89,9 +111,13 @@ All optional. A save from any version since 1.1.0 opens.
 | `route` | The route you’re on: both numbers, every world so far, charges, and what you had when you set off. Only there while you’re walking it | 400 worlds |
 | `pocket` | What’s folded up in the gun: its kind, where it’s from, how it is and how many it’s seen off. If one was out when you stopped, it’s back in | 2 |
 | `routes` | How many you’ve finished, which cards have been dealt, and today’s best | |
+| `rumour` | The number somebody’s cousin went to, which digits you’ve been told, and who by | 1 |
+| `worlds[n].ideas` | What that town’s been told, the day it was, and which town told it if it wasn’t you | 2 for each world |
 
 `story.kinds` is how many sorts of strange number there were when the save was last opened. When there are more, the list of places to leave alone is filled in again.
 
 Letting one go is one more thing you’ve done somewhere, kept with the others in that world’s `deeds` (`loose`, `calm` and `took`), and never one of those that gets forgotten to make room.
+
+Snow you’ve bought is kept with the world as well, with the minute it’s paid till.
 
 An open ring is never saved. A route that doesn’t add up is let go of when the game’s opened, and nothing found on it is lost.

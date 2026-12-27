@@ -9,7 +9,7 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 | 3 | The Long Way Home: the card rack, charges, calling it in, today’s route | Built and tested |
 | 4 | Still and Backwards | Built and tested |
 | 5 | Creatures from wedges | Built and tested |
-| 6 | What They Know | |
+| 6 | What They Know | Built and tested |
 | 7 | Flooded | |
 | 8 | The Endless Road | |
 | 9 | All of it together | |
@@ -38,8 +38,15 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 - In a fight it goes for whatever’s nearest, and you count as a bit further off than you are. After half a minute it’s had enough, and you can fold it up again. If it dies or you leave it behind, it’s gone.
 - Eight kinds will settle. One to a world, in ordinary worlds only. It’s there at once, does its one thing after two days, and is a nuisance after five if anybody lives there. Nobody’s ever hurt.
 - The job to put it right pays nothing, because it’s your fault. You can always fold it up and take it away again.
+- **Ideas.** It needs the switchboard. The first town talks, and the second listens and changes. Two days for it to take, five for all of it, and two days to settle before they’ll hear another.
+- Two to a town. A new one pushes out the oldest one passed on. Three pairs turn into something else.
+- Places that have always had an idea carry it in their number from the start, once there’s a switchboard. Their shoreline never moves, because that would change a world you know.
+- Bought snow lasts till this time tomorrow, and never melts while you’re standing on it.
+- The match can only end level, and nobody can be hurt in it.
+- One rumour at a time. A town tells you one digit every two days.
 - Trains, arches and doors in the wild go your way if it’s one digit off, and then they’re free. Otherwise they say so.
 - Today’s route pays the once. After that it’s for the count.
+- **New pictures** are made with PixelLab from step 6 on, in the style of the ones that are here. Effects are still drawn in code.
 - The version number, What’s new and the README wait for the last step.
 
 ## To do later, so it isn’t forgotten

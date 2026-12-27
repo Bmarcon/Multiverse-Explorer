@@ -7,7 +7,7 @@ import { isHoard } from '../world/dungeon.ts';
 import type { Poi, Prop } from '../world/map.ts';
 import { altName } from '../world/variants.ts';
 import type { Actor } from './actor.ts';
-import { witness, witnesses, activeCompanion } from './folk.ts';
+import { abed, witness, witnesses, activeCompanion } from './folk.ts';
 import { did } from './deeds.ts';
 import { deepKey } from './foes.ts';
 import { G } from './game.ts';
@@ -50,7 +50,7 @@ export function findTarget(): void {
   for (const k of G.pickups) if (k.left && k.t > 0.3) see(k.x, k.y, 44, () => (G.target = { label: `Pick up ${ITEMS[k.id]!.name}`, run: () => { k.n = G.gain(k.id, k.n); if (!k.n) G.sfx('pickup'); } }), 22);
   for (const f of extraTargets) f(see);
   // Nobody goes in for a sit-down while they are holding the door.
-  if (G.kind === 'world' && !G.d?.flags.siege && !(G.seed === 3 && G.save.story.siege)) for (const b of G.map.buildings) see(b.doorX, b.doorY, 30, () => (G.target = { building: b, label: G.hour >= 22 || G.hour < 6 ? 'Knock and enter' : 'Enter' }));
+  if (G.kind === 'world' && !G.d?.flags.siege && !(G.seed === 3 && G.save.story.siege)) for (const b of G.map.buildings) see(b.doorX, b.doorY, 30, () => (G.target = { building: b, label: abed() ? 'Knock and enter' : 'Enter' }));
 }
 export function interact(): boolean {
   const t = G.target;

@@ -82,7 +82,7 @@ export const tele = (t: Partial<Tele> & { shape: Tele['shape']; x: number; y: nu
 /** Something you’ve let out goes for whatever’s nearest. You count as a bit further off than you are. */
 function prey(a: Actor): Actor | undefined {
   let best: Actor | undefined, bd = 340; for (const q of G.actors) if (q !== a && q.team === 'foe' && !q.dead && !q.gone && !q.hidden && !q.held && !q.yielded && !(q.wild > 0) && q.away <= 0) { const d = dist(a.x, a.y, q.x, q.y); if (d < bd) { best = q; bd = d; } }
-  const d = dist(a.x, a.y, G.player.x, G.player.y) * 1.25; return !G.dead && !G.busy && d < Math.min(bd, 150) ? G.player : best;
+  if (a.glad) return best; const d = dist(a.x, a.y, G.player.x, G.player.y) * 1.25; return !G.dead && !G.busy && d < Math.min(bd, 150) ? G.player : best;
 }
 /** What happens when it’s had enough. pocket.ts knows. */
 export const spent = { f: (_a: Actor): void => {} };
@@ -294,7 +294,7 @@ function each(real: number): void {
         if (a.modeT <= 0) { a.modeT = 1.5 + Math.random() * 3; const an = Math.random() * TAU, r = e.boss ? 0 : 20 + Math.random() * 50; a.tx = a.homeX + Math.cos(an) * r; a.ty = a.homeY + Math.sin(an) * r; }
         if (e.speed && dist(a.x, a.y, a.tx, a.ty) > 10 && dist(a.x, a.y, a.homeX, a.homeY) < 400) steer(a, a.tx, a.ty, e.speed * 0.4 * slow, dt, true); else if (dist(a.x, a.y, a.homeX, a.homeY) > 200) steer(a, a.homeX, a.homeY, e.speed * slow, dt, true); else stop(a, dt);
         const sight = ((e.boss ? 190 : e.human ? 185 : 150) + a.level * 5) * (G.wears('moth') && !e.boss ? 0.65 : 1) * rule.sight * (murk(p) || murk(a) ? 0.38 : pushed('noon', p) ? 1.35 : 1);
-        if (a.lostT <= 0 && !(a.wild > 0) && far < sight && !(G.kind === 'world' && !a.sore && holds('gentle', a) && !e.human && !e.boss && !e.hush) && !G.busy && !G.dead && G.map.clear(a.x, a.y, p.x, p.y)) alert(a);
+        if (a.lostT <= 0 && !(a.wild > 0) && far < sight && !(G.kind === 'world' && !a.sore && holds('gentle', a) && !e.human && !e.boss && !e.hush) && !a.glad && !(e.human && !e.boss && !a.sore && holds('half', a)) && !G.busy && !G.dead && G.map.clear(a.x, a.y, p.x, p.y)) alert(a);
       }
     } else {
       a.cd -= dt; a.foeT += dt;
