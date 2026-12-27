@@ -276,7 +276,7 @@ function dispute(a: Actor, say: Say): Topic[] {
     G.sfx('quest');
     S.log(G.save, `${G.prof!.name} · ${D.title}. My answer was “${v === 'a' ? D.aChoice : v === 'b' ? D.bChoice : D.third}”.`);
     await say(mine === 'both' ? 'Let me see that again. We’ll have to try it.' : mine === 'with' ? 'I’ll tell them what you said.' : 'I’d hoped for better from you.', mine === 'against' ? 46 : 44);
-    G.toast(`${A.name} · ${S.TIER_LABEL[S.tier(p === A ? m : om)]}.  ${B.name} · ${S.TIER_LABEL[S.tier(p === B ? m : om)]}.`, 60);
+    G.toast(`${A.name} · ${S.TIER_LABEL[S.tier(p === A ? m : om)]}. ${B.name} · ${S.TIER_LABEL[S.tier(p === B ? m : om)]}.`, 60);
   } }];
 }
 

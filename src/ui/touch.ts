@@ -28,6 +28,8 @@ export function layoutTouch(): void {
   const r = inset('--safe-r'), l = inset('--safe-l'), b = inset('--safe-b');
   input.leftHanded = left;
   input.buttons = DEF.map(([id, x, y, rad]) => ({ id, x: left ? l + x * k + 6 : W - r - x * k - 6, y: H - b - y * k - 4, r: rad * k }));
+  // How far in from the side the thumb’s buttons come, for whatever else has to fit on the screen with them. The portal gun’s only there now and then.
+  document.body.classList.toggle('lefty', left); document.documentElement.style.setProperty('--thumbs', Math.ceil(Math.max(...DEF.filter(([id]) => id !== 'rift').map(([, x, , rad]) => (x + rad) * k)) + 6) + 'px');
   for (const q of input.buttons) { const e = els.get(q.id); if (e) { e.style.cssText = `left:${q.x - q.r}px;top:${q.y - q.r}px;width:${q.r * 2}px;height:${q.r * 2}px`; } }
 }
 let key = '';

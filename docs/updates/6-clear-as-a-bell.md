@@ -18,6 +18,7 @@ Nothing in the story has changed. This one went through the game as somebody new
 
 - **The map page** draws the place from above, with everything you know about on it, nearest first. Choose any of it and the arrow at the edge of the screen takes you there: out through the door if you’re indoors, up the stairs if you’re underground. It works in the garage, the Citadel and its halls too (`src/game/spots.ts`, `src/ui/chart.ts`, `src/ui/mappage.ts`).
 - **A small map** on the playing screen, which Options can turn off.
+- **Nothing overlaps.** Lessons, notices, the goal, the small map and the buttons keep clear of each other on every size of screen, and a left-handed player’s small map no longer sits under the Talk button.
 - **What a thing’s for, and where it comes from.** The bag, the bench and the shops say so, and name a world you’ve been to if there’s one that has it (`src/game/stuff.ts`).
 - **Relics you haven’t found** show as shadows, with a word about where they turn up.
 - **What’s new** on the title screen, for anybody coming back (`src/content/news.ts`).

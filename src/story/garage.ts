@@ -29,7 +29,7 @@ export async function newGame(): Promise<void> {
     if (b) { b.face(G.player.x, G.player.y); b.emote(49, 1.8); G.sfx('bark'); }
     await tell('At the word “assistant”, one of Biscuit’s ears goes up. At “wire”, she turns and points her nose at the shelves.');
   });
-  hint('move', `Move with ${{ keyboard: `${walkName()} or the arrow keys`, pad: 'the left stick', touch: 'your left thumb, anywhere on that side' }[input.source]}`, 47);
+  hint('move', `Move with ${{ keyboard: `${walkName()} or the arrow keys`, pad: 'the left stick', touch: `your ${G.set.left ? 'right' : 'left'} thumb, anywhere on that side` }[input.source]}`, 47);
   hint('use', `Walk up to something and press ${key('interact')} to use it or look at it`, 47);
 }
 

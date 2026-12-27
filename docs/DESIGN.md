@@ -216,7 +216,8 @@ through for a day or two. None of it is needed for anything.
 * **The map page** draws the place from above and lists what you know about, nearest first. Choose any of it and the arrow goes
   there instead, until you arrive or leave the world (`src/game/spots.ts`). It only ever lists what you’ve found or who you’ve met.
 * **Photo mode** hides everything, holds the moment, and lets the view be nudged.
-* Options: difficulty, text speed and size, screen shake, volumes, button size, left-handed layout, vibration, hints, the small map, less flashing.
+* Options, in groups: sound; difficulty, running on long walks and hints; text speed and size; the small map, screen shake, less flashing and Save battery; button size, left-handed layout, vibration and the keys.
+* Nothing on the playing screen may lie on anything else: health, the small map, the goal, where you are, a lesson, notices and the buttons, at any size, in either hand, with the largest text and the longest words. `tests/e2e/fit.mjs` checks it. On a short screen the left-handed layout moves the small map and the notices to the right as well.
 * **Amounts and places in plain words.** `src/content/amounts.ts` writes “3 glass lenses” and “some cloth”. `src/game/stuff.ts` says what a
   thing is for and which world you’ve been to that has it. Use both, rather than building a sentence with a number in it.
 

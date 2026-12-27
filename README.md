@@ -75,6 +75,7 @@ npm run e2e -- only=story            # just the jobs with this in their name
 npm run e2e -- jobs=1                # one browser at a time, for a small or busy computer. MVX_JOBS=1 does the same for any one script
 node tests/e2e/recovery.mjs          # an old browser engine, a full disk, a failed restore, a picture that will not load
 node tests/e2e/touch.mjs             # presses everything with a finger on six screens, and looks for spills and loops
+node tests/e2e/fit.mjs               # nothing on the playing screen lies on anything else, on nineteen screens, in either hand
 node tests/e2e/lights.mjs             # lit towns, the Citadel’s halls, a named bounty and an evening in, on a forty-day save
 node tests/e2e/depth.mjs             # the desk, the tools, what’s shut, the undergrounds and the yard. shots=DIR keeps pictures
 node tests/e2e/real.mjs              # the garage fight, tasks and lights, using only real buttons
