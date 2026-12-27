@@ -10,7 +10,7 @@ import { hurt } from './combat.ts';
 import { ring, walk } from './folk.ts';
 import { G, type Ajar } from './game.ts';
 import { GOES, ajarAt, front, leaks, leftOf, rim, sideOf, within } from './ground.ts';
-import { initLeaks, pour, wear } from './leaks.ts';
+import { initLeaks, pour, undo, wear } from './leaks.ts';
 import { hint } from '../story/lib.ts';
 import * as S from './state.ts';
 
@@ -106,7 +106,7 @@ function settle(quiet: boolean): void {
 }
 /** Shuts everything at once and says nothing about it: you’re leaving, or you’ve fallen, or a story needs the room. Everybody’s put on dry land first. */
 export function shutAll(): void {
-  if (!G.ajar.length) return; const icy = G.ajar.some((w) => w.home); for (const w of G.ajar) for (const c of w.cells) if (c.ice) G.map.thaw(c.i); if (icy) settle(true); G.ajar = [];
+  if (!G.ajar.length) return; const icy = G.ajar.some((w) => w.home); for (const w of G.ajar) for (const c of w.cells) if (c.ice) G.map.thaw(c.i); if (icy) settle(true); G.ajar = []; undo();
 }
 
 // ---- while it’s open ------------------------------------------------------------------------------------------------------

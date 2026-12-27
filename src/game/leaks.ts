@@ -47,32 +47,32 @@ const puff = (a: Actor, color: string, n = 3): void => { for (let i = 0; i < n; 
 // ---- things that happen by themselves ----------------------------------------------------------------------------------
 const TICKS: Partial<Record<Does, (w: Ajar, dt: number) => void>> = {
   storm(w, dt) {
-    if (!every(w, 'storm', dt, 2.9 - w.hard)) return; const p = G.player, foes = inIt('storm').filter((a) => a !== p), u = Math.random(), near = foes.length && u < 0.45 ? foes[Math.floor(Math.random() * foes.length)]! : u > 0.62 && pushed('storm', p) ? p : null;
+    if (!every(w, 'storm', dt, 3.7 - w.hard)) return; const p = G.player, foes = inIt('storm').filter((a) => a !== p), u = Math.random(), near = foes.length && u < 0.36 ? foes[Math.floor(Math.random() * foes.length)]! : u > 0.62 && pushed('storm', p) ? p : null;
     const j = near === p ? 70 : 16, q = near ? { x: near.x + (Math.random() - 0.5) * j, y: near.y + (Math.random() - 0.5) * j } : spot(w, 'storm'); if (!q) return;
     const r = 38, wait = 1.1 - w.hard * 0.2, d = fierce(w); tele({ shape: 'circle', x: q.x, y: q.y, r, dur: wait }); marks.push({ ...q, r, t: wait });
-    later(wait, () => { if (!G.ajar.includes(w)) return; for (const a of [...G.actors]) if (live(a) && dist(a.x, a.y - 8, q.x, q.y) < r + a.r) harm(w, a, a === p ? 9 + d * 2.2 : 24 + d * 5, { status: ['shock', a === p ? 0.4 : 0.7], by: 'spark', stagger: 0.5 }); bolt(q.x, q.y, r); });
+    later(wait, () => { if (!G.ajar.includes(w)) return; for (const a of [...G.actors]) if (live(a) && dist(a.x, a.y - 8, q.x, q.y) < r + a.r) harm(w, a, a === p ? 9 + d * 2 : 12 + d * 3, { status: ['shock', a === p ? 0.4 : 0.6], by: 'spark', stagger: 0.5 }); bolt(q.x, q.y, r); });
   },
   embers(w, dt) {
-    if (!every(w, 'embers', dt, 1.15 - w.hard * 0.45)) return; const l = inIt('embers'), a = Math.random() < 0.5 ? l[Math.floor(Math.random() * l.length)] : undefined, q = a ? { x: a.x + (Math.random() - 0.5) * 60, y: a.y + (Math.random() - 0.5) * 44 } : spot(w, 'embers'); if (!q || !sideOf(w, q.x, q.y).does.includes('embers') || G.map.solidAt(q.x, q.y) === 1) return;
+    if (!every(w, 'embers', dt, 1.7 - w.hard * 0.5)) return; const l = inIt('embers'), a = Math.random() < 0.5 ? l[Math.floor(Math.random() * l.length)] : undefined, q = a ? { x: a.x + (Math.random() - 0.5) * 60, y: a.y + (Math.random() - 0.5) * 44 } : spot(w, 'embers'); if (!q || !sideOf(w, q.x, q.y).does.includes('embers') || G.map.solidAt(q.x, q.y) === 1) return;
     const T = 0.85, r = 21, d = fierce(w); tele({ shape: 'circle', x: q.x, y: q.y, r, dur: T }); marks.push({ ...q, r, t: T });
     for (let i = 0; i < 5; i++) mote(q.x + (i - 2) * 2 + 14, q.y - 116 - i * 7, i % 2 ? '#ff7a3a' : '#ffd08a', { vx: -14 / T, vy: 116 / T, dur: T + i * 0.05, size: 3 });
     later(T, () => {
       if (!G.ajar.includes(w)) return; if (G.map.solidAt(q.x, q.y) === 2) { G.sfx('acid', q.x, q.y, 1.6); for (let i = 0; i < 4; i++) G.addFx({ sprite: 'fx_13', x: q.x + (Math.random() - 0.5) * 20, y: q.y - 6, vy: -18, dur: 0.6, scale: 0.4, grow: 0.5, tint: '#f0f8ff' }); return; }
       G.sfx('burn', q.x, q.y, 1.2); G.sparks(q.x, q.y - 4, 7, '#ffb45e', 80); const life = 2.4 + w.hard * 1.6;
-      G.zones.push({ x: q.x, y: q.y, r, life, max: life, kind: 'fire', team: 'foe', dmg: 0, tick: 0, on: (z) => { for (const a of [...G.actors]) if (live(a) && dist(a.x, a.y - 4, z.x, z.y) < z.r + (a === G.player ? 2 : a.r * 0.6)) harm(w, a, a === G.player ? 3 + d * 0.8 : 4 + d * 1.4, { status: ['burn', 0.6], by: 'heat' }); } });
+      G.zones.push({ x: q.x, y: q.y, r, life, max: life, kind: 'fire', team: 'foe', dmg: 0, tick: 0, on: (z) => { for (const a of [...G.actors]) if (live(a) && dist(a.x, a.y - 4, z.x, z.y) < z.r + (a === G.player ? 2 : a.r * 0.6)) harm(w, a, a === G.player ? 2 + d * 0.5 : 2 + d * 0.6, { status: ['burn', a === G.player ? 0.4 : 0.22], by: 'heat' }); } });
     });
   },
   spores(w, dt) {
     for (const a of inIt('spores')) {
       if (!breathes(a)) continue; const long = (a === G.player ? 3.4 : boss(a) ? 3.6 : 1.9) - w.hard * 0.8; a.air += dt; if (a.air > long * 0.5 && Math.random() < dt * 9) puff(a, '#b8e07a', 1);
-      if (a.air > long) { a.air = 0; if (a === G.player && (a.st.poison ?? 0) <= 0) G.float(a.x, a.y - 50, 'Cough!', '#a5e65a'); afflict(a, ['poison', 1], a !== G.player); }
+      if (a.air > long) { a.air = -7; if (a === G.player && (a.st.poison ?? 0) <= 0) G.float(a.x, a.y - 50, 'Cough!', '#a5e65a'); afflict(a, ['poison', 1], a !== G.player); }
     }
   },
   roots(w, dt) {
     if (!every(w, 'roots', dt, 3 - w.hard * 1.1)) return; const l = inIt('roots').filter((a) => a !== G.player && !a.hover && a.pin <= 0), a = l[Math.floor(Math.random() * l.length)]; if (!a) return;
     a.pin = boss(a) ? 0.6 : 1.3 + w.hard * 0.8; snare(a);
   },
-  wet(w, dt) { douse('wet'); if (every(w, 'wet', dt, 5.2 - w.hard * 1.8)) crackle('wet'); },
+  wet(w, dt) { douse('wet'); if (every(w, 'wet', dt, 8 - w.hard * 2)) crackle('wet'); },
   thick(_w, _dt) { douse('thick'); },
   mend(w, dt) {
     if (!every(w, 'mend', dt, 0.5)) return;
@@ -83,7 +83,7 @@ const TICKS: Partial<Record<Does, (w: Ajar, dt: number) => void>> = {
   },
   noon(w, dt) {
     if (!every(w, 'noon', dt, 0.5)) return;
-    for (const a of inIt('noon')) if (a.def?.hush) { harm(w, a, a.maxHp * (0.035 + w.hard * 0.03), { by: 'heat' }); puff(a, '#fff3c0', 4); }
+    for (const a of inIt('noon')) if (a.def?.hush) { harm(w, a, a.maxHp * (0.014 + w.hard * 0.007), { by: 'heat' }); puff(a, '#fff3c0', 4); }
   },
   gentle() {
     for (const a of inIt('gentle')) {
@@ -157,6 +157,8 @@ export function pour(w: Ajar, dt: number): void { if (leftOf(w) < 0.4) return; f
 /** Whatever’s left of it on people afterwards. They go back to the size they were. */
 export function wear(dt: number): void {
   for (let i = marks.length - 1; i >= 0; i--) if ((marks[i]!.t -= dt) <= 0) marks.splice(i, 1);
-  for (const a of G.actors) { if (a.air && !pushed('spores', a)) a.air = Math.max(0, a.air - dt); const to = sized(a); if (a.size !== to) { a.size = damp(a.size, to, 7, dt); if (Math.abs(a.size - to) < 0.01) a.size = to; } if (a.blind && !murk(a) && !murk(G.player)) a.blind = 0; }
+  for (const a of G.actors) { if (a.air && !pushed('spores', a)) a.air = a.air > 0 ? Math.max(0, a.air - dt) : Math.min(0, a.air + dt); const to = sized(a); if (a.size !== to) { a.size = damp(a.size, to, 7, dt); if (Math.abs(a.size - to) < 0.01) a.size = to; } if (a.blind && !murk(a) && !murk(G.player)) a.blind = 0; }
 }
+/** Shut all at once, so everybody’s their own size again, and got their breath, straight away. */
+export function undo(): void { marks.length = 0; for (const a of G.actors) { a.size = 1; a.air = a.blind = 0; } }
 export function initLeaks(): void { ring.duck = duck; G.hooks.end.push(() => { marks.length = 0; }); }

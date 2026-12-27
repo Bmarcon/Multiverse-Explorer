@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G, P, S, finish, heard, start, tick } from './help/play.ts';
 import { input } from '../src/engine/input.ts';
-import { BIOMES, LAWS, type WorldProfile } from '../src/world/profile.ts';
+import { ENEMIES } from '../src/content/enemies.ts';
+import { ITEMS } from '../src/content/items.ts';
+import { BIOMES, BIOME_INFO, LAWS, type WorldProfile } from '../src/world/profile.ts';
 import { SAYS, hintOf, wedgeOf, type Does } from '../src/world/wedges.ts';
 import { sealsOf } from '../src/world/sealed.ts';
 import { hurt, kill, playerState, shoot, updatePlayer, updateShots } from '../src/game/combat.ts';
@@ -12,7 +14,7 @@ import { makeCompanion, makeDog, updateFolk } from '../src/game/folk.ts';
 import { across, ajarAt, drift, fleet, flung, given, holds, hourAt, leaks, murk, nightAt, pushed, rained, sideOf, taken, within } from '../src/game/ground.ts';
 import { harm } from '../src/game/leaks.ts';
 import { wet } from '../src/game/match.ts';
-import { GOES, OPENS, costOf, leaveAjar, leftOf } from '../src/game/wedge.ts';
+import { GOES, OPENS, costOf, leaveAjar, leftOf, shutAll } from '../src/game/wedge.ts';
 import { useProp } from '../src/game/interact.ts';
 import type { Actor } from '../src/game/actor.ts';
 
@@ -36,6 +38,9 @@ function pass(secs: number, f?: () => void): void { for (let t = 0; t < secs - 1
 const run = (secs: number, f?: () => void) => { for (let t = 0; t < secs - 1e-6; t += 1 / 30) { updatePlayer(1 / 30, () => false); updateFoes(1 / 30); updateFolk(1 / 30); updateShots(1 / 30); tick(1 / 30); G.time += 1 / 30; f?.(); } };
 const spot = (dx = 0, dy = 0) => G.map.nearestFree(w().x + dx, w().y + dy, 9);
 const foe = (id = 'boar', dx = 0, dy = 0): Actor => { const q = spot(dx, dy), a = makeFoe(id, q.x, q.y); a.cd = 99; return a; };
+/** Keeps them where they are, however hard they lunge, since a rule stops at the edge. */
+const rooted = (...l: Actor[]) => { const at = l.map((a) => ({ x: a.x, y: a.y })); return () => l.forEach((a, i) => Object.assign(a, at[i])); };
+const BO: S.Companion = { seed: 1, id: 'p0', name: 'Bo', sprite: 'scholar', portrait: 'scholar', danger: 3, species: 'human', traits: [], job: 'guard', mood: 50, pitch: 1 };
 const stand = (dx = 0, dy = 0) => Object.assign(G.player, spot(dx, dy));
 /** The middle of a lot of goes, since a blow’s never the same twice. */
 const usual = (f: () => number, n = 60): number => { const l = Array.from({ length: n }, f).sort((a, b) => a - b); return l[n >> 1]!; };
@@ -80,26 +85,28 @@ test('low gravity: a knock carries, for you and for them', () => {
   out('lowgrav'); const p = G.player, a = foe('boar'), b = makeFoe('boar', w().x, w().y + w().r + 60), push = (q: Actor) => { q.hp = q.maxHp = 1e4; q.kx = q.ky = 0; hurt(q, 5, { from: p, kx: 100 }); return q.kx; }; assert.ok(push(a) > push(b) * 1.9); stand(); p.kx = 0; p.hurtT = 0; hurt(p, 5, { kx: 100 }); assert.ok(p.kx >= 200);
 });
 test('a truce: they lose interest at the edge, and one blow’s the end of it', () => {
-  out('gentle'); stand(); const a = foe('wolf', 60, 0), man = foe('gunner', -70, 0); a.aggro = man.aggro = true; pass(0.2); assert.equal(a.aggro, false); assert.equal(man.aggro, true, 'people don’t'); a.cd = man.cd = 0; man.gone = true; run(3, () => { G.player.vx = 0; }); assert.equal(a.aggro, false); assert.equal(G.player.hp, 500);
+  out('gentle'); stand(); const a = foe('wolf', 60, 0), man = foe('gunner', -70, 0); a.aggro = man.aggro = true; pass(0.2); assert.equal(a.aggro, false); assert.equal(man.aggro, true, 'people don’t'); a.cd = man.cd = 0; man.gone = true; const still = rooted(a); run(3, still); assert.equal(a.aggro, false); assert.equal(G.player.hp, 500);
   hurt(a, 1, { from: G.player }); pass(0.3); assert.ok(a.aggro && a.sore);
 });
 test('plenty: twice as much of nearly everything, and never the crystals it cost', () => {
   const loot = (ring: boolean, id: string, n = 260): Map<string, number> => { out('bounty'); const got = new Map<string, number>(); G.pickups.length = 0; for (let i = 0; i < n; i++) { const q = ring ? spot() : G.map.nearestFree(w().x, w().y + w().r + 60, 9), a = makeFoe(id, q.x, q.y); kill(a, G.player); } for (const k of G.pickups) got.set(k.id, (got.get(k.id) ?? 0) + k.n); return got; };
   const a = loot(true, 'sentinel'), b = loot(false, 'sentinel'); assert.ok(a.get('lens')! > b.get('lens')! * 1.5, `${a.get('lens')} and ${b.get('lens')}`); assert.ok(a.get('rift')! < b.get('rift')! * 1.4, `${a.get('rift')} and ${b.get('rift')}`);
+  // One creature’s second helping’s never worth the crystal, so it’s only good for a proper fight.
+  for (const e of BIOMES.flatMap((q) => BIOME_INFO[q].wild)) assert.ok(ENEMIES[e]!.drops.reduce((n, [i, c, lo, hi]) => n + (i === 'rift' || i === 'null' || i === 'watch' ? 0 : c * ((lo + hi) / 2) * ITEMS[i]!.price), 0) < ITEMS.rift!.price, e);
   const at = (d: Does) => costOf(wedgeOf(G.profile(place(d)))); assert.equal(at('bounty'), at('storm') + 1);
 });
 test('lightning: it finds them and it finds you, it’s marked first, and your own lot step out of it', () => {
-  const s = out('storm', FIELD, true); stand(0, 20); const p = G.player, foes = [foe('boar', 50, -20), foe('boar', -50, -20), foe('boar', 0, -60)]; for (const a of foes) { a.hp = a.maxHp = 1e5; a.pin = 1e3; } p.maxHp = p.hp = 1e5; assert.ok(wet(foes[0]!), 'and it’s raining');
-  s.companion = { id: 'x', seed: 1, name: 'Bo', species: 'human', sprite: 'guard', portrait: 'guard', job: 'guard', traits: [], danger: 3, pitch: 1, hue: 0 } as unknown as S.Companion; const at = spot(10, 0), mate = makeCompanion(s.companion, at.x, at.y), dog = makeDog('biscuit', at.x + 10, at.y); G.actors.push(mate, dog); mate.hp = dog.hp = 60;
-  let marks = 0, least = 9; for (let i = 0; i < 26 && G.ajar.length; i++) { w().t = Math.min(w().t, w().life - 12); run(1, () => { for (const t of G.teles) if (t.t < 0.04) { marks++; least = Math.min(least, t.dur); } mate.hp = Math.min(mate.hp, 60); dog.hp = Math.min(dog.hp, 60); }); }
+  out('storm', FIELD, true); stand(0, 20); const p = G.player, foes = [foe('boar', 50, -20), foe('boar', -50, -20), foe('boar', 0, -60)]; for (const a of foes) { a.hp = a.maxHp = 1e5; a.pin = 1e3; } p.maxHp = p.hp = 1e5; assert.ok(wet(foes[0]!), 'and it’s raining');
+  const at = spot(10, 0), mate = makeCompanion(BO, at.x, at.y), dog = makeDog('biscuit', at.x + 10, at.y); G.actors.push(mate, dog); mate.hp = dog.hp = 60; const still = rooted(...foes);
+  let marks = 0, least = 9; for (let i = 0; i < 26 && G.ajar.length; i++) { w().t = Math.min(w().t, w().life - 12); run(1, () => { still(); for (const t of G.teles) if (t.t < 0.04) { marks++; least = Math.min(least, t.dur); } mate.hp = Math.min(mate.hp, 60); dog.hp = Math.min(dog.hp, 60); }); }
   assert.ok(marks > 8, `${marks} strikes`); assert.ok(least >= 0.85); assert.ok(foes.some((a) => a.hp < 1e5)); assert.ok(p.hp < 1e5); assert.ok(mate.hp >= 60 && dog.hp >= 60 && !mate.downT && !dog.downT, 'never them');
 });
 test('a storm ring is somewhere to shelter from nothing, and any other ring’s somewhere to shelter from a storm', () => {
   const STORM = some(3000, (p) => p.law === 'storm' && p.landform === 'plain' && !p.second); out('mend', STORM); stand(); let hit = 0; for (let i = 0; i < 40; i++) { w().t = 2; run(1, () => { for (const t of G.teles) if (ajarAt(t.x, t.y)) hit++; }); } assert.equal(hit, 0);
 });
 test('embers: the ground burns them and you, and not on water', () => {
-  out('embers', FIELD, true); stand(); const p = G.player, a = foe('boar', 30, 0), dog = makeDog('biscuit', p.x, p.y); a.hp = a.maxHp = 1e5; a.pin = 1e3; p.maxHp = p.hp = 1e5; G.actors.push(dog); dog.hp = 50; let burnt = false, fires = 0;
-  for (let i = 0; i < 20; i++) { w().t = 2; run(1, () => { if (a.st.burn) burnt = true; fires = Math.max(fires, G.zones.length); }); } assert.ok(burnt); assert.ok(fires > 0 && fires < 14, String(fires)); assert.ok(p.hp < 1e5 && a.hp < 1e5); assert.ok(dog.hp >= 50 && !dog.st.burn); for (const z of G.zones) assert.notEqual(G.map.solidAt(z.x, z.y), 2);
+  out('embers', FIELD, true); stand(); const p = G.player, a = foe('boar', 30, 0), dog = makeDog('biscuit', p.x, p.y); a.hp = a.maxHp = 1e5; a.pin = 1e3; p.maxHp = p.hp = 1e5; G.actors.push(dog); dog.hp = 50; const still = rooted(a); let burnt = false, fires = 0;
+  for (let i = 0; i < 20 || (i < 200 && (!burnt || p.hp === 1e5)); i++) { w().t = 2; run(1, () => { still(); if (a.st.burn) burnt = true; fires = Math.max(fires, G.zones.length); }); } assert.ok(burnt); assert.ok(fires > 0 && fires < 14, String(fires)); assert.ok(p.hp < 1e5 && a.hp < 1e5); assert.ok(dog.hp >= 50 && !dog.st.burn); for (const z of G.zones) assert.notEqual(G.map.solidAt(z.x, z.y), 2);
 });
 test('spores: anything that breathes, sooner or later, and machines don’t', () => {
   out('spores'); stand(); const p = G.player, a = foe('boar', 30, 0), m = foe('drone', -30, 0), q = foe('puffer', 0, 30); let who = ''; pass(1.2); assert.ok(!p.st.poison && !a.st.poison, 'you can run through it'); pass(5, () => { if (!who) who = a.st.poison ? 'them' : p.st.poison ? 'you' : ''; }); assert.equal(who, 'them'); assert.ok(p.st.poison); assert.ok(!m.st.poison && !q.st.poison);
@@ -115,7 +122,7 @@ test('dark: they can’t find you across it, they go and look, and the first blo
   out('night'); stand(); assert.ok(nightAt(G.player)); G.boss = null; const big = foe('rimeback', 0, 0); big.x = w().x + w().r + 60; big.aggro = true; run(2.4); assert.ok(big.aggro, 'you can’t fool a guardian');
 });
 test('noon: shadows burn up, and you fill up', () => {
-  const s = out('noon'); stand(); const a = foe('shade', 40, 0), b = foe('boar', -40, 0); a.pin = 1e3; b.hp = b.maxHp; const was = b.hp; pass(3); assert.ok(a.hp < a.maxHp * 0.9 || a.dead); assert.equal(b.hp, was); const fill = (): number => { s.energy = 0; for (let i = 0; i < 90; i++) updatePlayer(1 / 60, () => false); return s.energy; }, hot = fill(); G.ajar = []; assert.ok(hot > fill() * 1.3); assert.equal(Math.floor(hourAt(G.player)), Math.floor(G.hour));
+  const s = out('noon'); stand(); const a = foe('shade', 40, 0), b = foe('boar', -40, 0); a.pin = 1e3; b.hp = b.maxHp; const was = b.hp; pass(6); assert.ok(a.hp < a.maxHp * 0.9 || a.dead); assert.equal(b.hp, was); const fill = (): number => { s.energy = 0; for (let i = 0; i < 90; i++) updatePlayer(1 / 60, () => false); return s.energy; }, hot = fill(); G.ajar = []; assert.ok(hot > fill() * 1.3); assert.equal(Math.floor(hourAt(G.player)), Math.floor(G.hour));
 });
 test('giants and small things: it’s the feet that count, and it wears off', () => {
   out('giants'); stand(); const p = G.player, a = foe('boar', 30, 0); pass(1); assert.ok(a.size > 1.3 && p.size > 1.3); assert.ok(dmgOf(a) > a.def!.dmg * 1.1); p.y = a.y = w().y + w().r + 60; pass(1.5); assert.equal(p.size, 1); assert.equal(a.size, 1);
@@ -150,6 +157,8 @@ test('it goes from the far side, and whatever it was doing goes with it', () => 
 });
 test('nothing it does is written down, and leaving in the middle of it leaves nothing behind', () => {
   for (const d of ['storm', 'embers', 'giants', 'spores'] as const) { const s = out(d); stand(); foe('boar', 30, 0); run(2.5); assert.ok(!('ajar' in s) && !('wedged' in s)); assert.ok(!/"(does|cells|air|blind)":/.test(JSON.stringify(s))); P.enterWorld(42); assert.equal(G.ajar.length, 0); assert.equal(G.zones.length, 0); assert.equal(G.teles.length, 0); run(2); assert.equal(G.player.size, 1); assert.equal(G.player.hp > 0, true); }
+  // And if something shuts it while you’re still stood there.
+  out('giants'); stand(); pass(1); assert.ok(G.player.size > 1.3); G.player.air = 3; shutAll(); assert.equal(G.player.size, 1); assert.equal(G.player.air, 0);
 });
 test('something shut gives way to the right sort of ground, once you know what it wants', async () => {
   for (const [kind, plan, d] of [['ice', 'coil', 'embers'], ['crystal', 'fork', 'brittle']] as const) {
