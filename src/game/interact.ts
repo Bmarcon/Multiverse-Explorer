@@ -12,7 +12,7 @@ import { did } from './deeds.ts';
 import { deepKey } from './foes.ts';
 import { G } from './game.ts';
 import { canRecall, enterRoom, leaveRoom, startRecall, story, travel, vaultFace, GARAGE, CITADEL } from './places.ts';
-import { useClue } from './quests.ts';
+import { peek, useClue } from './quests.ts';
 import * as S from './state.ts';
 import { compass, talkTo } from './talk.ts';
 import { pet } from './pets.ts';
@@ -86,7 +86,7 @@ export async function useProp(p: Prop): Promise<void> {
     for (const h of propHooks) if (await h(p)) return;
     const d = G.d!, s = G.save, tag = p.tag ?? '', today = S.day(s);
     if (p.kind === 'node') return harvest(p);
-    if (p.kind === 'clue') { const t = useClue(p); if (t) await say(t); return; }
+    if (p.kind === 'clue') { const t = useClue(p); if (t) await say(t); await peek(p); return; }
     if (tag === 'exit') { G.busy--; leaveRoom(); G.busy++; return; }
     if (tag === 'home') { const i = await G.ui.choose([{ t: 'Return to the garage', tag: 'bye' }, { t: 'Dial another world', tag: 'ask' }, { t: 'Stay here', tag: 'bye' }]); if (i === 0) void travel(GARAGE); if (i === 1) void dial(); return; }
     if (tag === 'board' || tag === 'bounty') { await G.ui.open('board', { bounty: tag === 'bounty' }); return; }

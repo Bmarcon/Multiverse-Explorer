@@ -1,6 +1,7 @@
 import atlas from '../web/assets/atlas.json';
 import { audio } from './engine/audio.ts';
-import { image, loadAtlas, page, rect, spriteUrl } from './engine/gfx.ts';
+import { image, loadAtlas, page, rect, spriteUrl, wear, wornUrl } from './engine/gfx.ts';
+import { COAT, HAIR, type Shade, type Worn } from './content/wardrobe.ts';
 import { input } from './engine/input.ts';
 import { setKeys } from './engine/keys.ts';
 import { platform, quitApp, setHaptics, store } from './engine/storage.ts';
@@ -67,7 +68,7 @@ import * as S from './game/state.ts';
 import { initLessons } from './game/lessons.ts';
 import { initStory, objective, newGame } from './game/story.ts';
 import { initTrack } from './game/track.ts';
-import { backOut, button, buildHud, h, panel, push, setObjective, sprite, ui, updateHud, updateModals, modal, resetHud, portrait } from './ui/core.ts';
+import { backOut, button, buildHud, h, panel, push, setObjective, sprite, ui, updateHud, updateModals, modal, redraw, resetHud, selfie } from './ui/core.ts';
 import { HARD, optionsPane, setCrewChange, setLeave } from './ui/panels.ts';
 import { buildTouch, layoutTouch, updateTouch } from './ui/touch.ts';
 
@@ -185,7 +186,7 @@ function title(say?: string): void {
   let back: (() => void) | undefined;
   const m = { el, get back() { return back; } };
   const show = (kids: (Node | null)[], b?: () => void, cls = '') => { back = b; inner.className = 'inner ' + cls; inner.replaceChildren(...head(), ...kids.filter((k): k is Node => !!k)); requestAnimationFrame(() => { if (input.source !== 'touch') inner.querySelector<HTMLElement>('[data-f]:not(:disabled)')?.focus(); }); };
-  const slotRow = (q: Row, i: number, on: () => void) => { const s = q.save, bad = BAD[q.state]; return h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? portrait(s.look, 'sm') : sprite(bad ? 'icons_47' : 'icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : bad ? bad[0] : `Empty save ${i + 1}`), h('p', {}, bad ? bad[1] : s ? `Day ${S.day(s) + 1} · ${s.story.ending ? `${ENDINGS[String(s.story.ending)] ?? 'Complete'} · ` : ''}Renown ${S.renown(s)} · ${S.visited(s)} worlds · ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start a story'))); };
+  const slotRow = (q: Row, i: number, on: () => void) => { const s = q.save, bad = BAD[q.state]; return h('button', { class: 'slotb', 'data-f': 1, on: () => { audio.sfx('ui'); on(); } }, s ? selfie(s, 'sm') : sprite(bad ? 'icons_47' : 'icons_62', 1), h('div', {}, h('h4', {}, s ? s.name : bad ? bad[0] : `Empty save ${i + 1}`), h('p', {}, bad ? bad[1] : s ? `Day ${S.day(s) + 1} · ${s.story.ending ? `${ENDINGS[String(s.story.ending)] ?? 'Complete'} · ` : ''}Renown ${S.renown(s)} · ${S.visited(s)} worlds · ${Math.floor(s.playtime / 3600)}h ${Math.floor((s.playtime / 60) % 60)}m` : 'Start a story'))); };
   const main = () => {
     const L = list(), recent = L.map((q, i) => ({ s: q.save, i })).filter((q) => q.s).sort((a, b) => Number(store.read('at' + b.i) ?? 0) - Number(store.read('at' + a.i) ?? 0))[0];
     const hurt = !recent && L.some((q) => BAD[q.state]);
@@ -211,10 +212,15 @@ function title(say?: string): void {
     show([h('p', {}, `The copy couldn’t be put back. ${G.slot(i).backup ? 'Nothing is lost: the earlier copy is still here, and so is the file that won’t open.' : 'The files have been left where they are.'} Check free storage and try again.`), button('Try again', () => again(i), { cls: 'lit' }), button('Back', () => broken(i))], main);
   };
   const create = (slot: number) => {
-    let look: S.Save['look'] = 'hero'; const name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' }), looks = h('div', { class: 'looks' }), diff = h('div', { class: 'acts' }), means = h('p', { class: 'fine' });
-    const paint = () => { looks.replaceChildren(...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { look = k; paint(); } }, portrait(k)))); diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button(HARD[d][0], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); means.textContent = HARD[G.set.difficulty][1]; };
-    paint();
-    show([h('div', { class: 'pickers' }, h('h3', {}, 'Who are you?'), looks), h('div', { class: 'pickers' }, name, h('h3', {}, 'How hard should fights be?'), diff, means, h('div', { class: 'acts' }, button('Back', main), button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', look, Date.now()); void play(s, true); }, { cls: 'lit' })))], main, 'making');
+    const me: Worn = { look: 'hero', hair: HAIR[0]!.id, coat: COAT[0]!.id }, name = h('input', { type: 'text', maxLength: 14, placeholder: 'Your name', value: 'Ryan', 'data-f': 1, 'aria-label': 'Your name' });
+    const who = h('div', { class: 'pickers' }), diff = h('div', { class: 'acts' }), means = h('p', { class: 'fine' });
+    const chips = (part: 'hair' | 'coat', label: string, l: Shade[]) => h('div', { class: 'dye' }, h('span', {}, label), h('div', { class: 'swatches', role: 'group', 'aria-label': label }, ...l.map((q) => h('button', { 'data-f': 1, class: 'swatch' + (me[part] === q.id ? ' sel' : ''), style: `--c:${q.chip}`, title: q.name, 'aria-label': `${label}: ${q.name}`, 'aria-pressed': String(me[part] === q.id), on: () => { me[part] = q.id; audio.sfx('ui', 0.6); dressUp(); } }))));
+    const dressUp = (): void => redraw(who, () => who.replaceChildren(h('h3', {}, 'Who are you?'),
+      h('div', { class: 'looks' }, ...(['hero', 'herof'] as const).map((k) => h('button', { 'data-f': 1, class: k === me.look ? 'sel' : '', 'aria-label': k === 'hero' ? 'Short hair' : 'Long hair', on: () => { me.look = k; dressUp(); } }, selfie({ ...me, look: k }))), h('div', { class: 'mirror' }, h('img', { class: 'px', src: wornUrl('ch', me), alt: '', draggable: false }))),
+      chips('hair', 'Hair', HAIR), chips('coat', 'Lab coat', COAT)));
+    const paint = (): void => redraw(diff, () => { diff.replaceChildren(...(['story', 'normal', 'hard'] as const).map((d) => button(HARD[d][0], () => { G.set.difficulty = d; G.saveSettings(); paint(); }, { cls: 'mini' + (G.set.difficulty === d ? ' lit' : '') }))); means.textContent = HARD[G.set.difficulty][1]; });
+    dressUp(); paint();
+    show([who, h('div', { class: 'pickers' }, name, h('h3', {}, 'How hard should fights be?'), diff, means, h('div', { class: 'acts' }, button('Back', main), button('Begin', () => { const s = S.newSave(slot, name.value.trim() || 'Ryan', me.look, Date.now()); S.tint(s, me.hair, me.coat); void play(s, true); }, { cls: 'lit' })))], main, 'making');
   };
   titleOff?.(); titleOff = push(m);
   main();
@@ -228,7 +234,7 @@ async function play(s: S.Save, fresh = false): Promise<void> {
     audio.unlock();
     await ui.fade(true);
     endSession();
-    G.save = s; S.retune(s); G.player = undefined as never;
+    G.save = s; wear(s); S.retune(s); G.player = undefined as never;
     // A new game takes the old one's place, copy and all, once it has been written down. It opened, so any other is worth a second copy.
     G.fresh = fresh; if (!fresh) { mend(s); G.backUp(s.slot); }
   } catch (e) { console.error(e); G.fresh = false; return title('That save couldn’t be started. The file hasn’t been changed.'); } finally { starting = false; }

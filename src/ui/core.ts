@@ -1,6 +1,7 @@
 // DOM layer: dialogue, HUD, notices, and one focus system for keyboard, controller, mouse and touch.
 import { audio } from '../engine/audio.ts';
-import { image, spriteUrl, rect } from '../engine/gfx.ts';
+import { image, spriteUrl, rect, wornUrl } from '../engine/gfx.ts';
+import type { Worn } from '../content/wardrobe.ts';
 import { input, type Btn } from '../engine/input.ts';
 import { keyName } from '../engine/keys.ts';
 import { padName } from '../engine/pads.ts';
@@ -14,6 +15,7 @@ import { bgUrl } from '../game/render.ts';
 import * as S from '../game/state.ts';
 import { TOOLS, isTool } from '../content/tools.ts';
 import { drawMini, hasMini } from './minimap.ts';
+import { Turns } from './turns.ts';
 
 type Kid = Node | string | null | undefined | false;
 type Props = Record<string, unknown> & { class?: string; on?: (e: Event) => void };
@@ -26,6 +28,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, p: Props = {}, 
   for (const c of kids.flat()) if (c) e.append(c);
   return e;
 }
+/** The hero’s face in their own colours, whoever is playing. */
+export const selfie = (w: Worn, cls = '') => h('div', { class: 'portrait ' + cls }, h('img', { class: 'px', src: wornUrl('po', w), alt: '', draggable: false }));
 /** Pixel sprite as an <img>, sized in whole multiples so it stays crisp. */
 export function sprite(name: string, k = 1, cls = ''): HTMLElement {
   const r = rect(name), i = h('img', { class: 'px ' + cls, src: spriteUrl(name), alt: '', draggable: false });
@@ -118,7 +122,7 @@ export function panel<T = void>(title: string, build: (body: HTMLElement, close:
 // ---- dialogue ----------------------------------------------------------------------------------------------------
 let talkEl: HTMLElement | null = null, talkOff: (() => void) | null = null, typer = 0;
 let advance: (() => void) | null = null;
-const talkModal: Modal = { el: h('div'), ok: () => advance?.() };
+const turns = new Turns(), talkModal: Modal = { el: h('div'), ok: () => advance?.() };
 function talkBox(): HTMLElement {
   if (talkEl) return talkEl;
   talkEl = h('div', { class: 'talk' }, h('div', { class: 'opts' }), h('div', { class: 'say', on: () => advance?.() }, h('div', { class: 'face' }), h('div', { class: 'words' }, h('div', { class: 'who' }), h('p'), h('i', { class: 'more' }))));
@@ -139,7 +143,7 @@ function face(who: Speaker | null): void {
 const MOODS: Record<number, string[]> = { 44: ['_glad', '_smile'], 45: ['_sad'], 46: ['_angry'], 47: ['_shock', '_scared'], 50: ['_worry', '_scared', '_sad'] };
 const mooded = (id: string, emote?: number): string => id + (MOODS[Math.abs(emote ?? 0)]?.find((m) => rect('po_' + id + m)) ?? '');
 function say(who: Speaker | null, t: string, o: { emote?: number } = {}): Promise<void> {
-  return new Promise((ok) => {
+  return turns.take((ok) => {
     const b = talkBox(), p = b.querySelector('p')!;
     face(who && { ...who, portrait: mooded(who.portrait, o.emote) });
     b.classList.remove('choosing'); b.querySelector('.opts')!.replaceChildren();
@@ -163,7 +167,7 @@ function say(who: Speaker | null, t: string, o: { emote?: number } = {}): Promis
   });
 }
 function choose(list: Choice[], prompt?: string): Promise<number> {
-  return new Promise((ok) => {
+  return turns.take((ok) => {
     const b = talkBox(), box = b.querySelector<HTMLElement>('.opts')!;
     clearInterval(typer);
     if (prompt) { face(null); b.querySelector('p')!.textContent = prompt; }
@@ -179,7 +183,7 @@ function choose(list: Choice[], prompt?: string): Promise<number> {
     if (input.source !== 'touch') requestAnimationFrame(() => focusFirst(box));
   });
 }
-function endTalk(): void { clearInterval(typer); advance = null; talkOff?.(); talkOff = null; talkEl = null; talkModal.ok = () => advance?.(); talkModal.back = undefined; }
+function endTalk(): void { turns.drop(); clearInterval(typer); advance = null; talkOff?.(); talkOff = null; talkEl = null; talkModal.ok = () => advance?.(); talkModal.back = undefined; }
 
 // ---- notices -------------------------------------------------------------------------------------------------------
 const recent = new Map<string, number>(), notes = new WeakMap<Element, [string, number?]>();

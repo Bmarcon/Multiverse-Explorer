@@ -191,8 +191,8 @@ export const corin: Mystery = {
     if (here === D(r) && r.done) lay(RING, onWay(0.55, 90), { floor: true, scale: 2, label: 'Chalk circle' }, 'It’s mostly rained off. You can still see where somebody’s drawn round it again to make it bigger.');
   },
   tick: (dt, r) => {
-    if (hold) { tickHold(dt, r); return; }
-    if (met && r.at === 1 && G.kind === 'world' && G.seed === B(r)) { const a = G.person(ID); if (a && dist(a.x, a.y, G.player.x, G.player.y) < 130 && !G.inCombat()) { met = false; void alive(a, r).then(() => crate(r, clear(a.homeX, a.homeY + 12, 20))); } }
+    if (hold) { if (!G.busy) tickHold(dt, r); return; }
+    if (met && !G.busy && r.at === 1 && G.kind === 'world' && G.seed === B(r)) { const a = G.person(ID); if (a && dist(a.x, a.y, G.player.x, G.player.y) < 130 && !G.inCombat()) { met = false; void alive(a, r).then(() => crate(r, clear(a.homeX, a.homeY + 12, 20))); } }
   },
 };
 export const trailOf = (r: Rec) => ({ a: first(r), b: B(r), c: C(r), d: D(r) });

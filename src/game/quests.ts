@@ -165,13 +165,15 @@ export function placeQuestProps(): void {
     add('clue:' + d.id, G.map.centre.x + Math.cos(a) * k, G.map.centre.y + Math.sin(a) * k * 0.85, d.clueLabel, { clue: d.id });
   }
 }
-async function peek(q: S.Quest): Promise<void> {
-  q.turned = 1; await wait(0.5); const c = await G.ui.choose([{ t: TWIST.read.a, tag: 'heart' }, { t: TWIST.read.b, tag: 'ask' }], TWIST.read.ask); if (c !== 1) { q.reward.rel += 10; return; }
+/** Some keepsakes have something to say for themselves. Comes after whatever was said about finding it, never on top. */
+export async function peek(p: Prop): Promise<void> {
+  const q = G.save.quests.find((x) => x.id === p.data?.find); if (!q || q.twist !== 'read' || q.turned) return;
+  q.turned = 1; G.ui.endTalk(); await wait(0.5); const c = await G.ui.choose([{ t: TWIST.read.a, tag: 'heart' }, { t: TWIST.read.b, tag: 'ask' }], TWIST.read.ask); if (c !== 1) { q.reward.rel += 10; return; }
   q.turned = 2; const n = findSeed(new Rng(hash32(q.seed, 0x4ead)), { poi: 'fireside' }); await G.ui.say(null, TWIST.read.line[q.id.length % 2]!.replace('{seed}', String(n))); G.ui.endTalk(); G.save.marks[n] = 'Written inside a keepsake'; if (!G.save.dialled.includes(n)) G.save.dialled.push(n); G.toast(`World ${n} saved to your dial`, 62);
 }
 export function useClue(p: Prop): string | null {
   const d = p.data ?? {};
-  if (d.find) { const q = G.save.quests.find((x) => x.id === d.find); G.award('keepsake', 1); if (q) { setReady(q); if (q.twist === 'read' && !q.turned) void peek(q); } }
+  if (d.find) { const q = G.save.quests.find((x) => x.id === d.find); G.award('keepsake', 1); if (q) setReady(q); }
   if (d.clue) { G.d!.clues[d.clue as string] = 1; S.log(G.save, `A clue to “${DISPUTES.find((x) => x.id === d.clue)!.title}”.`); }
   G.d!.opened[p.tag!] = 1;
   G.map.removeProp(p);

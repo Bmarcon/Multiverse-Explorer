@@ -225,7 +225,7 @@ function tickBout(dt: number): void {
   if (b.wave >= b.of) {
     bout = null; G.d!.opened[b.tag] = today() + 1;
     G.drop('credits', b.stake * 3, b.x, b.y); spill(loot(b.tag, b.hard ? 3 : 2), b.x, b.y); G.fame(b.hard ? 14 : 6); G.sfx('level'); G.ui.banner('Final bell', b.hard ? 'They’ll remember that bout' : 'Winnings paid');
-    if (b.hard && !G.save.codex.sights.includes('champion')) { S.note(G.save, 'sights', 'champion'); const id = pickRelic(0xa4e); if (id) void giveRelic(id).then(() => G.ui.endTalk()); }
+    if (b.hard && !G.save.codex.sights.includes('champion')) { S.note(G.save, 'sights', 'champion'); const id = pickRelic(0xa4e); if (id) { G.busy++; void giveRelic(id).finally(() => { G.ui.endTalk(); G.busy--; }); } }
     return;
   }
   b.wave++; b.t = 1.4;

@@ -3,6 +3,7 @@ import { EV } from '../content/evidence.ts';
 import { ITEMS, type Cost, type Recipe } from '../content/items.ts';
 import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
 import { FIND, FIT_COST, MAX_SLOTS, slotsAt } from '../content/finds.ts';
+import { COAT, HAIR, chosen } from '../content/wardrobe.ts';
 import { DISH, MEAL_HOURS, type Meal } from '../content/kitchen.ts';
 import { isTool } from '../content/tools.ts';
 import { mendSurveys, type Surveys } from './surveybook.ts';
@@ -33,6 +34,7 @@ export interface WorldDelta {
   deeds?: Deed[];                          // what you did here, and when. Missing only in saves from before anybody was counting
   noted?: string[];                        // changes already in the journal
   told?: string;                           // the last change somebody sent word of
+  left?: [x: number, y: number];           // where you were standing when you went. Used once, by the next door you open here
   name?: string; note?: string; fav?: 1;   // yours: what you call it, what you wrote about it, whether you starred it
 }
 export const SHOW_MAX = 9, LOTS_MAX = 24, HUNTS_MAX = 16, MUSEUM_MAX = 60, NOTED_MAX = 40, NAME_MAX = 24, NOTE_MAX = 240;
@@ -46,7 +48,7 @@ export interface Quest {
 export interface Companion { seed: number; id: string; name: string; sprite: string; portrait: string; danger: number; species: string; traits: string[]; job: string; mood: number; trips?: number; lastTrip?: number; favour?: number; gift?: string; told?: 'a' | 'b'; named?: boolean; story?: string; pitch: number; hue?: number }
 export interface Settings { music: number; sfx: number; shake: number; textSpeed: number; difficulty: 'story' | 'normal' | 'hard'; buttons: number; left: boolean; haptics: boolean; hints: boolean; calm: boolean; mini: boolean; /** Breaks into a run by itself on a long walk. */ run: boolean; /** Draws fewer frames, to save the battery. */ lean: boolean; /** Any keys that have been moved. */ keys: Keys; /** How big the writing is, where 1 is the size the screen asks for. */ text: number }
 export interface Save {
-  v: 1; slot: number; name: string; look: 'hero' | 'herof'; born: number; playtime: number; clock: number;
+  v: 1; slot: number; name: string; look: 'hero' | 'herof'; /** Colours from src/content/wardrobe.ts. Missing means as drawn. */ hair?: string; coat?: string; born: number; playtime: number; clock: number;
   hp: number; energy: number; credits: number; fame: number;
   bag: (Slot | null)[]; locker: Slot[]; weapons: WeaponInst[]; hands: (string | null)[]; hand: number; quick: string | null;
   up: Record<string, true>;
@@ -122,6 +124,8 @@ export function newSave(slot: number, name: string, look: Save['look'], born: nu
     act: 0, story: { v15: 1, v16: 1 }, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [], plain: [],
   };
 }
+/** Only what isn’t the usual is written down. */
+export function tint(s: Save, hair: unknown, coat: unknown): void { const a = chosen(HAIR, hair), b = chosen(COAT, coat); if (a) s.hair = a; else delete s.hair; if (b) s.coat = b; else delete s.coat; }
 export const zeroDigit = (s: Save, i: number) => Number(String(s.zero)[i]);
 export function learnDigit(s: Save, i: number): void { s.digits[i] = zeroDigit(s, i); }
 export const knownDigits = (s: Save) => s.digits.filter((d) => d !== null).length;
@@ -357,6 +361,7 @@ function mendWorld(x: Raw, seed: number): WorldDelta {
   const some = (k: 'name' | 'note' | 'told', max: number) => { const t = typeof x[k] === 'string' ? (x[k] as string).trim().slice(0, max) : ''; if (t) w[k] = t; else delete w[k]; };
   some('name', NAME_MAX); some('note', NOTE_MAX); some('told', 60); if (x.fav) w.fav = 1; else delete w.fav;
   if (x.noted !== undefined) w.noted = texts(x.noted).slice(-NOTED_MAX);
+  if (x.left !== undefined && !(Array.isArray(x.left) && x.left.length === 2 && x.left.every((n) => typeof n === 'number' && Number.isFinite(n)))) delete w.left;
   return w;
 }
 function mendMyst(x: Raw): MystRec {
@@ -388,7 +393,7 @@ export function readSave(t: string, slot?: number): Reading {
 }
 export function decode(t: string | null, slot?: number): Save | null { if (!t) return null; const q = readSave(t, slot); return q.state === 'ok' ? q.save : null; }
 function mendSave(s: Save, slot?: number): Save {
-  s.slot = slot ?? num(s.slot, 0, 0, 2); s.name = typeof s.name === 'string' && s.name.trim() ? s.name : 'Ryan'; s.look = s.look === 'herof' ? 'herof' : 'hero'; s.born = num(s.born, 0);
+  s.slot = slot ?? num(s.slot, 0, 0, 2); s.name = typeof s.name === 'string' && s.name.trim() ? s.name : 'Ryan'; s.look = s.look === 'herof' ? 'herof' : 'hero'; tint(s, s.hair, s.coat); s.born = num(s.born, 0);
   for (const [k, def] of [['playtime', 0], ['clock', 19 * 60], ['credits', 0], ['fame', 0], ['kills', 0], ['helped', 0], ['heat', 0], ['act', 0], ['deep', 0]] as const) s[k] = num(s[k], def, 0);
   s.up = isObj(s.up) ? s.up : {}; s.marks = isObj(s.marks) ? s.marks : {}; s.dialled = (Array.isArray(s.dialled) ? s.dialled : []).filter((n) => Number.isInteger(n));
   for (const k of Object.keys(s.story)) if (s.story[k] === null || typeof s.story[k] === 'object' || (k.startsWith('guest:') && !parses(s.story[k]))) delete s.story[k];
