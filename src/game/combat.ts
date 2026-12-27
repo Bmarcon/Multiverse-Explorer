@@ -5,6 +5,7 @@ import type { Force } from '../content/forces.ts';
 import { ITEMS } from '../content/items.ts';
 import { WEAPONS, mkMul, type Status, type WeaponDef } from '../content/weapons.ts';
 import { Actor, move } from './actor.ts';
+import { grip } from './footing.ts';
 import { G, type Shot } from './game.ts';
 import { fade, felled, landed as after, mixed, plenty, useTool, weigh } from './match.ts';
 import { DISH, type Meal } from '../content/kitchen.ts';
@@ -576,15 +577,14 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
   if (G.recallT >= 0) sp *= 0.7;                                          // you are holding it open
   let vx = mx * sp, vy = my * sp;
   if (p.act === 'dodge') { const k = 300 * (G.wears('feather') ? 1.25 : 1) * (1 - (p.actT / p.actDur) * 0.6); vx = p.fx * k; vy = p.fy * k; }
-  const slick = (G.map.slick || G.map.slick2) && G.map.slickAt(p.x, p.y) && G.map.wet(p.x, p.y);
-  p.vx = damp(p.vx, vx, slick ? 2.6 : 16, dt);
-  p.vy = damp(p.vy, vy, slick ? 2.6 : 16, dt);
+  const hold = grip(p); p.vx = damp(p.vx, vx, Math.min(16, hold), dt);
+  p.vy = damp(p.vy, vy, Math.min(16, hold), dt);
   if (dash && G.buffs.dash > 0) {
     move(G.map, p, dash.x * dt, dash.y * dt);
     G.addFx({ sprite: 'fx_0', x: p.x, y: p.y - 14, dur: 0.2, scale: 0.8, rot: faceAng(), tint: '#66ffe3' });
     for (const a of foesNear(p.x, p.y, 26)) if (!dash.hit.has(a.id)) { dash.hit.add(a.id); hurt(a, dash.dmg, { from: p, stagger: 0.5 }); }
   } else { dash = null; move(G.map, p, (p.vx + p.kx) * dt, (p.vy + p.ky) * dt); }
-  p.kx = damp(p.kx, 0, 9, dt); p.ky = damp(p.ky, 0, 9, dt);
+  p.kx = damp(p.kx, 0, Math.min(9, hold * 1.2), dt); p.ky = damp(p.ky, 0, Math.min(9, hold * 1.2), dt);
   const m = Math.hypot(mx, my);
   p.moving = m > 0.12 && p.act !== 'dodge';
   if (p.moving) {

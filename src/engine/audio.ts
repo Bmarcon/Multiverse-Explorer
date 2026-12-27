@@ -7,7 +7,7 @@ export type Sfx =
   | 'step' | 'swing' | 'swingHeavy' | 'hit' | 'hitHeavy' | 'hurt' | 'kill' | 'shoot' | 'zap' | 'burn' | 'freeze' | 'acid' | 'boom' | 'rail'
   | 'shieldUp' | 'block' | 'perfect' | 'shieldBreak' | 'dodge' | 'pickup' | 'coin' | 'craft' | 'upgrade' | 'heal' | 'ui' | 'uiBack' | 'uiBad'
   | 'open' | 'portal' | 'portalOpen' | 'dial' | 'talk' | 'quest' | 'level' | 'bark' | 'whine' | 'alert' | 'quiet' | 'door' | 'throw' | 'break' | 'kettle' | 'thunder' | 'growl' | 'pulse' | 'rustle'
-  | 'blink' | 'catch' | 'fold' | 'foldShot' | 'unfold' | 'clank' | 'whirr' | 'hollow' | 'finish' | 'tick';
+  | 'blink' | 'catch' | 'fold' | 'foldShot' | 'unfold' | 'clank' | 'whirr' | 'hollow' | 'finish' | 'tick' | 'ajar' | 'groan' | 'crack' | 'splash';
 
 /** How hard each thing gets hit, next to the others. */
 const LOUD: Record<Hit, number> = { kick: 0.6, thud: 0.55, taiko: 0.6, snare: 0.5, brush: 0.3, hat: 0.16, open: 0.16, shaker: 0.17, wood: 0.24, rim: 0.2, tom: 0.6, clap: 0.4, crash: 0.3, tri: 0.12, knock: 0.45 };
@@ -391,6 +391,10 @@ export class Audio {
       case 'hollow': T(96, 0.26, 'sine', 0.3, 52); T(388, 0.22, 'sine', 0.08, 372); break;
       case 'finish': H('taiko', 1, 1.1); H('snare', 0.7, 0.7); T(130, 0.34, 'triangle', 0.26, 34); N(0.3, 1200, 0.36, 'lowpass', 120); break;
       case 'tick': H('wood', 0.8, 1.7); break;
+      case 'ajar': H('taiko', 0.7, 0.8); T(96, 1.5, 'sine', 0.28, 52); T(392, 1.2, 'triangle', 0.1, 588, 0.08); T(784, 1.3, 'sine', 0.07, 1176, 0.16); N(1.7, 420, 0.34, 'bandpass', 2400, 0.05); break;
+      case 'groan': T(142, 0.75, 'sawtooth', 0.06, 98); T(88, 0.85, 'triangle', 0.24, 116, 0.05); T(1240, 0.1, 'sine', 0.05, 420, 0.42); N(0.1, 1900, 0.14, 'bandpass', 800, 0.42); break;
+      case 'crack': H('rim', 0.9, 1.35); N(0.07, 3800, 0.24, 'highpass'); T(1500, 0.09, 'triangle', 0.1, 480); N(0.12, 900, 0.14, 'lowpass', undefined, 0.05); break;
+      case 'splash': N(0.38, 1500, 0.4, 'lowpass', 280); N(0.3, 3400, 0.18, 'bandpass', 1200, 0.07); T(230, 0.22, 'sine', 0.18, 84); break;
       case 'break': H('wood', 1.1, 0.6); H('knock', 0.6, 1.2); N(0.2, 2100, 0.32, 'bandpass', 500); break;
     }
   }

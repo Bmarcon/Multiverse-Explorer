@@ -1,6 +1,6 @@
 // The survey desk: somebody wants to know about a place, and only you can go and look.
 import { dist } from '../engine/math.ts';
-import { DESK, HEARSAY, IDLE, SCRIPT, THANKS, WHO } from '../content/surveys.ts';
+import { DESK, HEARSAY, IDLE, LAST, SCRIPT, THANKS, WHO } from '../content/surveys.ts';
 import { FINDS } from '../content/finds.ts';
 import type { SealKind } from '../world/sealed.ts';
 import type { PoiKind } from '../world/profile.ts';
@@ -60,6 +60,8 @@ const hintFor = (q: Survey, n: number): string => `There’s one that begins ${S
 /** The same conversation, across the desk or down the wire. */
 export function deskTopics(say: Say): Topic[] {
   const b = book(), out: Topic[] = [];
+  // The drawer’s empty, and it still won’t shut.
+  if (b.done >= SCRIPT.length && !G.save.story[LAST.plan]) out.push({ t: LAST.t, tag: 'quest', run: async () => { for (const t of LAST.say) await say(t); G.save.story[LAST.plan] = 1; G.toast(`Drawings · ${LAST.planName}. Build it at the bench.`, 31); G.sfx('level'); } });
   for (const q of b.open.filter(ready)) out.push({ t: `I found it · ${q.seed}`, tag: 'quest', run: () => report(q, say) });
   const room = b.done < SCRIPT.length ? !b.open.length : b.open.length < OPEN_MAX;
   if (room) out.push({ t: b.done ? 'What’s come in?' : 'What is it you do?', tag: 'quest', run: async () => { if (!b.done && !G.save.story.desk) { G.save.story.desk = 1; await say('I’ve got every place there is, on one table. What I haven’t got is what any of them are like.'); await say('People write in. They know what a place is like and not where it is. Your end’s the other way about. I think we could do business.'); } for (const q of fillDesk()) await brief(q, say); G.toast('In your journal, and on the dial', 255); } });

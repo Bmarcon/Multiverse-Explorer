@@ -131,6 +131,7 @@ export function initSealed(): void {
     const tag = p.tag ?? ''; if (G.kind === 'under' && G.deep?.poi.startsWith('seal')) return inside(p); if (G.kind !== 'world') return false;
     if (tag.startsWith('num:')) { await number(p, tag.slice(4)); return true; }
     const m = /^seal(\d)([bc]?)$/.exec(tag), s = m && G.map.sites.find((q) => q.i === Number(m[1])); if (!s) return false;
+    if (m[2] === 'b' && !hasTool(OPENS.gap)) { await say('The other post’s right there, twenty feet off. You’d want something to throw at it. The gun will still take you home.'); return true; }
     if (m[2] === 'b') { const n = G.map.byTag.get(s.tag)!; arc(G.player.x, G.player.y - 16, n.x, n.y - 20, '#9ff0e0'); G.sfx('throw'); await wait(0.2); await stroll(n.x, n.y + 10, 460); return true; }
     if (m[2] === 'c') { if (!G.d!.opened[tag]) await prize(p, s.i, tag); return true; }
     await pry(p, s); return true;

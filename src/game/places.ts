@@ -24,6 +24,7 @@ import { checkClears, setRoster, placeQuestProps, refreshFetch } from './quests.
 import * as S from './state.ts';
 import { plainRules, strangeSong } from './rare/rules.ts';
 import { setSwap } from './talk.ts';
+import { ashore, linked, shutAll } from './wedge.ts';
 
 export const GARAGE = -1, CITADEL = -2;
 /** What is laid over an ordinary world once it has been made, and what is waiting in a room that was shut. sealed.ts knows. */
@@ -169,10 +170,10 @@ function roomMap(b: Building): GameMap {
 /** How much a footstep rings, in each sort of place. */
 const ECHO: Record<typeof G.kind, number> = { garage: 0.1, citadel: 0.12, world: 0.03, interior: 0.12, under: 0.4 };
 function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: number): void {
-  const hp = G.player?.hp ?? G.save.hp;
+  const hp = G.player?.hp ?? G.save.hp; shutAll();
   G.kind = kind; G.seed = seed; G.map = m;
   G.actors = []; G.shots = []; G.zones = []; G.teles = []; G.waves = []; G.fx = []; G.pickups = []; G.texts = []; G.spawned.clear();
-  G.inside = null; G.outside = null; G.deep = null; G.slow = 0;
+  G.inside = null; G.outside = null; G.deep = null; G.slow = 0; G.wedged = false;
   G.boss = null; G.target = null; G.portal = null; G.combatT = 0; G.cam.focus = null; G.recallT = -1; G.meter = null; G.look = null;
   if (kind === 'garage' || kind === 'citadel') G.gloom = 0;
   clearTimers(); resetCombat(); audio.air({}); audio.setSpace(ECHO[kind]); plainRules();
@@ -461,7 +462,8 @@ export async function travel(to: number): Promise<void> {
     await wait(at ? 0.2 : 0.55);
     G.sfx('portal');
     await G.ui.fade(true, G.set.calm ? '#17353c' : '#c9fff4');
-    const from = standing(); if (from) S.delta(G.save, G.seed).left = [from.x, from.y];
+    // Ice you made isn’t there to come back to. Nor is an island you’d no other way of reaching: you’d never get off it.
+    const wedged = G.wedged; shutAll(); const from = standing(); if (from && !(wedged && !G.save.up.line && G.kind === 'world' && !linked(from.x, from.y))) S.delta(G.save, G.seed).left = [from.x, from.y];
     if (to === GARAGE) enterGarage(); else if (to === CITADEL) enterCitadel(lastStood(to), true); else enterWorld(to, lastStood(to));
     G.persist();
     if (G.kind !== 'garage') G.portal = { x: G.player.x, y: G.player.y, t: 0.5, closing: true };
@@ -529,7 +531,7 @@ export async function die(): Promise<void> {
     p.hp = p.maxHp; s.hp = p.maxHp; G.dead = false; G.busy--; await G.ui.fade(false); await story.entered(); return; }
   // Half of the loose materials stay where you fell. Everything else comes home with you.
   const lost: S.Slot[] = [];
-  const below = G.kind === 'under', fell = below ? G.inside!.back : p;
+  const wedged = G.wedged; shutAll(); const below = G.kind === 'under', fell = below ? G.inside!.back : wedged && G.kind === 'world' ? ashore(p.x, p.y) : p;
   if (seed >= 0 && (G.kind === 'world' || G.kind === 'under')) {
     s.bag.forEach((x) => { if (x && ITEMS[x.id]!.kind === 'mat' && x.n > 1) { const n = Math.floor(x.n / 2); lost.push({ id: x.id, n }); } });
     for (const l of lost) S.take(s, l.id, l.n);

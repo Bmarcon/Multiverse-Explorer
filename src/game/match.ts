@@ -17,7 +17,7 @@ const armed = (): Force => { const w = S.weaponOf(G.save); return w ? forceOf(w.
 /** Rain does it, and so does standing in something, and so does a bubble. */
 export function wet(a: Actor): boolean {
   if (a.soak > 0) return true;
-  if (G.kind === 'world') { const w = G.prof?.weather; if (w === 'rain' || w === 'neonrain' || w === 'bubbles' || G.law('storm')) return true; if (G.map.slick || G.map.slick2) return false; return [[0, 0], [22, 0], [-22, 0], [0, 18], [0, -18]].some(([x, y]) => G.map.wet(a.x + x!, a.y + y!)); }
+  if (G.kind === 'world') { const w = G.prof?.weather; if (w === 'rain' || w === 'neonrain' || w === 'bubbles' || G.law('storm')) return true; if (G.map.slick || G.map.slick2) return false; return [[0, 0], [22, 0], [-22, 0], [0, 18], [0, -18]].some(([x, y]) => G.map.wet(a.x + x!, a.y + y!) && !G.map.icedAt(a.x + x!, a.y + y!)); }
   return G.kind === 'under' && rule.tide > 0.5;
 }
 /** The first time two things do something together it goes in the notebook. After that it only says so. */

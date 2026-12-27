@@ -7,12 +7,26 @@ import { ITEMS } from '../content/items.ts';
 import type { Force } from '../content/forces.ts';
 import type { Status } from '../content/weapons.ts';
 import { FlowField, GameMap, TILE, type Building, type Prop } from '../world/map.ts';
+import type { Wedge } from '../world/wedges.ts';
 import { profile, type WorldProfile, rareOf, secretOf, secretly, type Rare } from '../world/profile.ts';
 import type { Person } from '../world/people.ts';
 import { Actor } from './actor.ts';
 import * as S from './state.ts';
 import { rule } from './rare/rules.ts';
 
+/** A door somebody’s propped open: a round piece of another world, for as long as it lasts. */
+export interface Ajar extends Wedge {
+  seed: number; x: number; y: number;
+  /** Which way the gun was pointing, a number that gives the edge its own shape, how long it’s been there, and how far open it is. */
+  an: number; s: number; t: number; k: number;
+  /** The squares it covers that haven’t gone back yet. `d` is how far they are from the middle, and "at" how far along they are the way the gun was pointing. */
+  cells: { i: number; x: number; y: number; d: number; at: number }[];
+  /** Where you could walk to before it opened. */
+  home: FlowField;
+  /** Squares that have gone back since the picture was last touched up. */
+  lost: { x: number; y: number }[];
+  groan: number; bite: number; said: number;
+}
 export interface Speaker { name: string; portrait: string; pitch: number; actor?: Actor; /** What they’re wearing, if they aren’t in the room to be looked at. */ hue?: number }
 export interface Choice { t: string; tag?: string; off?: string; v?: string }
 export interface Ui {
@@ -58,6 +72,10 @@ export class Game {
   time = 0; hitstop = 0; combatT = 0; busy = 0; recallT = -1; recallTo = -1; portal: { x: number; y: number; t: number; closing: boolean } | null = null;
   /** The doorway you fired. `t` counts from when it finished opening. */
   door: { x: number; y: number; to: number; t: number; open: boolean; clear: boolean } | null = null;
+  /** Doors left ajar here. There’s one, or for a moment two, when a new one’s opening and the last is on its way out. */
+  ajar: Ajar[] = [];
+  /** You’ve opened one since you got here, so you may be standing somewhere nobody could have walked to. */
+  wedged = false;
   /** Something big has just noticed you: a look at it, and its name. */
   look: { a: Actor; t: number } | null = null;
   gloom = 0; meter: { label: string; v: number; bad?: boolean } | null = null;

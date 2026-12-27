@@ -43,6 +43,8 @@ export const SCRIPT: Scripted[] = [
     ask: ['You’ll have seen them: an arch with nothing in it. I don’t mean empty.', 'It’s what’s left when the Quiet leaves and forgets to take the last bit of itself along. Find one and say something into it.'],
     done: ['What did you say? No, keep it to yourself. It worked.', 'That’s every job I had written down. I’ve been at this thirty years, and you’ve emptied the drawer.', 'So here’s what happens now. People write to me, I put three letters on the desk, and you pick whichever one you can’t stop thinking about.'] },
 ];
+/** One more drawing. It was never on the list. It was under it. */
+export const LAST = { plan: 'plan_wedge', planName: 'Door Wedge', t: 'That drawer’s still open', say: ['It’s never shut. I took everything out of it for you and it still won’t.', 'Hold on, there’s one folded up small, right at the back. It’s been holding the drawer open for thirty years.', 'It’s for a door. There isn’t a word on it about opening one, only about not letting it close.', 'Take it. And come and tell me what comes in.'] };
 /** Who wants to know, once there’s nobody left on the list, and why. */
 export const WHO: string[] = [
   'A widow who remembers it from a honeymoon.', 'A child doing a project. It’s due Thursday.', 'A man who wants to know if he left the gas on.', 'Two brothers. One says it exists.', 'A cartographer with a hole in her map exactly this shape.',

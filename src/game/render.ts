@@ -15,11 +15,12 @@ import { lay, wash } from './floor.ts';
 import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
 import { homeFlash, homeThing, homeWalls } from './homeart.ts';
-import { G, type Fx } from './game.ts';
+import { G, type Ajar, type Fx } from './game.ts';
 import { rule } from './rare/rules.ts';
 import { DOOR, HOLD } from './gun.ts';
 import { recallTime } from './places.ts';
 import * as S from './state.ts';
+import { front, glowOf, GOES, leftOf, rim as rimOf } from './wedge.ts';
 
 const CH = 512, UP = 8;
 let cv: HTMLCanvasElement, cx: CanvasRenderingContext2D, lightCv: HTMLCanvasElement, lx: CanvasRenderingContext2D;
@@ -123,16 +124,16 @@ const RIM: Record<string, { foam: string; bank: string }> = {
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 /** Worlds with a seam are painted twice, once per side, and joined along a thin bright thread. */
 function* stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D): Generator<void, void> {
-  if (!m.tiles2) { yield* organic(m, i, j, x, m.tiles); return; }
+  if (!m.tiles2) { yield* organic(m, i * CH, j * CH, x, m.tiles); return; }
   const X0 = i * CH, Y0 = j * CH; let lo = 1e9, hi = -1e9;
   for (let b = 0; b <= CH; b += 32) for (let a = 0; a <= CH; a += 32) { const v = m.side(X0 + a, Y0 + b); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  if (hi < -0.25) { yield* organic(m, i, j, x, m.tiles); return; }
-  if (lo > 0.25) { yield* organic(m, i, j, x, m.tiles2); return; }
-  yield* organic(m, i, j, x, m.tiles);
+  if (hi < -0.25) { yield* organic(m, i * CH, j * CH, x, m.tiles); return; }
+  if (lo > 0.25) { yield* organic(m, i * CH, j * CH, x, m.tiles2); return; }
+  yield* organic(m, i * CH, j * CH, x, m.tiles);
   secCv ??= scratch(); seamCv ??= scratch();
   const q = secCv.getContext('2d')!, z = seamCv.getContext('2d')!, mask = z.createImageData(CH, CH), line = z.createImageData(CH, CH), on = new Uint8Array(CH * CH);
   q.globalCompositeOperation = 'copy'; q.fillStyle = '#000'; q.fillRect(0, 0, CH, CH); q.globalCompositeOperation = 'source-over';
-  yield* organic(m, i, j, q, m.tiles2); yield;
+  yield* organic(m, i * CH, j * CH, q, m.tiles2); yield;
   for (let y = 0; y < CH; y += 2) for (let a = 0; a < CH; a += 2) if (m.side(X0 + a, Y0 + y) > 0) { const k = y * CH + a; on[k] = on[k + 1] = on[k + CH] = on[k + CH + 1] = 1; }
   yield;
   for (let k = 0; k < CH * CH; k++) {
@@ -150,16 +151,16 @@ function* stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D
 }
 let secCv: HTMLCanvasElement | null = null, seamCv: HTMLCanvasElement | null = null;
 /** Fills a chunk with ground, then lays paths and liquid over it along smooth, slightly ragged edges. */
-function* organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D, tiles: string): Generator<void, void> {
-  const r = rect('tiles_' + tiles)!, pg = atlasPage(r[0]), sx = r[1], sy = r[2], n = CH / TILE, W = m.w + 1;
-  const seed = m.profile?.seed ?? 7; lay(x, tiles, '', pg, sx, sy, seed, i * CH, j * CH, CH); yield;
+function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2D, tiles: string, size = CH, seed = m.profile?.seed ?? 7): Generator<void, void> {
+  const r = rect('tiles_' + tiles)!, pg = atlasPage(r[0]), sx = r[1], sy = r[2], n = size / TILE, W = m.w + 1;
+  lay(x, tiles, '', pg, sx, sy, seed, X0, Y0, size); yield;
   maskCv ??= scratch(); layCv ??= scratch();
-  const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = CH + UP * 2;
+  const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = size + UP * 2;
   for (const t of [T_PATH, T_LIQUID]) {
     const f = m.field(t), on = new Uint8Array(R * R);
     let any = false;
     for (let b = -1; b <= n; b++) { if (any) yield; for (let a = -1; a <= n; a++) {
-      const tx = i * n + a, ty = j * n + b;
+      const tx = X0 / TILE + a, ty = Y0 / TILE + b;
       if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
       const k = ty * W + tx, q0 = f[k]!, q1 = f[k + 1]!, q2 = f[k + W]!, q3 = f[k + W + 1]!, lo = Math.min(q0, q1, q2, q3), hi = Math.max(q0, q1, q2, q3);
       if (hi <= 0.2) continue;
@@ -175,9 +176,9 @@ function* organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D,
       }
     } }
     if (!any) continue;
-    const mask = mx.createImageData(CH, CH), rim = x.createImageData(CH, CH), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
-    for (let y = 0; y < CH; y++) { if (y % 32 === 0) yield; for (let z = 0; z < CH; z++) {
-      const p = (y + UP) * R + z + UP, o = (y * CH + z) * 4, me = on[p]!;
+    const mask = mx.createImageData(size, size), rim = x.createImageData(size, size), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
+    for (let y = 0; y < size; y++) { if (y % 32 === 0) yield; for (let z = 0; z < size; z++) {
+      const p = (y + UP) * R + z + UP, o = (y * size + z) * 4, me = on[p]!;
       if (me) md[o + 3] = 255;
       let c: [number, number, number] | null = null, al = 0;
       if (me) {
@@ -193,7 +194,7 @@ function* organic(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D,
     l.globalCompositeOperation = 'copy'; l.drawImage(maskCv, 0, 0); l.globalCompositeOperation = 'source-in';
     if (!fillCv) { fillCv = scratch(); }
     const g = fillCv.getContext('2d')!;
-    lay(g, tiles, liq ? '~' : '-', pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), seed, i * CH, j * CH, CH); yield;
+    lay(g, tiles, liq ? '~' : '-', pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), seed, X0, Y0, size); yield;
     l.drawImage(fillCv, 0, 0);
     x.drawImage(layCv, 0, 0);
     mx.putImageData(rim, 0, 0);
@@ -233,6 +234,70 @@ function ground(m: GameMap): void {
     cx.globalAlpha = a * 0.6;
     const X = x * TILE + ((h * 97) % 24) - ox + 4, Y = y * TILE + ((h * 53) % 24) - oy + 4, w = m.slick ? 1 : 3 + Math.round(a * 4);
     if (m.slick) { cx.fillRect(X, Y - 2, 1, 5); cx.fillRect(X - 2, Y, 5, 1); } else cx.fillRect(X + Math.round(p * 6), Y, w, 1);
+  }
+  cx.globalAlpha = 1;
+}
+// ---- a door left ajar ---------------------------------------------------------------------------------------------
+/** The ground on the other side, laid over the shape of the ground on this one: their snow, and their ice wherever there’s water here. */
+interface Win { c: HTMLCanvasElement; X0: number; Y0: number; done: boolean; flakes: { x: number; y: number; v: number; t: number; s: number }[] }
+const wins = new Map<Ajar, Win>();
+const VEIL: Record<string, [number, number, number, number]> = { frost: [206, 230, 255, 0.13], glass: [255, 206, 130, 0.14] }, SKY: Record<string, string> = { frost: '#bfe2ff', glass: '#ffdc9e' };
+function* paintWin(m: GameMap, w: Ajar, q: Win): Generator<void, void> {
+  const x = q.c.getContext('2d')!, size = q.c.width, tint = G.profile(w.seed).tint, c = document.createElement('canvas'), z = c.getContext('2d')!; c.width = c.height = size;
+  yield* organic(m, q.X0, q.Y0, z, w.biome, size, w.seed & 0xffffff);
+  if (tint) x.filter = `hue-rotate(${tint}deg)`; x.drawImage(c, 0, 0); x.filter = 'none'; yield;
+  const s = w.seed & 0xffff, [r, g, b, k] = VEIL[w.biome] ?? [255, 255, 255, 0.08]; wash(x, q.X0, q.Y0, size, (X, Y) => { const v = noise2(s, X / 90, Y / 80); return [r, g, b, k * (0.5 + v)]; });
+  // A little darker just inside the edge, so it looks like something you’re looking into.
+  const e = x.createRadialGradient(w.x - q.X0, w.y - q.Y0, w.r * 0.66, w.x - q.X0, w.y - q.Y0, w.r * 1.04); e.addColorStop(0, 'rgba(16,60,84,0)'); e.addColorStop(1, 'rgba(12,54,78,0.42)'); x.fillStyle = e; x.fillRect(0, 0, size, size);
+  q.done = true;
+}
+/** The edge moves a little all the time, the way a flame does. */
+function edge(w: Ajar, grow = 0): void {
+  const N = 64, t = G.time; cx.beginPath();
+  for (let i = 0; i <= N; i++) { const an = (i / N) * TAU, r = rimOf(w, an) * w.k + Math.sin(an * 4 + t * 2.1) * 1.7 + Math.sin(an * 7 - t * 3.3) * 1.1 + grow, x = w.x - ox + Math.cos(an) * r, y = w.y - oy + Math.sin(an) * r; if (i) cx.lineTo(x, y); else cx.moveTo(x, y); }
+}
+function windows(m: GameMap): void {
+  for (const w of wins.keys()) if (!G.ajar.includes(w)) wins.delete(w);
+  for (const w of G.ajar) {
+    let q = wins.get(w);
+    if (!q) {
+      const X0 = Math.floor((w.x - w.r * 1.1 - 6) / TILE) * TILE, Y0 = Math.floor((w.y - w.r * 1.1 - 6) / TILE) * TILE, c = document.createElement('canvas'); c.width = c.height = Math.ceil((w.r * 2.2 + 12) / TILE + 1) * TILE; q = { c, X0, Y0, done: false, flakes: [] }; wins.set(w, q);
+      // It goes to the front of the queue for the painter, who only has the one set of paper. Whatever was on it is finished first.
+      if (job) while (!job.it.next().done); job = { k: 'win', it: paintWin(m, w, q) };
+    }
+    if (!q.done && !job) job = { k: 'win', it: paintWin(m, w, q) };
+    if (!q.done && w.k >= 1 && job) { while (!job.it.next().done); job = null; }
+    // What’s gone back is broken off a piece at a time, and leaves a white edge on whatever’s still there.
+    if (w.lost.length && q.done) {
+      const x = q.c.getContext('2d')!, X0 = q.X0, Y0 = q.Y0, bite = (grow: number) => { x.beginPath(); for (const c of w.lost) { const h = (c.x * 7 + c.y * 13) >> 3, X = c.x - X0 + (h % 5) - 2, Y = c.y - Y0 + (h % 7) - 3; for (let i = 0; i <= 7; i++) { const an = ((i + (h % 3) / 3) / 7) * TAU, r = 12 + ((h >> i) & 3) + grow; if (i) x.lineTo(X + Math.cos(an) * r, Y + Math.sin(an) * r); else x.moveTo(X + Math.cos(an) * r, Y + Math.sin(an) * r); } } x.fill('nonzero'); };
+      x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,255,255,.85)'; bite(2.5); x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; bite(0); x.globalCompositeOperation = 'source-over'; w.lost.length = 0;
+    }
+    const g = glowOf(w), going = leftOf(w) < GOES, X = w.x - ox, Y = w.y - oy; if (X < -w.r - 30 || Y < -w.r - 30 || X > cv.width + w.r + 30 || Y > cv.height + w.r + 30) continue;
+    const half = () => { if (!going) return; const f = front(w), ux = Math.cos(w.an), uy = Math.sin(w.an), R = w.r * 1.4; cx.beginPath(); cx.moveTo(X + ux * f - uy * R, Y + uy * f + ux * R); cx.lineTo(X + ux * f + uy * R, Y + uy * f - ux * R); cx.lineTo(X - ux * R + uy * R, Y - uy * R - ux * R); cx.lineTo(X - ux * R - uy * R, Y - uy * R + ux * R); cx.closePath(); cx.clip(); };
+    cx.save(); edge(w); cx.clip();
+    if (q.done) { cx.globalAlpha = going ? 1 : 0.72 + 0.28 * g; cx.drawImage(q.c, q.X0 - ox, q.Y0 - oy); cx.globalAlpha = 1; } else { cx.fillStyle = SKY[w.biome] ?? '#dff'; cx.globalAlpha = 0.8; cx.fillRect(X - w.r * 1.2, Y - w.r * 1.2, w.r * 2.4, w.r * 2.4); cx.globalAlpha = 1; }
+    // Light catching on it.
+    if (!going) { cx.fillStyle = '#ffffff'; for (let i = 0; i < 14; i++) { const h = noise2(91, i * 3.1 + w.s, 4.7), v = noise2(92, i * 5.3, w.s), p = (G.time * (0.2 + h * 0.2) + h * 9) % 1; if (p > 0.4) continue; const a = h * TAU * 2, d = Math.sqrt(v) * w.r * 0.9, sx = Math.round(X + Math.cos(a) * d), sy = Math.round(Y + Math.sin(a) * d); cx.globalAlpha = Math.sin((p / 0.4) * Math.PI) * 0.8; cx.fillRect(sx, sy - 2, 1, 5); cx.fillRect(sx - 2, sy, 5, 1); } cx.globalAlpha = 1; }
+    cx.restore();
+    // The edge itself, in the gun’s own colour.
+    cx.save(); half(); cx.lineJoin = 'round';
+    for (const [lw, c, a] of [[13, '#4fe8d0', 0.1], [7, '#4fe8d0', 0.2], [3, '#7ff5e2', 0.5], [1.4, '#e6fffa', 0.95]] as const) { if (G.set.lean && lw > 4) continue; cx.lineWidth = lw; cx.strokeStyle = c; cx.globalAlpha = a * g; edge(w); cx.stroke(); }
+    // Beads of it, running round.
+    cx.globalAlpha = g; for (let i = 0; i < 18; i++) { const an = (i / 18) * TAU * 3 + G.time * (i % 2 ? 0.9 : -0.6) + i, r = rimOf(w, an) * w.k + Math.sin(G.time * 5 + i * 2) * 3; cx.fillStyle = i % 3 ? '#ffffff' : '#9ff5e4'; cx.fillRect(Math.round(X + Math.cos(an) * r) - 1, Math.round(Y + Math.sin(an) * r) - 1, 2, 2); }
+    cx.restore(); cx.globalAlpha = 1;
+  }
+}
+/** Their weather, on this side of the door. It gets about a yard past the edge and remembers itself. */
+function spill(dt: number): void {
+  for (const [w, q] of wins) {
+    const sand = w.biome === 'glass', most = G.set.calm || G.set.lean ? 18 : 40, k = w.k * Math.min(1, leftOf(w) / GOES), T = Math.min(dt, 0.05);
+    while (q.flakes.length < most) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * w.r; q.flakes.push({ x: Math.cos(a) * d, y: Math.sin(a) * d - 20, v: 0.6 + Math.random() * 0.8, t: Math.random() * 3, s: 1 + Math.floor(Math.random() * 2) }); }
+    cx.fillStyle = sand ? '#ffe9b8' : '#ffffff';
+    for (const f of q.flakes) {
+      f.t += T; f.x += (sand ? 120 * f.v : 16 + Math.sin(f.t * 2 + f.v * 9) * 18) * T; f.y += (sand ? Math.sin(f.t * 5) * 10 : 30 * f.v) * T;
+      const d = Math.hypot(f.x, f.y + 6), a = Math.min(1, (w.r + 24 - d) / 34) * k; if (d > w.r + 24 || f.t > 6) { const an = sand ? Math.PI + (Math.random() - 0.5) * 2 : -Math.PI / 2 + (Math.random() - 0.5) * 2.6, r = w.r * (0.35 + Math.random() * 0.6); f.x = Math.cos(an) * r; f.y = Math.sin(an) * r; f.t = 0; continue; }
+      if (a <= 0) continue; cx.globalAlpha = a * Math.min(1, f.t * 3) * (sand ? 0.6 : 0.9); cx.fillRect(Math.round(w.x + f.x - ox), Math.round(w.y + f.y - oy), sand ? 3 : f.s, sand ? 1 : f.s);
+    }
   }
   cx.globalAlpha = 1;
 }
@@ -566,6 +631,7 @@ function lighting(): void {
   for (const s of G.shots) add(s.x, s.y - s.z, 30, s.team === 'foe' ? '#ff9a7a' : '#9ff5e4');
   for (const z of G.zones) if (z.kind === 'fire') add(z.x, z.y, z.r * 2, '#ff8a3a');
   if (G.portal) add(G.portal.x, G.portal.y - 40, 130, '#4fe8d0');
+  for (const w of G.ajar) for (const k of [1.45, 1.1]) add(w.x, w.y, w.r * k * w.k * (0.7 + 0.3 * glowOf(w)), SKY[w.biome] ?? '#cff');
   if (playerState.shield) add(G.player.x, G.player.y - 18, 70, '#4fe8d0');
   const w = glow('#ffffff');
   for (const [x, y, r] of list) lx.drawImage(w, x - r, y - r, r * 2, r * 2);
@@ -709,6 +775,7 @@ export function render(dt: number): void {
   cx.imageSmoothingEnabled = false;
   ground(G.map);
   if (G.kind === 'garage') garageExtras();
+  if (G.ajar.length || wins.size) windows(G.map);
   if (G.kind === 'world') tracks();
   groundMarks();
   effects(true);
@@ -726,6 +793,7 @@ export function render(dt: number): void {
   shield();
   if (G.door && !G.door.open) thread(G.door);
   overhead();
+  if (wins.size) spill(dt);
   effects(false);
   // Ordinary weather is lit like everything else. A squall comes between you and it.
   const blowing = G.kind === 'world' && gust.v > 0.15; if (!blowing) weather(dt);

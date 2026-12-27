@@ -8,6 +8,7 @@ import { HOUSES } from '../world/houses.ts';
 import { TILE, T_LIQUID, T_PATH, type Building, type GameMap, type Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
 import { witness } from './folk.ts';
+import { GOES, leftOf } from './wedge.ts';
 import { G } from './game.ts';
 import * as S from './state.ts';
 
@@ -56,10 +57,12 @@ export const gust = { v: 0, sky: 'clear' as Weather };
 let heardAir = '', heardOn: unknown = null, rumble = 0;
 /** What lives in each kind of country and makes a noise about it: by day, and after dark. */
 const LIFE: Partial<Record<Biome, [Life | undefined, Life | undefined]>> = { meadow: ['birds', 'crickets'], verdant: ['birds', 'crickets'], bloom: ['birds', 'crickets'], autumn: ['birds', 'crickets'], sky: ['birds', undefined], reef: ['gulls', 'crickets'], drowned: ['frogs', 'frogs'], fungal: ['drips', 'drips'], crystal: ['chimes', 'chimes'], glass: ['chimes', 'crickets'], ash: ['embers', 'embers'], bone: ['embers', 'crickets'] };
+/** The wind you can hear through a door that’s been left ajar. It dies away with the door, and with walking off. */
+const draught = (): number => { let v = 0; for (const w of G.ajar) v = Math.max(v, w.k * Math.min(1, leftOf(w) / GOES) * Math.max(0, 1 - Math.max(0, dist(G.player.x, G.player.y, w.x, w.y) - w.r) / 200)); return v * 0.9; };
 function blow(dt: number): void {
   const p = G.kind === 'world' || G.kind === 'interior' ? G.prof : null, was = gust.v; gust.v = p && !G.d?.flags.quiet ? squallAt(p, G.save.clock) : 0; gust.sky = p ? (p.law === 'storm' && p.weather === 'clear' ? 'rain' : p.weather) : 'clear';
   if (G.kind === 'garage') { heardAir = ''; return; }
-  const wet = p && !G.d?.flags.quiet && (gust.sky === 'rain' && (p.weather === 'rain' || gust.v > 0) || p.weather === 'neonrain'), k = G.kind === 'interior' ? 0.55 : 1, rain = wet ? (0.22 + gust.v * 0.6) * k : 0, gale = gust.v * (wet ? 0.5 : 1.1) * k;
+  const wet = p && !G.d?.flags.quiet && (gust.sky === 'rain' && (p.weather === 'rain' || gust.v > 0) || p.weather === 'neonrain'), k = G.kind === 'interior' ? 0.55 : 1, rain = wet ? (0.22 + gust.v * 0.6) * k : 0, gale = Math.max(gust.v * (wet ? 0.5 : 1.1) * k, draught());
   const dark = p?.law === 'night' || G.hour < 5.5 || G.hour > 20.5, life = G.kind === 'under' ? 'drips' : G.kind !== 'world' || !p || p.hush || G.d?.flags.quiet || wet || gust.v > 0.3 || G.inCombat() ? undefined : LIFE[p.biome]?.[dark ? 1 : 0];
   // Somewhere new starts with no sound at all, so it has to be told again even when the weather is the same.
   const now = `${Math.round(rain * 12)},${Math.round(gale * 12)},${life}`; if (now !== heardAir || heardOn !== G.map) { heardAir = now; heardOn = G.map; audio.air({ rain, gale, life }); }
@@ -69,25 +72,26 @@ function blow(dt: number): void {
 }
 
 // ---- where everybody has been ---------------------------------------------------------------------------------------
-export interface Print { x: number; y: number; t: number; paw: boolean; a: number; on: 'snow' | 'sand' | 'ash' }
+export interface Print { x: number; y: number; t: number; paw: boolean; a: number; on: 'snow' | 'sand' | 'ash'; /** In snow that’s only visiting. */ lent?: boolean }
 /** Two hundred and forty, and then the oldest goes. */
 export const prints: Print[] = [], PRINTS = 240, PRINT_LIFE = 50;
 const SOFT: Record<string, Print['on']> = { frost: 'snow', glass: 'sand', reef: 'sand', ash: 'ash' };
 let next = 0; const last = new WeakMap<Actor, { x: number; y: number; n: number }>();
 export function underfoot(m: GameMap, x: number, y: number): Print['on'] | null {
+  if (m.icedAt(x, y)) { const w = G.ajar.find((q) => q.cells.some((c) => c.i === m.cell(x, y))); return w && !m.wet(x, y) ? SOFT[w.biome] ?? null : null; }
   const on = SOFT[m.tiles2 && m.side(x, y) > 0 ? m.tiles2 : m.tiles]; if (!on) return null;
   const a = Math.floor(x / TILE), b = Math.floor(y / TILE); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const c = m.c(a + i, b + j); if (c === T_LIQUID || c === T_PATH && on !== 'snow') return null; }
   return on;
 }
 function tread(dt: number): void {
-  const m = G.map; for (const q of prints) q.t += dt * (1 + gust.v * 5);
-  if (!SOFT[m.tiles] && !SOFT[m.tiles2 ?? '']) return;
+  const m = G.map; for (const q of prints) { q.t += dt * (1 + gust.v * 5); if (q.lent && !m.icedAt(q.x, q.y)) q.t = PRINT_LIFE; }
+  if (!SOFT[m.tiles] && !SOFT[m.tiles2 ?? ''] && !G.ajar.length) return;
   for (const a of G.actors) {
     if (!a.moving || a.hover || a.hidden || a.dead || a.def?.boss || Math.abs(a.x - G.cam.x) > 460 || Math.abs(a.y - G.cam.y) > 460) continue;
     const paw = !!a.pet || !a.human, w = last.get(a), d = w ? dist(a.x, a.y, w.x, w.y) : 99; if (w && d < (paw ? 9 : 11)) continue;
     const an = w && d < 60 ? Math.atan2(a.y - w.y, a.x - w.x) : Math.atan2(a.fy, a.fx), n = (w?.n ?? 0) + 1, s = n % 2 ? 2.6 : -2.6; last.set(a, { x: a.x, y: a.y, n }); if (d > 60 && w) continue;
     const on = underfoot(m, a.x, a.y); if (!on || !m.profile) continue;
-    prints[next] = { x: a.x - Math.sin(an) * s, y: a.y + Math.cos(an) * s * 0.7, t: 0, paw, a: an, on }; next = (next + 1) % PRINTS;
+    prints[next] = { x: a.x - Math.sin(an) * s, y: a.y + Math.cos(an) * s * 0.7, t: 0, paw, a: an, on, lent: m.icedAt(a.x, a.y) }; next = (next + 1) % PRINTS;
   }
 }
 

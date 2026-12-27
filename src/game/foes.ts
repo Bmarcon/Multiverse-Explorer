@@ -5,6 +5,7 @@ import type { SpawnGroup } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
 import { blast, fair, hurt, later, rift, shoot, statuses } from './combat.ts';
+import { FIRM, grip } from './footing.ts';
 import { G, type Tele } from './game.ts';
 import * as S from './state.ts';
 import { rule } from './rare/rules.ts';
@@ -87,12 +88,12 @@ function steer(a: Actor, tx: number, ty: number, sp: number, dt: number, direct 
   // Keep out of each other's boots.
   for (const o of G.actors) if (o !== a && !o.dead && !o.gone && o.team === 'foe') { const d = dist(a.x, a.y, o.x, o.y), w = a.r + o.r + 3; if (d < w && d > 0.1) { dx += ((a.x - o.x) / d) * 0.9; dy += ((a.y - o.y) / d) * 0.9; } }
   const n = Math.hypot(dx, dy) || 1;
-  a.vx = damp(a.vx, (dx / n) * sp, 7, dt);
-  a.vy = damp(a.vy, (dy / n) * sp, 7, dt);
+  const g = Math.min(7, grip(a)); a.vx = damp(a.vx, (dx / n) * sp, g, dt);
+  a.vy = damp(a.vy, (dy / n) * sp, g, dt);
   a.moving = sp > 4;
   if (a.act === 'idle') { a.fx = damp(a.fx, dx / n, 9, dt); a.fy = damp(a.fy, dy / n, 9, dt); }
 }
-const stop = (a: Actor, dt: number) => { a.vx = damp(a.vx, 0, 10, dt); a.vy = damp(a.vy, 0, 10, dt); a.moving = false; };
+const stop = (a: Actor, dt: number) => { const g = Math.min(10, grip(a)); a.vx = damp(a.vx, 0, g, dt); a.vy = damp(a.vy, 0, g, dt); a.moving = false; };
 
 /** Cuts off whatever they were about to do, and takes its mark off the ground. Big ones can only be caught early, and some things cannot be called back at all. */
 export function interrupt(a: Actor, secs: number): boolean {
@@ -300,8 +301,10 @@ export function updateFoes(dt: number): void {
       else if (!lost && far < 420) G.combatT = Math.max(G.combatT, 1.4);
     }
     if (rule.lights.length && !a.human && (!e.boss || G.prof?.rare === 'midnight')) shy(a);
-    move(G.map, a, (a.vx + a.kx) * dt, (a.vy + a.ky) * dt);
-    a.kx = damp(a.kx, 0, 8, dt); a.ky = damp(a.ky, 0, 8, dt);
+    const ox = a.x, oy = a.y, g = grip(a); move(G.map, a, (a.vx + a.kx) * dt, (a.vy + a.ky) * dt);
+    // Whatever’s about to happen round somebody who’s sliding happens where they’ve slid to, so the mark on the ground goes with them.
+    if (g < FIRM && a.act === 'wind') for (const q of G.teles) if (q.by === a && Math.abs(q.x - ox) < 1 && Math.abs(q.y - oy) < 1) { q.x = a.x; q.y = a.y; }
+    a.kx = damp(a.kx, 0, Math.min(8, g * 1.2), dt); a.ky = damp(a.ky, 0, Math.min(8, g * 1.2), dt);
     if (a.moving) a.moveT += dt * Math.max(0.5, Math.hypot(a.vx, a.vy) / Math.max(30, e.speed));
     if (a.bubble) { a.bubble.t += dt; if (a.bubble.t > a.bubble.dur) a.bubble = undefined; }
   }

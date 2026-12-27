@@ -55,6 +55,8 @@ import { sayClause } from '../game/surveybook.ts';
 import { fitting, listen, wideEar } from '../game/surveys.ts';
 import { LORES } from '../world/numbers.ts';
 import { OPENS, SEAL, sealsOf } from '../world/sealed.ts';
+import type { Wedge } from '../world/wedges.ts';
+import { costOf, offer, ready } from '../game/wedge.ts';
 import { crewKey, sendHome, settle, tied } from '../game/crew.ts';
 
 const costRow = (c: Cost) => h('div', { class: 'cost' }, ...Object.entries(c).map(([id, n]) => { const have = S.countAll(G.save, id); return h('span', { class: have >= n ? 'ok' : 'no', title: ITEMS[id]!.name }, icon(ITEMS[id]!.icon, 0.6), h('em', {}, `${have}/${n}`), h('small', {}, ITEMS[id]!.name)); }));
@@ -316,19 +318,24 @@ export function scanLines(p: WorldProfile, lv: number, known: boolean): [string,
   if (lv >= 5) L.push(['Turning point', DIVERGENCES[p.divergence]!.short], ['Your other life', { unborn: 'Never born', loved: 'Beloved', wanted: 'Wanted', buried: 'Buried', ordinary: 'Ordinary' }[p.echo]]);
   return L;
 }
-function dialPanel(away: boolean): Promise<number | 'citadel' | 'home' | undefined> {
+type Dialled = number | 'citadel' | 'home' | { ajar: number };
+function dialPanel(away: boolean): Promise<Dialled | undefined> {
   let v = '', offered = false;                                              // a number the story filled in, not one you typed
-  return panel<number | 'citadel' | 'home'>('Dial a world', (box, close) => {
+  return panel<Dialled>('Dial a world', (box, close) => {
     const s = G.save, lv = S.scanLevel(s), o = objectiveOf() as { seed?: number } | null;
     const disp = h('div', { class: 'disp' }), read = h('div', { class: 'read' }), go = button('Open the door', () => { if (v) close(Number(v)); }, { cls: 'go' });
     // Out in a world the gun can also take you home. Handing it to a thumbstick first keeps that one press away.
     const home = away ? button('Go home', () => close('home'), { cls: 'go' }) : null; if (home) home.dataset.first = '1';
+    // The other thing you can do with a door. It says what would come through before you spend anything on it.
+    const prop = away && s.up.wedge ? button('Leave it ajar', () => { if (v) close({ ajar: Number(v) }); }, { cls: 'go ajar' }) : null, price = (w: Wedge) => h('em', {}, icon(ITEMS.rift!.icon, 0.45), `${costOf(w)}`);
+    const wedge = (n: number): void => { if (!prop) return; const { w, off } = offer(n); prop.disabled = !v || !!off; prop.replaceChildren('Leave it ajar', ...(w ? [price(w)] : [])); if (v && (w || s.worlds[n]?.visits)) read.append(h('p', { class: 'fit ajar' }, icon(249, 0.5), h('span', {}, w ? h('b', {}, `${w.name}. `) : null, w ? w.line : 'Leave this one ajar and nothing would come through.', w && off ? h('i', {}, ` ${off}.`) : null))); };
     const upd = () => {
       disp.textContent = v.padStart(1, '_'); go.disabled = !v; read.replaceChildren();
       heard();
-      if (!v) { read.append(h('p', {}, 'Every number is a different world. Dial the same one again and it’s still there, just as you left it.')); for (const f of fitting(0)) read.append(h('p', { class: 'fit' }, icon(255, 0.5), h('span', {}, `Wanted: ${f.text.charAt(0).toLowerCase()}${f.text.slice(1)}. `, f.q.told ? h('b', {}, `Begins ${String(f.q.w).slice(0, S.exStage(s) >= 3 ? 3 : 2)}.`) : null))); return; }
+      if (!v) { wedge(0); read.append(h('p', {}, 'Every number is a different world. Dial the same one again and it’s still there, just as you left it.')); for (const f of fitting(0)) read.append(h('p', { class: 'fit' }, icon(255, 0.5), h('span', {}, `Wanted: ${f.text.charAt(0).toLowerCase()}${f.text.slice(1)}. `, f.q.told ? h('b', {}, `Begins ${String(f.q.w).slice(0, S.exStage(s) >= 3 ? 3 : 2)}.`) : null))); return; }
       const n = Number(v), p = G.profile(n), w = s.worlds[n], L = scanLines(p, lv, !!w?.visits), e = entry(s, n);
       if (e.been) { read.append(heading(e)); L.shift(); }
+      wedge(n);                                                                // before the rest: on a small screen the rest is a scroll away
       read.append(...(L.length ? [h('dl', {}, ...L.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]))] : [h('p', {}, 'Fit a scanner at the bench to see ahead.')]));
       if (p.rare) read.prepend(h('p', { class: w?.visits ? 'odd' : 'warn odd' }, w?.visits ? RARE[p.rare].name : 'The needle won’t settle on this one. It’s a rare world, and something’s wrong with it.'));
       if (p.secret && !w?.visits) read.append(h('p', { class: 'fine' }, 'The needle goes straight there, as if somebody’s waiting.'));
@@ -355,11 +362,13 @@ function dialPanel(away: boolean): Promise<number | 'citadel' | 'home' | undefin
       const q = find.value.trim(), all = atlas(s), l = search(all, q), name = (e: Entry) => (e.been || !e.mark ? e.name : e.mark); clear.hidden = !q;
       if (q) { rows.replaceChildren(h('h3', {}, l.length === 1 ? 'One world' : `${l.length} worlds`), ...l.slice(0, MOST).map((e) => ent(e.seed, name(e), e.been ? '' : 'can', e)), l.length ? '' : empty('Nowhere you know matches that.')); return; }
       const saved = l.filter((e) => !e.been && (e.mark || e.note || e.fav)), seen = l.filter((e) => !saved.includes(e)), lead = o?.seed !== undefined ? [ent(o.seed, s.worlds[o.seed]?.visits ? called(o.seed) : 'Next lead', 'own')] : [];
-      rows.replaceChildren(...lead, saved.length ? h('h3', {}, 'Saved numbers') : '', ...saved.slice(0, MOST).map((e) => ent(e.seed, name(e), 'can', e)), seen.length ? h('h3', {}, 'Visited worlds') : '', ...seen.slice(0, MOST).map((e) => ent(e.seed, name(e), '', e)), seen.length > MOST ? h('p', { class: 'fine' }, `And ${seen.length - MOST} more. Search for them.`) : '');
+      // The few that are kept to hand go straight off. In a fight there isn’t time to press two things.
+      const hand = prop ? ready().map((n) => { const { w, off } = offer(n); return h('button', { class: 'rowb ajar', 'data-f': 1, disabled: !!off, title: `Leave ${n} ajar`, on: () => { audio.sfx('dial'); close({ ajar: n }); } }, icon(w!.icon, 0.7), h('span', {}, w!.name, h('small', {}, off ?? `${called(n)} · ${n}`)), price(w!)); }).reverse() : [];
+      rows.replaceChildren(...(hand.length ? [h('h3', {}, 'Leave ajar'), ...hand] : []), ...lead, saved.length ? h('h3', {}, 'Saved numbers') : '', ...saved.slice(0, MOST).map((e) => ent(e.seed, name(e), 'can', e)), seen.length ? h('h3', {}, 'Visited worlds') : '', ...seen.slice(0, MOST).map((e) => ent(e.seed, name(e), '', e)), seen.length > MOST ? h('p', { class: 'fine' }, `And ${seen.length - MOST} more. Search for them.`) : '');
     });
     find.addEventListener('input', fill);
     find.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (find.value) { find.value = ''; fill(); } else pad.querySelector('button')?.focus(); } else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); rows.querySelector<HTMLElement>('[data-f]')?.focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); pad.querySelector('button')?.focus(); } });
-    box.replaceChildren(h('div', { class: 'cols dial' }, h('div', { class: 'left' }, disp, pad, ear, home ? h('div', { class: 'ways' }, go, home) : go), h('div', { class: 'mid' }, read), h('div', { class: 'right' }, s.story.citadel && G.kind !== 'citadel' ? button('The Citadel', () => close('citadel'), { icon: 62, cls: 'cit' }) : null, h('div', { class: 'find' }, icon(60, 0.6), find, clear), rows, s.act >= 1 && s.story.daily !== today() ? button('Today’s number', () => go2(dailyOf()), { icon: 242, cls: 'cit' }) : null)));
+    box.replaceChildren(h('div', { class: 'cols dial' }, h('div', { class: 'left' }, disp, pad, ear, home ? h('div', { class: 'ways' + (prop ? ' three' : '') }, go, home, prop) : go), h('div', { class: 'mid' }, read), h('div', { class: 'right' }, s.story.citadel && G.kind !== 'citadel' ? button('The Citadel', () => close('citadel'), { icon: 62, cls: 'cit' }) : null, h('div', { class: 'find' }, icon(60, 0.6), find, clear), rows, s.act >= 1 && s.story.daily !== today() ? button('Today’s number', () => go2(dailyOf()), { icon: 242, cls: 'cit' }) : null)));
     const onKey = (e: KeyboardEvent) => { if (!box.isConnected || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement)?.tagName ?? '') || !document.querySelector('#ui')?.lastElementChild?.contains(box)) return; if (/^\d$/.test(e.key)) { key(e.key); if (!go.disabled) go.focus(); } else if (e.key === 'Backspace') { e.stopPropagation(); key('<'); } };
     window.addEventListener('keydown', onKey, true);
     if (o?.seed !== undefined && !s.worlds[o.seed]?.visits) { v = String(o.seed); offered = true; }
