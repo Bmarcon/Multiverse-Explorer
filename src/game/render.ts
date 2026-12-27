@@ -1,4 +1,5 @@
 // Draws the world. Reads game state, never changes it.
+import { bird } from './birds.ts';
 import { clamp, damp, dir8, dist, TAU } from '../engine/math.ts';
 import { noise2 } from '../engine/rng.ts';
 import { draw, frames, has, image, imageNow, rect, spriteUrl, text, textImg, viewFor, type View } from '../engine/gfx.ts';
@@ -16,6 +17,8 @@ import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
 import { cardRack, homeFlash, homeThing, homeWalls } from './homeart.ts';
 import { G, type Ajar, type Fx } from './game.ts';
+import { rate, waits, world as slowly } from './pace.ts';
+import { ALONE, GROWN, turned } from './wane.ts';
 import { rule } from './rare/rules.ts';
 import { DOOR, HOLD } from './gun.ts';
 import { recallTime } from './places.ts';
@@ -316,7 +319,7 @@ const FALLS: Record<Weather, (v: number, t: number, s: number) => Speck> = {
 /** Their weather, on this side of the door. It gets about a yard past the edge and remembers itself. */
 function spill(dt: number): void {
   for (const [w, q] of wins) {
-    const thin = G.set.calm || G.set.lean, all = [...w.does, ...(w.other?.does ?? [])], rains = all.includes('storm') || all.includes('wet'), most = thin ? 18 : rains ? 84 : 44, k = w.k * Math.min(1, leftOf(w) / GOES), T = Math.min(dt, 0.05), half = (d: Does) => { if (w.other && (w.does.includes(d) !== w.other.does.includes(d))) { seamed(w, cx, w.x - ox, w.y - oy); if (w.does.includes(d)) { const R = w.r * 1.5; cx.rect(w.x - ox + R, w.y - oy - R, -R * 2, R * 2); cx.clip('evenodd'); } else cx.clip(); } };
+    const thin = G.set.calm || G.set.lean, all = [...w.does, ...(w.other?.does ?? [])], rains = all.includes('storm') || all.includes('wet'), most = thin ? 18 : rains ? 84 : 44, k = w.k * Math.min(1, leftOf(w) / GOES), still = all.includes('still'), up = all.includes('back') ? -1 : 1, T = Math.min(dt, 0.05) * (still ? rate() : 1), half = (d: Does) => { if (w.other && (w.does.includes(d) !== w.other.does.includes(d))) { seamed(w, cx, w.x - ox, w.y - oy); if (w.does.includes(d)) { const R = w.r * 1.5; cx.rect(w.x - ox + R, w.y - oy - R, -R * 2, R * 2); cx.clip('evenodd'); } else cx.clip(); } };
     // Dark you could trip over, or a sun that has nowhere to be.
     for (const d of ['night', 'noon'] as const) if (all.includes(d)) {
       cx.save(); edge(w); cx.clip(); half(d); const X = w.x - ox, Y = w.y - oy, R = w.r * 1.1, g = cx.createRadialGradient(X, Y, R * 0.2, X, Y, R);
@@ -336,7 +339,7 @@ function spill(dt: number): void {
     while (q.flakes.length < most) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * w.r; q.flakes.push({ x: Math.cos(a) * d, y: Math.sin(a) * d - 20, v: 0.6 + Math.random() * 0.8, t: Math.random() * 3, s: 1 + Math.floor(Math.random() * 2) }); }
     q.flakes.forEach((f, i) => {
       const on = sideOf(w, w.x + f.x, w.y + f.y + 6).air; if ((on === 'clear' || on === 'fog') && i % 2 || on === 'fog' && i % 4) return;
-      f.t += T; const [vx, vy, c, al, W, H] = FALLS[on](f.v, f.t, f.s); f.x += vx * T; f.y += vy * T;
+      f.t += T; const [ax, ay, c, al, W, H] = FALLS[on](f.v, f.t, f.s), vx = ax * up, vy = ay * up; f.x += vx * T; f.y += vy * T;
       const d = Math.hypot(f.x, f.y + 6), a = Math.min(1, (w.r + 24 - d) / 34) * k, m = Math.hypot(vx, vy); if (d > w.r + 24 || f.t > (m > 100 ? 3 : 6)) { const back = Math.atan2(-vy, -vx), an = m > 60 ? back + (Math.random() - 0.5) * 2 : Math.random() * TAU, r = w.r * (0.25 + Math.random() * 0.7); f.x = Math.cos(an) * r; f.y = Math.sin(an) * r; f.t = 0; return; }
       if (a <= 0 || al <= 0) return; cx.globalAlpha = Math.min(1, a * Math.min(1, f.t * 3) * al); cx.fillStyle = c; const X = Math.round(w.x + f.x - ox), Y = Math.round(w.y + f.y - oy);
       if (on === 'fog') { cx.beginPath(); cx.ellipse(X, Y, 52 * f.v, 17 * f.v, 0, 0, TAU); cx.fill(); } else if (on === 'bubbles') { cx.fillRect(X + 1, Y, W, 1); cx.fillRect(X, Y + 1, 1, H); cx.fillRect(X + W + 1, Y + 1, 1, H); cx.fillRect(X + 1, Y + H + 1, W, 1); } else cx.fillRect(X, Y, W, H);
@@ -344,7 +347,7 @@ function spill(dt: number): void {
     // And where it lands.
     if (rains && !thin) for (let i = 0; i < 16; i++) { const t = w.t * 2.6 + i * 0.37, n = Math.floor(t), f = t - n; if (f > 0.5) continue; const a = noise2(41, n * 1.7 + i * 5.1, w.s) * TAU * 2, r = Math.sqrt(noise2(42, n * 2.3 + i * 3.3, w.s)) * w.r * 0.96, wx = w.x + Math.cos(a) * r, wy = w.y + Math.sin(a) * r, on = sideOf(w, wx, wy).air; if (on !== 'rain' && on !== 'neonrain') continue; const X = Math.round(wx - ox), Y = Math.round(wy - oy), s = 1 + Math.floor(f * 7); cx.globalAlpha = k * (1 - f * 2) * 0.9; cx.fillStyle = '#e4f4ff'; cx.fillRect(X - s, Y, 1, 1); cx.fillRect(X + s, Y, 1, 1); if (f < 0.25) cx.fillRect(X, Y - s, 1, 2); }
     // Under water, or under that sky, the whole ring’s a colour.
-    for (const d of ['fog', 'thick', 'storm', 'wet'] as const) if (all.includes(d)) { cx.save(); edge(w); cx.clip(); half(d); cx.globalAlpha = k * { fog: 0.32, thick: 0.16, storm: 0.24, wet: 0.13 }[d]; cx.fillStyle = { fog: '#dfe6ee', thick: '#48c8dc', storm: '#141a44', wet: '#1c3458' }[d]; cx.fillRect(w.x - ox - w.r * 1.1, w.y - oy - w.r * 1.1, w.r * 2.2, w.r * 2.2); cx.restore(); }
+    for (const d of ['fog', 'thick', 'storm', 'wet', 'still', 'back'] as const) if (all.includes(d)) { cx.save(); edge(w); cx.clip(); half(d); cx.globalAlpha = k * { fog: 0.32, thick: 0.16, storm: 0.24, wet: 0.13, still: 0.1 + 0.18 * (1 - rate()), back: 0.17 }[d]; cx.fillStyle = { fog: '#dfe6ee', thick: '#48c8dc', storm: '#141a44', wet: '#1c3458', still: '#9cc0ff', back: '#7a48c8' }[d]; cx.fillRect(w.x - ox - w.r * 1.1, w.y - oy - w.r * 1.1, w.r * 2.2, w.r * 2.2); cx.restore(); }
   }
   cx.globalAlpha = 1;
 }
@@ -386,9 +389,11 @@ const isChar = (s: string) => has(`ch_${s}_s`);
 /** A swing in five poses: back, going, there, past it, and up again. A heavy one hangs back longer, to go with whatever is in the hand. */
 const POSE: Partial<Record<Act, number[]>> = { light: [0.1, 0.22, 0.52, 0.76], heavy: [0.4, 0.47, 0.72, 0.88], special: [0.14, 0.28, 0.62, 0.84] };
 const pose = (act: Act, t: number): number => { const c = POSE[act]; if (!c) return 0; const i = c.findIndex((v) => t < v); return i < 0 ? c.length : i; };
+/** Their own time, for anybody who only goes when you do. Everybody else is on the usual one. */
+const clk = (a: Actor): number => (a !== G.player && waits(a) ? a.t : G.time);
 function drawActor(a: Actor): void {
   if (a.gone || a.hidden) return;
-  let x = Math.round(a.x - ox), y = Math.round(a.y - oy); const S0 = a.scale * a.size * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
+  let x = Math.round(a.x - ox), y = Math.round(a.y - oy); const S0 = a.scale * a.size * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1) * (a.team === 'foe' && a.hp < a.maxHp && a.tag !== GROWN && turned(a) ? 0.72 + (0.28 * Math.max(0, a.hp)) / a.maxHp : 1), me = a === G.player;
   let alpha = a.alpha;
   if (a.dead) alpha *= Math.max(0, 1 - a.modeT * 2.2);
   if (me && a.hurtT > 0) alpha *= G.set.calm ? 0.75 : Math.floor(G.time * 18) % 2 ? 0.55 : 1;
@@ -397,27 +402,29 @@ function drawActor(a: Actor): void {
   if (a.hitT > 0) { const k = a.hitT * (a.def?.boss ? 2 : a.r > 15 ? 3 : 5); x += Math.round(a.hx * k); y += Math.round(a.hy * k * 0.6); }
   const flash = a.flash > 0 ? '#ffffff' : a.st.chill ? '#8fdcff' : a.st.burn ? '#ff9a4a' : a.st.poison ? '#a5e65a' : a.st.hush && !a.def?.hush ? '#6a6a88' : a.guard ? '#ff9ad8' : undefined, flashA = a.flash > 0 ? (G.set.calm ? 0.3 : 0.85) : 0.28;
   if (!isChar(a.sprite)) { creature(a, x, y, S0, alpha, flash, flashA); return; }
-  const n = a.sprite, up = Math.abs(a.fy) > Math.abs(a.fx) * 1.05, d = a.pet || Math.abs(a.fx) < 0.01 && Math.abs(a.fy) < 0.01 ? dir8(a.fx, a.fy) : dir8(a.fx, a.fy);
+  // Where they say hello on the way out, they walk that way as well.
+  const rev = rule.back && a.team === 'folk' && a.moving && !a.ally && !a.pet && !a.script && G.prof?.rare === 'backwards' ? -1 : 1, fx = a.fx * rev, fy = a.fy * rev;
+  const n = a.sprite, up = Math.abs(fy) > Math.abs(fx) * 1.05, d = dir8(fx, fy);
   let name = `ch_${n}_${d}`, flip = false, by = 0;
-  const side = up ? (a.fy < 0 ? 'n' : 's') : 'e', left = side === 'e' && a.fx < 0;
+  const side = up ? (fy < 0 ? 'n' : 's') : 'e', left = side === 'e' && fx < 0;
   if (a.pet && !a.moving && a.act === 'idle' && frames(`sit_${n}`) && G.kind === 'garage') { name = `sit_${n}#${Math.floor(G.time * 5) % frames(`sit_${n}`)}`; }
   else if ((me || a.tag === 'reflection') && (a.act === 'light' || a.act === 'heavy' || a.act === 'special' || a.act === 'shoot' || a.act === 'charge' && !a.moving)) {
     const w = S.weaponOf(G.save), k = w && WEAPONS[w.id]!.kind === 'ranged' ? 'aim' : 'atk', c = frames(`${k}_${n}_${side}`);
     if (c) { const t = a.act === 'charge' ? 1 : a.actT / a.actDur; name = `${k}_${n}_${side}#${Math.min(c - 1, k === 'aim' ? Math.floor(t * c) : pose(a.act, t))}`; flip = side === 'e' ? left : k === 'atk' && a.act === 'light' && playerState.combo % 2 === 1; }
   } else if (a.moving || (me && a.act === 'dodge')) {
     const dd = me && frames(`wk_${n}_${d.replace('w', 'e')}`) ? d.replace('w', 'e') : side, c = frames(`wk_${n}_${dd}`);
-    if (c) { name = `wk_${n}_${dd}#${Math.floor(a.moveT * 11) % c}`; flip = (me && dd === d.replace('w', 'e') ? d.includes('w') : left); }
+    if (c) { const f = Math.floor(a.moveT * 11) % c; name = `wk_${n}_${dd}#${rev < 0 ? c - 1 - f : f}`; flip = (me && dd === d.replace('w', 'e') ? d.includes('w') : left); }
     else by = -Math.abs(Math.round(Math.sin(a.moveT * 9) * 2));
   }
   let rot = !me && a.hitT > 0 && !a.dead ? a.hx * a.hitT * 0.14 : 0, sy = 1;
   if (a.downT > 0) rot = 1.45;
   if (me && a.act === 'dodge') { rot = (a.actT / a.actDur) * TAU * (a.fx < 0 ? -1 : 1); by = -14; }
   if (a.hop > 0) by = -Math.abs(Math.round(Math.sin(a.hop * 13) * 4));
-  if (a.act === 'wind') by = Math.floor(G.time * 24) % 2 ? 0 : -1;
+  if (a.act === 'wind') by = Math.floor(clk(a) * 24) % 2 ? 0 : -1;
   const wpn = me || a.tag === 'reflection' ? weaponArt(a) : null;
   if (wpn && wpn.behind) wpn.draw(x, y);
   if (rot && me) { cx.save(); cx.translate(x, y - 20); cx.rotate(rot); draw(cx, name, 0, 20, { flip, scale: S0 * 0.92, alpha, hue: a.hue }); cx.restore(); }
-  else if (!a.moving && a.act === 'idle' && !rot && S0 === 1 && !a.pet) breathe(name, x, y + by, flip, alpha, a.hue, (G.time * 1.1 + a.t) % 2 > 1.35, flash, flashA);
+  else if (!a.moving && a.act === 'idle' && !rot && S0 === 1 && !a.pet) breathe(name, x, y + by, flip, alpha, a.hue, (clk(a) * 1.1 + a.t) % 2 > 1.35, flash, flashA);
   else draw(cx, name, x, y + by, { flip, scale: S0, sy, alpha, rot, hue: a.hue, flash, flashA });
   if (wpn && !wpn.behind) wpn.draw(x, y);
   if (a.pet && a.act === 'light') draw(cx, 'fx_14', x + a.fx * 16, y - 8, { scale: 0.3 });
@@ -456,18 +463,18 @@ function weaponArt(a: Actor): { behind: boolean; draw: (x: number, y: number) =>
   return { behind: Math.sin(an) < -0.35, draw: (x, y) => { cx.save(); cx.translate(Math.round(x + Math.cos(an) * r), Math.round(y - 16 + Math.sin(an) * r * 0.8)); cx.rotate(an); if (flip) cx.scale(1, -1); cx.rotate(TILT[w.id] ?? 0); draw(cx, art, 8, TILT[w.id] ? -5 : 0, { scale: 0.52 }); cx.restore(); } };
 }
 function creature(a: Actor, x: number, y: number, s: number, alpha: number, flash?: string, flashA?: number): void {
-  const b = `cr_${a.sprite}`, flip = a.fx < 0, boss = !!a.def?.boss;
+  const b = `cr_${a.sprite}`, flip = a.fx < 0, boss = !!a.def?.boss, now = clk(a);
   let n = b, by = 0, sx = 1, sy = 1;
-  if (a.hover) by = -a.hover - Math.round(Math.sin(G.time * 3 + a.t * 5) * 2);
+  if (a.hover) by = -a.hover - Math.round(Math.sin(now * 3 + a.t * 5) * 2);
   if (a.act === 'wind' || a.act === 'strike') {
     const c = frames(b + '_at'), k = a.act === 'wind' ? (a.actT / Math.max(0.01, a.actDur)) * 0.55 : 0.55 + (a.actT / Math.max(0.01, a.actDur)) * 0.45;
     if (c) n = `${b}_at#${Math.min(c - 1, Math.floor(k * c))}`;
     else if (a.act === 'wind') { sy = 1 - 0.14 * k * 1.8; sx = 1 + 0.12 * k * 1.8; } else { sy = 1.08; sx = 0.95; }
-    if (a.act === 'wind' && !boss) x += Math.floor(G.time * 30) % 2;
+    if (a.act === 'wind' && !boss) x += Math.floor(now * 30) % 2;
   } else {
     const c = frames(b + '_mv');
-    if (c) n = `${b}_mv#${Math.floor((a.moving ? a.moveT * 11 : G.time * 5 + a.t * 3)) % c}`;
-    else if (a.moving) by -= Math.abs(Math.round(Math.sin(a.moveT * 10) * 2.4)); else sy = 1 + Math.sin(G.time * 2.4 + a.t) * 0.02;
+    if (c) n = `${b}_mv#${Math.floor((a.moving ? a.moveT * 11 : now * 5 + a.t * 3)) % c}`;
+    else if (a.moving) by -= Math.abs(Math.round(Math.sin(a.moveT * 10) * 2.4)); else sy = 1 + Math.sin(now * 2.4 + a.t) * 0.02;
   }
   if (boss && a.enraged && !flash) { flash = a.def!.hush ? '#ffffff' : '#ff5a3a'; flashA = G.set.calm ? 0.12 : 0.1 + Math.sin(G.time * 8) * 0.08; }
   draw(cx, n, x, y + by, { flip, scale: s * (a.passive ? 0.8 : 1), sx, sy, alpha, flash, flashA });
@@ -575,7 +582,7 @@ const HARD = 2.2;
 interface Bit { x: number; y: number; v: number; s: number; p: number }
 let bits: Bit[] = [], bitKind = '';
 function weather(dt: number): void {
-  const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : gust.v > 0 ? gust.sky : G.prof!.weather) : G.kind === 'citadel' && !G.map.hall ? 'motes' : 'clear', W = cv.width, H = cv.height;
+  const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : gust.v > 0 ? gust.sky : rule.still && G.prof!.weather === 'clear' ? 'motes' : rule.back && G.prof!.weather !== 'snow' ? 'rain' : G.prof!.weather) : G.kind === 'citadel' && !G.map.hall ? 'motes' : 'clear', W = cv.width, H = cv.height;
   const hard = G.kind === 'world' ? gust.v : 0;
   if (w !== bitKind) { bitKind = w; bits = []; const n = { clear: 0, snow: 90, ashfall: 70, rain: 110, spores: 46, dust: 50, fog: 14, motes: 34, petals: 44, leaves: 40, bubbles: 46, neonrain: 90, embers: 40 }[w]; for (let i = 0; i < n * (1 + HARD); i++) bits.push({ x: Math.random() * W, y: Math.random() * H, v: 0.6 + Math.random() * 0.8, s: 1 + Math.floor(Math.random() * 2), p: Math.random() * 9 }); }
   const cxm = G.cam.x, cym = G.cam.y, many = Math.round(bits.length * (1 + hard * HARD) / (1 + HARD));
@@ -642,6 +649,7 @@ function glint(f: Actor): void { const x = Math.round(f.x - ox), y = Math.round(
 const inLight = (a: Actor) => Math.hypot(a.x - G.player.x, a.y - G.player.y) < rule.lamp * 0.8 || rule.lights.some((l) => Math.hypot(a.x - l.x, a.y - l.y) < l.r + 24);
 /** Too big to belong to the ground, or to be hit from it. */
 function overhead(): void {
+  for (const q of rule.hang) { const x = Math.round(q.x - ox), y = Math.round(q.y - oy), w = (rect(q.s)?.[3] ?? 20) * 0.32 * (q.k ?? 1); if (x < -90 || x > cv.width + 90 || y < -60 || y - q.h > cv.height + 60) continue; shadow(x, y, w * (1 - Math.min(0.5, q.h / 260)), w * 0.34, 0.26); if (q.wing !== undefined) { cx.save(); cx.translate(x, y - Math.round(q.h)); if (q.flip) cx.scale(-1, 1); cx.drawImage(bird(q.wing), -12, -8); cx.restore(); } else draw(cx, q.s, x, y - Math.round(q.h), { scale: q.k, flip: q.flip, rot: q.rot }); }
   const b = rule.big; if (!b) return; const x = Math.round(b.x - ox), y = Math.round(b.y - oy), k = 1 - Math.min(0.55, b.h / 420), beat = 1 + Math.sin(G.time * 5) * 0.05 * Math.min(1, b.h / 60);
   shadow(x, y, 96 * k, 34 * k, 0.42 * b.a); draw(cx, 'lm_sleeper', x, y - b.h, { scale: b.s * beat, flip: b.flip, alpha: b.a });
 }
@@ -721,7 +729,7 @@ function labels(): void {
   for (const a of G.actors) {
     if (a.gone || a.dead || a.hidden) continue;
     if (G.prof?.rare === 'midnight' && rule.dark && a.team === 'foe' && !inLight(a)) continue;
-    if (a.team === 'foe' && !a.def?.boss && a.tag !== 'reflection' && (a.hp < a.maxHp || a.aggro)) { const w = a.elite ? 34 : 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - (isChar(a.sprite) ? 52 : 40) * a.scale * a.size - a.hover); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = '#5a2a34'; cx.fillRect(x, y, w, 3); cx.fillStyle = a.elite ? '#ffb45e' : '#ef5b5b'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 3); }
+    if (a.team === 'foe' && !a.def?.boss && a.tag !== 'reflection' && (a.hp < a.maxHp || a.aggro)) { const w = a.elite ? 34 : 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - (isChar(a.sprite) ? 52 : 40) * a.scale * a.size - a.hover); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = '#5a2a34'; cx.fillRect(x, y, w, 3); cx.fillStyle = a.left > ALONE ? '#c8a0ff' : a.elite ? '#ffb45e' : '#ef5b5b'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 3); }
     if (a.team === 'foe' && (a.expose > 0 || a.pin > 0)) { const top = Math.round(a.y - oy - (a.def?.boss ? 104 : isChar(a.sprite) ? 66 : 54) * a.scale * a.size - a.hover), x = Math.round(a.x - ox); if (a.expose > 0) draw(cx, 'icons_5', x + (a.pin > 0 ? 8 : 0), top + 8, { scale: 0.42 + Math.sin(G.time * 7) * 0.05, alpha: Math.min(1, a.expose) }); if (a.pin > 0) draw(cx, 'weapons_14', x - (a.expose > 0 ? 8 : 0), Math.round(a.y - oy) + 3, { scale: 0.4, rot: 1.1, alpha: Math.min(1, a.pin * 2) }); }
     if (a.ally && G.inCombat()) { const w = 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - 52); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = '#7de08a'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 2); }
     if (a.person && (a.team === 'folk' || a.ally) && !a.bubble && !G.inCombat() && a !== G.talking) { const q = marker(a); if (q) draw(cx, `icons_${q}`, a.x - ox, a.y - oy - (G.target?.actor === a && !G.busy ? 82 : 58) + Math.round(Math.sin(G.time * 3) * 2), { scale: 0.6 }); }
@@ -845,8 +853,10 @@ export function render(dt: number): void {
   if (wins.size) spill(dt);
   effects(false);
   // Ordinary weather is lit like everything else. A squall comes between you and it.
-  const blowing = G.kind === 'world' && gust.v > 0.15; if (!blowing) weather(dt);
-  lighting(); if (rule.dark && G.prof?.rare === 'midnight') eyes(); if (blowing) weather(dt);
+  const blowing = G.kind === 'world' && gust.v > 0.15, sky = rule.back ? -dt : dt * slowly(); if (!blowing) weather(sky);
+  // It gets colder to look at, the longer nothing happens.
+  if ((rule.still || rule.back) && G.kind === 'world') { cx.globalAlpha = rule.back ? 0.08 : 0.05 + 0.13 * (1 - rate()); cx.fillStyle = rule.back ? '#8a5ad0' : '#8fb6ff'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
+  lighting(); if (rule.dark && G.prof?.rare === 'midnight') eyes(); if (blowing) weather(sky);
   if (G.kind === 'garage') homeFlash(cx, W, H);
   if (star.t >= 0 && G.kind === 'world') wish(W, H);
   if (G.kind === 'world' && (G.prof?.hush || G.d?.flags.quiet)) { cx.globalCompositeOperation = 'saturation'; cx.globalAlpha = G.d?.flags.quiet ? 0.75 : 0.5; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }

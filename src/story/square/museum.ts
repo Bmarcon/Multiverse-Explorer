@@ -3,13 +3,15 @@ import { CASES, PELL, type Piece } from '../../content/square.ts';
 import { G } from '../../game/game.ts';
 import * as S from '../../game/state.ts';
 import { STORY, type Topic } from '../../game/talk.ts';
+import { seenThrough } from '../../game/rare/lib.ts';
+import type { Rare } from '../../world/profile.ts';
 import { by, log, st, tell } from '../lib.ts';
 
 /** Whether you have done what a card is about. */
 export const EARNED: Record<string, (s: S.Save, id: string) => boolean> = {
   m: (s, id) => !!s.myst?.[id]?.done,
   l: (s, id) => s.relics.includes(id) || s.weapons.some((w) => w.id === id),
-  p: (s, id) => s.codex.rare.includes(id) && Object.values(s.worlds).some((w) => w.visits > 0 && !!w.flags[{ midnight: 'dawn', mirror: 'mirror', sleeping: 'woke' }[id] ?? ''] || id === 'sleeping' && !!w.flags.sat),
+  p: (s, id) => s.codex.rare.includes(id) && seenThrough(s, id as Rare),
   g: (s, id) => (s.codex.bosses[id] ?? 0) > 0,
 };
 const ALL = (): Piece[] => CASES.flatMap((c) => c.pieces);

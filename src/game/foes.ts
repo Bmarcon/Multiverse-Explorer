@@ -8,6 +8,8 @@ import { blast, fair, hurt, later, leak, rift, shoot, statuses } from './combat.
 import { FIRM, grip } from './footing.ts';
 import { drift, fleet, given, holds, murk, pushed } from './ground.ts';
 import { G, type Tele } from './game.ts';
+import { doer, pace } from './pace.ts';
+import { turned, wane } from './wane.ts';
 import * as S from './state.ts';
 import { rule } from './rare/rules.ts';
 import { hint } from '../story/lib.ts';
@@ -72,7 +74,7 @@ export function updateGroups(): void {
 export function groupCleared(i: number): boolean { return !G.actors.some((a) => a.group === i && !a.dead && !a.gone); }
 
 export const dmgOf = (a: Actor, k = 1) => (a.scale > 1.5 ? 1.3 : a.scale < 0.7 ? 0.6 : 1) * a.def!.dmg * (a.def!.boss ? BOSS.dmg : 1) * dmgScale(a.level) * k * (a.elite ? 1.25 : 1) * (a.enraged ? 1.12 : 1) * given(a);
-export const tele = (t: Partial<Tele> & { shape: Tele['shape']; x: number; y: number; dur: number }): Tele => { const q: Tele = { r: 40, ang: 0, w: 24, t: 0, foe: true, ...t }; G.teles.push(q); return q; };
+export const tele = (t: Partial<Tele> & { shape: Tele['shape']; x: number; y: number; dur: number }): Tele => { const q: Tele = { r: 40, ang: 0, w: 24, t: 0, foe: true, own: doer.a, ...t }; G.teles.push(q); return q; };
 
 /** Player first, but a companion in its face will do. Somebody asking for trouble comes before either. */
 function target(a: Actor): Actor {
@@ -225,7 +227,8 @@ function shy(a: Actor): void {
 }
 const e0 = (a: Actor) => !!a.def?.boss || a.r > 15;                         // too big to be knocked anywhere
 // ---- every frame ----------------------------------------------------------------------------
-export function updateFoes(dt: number): void {
+export function updateFoes(real: number): void { try { each(real); } finally { doer.a = undefined; } }
+function each(real: number): void {
   const p = G.player;
   let winding = 0;
   for (const a of G.actors) if (a.team === 'foe' && !a.dead && a.away <= 0 && a.act === 'wind' && !a.def?.boss) winding++;
@@ -233,6 +236,9 @@ export function updateFoes(dt: number): void {
   G.boss = null;
   for (const a of G.actors) {
     if (a.team !== 'foe' || a.gone || a.mode === 'script') continue;
+    // Waiting for you to move. It hasn’t forgotten you.
+    const dt = a.dead ? real : real * pace(a); doer.a = a;
+    if (dt < real * 0.02) { a.flash = Math.max(0, a.flash - real); if (a.aggro && dist(a.x, a.y, p.x, p.y) < 420) G.combatT = Math.max(G.combatT, 1.4); continue; }
     a.t += dt;
     a.flash = Math.max(0, a.flash - dt);
     a.hurtT = Math.max(0, a.hurtT - dt * 0.4);
@@ -242,7 +248,7 @@ export function updateFoes(dt: number): void {
     if (far > 900) continue;
     const e = a.def!;
     statuses(a, dt);
-    if (a.dead) continue;
+    if (a.dead || !wane(a, dt)) continue;
     a.pin = Math.max(0, a.pin - dt); a.expose = Math.max(0, a.expose - dt); if (a.lure && ((a.lure.t -= dt) <= 0 || a.lure.at.gone || a.lure.at.downT > 0)) a.lure = undefined;
     if (e.boss && a.aggro) { G.boss = a; if (!a.enraged && a.hp < a.maxHp * 0.5) { a.enraged = true; G.shake(7); G.sfx(e.hush ? 'quiet' : 'alert', a.x, a.y, 0.5); G.addFx({ sprite: 'fx_3', x: a.x, y: a.y - 20, dur: 0.5, scale: 1.6, grow: 1 }); a.queue.length = 0; a.cd = 0.5; } }
     if (a.hidden) continue;
@@ -268,7 +274,7 @@ export function updateFoes(dt: number): void {
       // Unaware: potter about near home, or look into something thrown.
       a.modeT -= dt; a.lostT = Math.max(0, a.lostT - dt);
       // A big one that has lost you gets its breath back on the way home, not all at once.
-      if (e.boss && !a.yielded && a.hp < a.maxHp && far > 200) { a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.08 * dt); if (a.hp > a.maxHp * 0.9) a.enraged = false; }
+      if (e.boss && !a.yielded && a.hp < a.maxHp && far > 200 && !turned(a)) { a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.08 * dt); if (a.hp > a.maxHp * 0.9) a.enraged = false; }
       if (a.lure) { const l = a.lure.at; if (dist(a.x, a.y, l.x, l.y) > 26 + a.r) steer(a, l.x, l.y, e.speed * slow, dt, true); else { stop(a, dt); a.face(l.x, l.y); } if (far < 60) alert(a); }
       else if (a.guardX !== undefined && a.lostT > 0) { if (dist(a.x, a.y, a.guardX, a.guardY!) > 24) steer(a, a.guardX, a.guardY!, e.speed * 0.8 * slow, dt, true); else stop(a, dt); }
       else {
@@ -301,7 +307,7 @@ export function updateFoes(dt: number): void {
       // Leash: far from home or out of sight for a while, and they give up. Never while they are still being hit.
       const lost = far > (e.boss ? 460 : 330) || (a.hurtT <= 0 && dist(a.x, a.y, a.homeX, a.homeY) > (a.tag === 'hunt' || a.tag === 'siege' ? 9999 : e.boss ? 820 : 560));
       a.lostT = lost ? a.lostT + dt : 0;
-      if (a.lostT > (e.boss ? 4 : 2.2)) { a.aggro = false; a.lostT = 2; a.act = 'idle'; a.queue.length = 0; if (!e.boss) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.3); a.emote(48, 1); }
+      if (a.lostT > (e.boss ? 4 : 2.2)) { a.aggro = false; a.lostT = 2; a.act = 'idle'; a.queue.length = 0; if (!e.boss && !turned(a)) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.3); a.emote(48, 1); }
       else if (!lost && far < 420) G.combatT = Math.max(G.combatT, 1.4);
     }
     if (rule.lights.length && !a.human && (!e.boss || G.prof?.rare === 'midnight')) shy(a);

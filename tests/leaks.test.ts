@@ -6,7 +6,7 @@ import { input } from '../src/engine/input.ts';
 import { ENEMIES } from '../src/content/enemies.ts';
 import { ITEMS } from '../src/content/items.ts';
 import { BIOMES, BIOME_INFO, LAWS, type WorldProfile } from '../src/world/profile.ts';
-import { SAYS, hintOf, wedgeOf, type Does } from '../src/world/wedges.ts';
+import { BEYOND, SAYS, hintOf, wedgeOf, type Does } from '../src/world/wedges.ts';
 import { sealsOf } from '../src/world/sealed.ts';
 import { hurt, kill, playerState, shoot, updatePlayer, updateShots } from '../src/game/combat.ts';
 import { dmgOf, makeFoe, updateFoes } from '../src/game/foes.ts';
@@ -49,7 +49,8 @@ const blow = (a: Actor, n = 40): number => usual(() => { a.hp = a.maxHp = 1e5; a
 
 test('every world does something, and says so in a sentence', () => {
   const seen = new Set<string>(); for (let k = 1000; k < 9000; k++) { const p = G.profile(k), q = wedgeOf(p); assert.deepEqual(q, wedgeOf(p)); assert.ok(q.does.length); for (const d of [...q.does, ...(q.other?.does ?? [])]) seen.add(d); assert.match(q.line, /^[A-Z][^{}]*\.$/); assert.ok(q.line.length < 170 && !/undefined|\d/.test(q.line + q.name), q.line); assert.ok(q.name.length < 28, q.name); assert.ok(q.icon >= 0); }
-  assert.deepEqual([...seen].sort(), Object.keys(SAYS).sort(), 'and every one of them turns up');
+  // Two of them only ever come from somewhere strange, and those have to be earned.
+  assert.deepEqual([...seen, ...Object.values(BEYOND)].sort(), Object.keys(SAYS).sort(), 'and every one of them turns up');
   // A law’s the first thing you’d notice about anywhere, so it’s never left out.
   for (const l of Object.keys(LAWS)) { const n = some(1000, (p) => p.law === l); assert.ok(wedgeOf(G.profile(n)).does.includes((l === 'garden' ? 'mend' : l) as Does), l); }
   for (const b of BIOMES) assert.ok(some(1000, (p) => p.biome === b && !p.law && !p.second));

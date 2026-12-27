@@ -1,9 +1,9 @@
 // What a world is good for when its door’s left ajar. Worked out from what the world is like and nothing else, so a number that’s any use to you is the same use to everybody.
 // A whole world’s leaning on one small gap, so what comes through is stronger than it ever was over there. That’s how somewhere with no law of its own can still do something.
-import type { Biome, Law, Weather, WorldProfile } from './profile.ts';
+import type { Biome, Law, Rare, Weather, WorldProfile } from './profile.ts';
 
 /** One thing a circle of ground can go by: a law, or something about the country. Mint underfoot and long grass come to the same. */
-export type Does = Exclude<Law, 'garden'> | 'ice' | 'embers' | 'spores' | 'roots' | 'wet' | 'fog' | 'mend' | 'split' | 'live' | 'thick' | 'loose' | 'wind' | 'thirst' | 'finish';
+export type Does = Exclude<Law, 'garden'> | 'ice' | 'embers' | 'spores' | 'roots' | 'wet' | 'fog' | 'mend' | 'split' | 'live' | 'thick' | 'loose' | 'wind' | 'thirst' | 'finish' | 'still' | 'back';
 export interface Side { does: Does[]; /** The country whose ground shows through. */ biome: Biome; /** What’s in the air. */ air: Weather }
 export interface Wedge extends Side {
   /** A world stitched out of two comes through with the seam still in it. This is what’s on the other side of that. */
@@ -44,7 +44,12 @@ export const SAYS: Record<Does, Says> = {
   wind: { name: 'High wind', word: 'wind', line: 'There’s a gale in there. It blows the way you fired, and takes everybody and every shot along with it.', bit: 'a gale blows everybody the way you fired', icon: 91, sort: 'air' },
   thirst: { name: 'Thirsty flowers', word: 'flowers', line: 'Whoever lands a blow in there gets a bit of life back. That’s them as well.', bit: 'whoever lands a blow gets a bit of life back', icon: 226, sort: 'fight' },
   finish: { name: 'Close to the bone', word: 'bones', line: 'Anybody in there who’s nearly finished is hurt far worse. Keep an eye on your own health.', bit: 'anybody who’s nearly finished is hurt far worse', icon: 211, sort: 'fight' },
+  still: { name: 'Nothing moves', word: 'stillness', line: 'Nobody in there moves unless you do, and nor does anything they’ve thrown. Stand still and have a think. Swinging counts as moving.', bit: 'nobody moves unless you do', icon: 89, sort: 'fight' },
+  back: { name: 'The wrong way round', word: 'backwards', line: 'Whatever’s hurt in there mends when it’s hit, and fades when it’s left alone. Land one blow, then get well away.', bit: 'whatever’s hurt mends when it’s hit', icon: 75, sort: 'fight' },
 };
+/** What a strange number does, once you’ve been all the way through it. Until then it only does what the ordinary country underneath would. */
+export const BEYOND: Partial<Record<Rare, Does>> = { still: 'still', backwards: 'back' };
+export function strange(p: WorldProfile, d: Does): Wedge { const w = wedgeOf(p), q = SAYS[d]; return { r: w.r + 8, life: w.life + 6, hard: w.hard, does: [d], biome: p.biome, air: w.air === 'clear' ? AIR[d] ?? 'motes' : w.air, name: q.name, line: q.line, icon: q.icon }; }
 /** What a country does when nobody’s passed a law about it. Rain comes first: a wet world’s a wet world. */
 function land(b: Biome, w: Weather): Does {
   if (b === 'frost' || b === 'glass') return 'ice';
@@ -56,7 +61,7 @@ function land(b: Biome, w: Weather): Does {
 /** The countries that are still there when there’s a law as well. The others are quiet about it. */
 const LOUD: Does[] = ['ice', 'embers', 'spores', 'thick'];
 /** What’s in the air when that’s going on, whatever it says on the weather line. */
-const AIR: Partial<Record<Does, Weather>> = { embers: 'embers', spores: 'spores', storm: 'rain', thick: 'bubbles', fog: 'fog', thirst: 'petals', loose: 'leaves', split: 'motes' };
+const AIR: Partial<Record<Does, Weather>> = { embers: 'embers', spores: 'spores', storm: 'rain', thick: 'bubbles', fog: 'fog', thirst: 'petals', loose: 'leaves', split: 'motes', still: 'motes', back: 'rain' };
 const air = (does: Does[], b: Biome, w: Weather): Weather => {
   for (const d of does) if (d === 'wet') return b === 'neon' || w === 'neonrain' ? 'neonrain' : 'rain'; else if (AIR[d]) return AIR[d]!;
   return does.includes('ice') ? (b === 'glass' ? 'dust' : 'snow') : w;

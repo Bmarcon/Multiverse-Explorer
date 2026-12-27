@@ -39,12 +39,24 @@ Leave a door ajar on a world you’ve been to, and a circle of the ground here g
 - **It keeps out of stories’ way.** No route goes through a world a story has a use for, and the rack waits while a story’s waiting for you. If a story takes you home, the route’s let go of and you keep everything.
 - Whoever’s with you has an opinion about pushing on.
 
+## Two more that won’t settle
+
+These don’t give anything away about how they end.
+
+- **Still.** Nothing in it goes unless you do. Walking, swinging, rolling and holding the field up all count; looking round, talking and thinking don’t. Everything stops together: creatures, what they’ve thrown, the red marks on the ground, burning, poison, and anything that was about to happen. You don’t mend or fill up by standing about.
+- **Backwards.** A first blow lands, and never finishes anything. After that, hitting something mends it. Get well away and leave it alone, and it fades, and it’s yours when it goes. Standing over it doesn’t count, and burning and poison do nothing. Your friends work it out and leave hurt creatures be.
+- **Guardians.** They only slow down in Still, and they fade slowly in Backwards and wait for you to land the last blow.
+- **Each has somebody who lives there**, a page in Discoveries, a card, a song, and something to decide at the end. There’s one of each person for each save. In a second one there’s something else to find.
+- **You earn the door.** Until you’ve seen one through, leaving it ajar brings the ordinary country underneath, and the dial says there’s more to it. After that its own rule comes along. Each number’s earned by itself.
+- **How often.** Each is about half as common as Midnight, Mirror or Sleeping. They were picked from numbers that were ordinary, so none of the old ones moved. Anywhere a save already knew stays as it was.
+
 ## How it’s made
 
 - What rules hold *here* is one place to ask (`src/game/ground.ts`). Everything that used to ask what world it was in now asks about where somebody’s feet are. With no ring open the answers are the old ones, and so are the dice.
 - What a ring does by itself, and what it does to a blow or a shot, is in `src/game/leaks.ts`.
 
 - A route’s one record on the save, and everything about it is in `src/game/route.ts`. Other parts of the game only tell it when something’s been done (`G.worked`), ask it whether a way out goes the right way (`detour`), and let it say what falling costs (`fallen`). With no route, none of them do anything.
+- Time in Still is `src/game/pace.ts`: one answer to how much of a frame anybody gets, whoever’s asking. Backwards is `src/game/wane.ts`. Both ask about the ground under somebody’s feet, so the world and the ring are the same code.
 - The map is never laid again. Only the squares in the ring are changed, and changed back (`freeze` and `thaw` in `src/world/map.ts`). Everything that asks about the ground gets the right answer without knowing why: walking, creatures finding their way, shots, the Pocket Door.
 - The picture is the other world’s own ground, painted on the shape of this one’s, a bit each frame while the ring opens (`windows` in `src/game/render.ts`). The weather, the light and the dark over there are drawn on top, inside the edge only (`spill`).
 
@@ -61,8 +73,9 @@ All optional. A save from any version since 1.1.0 opens.
 | Field | What it is | Limit |
 |---|---|---|
 | `ready` | The numbers you keep to hand for leaving ajar | 3 |
-
 | `route` | The route you’re on: both numbers, every world so far, charges, and what you had when you set off. Only there while you’re walking it | 400 worlds |
 | `routes` | How many you’ve finished, which cards have been dealt, and today’s best | |
+
+`story.kinds` is how many sorts of strange number there were when the save was last opened. When there are more, the list of places to leave alone is filled in again.
 
 An open ring is never saved. A route that doesn’t add up is let go of when the game’s opened, and nothing found on it is lost.

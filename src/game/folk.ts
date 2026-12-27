@@ -12,6 +12,8 @@ import { folkDef } from './foes.ts';
 import { did } from './deeds.ts';
 import { FIRM, grip } from './footing.ts';
 import { fleet, leaks } from './ground.ts';
+import { pace } from './pace.ts';
+import { turned } from './wane.ts';
 import { G } from './game.ts';
 import { closeFor } from './quests.ts';
 import * as S from './state.ts';
@@ -152,11 +154,14 @@ const HOME = () => G.kind === 'world';
 /** They’ve stopped walking. Their feet haven’t. */
 function coast(a: Actor, dt: number): void { const g = grip(a); if (g >= FIRM || a.moving) { if (g >= FIRM) a.vx = a.vy = 0; return; } a.vx = damp(a.vx, 0, g, dt); a.vy = damp(a.vy, 0, g, dt); if (Math.hypot(a.vx, a.vy) < 3) a.vx = a.vy = 0; else move(G.map, a, a.vx * dt, a.vy * dt); }
 
-export function updateFolk(dt: number): void {
+export function updateFolk(real: number): void {
   const p = G.player, night = bed(), talking = G.talking, wild = HOME() && gust.v > 0.12;
   for (const a of G.actors) {
     if (a.gone || a === p) continue;
     if (a.team === 'foe') { if (a.person) checkYield(a); continue; }
+    // Stood where you left them, in the middle of whatever it was. What they were saying carries on, and so does anybody who’s talking to you.
+    const dt = a.script || a === talking || a.mode === 'script' ? real : real * pace(a);
+    if (dt < real * 0.02) { if (a.bubble && (a.bubble.t += real) > a.bubble.dur) a.bubble = undefined; continue; }
     a.t += dt;
     a.flash = Math.max(0, a.flash - dt);
     a.hurtT = Math.max(0, a.hurtT - dt * 0.4);
@@ -287,7 +292,7 @@ function follower(a: Actor, dt: number): void {
   a.cd -= dt;
   if (a.act !== 'idle') { a.actT += dt; if (a.actT > a.actDur) a.act = 'idle'; }
   let f: Actor | undefined, fd = Infinity;
-  if (G.inCombat()) for (const q of G.actors) if (q.team === 'foe' && !q.dead && q.aggro && !q.hidden) { const k = dist(q.x, q.y, a.x, a.y) + dist(q.x, q.y, p.x, p.y) * 0.4; if (k < fd && k < 330) { fd = k; f = q; } }
+  if (G.inCombat()) for (const q of G.actors) if (q.team === 'foe' && !q.dead && q.aggro && !q.hidden && !(q.hp < q.maxHp && turned(q))) { const k = dist(q.x, q.y, a.x, a.y) + dist(q.x, q.y, p.x, p.y) * 0.4; if (k < fd && k < 330) { fd = k; f = q; } }
   if (f && !G.busy) {
     const e = dist(a.x, a.y, f.x, f.y), gun = !a.pet && ['guard', 'hunter', 'smith', 'drifter'].includes(a.person!.job), reach = gun ? 150 : 26 + f.r;
     a.face(f.x, f.y);

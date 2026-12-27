@@ -11,6 +11,7 @@ import type { Tier } from '../content/voices.ts';
 import type { QuestKind } from '../world/people.ts';
 import type { Keys } from '../engine/keys.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
+import { RARES } from '../world/profile.ts';
 import { DEED_MAX, isDeed, type Deed } from './deeds.ts';
 
 export interface Slot { id: string; n: number }
@@ -136,7 +137,7 @@ export function newSave(slot: number, name: string, look: Save['look'], born: nu
     v: 1, slot, name, look, born, playtime: 0, clock: 19 * 60, hp: 100, energy: 100, credits: 0, fame: 0,
     bag: slots(BAG), locker: [], weapons: [], hands: [null, null, null], hand: 0, quick: null, up: {},
     where: { kind: 'garage', seed: -1 }, worlds: {}, dialled: [], marks: {}, quests: [], crew: [], active: null, dog: false,
-    act: 0, story: { v15: 1, v16: 1 }, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [], plain: [],
+    act: 0, story: { v15: 1, v16: 1, kinds: RARES.length }, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [], plain: [],
   };
 }
 /** Only what isn’t the usual is written down. */

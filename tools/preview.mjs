@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { begin, open, talk } from '../tests/e2e/lib.mjs';
-const NAME = 'Ring test', out = resolve(process.argv[2] ?? 'release/page'), { page, errors, close } = await open();
+const NAME = 'Route test', out = resolve(process.argv[2] ?? 'release/page'), { page, errors, close } = await open();
 await begin(page); await talk(page);
 const told = await page.evaluate((name) => {
   const { G, S, places, profile, wedge, wedgeOf } = MVX, s = G.save; s.name = name; s.act = 2;
@@ -18,8 +18,10 @@ const told = await page.evaluate((name) => {
   for (const n of L) { const d = S.delta(s, n), p = profile(n, s.zero); d.visits = 1; d.name = wedgeOf(p).name + (p.danger === 9 ? ', fierce' : ''); s.dialled.push(n); } for (const n of [L.at(-3), L.at(-2), L.at(-4)]) wedge.keep(n, true);
   // Somebody to come along.
   let mate; for (let n = 3000; !mate && n < 3400; n++) { const p = plain(n); if (p) { mate = places.buildWorld(n).people.find((q) => q.canJoin && !q.story && q.species === 'human'); if (mate) { s.crew.push({ seed: n, id: mate.id, name: mate.name, sprite: mate.sprite, portrait: mate.portrait, danger: mate.danger, species: mate.species, traits: mate.traits, job: mate.job, mood: 70, pitch: mate.pitch, hue: mate.hue }); s.active = `${n}:${mate.id}`; } } }
-  places.enterWorld(here); s.clock += ((10 - G.hour + 24) % 24) * 60; G.busy = 0; s.hp = G.player.hp = G.player.maxHp; G.persist();
-  const m = G.map, g = m.groups.map((q) => [Math.round(q.x - m.spawn.x), Math.round(q.y - m.spawn.y)]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b)).slice(0, 4); return { worlds: L.length, with: s.crew[0]?.name, creatures: g, crystals: S.count(s, 'rift') };
+  S.delta(s, here).visits = 1; S.delta(s, here).name = 'By the water'; s.dialled.push(here);
+  // At home, next to the card rack, in the morning.
+  s.clock = 6 * S.DAY + 9 * 60; places.enterGarage(); { const r = G.map.byTag.get('rack'), p = G.player; p.x = r.x; p.y = r.y + 16; p.face(r.x, r.y); G.snapCam(); } G.busy = 0; s.hp = G.player.hp = G.player.maxHp; G.persist();
+  return { worlds: L.length, with: s.crew[0]?.name, crystals: S.count(s, 'rift') };
 }, NAME);
 await page.waitForTimeout(400);
 const save = await page.evaluate(() => localStorage.getItem('mvx.save' + MVX.G.save.slot)), set = await page.evaluate(() => localStorage.getItem('mvx.settings')); if (errors.length) throw new Error(errors.join('\n')); if (!save) throw new Error('nothing was saved'); await close();

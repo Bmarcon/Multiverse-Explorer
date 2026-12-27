@@ -54,6 +54,7 @@ import { initSword } from './story/sword.ts';
 import * as rare from './game/rare/index.ts';
 import { initRare } from './game/rare/index.ts';
 import { initGun } from './game/gun.ts';
+import { flow, paceAt, world as slowly } from './game/pace.ts';
 import * as wedge from './game/wedge.ts';
 import * as routes from './game/route.ts';
 import { initPets } from './game/pets.ts';
@@ -103,7 +104,7 @@ function step(dt: number): void {
     for (let i = G.waits.length - 1; i >= 0; i--) { const w = G.waits[i]!; w.t -= dt; if (w.t <= 0) { G.waits.splice(i, 1); w.ok(); } }
     if (G.portal) { G.portal.t += dt; if (G.portal.closing && G.portal.t > 1.4) G.portal = null; }
     if (!paused) {
-      G.time += dt;
+      flow(dt); G.time += dt * slowly();
       if (G.hitstop > 0) { G.hitstop -= dt; dt *= 0.06; }
       world(dt);
     }
@@ -117,7 +118,7 @@ function step(dt: number): void {
 function world(dt: number): void {
   const s = G.save, p = G.player;
   s.playtime += dt;
-  if (!G.busy) s.clock += dt * 1.6;
+  if (!G.busy) s.clock += dt * 1.6 * slowly();
   if (G.busy === 0) p.t += dt;
   G.combatT = Math.max(0, G.combatT - dt);
   p.flash = Math.max(0, p.flash - dt);
@@ -133,7 +134,7 @@ function world(dt: number): void {
   updatePickups(dt);
   updateRecall(dt);
   if (!G.busy) { G.explore(); discover(); }
-  for (const f of G.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += f.g * dt; }
+  for (const f of G.fx) { const d = dt * paceAt(f); f.t += d; f.x += f.vx * d; f.y += f.vy * d; f.vy += f.g * d; }
   G.fx = G.fx.filter((f) => f.t < f.dur);
   for (const t of G.texts) t.t += dt;
   G.texts = G.texts.filter((t) => t.t < (t.dur ?? 0.95));

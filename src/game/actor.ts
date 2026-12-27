@@ -46,7 +46,7 @@ export class Actor {
   guard = false;                        // nothing gets through until it leaves itself open
   soak = 0; jolt = 0; steam = 0; shoved = 0; told = false; shattered = false;
   // what somebody else’s ground is doing to them: how big it’s made them, how long they’ve been breathing it, how long since they could see you, and whether you broke a truce
-  size = 1; air = 0; blind = 0; sore = false;   // wet, lately shocked, lately steamed, still sliding, and has it been said what it’s made of
+  size = 1; air = 0; blind = 0; sore = false; left = 0;   // wet, lately shocked, lately steamed, still sliding, and has it been said what it’s made of
   pin = 0; expose = 0; steady = false; lure?: { at: Actor; t: number };
   onDeath?: () => void;
   strike?: () => void; dashX = 0; dashY = 0; dashing = false; yielded = false; stop?: number; held = false; foeT = 0; queue: (() => void)[] = []; script?: { x: number; y: number; speed: number; done: () => void };

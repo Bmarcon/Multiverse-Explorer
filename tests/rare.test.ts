@@ -21,8 +21,8 @@ import { AUTHORED_SEEDS, findRare, findSeed, isListed, profile, rareOf, type Rar
 const of = (k: Rare, n = 0, people = 4) => findRare(new Rng(77 + n), k, (p) => p.danger <= 5 && p.people >= people);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-test('about one number in a hundred and fifty, and never one with a line of its own', () => {
-  let n = 0; for (let i = 1000; i < 61000; i++) if (rareOf(i)) { n++; assert.ok(!isListed(i)); } assert.ok(n > 60000 / 190 && n < 60000 / 115, String(n));
+test('about one number in a hundred, and never one with a line of its own', () => {
+  let n = 0; for (let i = 1000; i < 61000; i++) if (rareOf(i)) { n++; assert.ok(!isListed(i)); } assert.ok(n > 60000 / 140 && n < 60000 / 82, String(n));
   for (const s of AUTHORED_SEEDS) assert.equal(rareOf(s), undefined);
   for (let i = 0; i < 400; i++) assert.equal(rareOf(findSeed(new Rng(i), i % 2 ? { state: 'thriving' } : { maxDanger: 4 })), undefined);
 });
@@ -37,8 +37,8 @@ test('each has an arrival, a page and a way to be told about it', () => {
     const s = start(42, 0, 500 + k), n = of(r.id, k); toasts.length = 0; P.enterWorld(n); assert.ok(s.codex.rare.includes(r.id)); assert.ok(s.journal.some((j) => JSON.stringify(j).includes(r.log))); assert.ok(rule.strange); frame();
     P.startRecall(-1); assert.ok(G.door, 'the way home always works'); P.closeDoor();
   }
-  const s = start(42), told: string[] = []; assert.equal(hearsay(s), undefined); for (let i = 0; i < 40; i++) S.delta(s, 5000 + i).visits = 1;
-  for (let i = 0; i < 3; i++) { const h = hearsay(s)!; assert.equal(rareOf(h.seed), h.kind); assert.ok(h.t.includes(String(h.seed))); assert.deepEqual(hearsay(s), h, 'the same number if you ask again'); told.push(h.kind); s.story['heard:' + h.kind] = 1; } assert.equal(new Set(told).size, 3); assert.equal(hearsay(s), undefined);
+  const s = start(42), told: string[] = []; assert.equal(hearsay(s), undefined); for (let i = 0; i < 70; i++) S.delta(s, 5000 + i).visits = 1;
+  for (let i = 0; i < RARE_LIST.length; i++) { const h = hearsay(s)!; assert.equal(rareOf(h.seed), h.kind); assert.ok(h.t.includes(String(h.seed))); assert.deepEqual(hearsay(s), h, 'the same number if you ask again'); told.push(h.kind); s.story['heard:' + h.kind] = 1; } assert.equal(new Set(told).size, RARE_LIST.length); assert.equal(hearsay(s), undefined);
 });
 test('what the story needs can always be walked to', () => {
   for (const r of RARE_LIST) for (let k = 0; k < 14; k++) {

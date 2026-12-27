@@ -7,7 +7,7 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 | 1 | The first wedge: the ring, the look, the dial, opening, closing, everybody in it | Done. It’s fun |
 | 2 | The rest of the ordinary wedges: every world does something | Built, tested and merged. In the preview, and in an Android package still numbered 1.7.0 |
 | 3 | The Long Way Home: the card rack, charges, calling it in, today’s route | Built and tested |
-| 4 | Still and Backwards | |
+| 4 | Still and Backwards | Built and tested |
 | 5 | Creatures from wedges | |
 | 6 | What They Know | |
 | 7 | Flooded | |
@@ -29,6 +29,10 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 - You set off with one charge. Each world has two to give, the first quicker than the second. Anywhere you’ve already been on the route is free, so you can always go back.
 - A number the needle won’t settle on costs two charges.
 - Falling costs what calling it in does, and never on top of the usual price for falling.
+- **Strange worlds.** You earn a strange number’s door by seeing that number through, once for each.
+- Holding the forcefield up counts as moving in Still, so there’s a way to let something come to you. Standing still doesn’t mend you or fill you up.
+- In Backwards you have to get away as well as stop hitting. The first blow never finishes anything.
+- Mend Still and it goes ordinary. Backwards stays as it is.
 - Trains, arches and doors in the wild go your way if it’s one digit off, and then they’re free. Otherwise they say so.
 - Today’s route pays the once. After that it’s for the count.
 - The version number, What’s new and the README wait for the last step.
@@ -36,5 +40,5 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 ## To do later, so it isn’t forgotten
 
 - Things coming through from dangerous worlds (step 5). Until then the dial doesn’t promise any.
-- Strange and rare worlds only do what the ordinary country under them would, until their own steps (4, 7 and 8).
+- Strange and rare worlds only do what the ordinary country under them would, until their own steps (7 and 8).
 - Sounds have been checked for playing at the right moments. Nobody’s listened to them yet.

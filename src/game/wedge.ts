@@ -4,7 +4,7 @@ import { clamp, dist, TAU } from '../engine/math.ts';
 import type { Sfx } from '../engine/audio.ts';
 import { UPGRADE } from '../content/weapons.ts';
 import { CELL, FlowField } from '../world/map.ts';
-import { wedgeOf, type Does, type Wedge } from '../world/wedges.ts';
+import { BEYOND, strange, wedgeOf, type Does, type Wedge } from '../world/wedges.ts';
 import type { Actor } from './actor.ts';
 import { hurt } from './combat.ts';
 import { ring, walk } from './folk.ts';
@@ -21,16 +21,18 @@ const HEEL = 26;
 
 // ---- what the dial wants to know ------------------------------------------------------------------------------------
 /** The worse the world, the harder it is to hold the door. A rich one costs more, so that it never pays for itself. */
-export const costOf = (w: Wedge): number => 1 + Math.round(w.hard * 2) + (w.does.includes('bounty') ? 1 : 0);
+export const costOf = (w: Wedge): number => 1 + Math.round(w.hard * 2) + (w.does.some((d) => d === 'bounty' || d === 'still' || d === 'back') ? 1 : 0);
+/** What this number does for you. A strange one only does the ordinary thing till you’ve seen it through, and `more` says so. */
+export function mine(n: number, s = G.save): { w: Wedge; more: boolean } { const p = G.profile(n), d = p.rare && BEYOND[p.rare], won = !!s.worlds[n]?.flags.won; return { w: d && won ? strange(p, d) : wedgeOf(p), more: !!d && !won }; }
 /** Whether you’ve got this one with you. Always, unless you’re on a route: then it’s the ones you packed and the places you’ve passed. */
 export const pack = { ok: (_n: number): boolean => true };
 /** What this number would do, and why it can’t if it can’t. */
-export function offer(n: number, s = G.save): { w: Wedge | null; off?: string } {
+export function offer(n: number, s = G.save): { w: Wedge | null; off?: string; more?: boolean } {
   if (!s.worlds[n]?.visits) return { w: null, off: 'Go there first' };
-  const w = wedgeOf(G.profile(n)); if (n === s.zero) return { w: null, off: 'Nothing there would come through' };
-  if (G.kind !== 'world') return { w, off: G.kind === 'citadel' ? 'Not in the Citadel' : 'Only out in a world' };
-  if (n === G.seed) return { w, off: 'Already here' }; if (!pack.ok(n)) return { w, off: 'You didn’t pack that one' };
-  const c = costOf(w); return S.count(s, 'rift') < c ? { w, off: `Needs ${c} rift crystal${c > 1 ? 's' : ''}` } : { w };
+  const { w, more } = mine(n, s); if (n === s.zero) return { w: null, off: 'Nothing there would come through' };
+  if (G.kind !== 'world') return { w, more, off: G.kind === 'citadel' ? 'Not in the Citadel' : 'Only out in a world' };
+  if (n === G.seed) return { w, more, off: 'Already here' }; if (!pack.ok(n)) return { w, more, off: 'You didn’t pack that one' };
+  const c = costOf(w); return S.count(s, 'rift') < c ? { w, more, off: `Needs ${c} rift crystal${c > 1 ? 's' : ''}` } : { w, more };
 }
 /** The few you’ve got to hand. Only ones that still do something. */
 export const ready = (s = G.save): number[] => (s.ready ?? []).filter((n) => s.worlds[n]?.visits && n !== s.zero);
@@ -41,8 +43,8 @@ export function keep(n: number, on: boolean, s = G.save): void {
 }
 
 /** What it sounds like when it takes hold, and what colour it kicks up. */
-const ARRIVES: Partial<Record<Does, [Sfx, number]>> = { ice: ['freeze', 0.8], storm: ['thunder', 1.1], embers: ['burn', 0.8], spores: ['acid', 0.7], wet: ['splash', 1.2], thick: ['splash', 0.7], wind: ['dodge', 0.5], night: ['quiet', 1.2], noon: ['perfect', 0.7], fog: ['quiet', 1.6], roots: ['rustle', 0.5], live: ['zap', 0.7], split: ['catch', 1.2], brittle: ['break', 1.5], mend: ['heal', 1], thirst: ['heal', 0.8], bounty: ['coin', 0.8], gentle: ['heal', 1.2], loose: ['rustle', 0.8], finish: ['hollow', 1], giants: ['growl', 0.8], tiny: ['blink', 1.4], swift: ['blink', 1], doubles: ['pulse', 1], lowgrav: ['unfold', 0.6] };
-const DUST: Partial<Record<Does, string>> = { embers: '#ff9a4a', spores: '#c8a0ff', roots: '#8ac05a', wet: '#a9d3ee', thick: '#b8fff0', mend: '#b6ff9a', split: '#d8c0ff', live: '#ffe45e', loose: '#ffb23e', thirst: '#ff8fb4', finish: '#f0e2c0', night: '#8a80d0', noon: '#ffe9a8', bounty: '#ffd75e', storm: '#fff08a', giants: '#ffcf9a', fog: '#dfe6ee' };
+const ARRIVES: Partial<Record<Does, [Sfx, number]>> = { still: ['tick', 0.45], back: ['unfold', 0.55], ice: ['freeze', 0.8], storm: ['thunder', 1.1], embers: ['burn', 0.8], spores: ['acid', 0.7], wet: ['splash', 1.2], thick: ['splash', 0.7], wind: ['dodge', 0.5], night: ['quiet', 1.2], noon: ['perfect', 0.7], fog: ['quiet', 1.6], roots: ['rustle', 0.5], live: ['zap', 0.7], split: ['catch', 1.2], brittle: ['break', 1.5], mend: ['heal', 1], thirst: ['heal', 0.8], bounty: ['coin', 0.8], gentle: ['heal', 1.2], loose: ['rustle', 0.8], finish: ['hollow', 1], giants: ['growl', 0.8], tiny: ['blink', 1.4], swift: ['blink', 1], doubles: ['pulse', 1], lowgrav: ['unfold', 0.6] };
+const DUST: Partial<Record<Does, string>> = { still: '#cfe4ff', back: '#d7b8ff', embers: '#ff9a4a', spores: '#c8a0ff', roots: '#8ac05a', wet: '#a9d3ee', thick: '#b8fff0', mend: '#b6ff9a', split: '#d8c0ff', live: '#ffe45e', loose: '#ffb23e', thirst: '#ff8fb4', finish: '#f0e2c0', night: '#8a80d0', noon: '#ffe9a8', bounty: '#ffd75e', storm: '#fff08a', giants: '#ffcf9a', fog: '#dfe6ee' };
 const sorts = (w: Ajar): Does[] => [...w.does, ...(w.other?.does ?? [])];
 
 // ---- the circle ---------------------------------------------------------------------------------------------------------
@@ -149,6 +151,7 @@ function tick(dt: number): void {
 // ---- people --------------------------------------------------------------------------------------------------------------------
 const AWAY = ['Is that supposed to be there?', 'There’s weather in it.', 'I’ll stand over here, thanks.', 'Mind the edge! Is there an edge?', 'Were you born in a barn?', 'Whose is that?', 'I’m not stepping in somebody else’s weather.'];
 const ABOUT: Partial<Record<Does, string[]>> = {
+  still: ['Is that a photograph?', 'It moved. When you did. Do that again.', 'I left my cup in there. I can see it. It’s still steaming the same steam.'], back: ['That one’s got up again.', 'It’s making me want to say goodbye.', 'I felt better before I looked at it.'],
   ice: ['Shut the door, you’re letting the cold in.', 'My feet have gone numb looking at it.', 'You’ll catch your death in there.'], storm: ['My washing’s out!', 'That one had somebody’s name on it.'], embers: ['Is somebody burning toast?', 'Watch your sleeves.'], spores: ['Don’t breathe in. Don’t breathe out either.', 'I’ll be sneezing till Thursday.'],
   wet: ['It’s only raining there. Only there.', 'You’ll want a hat.'], thick: ['There’s a bubble. Why’s there a bubble?', 'It’s like looking into a tank.'], wind: ['Hold on to your hat. That was my hat.', 'It’s blowing one way. Just the one.'], night: ['Who turned that bit off?', 'It’s gone bedtime in there.'], noon: ['It’s lunchtime in there.', 'I burn easily.'], fog: ['Did you see where the pump went?', 'I can’t see my own gate.'],
   giants: ['Don’t come out that size.', 'I can see up your nose.'], tiny: ['Ooh, look at him. Don’t tread on him.', 'I had a doll’s house like that.'], gentle: ['Why’s it gone so polite?', 'The wolf’s sat down. I don’t like it.'], bounty: ['It smells of money.', 'Finders keepers, is it?'], mend: ['It smells of mint sauce.', 'My knee feels better just looking at it.'], thirst: ['Those flowers are looking at me.', 'I wouldn’t pick one.'],

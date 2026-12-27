@@ -93,6 +93,8 @@ export const CASES: { id: string; name: string; pieces: Piece[] }[] = [
     { id: 'p.midnight', art: 'icons_128', name: 'Midnight', card: 'A street lamp about the size of your thumb. It’s on.', blank: 'It’s darker inside this case. It isn’t the bulb. We’ve changed the bulb.' },
     { id: 'p.mirror', art: 'keep_67', name: 'Mirror', card: 'A likeness. It blinked first.', blank: 'You can see yourself in the glass. You look as if you’re waiting for something.' },
     { id: 'p.sleeping', art: 'pr_life_4', name: 'Sleeping', card: 'A blanket, very quietly folded.', blank: 'There’s a note that says “Ssh.”' },
+    { id: 'p.still', art: 'icons_152', name: 'Still', card: 'One brass cog. Please walk past at your own speed.', blank: 'There’s a clock in this case. It’s only ever right when you’re looking for the way out.' },
+    { id: 'p.backwards', art: 'icons_39', name: 'Backwards', card: 'A dog’s lead. It’s been washed.', blank: 'The card for this one says “Thank you for coming.” It’s been put up on the way in.' },
     { id: 's.one', art: 'pr_life_1', name: 'Hill', card: 'A stone with a note in it. A musical note, not a written one.', blank: 'This plinth goes up through the ceiling. There’s a very small ladder.' },
     { id: 's.dogs', art: 'pr_life_21', name: 'Barking', card: 'One dog lead. You were the one on the end of it.', blank: 'Something has been chewing the corner of this one. Those are tooth marks.' },
     { id: 's.street', art: 'pr_life_18', name: 'Larch Close', card: 'A garden gnome with a key underneath. Please put the key back.', blank: 'Someone has mown the velvet in this case, in stripes.' },
