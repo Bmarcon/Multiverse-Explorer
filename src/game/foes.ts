@@ -4,7 +4,9 @@ import { BOSS, BROOD, ENEMIES, dmgScale, hpScale, type EnemyDef } from '../conte
 import type { SpawnGroup } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
 import { Actor, move } from './actor.ts';
-import { blast, fair, hurt, later, rift, shoot, statuses } from './combat.ts';
+import { blast, fair, hurt, later, leak, rift, shoot, statuses } from './combat.ts';
+import { FIRM, grip } from './footing.ts';
+import { drift, fleet, given, holds, murk, pushed } from './ground.ts';
 import { G, type Tele } from './game.ts';
 import * as S from './state.ts';
 import { rule } from './rare/rules.ts';
@@ -69,7 +71,7 @@ export function updateGroups(): void {
 }
 export function groupCleared(i: number): boolean { return !G.actors.some((a) => a.group === i && !a.dead && !a.gone); }
 
-export const dmgOf = (a: Actor, k = 1) => (a.scale > 1.5 ? 1.3 : a.scale < 0.7 ? 0.6 : 1) * a.def!.dmg * (a.def!.boss ? BOSS.dmg : 1) * dmgScale(a.level) * k * (a.elite ? 1.25 : 1) * (a.enraged ? 1.12 : 1);
+export const dmgOf = (a: Actor, k = 1) => (a.scale > 1.5 ? 1.3 : a.scale < 0.7 ? 0.6 : 1) * a.def!.dmg * (a.def!.boss ? BOSS.dmg : 1) * dmgScale(a.level) * k * (a.elite ? 1.25 : 1) * (a.enraged ? 1.12 : 1) * given(a);
 export const tele = (t: Partial<Tele> & { shape: Tele['shape']; x: number; y: number; dur: number }): Tele => { const q: Tele = { r: 40, ang: 0, w: 24, t: 0, foe: true, ...t }; G.teles.push(q); return q; };
 
 /** Player first, but a companion in its face will do. Somebody asking for trouble comes before either. */
@@ -87,12 +89,12 @@ function steer(a: Actor, tx: number, ty: number, sp: number, dt: number, direct 
   // Keep out of each other's boots.
   for (const o of G.actors) if (o !== a && !o.dead && !o.gone && o.team === 'foe') { const d = dist(a.x, a.y, o.x, o.y), w = a.r + o.r + 3; if (d < w && d > 0.1) { dx += ((a.x - o.x) / d) * 0.9; dy += ((a.y - o.y) / d) * 0.9; } }
   const n = Math.hypot(dx, dy) || 1;
-  a.vx = damp(a.vx, (dx / n) * sp, 7, dt);
-  a.vy = damp(a.vy, (dy / n) * sp, 7, dt);
+  const g = Math.min(7, grip(a)); a.vx = damp(a.vx, (dx / n) * sp, g, dt);
+  a.vy = damp(a.vy, (dy / n) * sp, g, dt);
   a.moving = sp > 4;
   if (a.act === 'idle') { a.fx = damp(a.fx, dx / n, 9, dt); a.fy = damp(a.fy, dy / n, 9, dt); }
 }
-const stop = (a: Actor, dt: number) => { a.vx = damp(a.vx, 0, 10, dt); a.vy = damp(a.vy, 0, 10, dt); a.moving = false; };
+const stop = (a: Actor, dt: number) => { const g = Math.min(10, grip(a)); a.vx = damp(a.vx, 0, g, dt); a.vy = damp(a.vy, 0, g, dt); a.moving = false; };
 
 /** Cuts off whatever they were about to do, and takes its mark off the ground. Big ones can only be caught early, and some things cannot be called back at all. */
 export function interrupt(a: Actor, secs: number): boolean {
@@ -181,8 +183,10 @@ export const M: Record<string, Move> = {
 /** Lightning: a circle on the ground, a breath, then the sky. */
 export function strikeAt(x: number, y: number, r: number, wait: number, dmg: number, from?: Actor): void {
   tele({ shape: 'circle', x, y, r, dur: wait });
-  later(wait, () => { blast(x, y, r, dmg, { team: 'foe', from, status: ['shock', 0.4] }); for (let i = 0; i < 5; i++) G.addFx({ sprite: 'fx_7', x: x + (Math.random() - 0.5) * 10, y: y - 14 - i * 34, dur: 0.2, scale: 1.1, rot: Math.PI / 2 }); G.addFx({ sprite: 'fx_13', x, y, dur: 0.35, scale: r / 40, grow: 0.4, ground: true }); G.sfx('zap', x, y, 0.5); G.shake(4); });
+  later(wait, () => { blast(x, y, r, dmg, { team: 'foe', from, status: ['shock', 0.4] }); bolt(x, y, r); });
 }
+/** What it looks like when it gets there. */
+export function bolt(x: number, y: number, r: number): void { for (let i = 0; i < 5; i++) G.addFx({ sprite: 'fx_7', x: x + (Math.random() - 0.5) * 10, y: y - 14 - i * 34, dur: 0.2, scale: 1.1, rot: Math.PI / 2 }); G.addFx({ sprite: 'fx_13', x, y, dur: 0.35, scale: r / 40, grow: 0.4, ground: true }); G.sfx('zap', x, y, 0.5); G.shake(4); }
 /** Moves that only one person has. */
 export const OWN: Record<string, Move> = {};
 export const DECK: Record<string, { near: string[]; far: string[]; rage: string[] }> = {
@@ -243,7 +247,7 @@ export function updateFoes(dt: number): void {
     if (e.boss && a.aggro) { G.boss = a; if (!a.enraged && a.hp < a.maxHp * 0.5) { a.enraged = true; G.shake(7); G.sfx(e.hush ? 'quiet' : 'alert', a.x, a.y, 0.5); G.addFx({ sprite: 'fx_3', x: a.x, y: a.y - 20, dur: 0.5, scale: 1.6, grow: 1 }); a.queue.length = 0; a.cd = 0.5; } }
     if (a.hidden) continue;
     const t = target(a), d = dist(a.x, a.y, t.x, t.y) - a.r * 0.6;
-    const slow = (G.law('swift') ? 1.2 : 1) * (a.st.chill ? 0.55 : 1) * (a.enraged ? 1.18 : 1) * (a.pin > 0 ? (e.boss ? 0.6 : 0) : 1);
+    const slow = fleet(a) * (a.st.chill ? 0.55 : 1) * (a.enraged ? 1.18 : 1) * (a.pin > 0 ? (e.boss ? 0.6 : 0) : 1);
     if (a.st.shock || a.act === 'stun') {
       if (a.act === 'stun') { a.actT += dt; if (a.actT >= a.actDur) a.act = 'idle'; }
       if (G.teles.some((q) => q.by === a)) G.teles = G.teles.filter((q) => q.by !== a);
@@ -253,6 +257,7 @@ export function updateFoes(dt: number): void {
       if (a.actT >= a.actDur) { a.act = 'idle'; const s = a.strike; a.strike = undefined; s?.(); }
     } else if (a.act === 'strike' || a.act === 'recover') {
       a.actT += dt;
+      if (a.dashing && !a.hover && pushed('roots', a)) leak.trip(a);
       if (a.dashing) {
         a.vx = a.dashX; a.vy = a.dashY;
         if (!a.hitDone) for (const q of [p, ...G.actors.filter(fair)]) if (dist(a.x, a.y, q.x, q.y) < a.r + q.r + 5) { a.hitDone = true; const m = Math.hypot(a.dashX, a.dashY); hurt(q, dmgOf(a, a.tick), { from: a, kx: (a.dashX / m) * 260, ky: (a.dashY / m) * 260, status: e.status }); break; }
@@ -270,8 +275,8 @@ export function updateFoes(dt: number): void {
         a.guardX = undefined;
         if (a.modeT <= 0) { a.modeT = 1.5 + Math.random() * 3; const an = Math.random() * TAU, r = e.boss ? 0 : 20 + Math.random() * 50; a.tx = a.homeX + Math.cos(an) * r; a.ty = a.homeY + Math.sin(an) * r; }
         if (e.speed && dist(a.x, a.y, a.tx, a.ty) > 10 && dist(a.x, a.y, a.homeX, a.homeY) < 400) steer(a, a.tx, a.ty, e.speed * 0.4 * slow, dt, true); else if (dist(a.x, a.y, a.homeX, a.homeY) > 200) steer(a, a.homeX, a.homeY, e.speed * slow, dt, true); else stop(a, dt);
-        const sight = ((e.boss ? 190 : e.human ? 185 : 150) + a.level * 5) * (G.wears('moth') && !e.boss ? 0.65 : 1) * rule.sight;
-        if (a.lostT <= 0 && far < sight && !(G.kind === 'world' && G.prof?.law === 'gentle' && !e.human && !e.boss && !e.hush) && !G.busy && !G.dead && G.map.clear(a.x, a.y, p.x, p.y)) alert(a);
+        const sight = ((e.boss ? 190 : e.human ? 185 : 150) + a.level * 5) * (G.wears('moth') && !e.boss ? 0.65 : 1) * rule.sight * (murk(p) || murk(a) ? 0.38 : pushed('noon', p) ? 1.35 : 1);
+        if (a.lostT <= 0 && far < sight && !(G.kind === 'world' && !a.sore && holds('gentle', a) && !e.human && !e.boss && !e.hush) && !G.busy && !G.dead && G.map.clear(a.x, a.y, p.x, p.y)) alert(a);
       }
     } else {
       a.cd -= dt; a.foeT += dt;
@@ -300,8 +305,10 @@ export function updateFoes(dt: number): void {
       else if (!lost && far < 420) G.combatT = Math.max(G.combatT, 1.4);
     }
     if (rule.lights.length && !a.human && (!e.boss || G.prof?.rare === 'midnight')) shy(a);
-    move(G.map, a, (a.vx + a.kx) * dt, (a.vy + a.ky) * dt);
-    a.kx = damp(a.kx, 0, 8, dt); a.ky = damp(a.ky, 0, 8, dt);
+    const ox = a.x, oy = a.y, g = grip(a), blown = drift(a); move(G.map, a, (a.vx + a.kx + (blown ? blown.x : 0)) * dt, (a.vy + a.ky + (blown ? blown.y : 0)) * dt);
+    // Whatever’s about to happen round somebody who’s sliding happens where they’ve slid to, so the mark on the ground goes with them.
+    if ((g < FIRM || blown) && a.act === 'wind') for (const q of G.teles) if (q.by === a && Math.abs(q.x - ox) < 1 && Math.abs(q.y - oy) < 1) { q.x = a.x; q.y = a.y; }
+    a.kx = damp(a.kx, 0, Math.min(8, g * 1.2), dt); a.ky = damp(a.ky, 0, Math.min(8, g * 1.2), dt);
     if (a.moving) a.moveT += dt * Math.max(0.5, Math.hypot(a.vx, a.vy) / Math.max(30, e.speed));
     if (a.bubble) { a.bubble.t += dt; if (a.bubble.t > a.bubble.dur) a.bubble = undefined; }
   }

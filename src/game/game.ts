@@ -7,12 +7,28 @@ import { ITEMS } from '../content/items.ts';
 import type { Force } from '../content/forces.ts';
 import type { Status } from '../content/weapons.ts';
 import { FlowField, GameMap, TILE, type Building, type Prop } from '../world/map.ts';
+import type { Does, Wedge } from '../world/wedges.ts';
 import { profile, type WorldProfile, rareOf, secretOf, secretly, type Rare } from '../world/profile.ts';
 import type { Person } from '../world/people.ts';
 import { Actor } from './actor.ts';
 import * as S from './state.ts';
 import { rule } from './rare/rules.ts';
 
+/** A door somebody’s propped open: a round piece of another world, for as long as it lasts. */
+export interface Ajar extends Wedge {
+  seed: number; x: number; y: number;
+  /** Which way the gun was pointing, a number that gives the edge its own shape, how long it’s been there, and how far open it is. */
+  an: number; s: number; t: number; k: number;
+  /** The squares it covers that haven’t gone back yet. `d` is how far they are from the middle, and "at" how far along they are the way the gun was pointing. */
+  cells: { i: number; x: number; y: number; d: number; at: number; ice: boolean }[];
+  /** Where you could walk to before it opened. Only if there’s ice in it, since nothing else makes a floor. */
+  home?: FlowField;
+  /** Squares that have gone back since the picture was last touched up. */
+  lost: { x: number; y: number }[];
+  groan: number; bite: number; said: number;
+  /** When each thing it does is next due, when you can next be stung, and how much it’s taken off a guardian. */
+  next?: Partial<Record<Does, number>>; zap?: number; spent?: number;
+}
 export interface Speaker { name: string; portrait: string; pitch: number; actor?: Actor; /** What they’re wearing, if they aren’t in the room to be looked at. */ hue?: number }
 export interface Choice { t: string; tag?: string; off?: string; v?: string }
 export interface Ui {
@@ -27,8 +43,8 @@ export interface Ui {
   hud(): void;
   modal(): boolean;
 }
-export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; team: 'player' | 'foe'; sprite: number; r: number; pierce: number; hit: Set<number>; status?: [Status, number]; home?: boolean; back?: Actor; t: number; boom?: number; tint?: string; from?: Actor; /** What it does to things, when that isn’t what your weapon does. */ by?: Force; heavy?: boolean; root?: boolean; orbit?: number; z: number; proof?: boolean; on?: (a: Actor) => void }
-export interface Zone { x: number; y: number; r: number; life: number; max: number; kind: 'fire' | 'acid' | 'frost' | 'hush'; team: 'player' | 'foe'; dmg: number; tick: number }
+export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; team: 'player' | 'foe'; sprite: number; r: number; pierce: number; hit: Set<number>; status?: [Status, number]; home?: boolean; back?: Actor; t: number; boom?: number; tint?: string; from?: Actor; /** What it does to things, when that isn’t what your weapon does. */ by?: Force; heavy?: boolean; root?: boolean; orbit?: number; z: number; proof?: boolean; on?: (a: Actor) => void; /** It’s been through a prism, and it only does that once. */ split?: boolean }
+export interface Zone { x: number; y: number; r: number; life: number; max: number; kind: 'fire' | 'acid' | 'frost' | 'hush'; team: 'player' | 'foe'; dmg: number; tick: number; /** Whose it is if it’s nobody’s: a ring sees to its own. */ on?: (z: Zone) => void }
 export interface Tele { shape: 'circle' | 'line' | 'cone'; x: number; y: number; r: number; ang: number; w: number; t: number; dur: number; foe: boolean; by?: Actor }
 export interface Wave { x: number; y: number; r: number; speed: number; max: number; dmg: number; hit: boolean; status?: [Status, number]; color: string }
 export interface Fx { sprite?: string; anim?: number; x: number; y: number; vx: number; vy: number; g: number; t: number; dur: number; size: number; color: string; rot?: number; scale?: number; grow?: number; tint?: string; flip?: boolean; ground?: boolean; /** The mark a swing leaves: whose, from where to where, how far out, and how thick. From and to being the same makes it a thrust. */ sweep?: { a: Actor; from: number; to: number; r: number; w: number } }
@@ -58,6 +74,10 @@ export class Game {
   time = 0; hitstop = 0; combatT = 0; busy = 0; recallT = -1; recallTo = -1; portal: { x: number; y: number; t: number; closing: boolean } | null = null;
   /** The doorway you fired. `t` counts from when it finished opening. */
   door: { x: number; y: number; to: number; t: number; open: boolean; clear: boolean } | null = null;
+  /** Doors left ajar here. There’s one, or for a moment two, when a new one’s opening and the last is on its way out. */
+  ajar: Ajar[] = [];
+  /** You’ve opened one since you got here, so you may be standing somewhere nobody could have walked to. */
+  wedged = false;
   /** Something big has just noticed you: a look at it, and its name. */
   look: { a: Actor; t: number } | null = null;
   gloom = 0; meter: { label: string; v: number; bad?: boolean } | null = null;

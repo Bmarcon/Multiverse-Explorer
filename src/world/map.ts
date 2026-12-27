@@ -49,6 +49,8 @@ export class GameMap {
   vents: { x: number; y: number; t: number }[] = [];     // floor that breathes fire on a beat
   slick = false;                                          // liquid can be walked on (ice, fused glass)
   slick2 = false;
+  /** Squares of ground that are following another world’s rules for now, and are frozen over. Water in them is a floor. */
+  readonly iced = new Set<number>();
   tiles2?: string;                                        // the other half of a stitched world
   seam?: { a: number; off: number; patchy: boolean; s: number };
   dark = 0;                                               // indoor darkness 0..1, -1 follows the clock
@@ -131,7 +133,14 @@ export class GameMap {
     return d + (noise2(q.s, px / 260, py / 260) - 0.5) * 0.9 + (noise2(q.s + 1, px / 46, py / 46) - 0.5) * 0.22 + (noise2(q.s + 2, px / 12, py / 12) - 0.5) * 0.06;
   }
   other(px: number, py: number): boolean { return !!this.seam && this.side(px, py) > 0; }
-  slickAt(px: number, py: number): boolean { return this.seam ? (this.other(px, py) ? this.slick2 : this.slick) : this.slick; }
+  slickAt(px: number, py: number): boolean { return this.icedAt(px, py) || this.frozen(px, py); }
+  /** Frozen since long before you got here. */
+  frozen(px: number, py: number): boolean { return this.seam ? (this.other(px, py) ? this.slick2 : this.slick) : this.slick; }
+  cell(px: number, py: number): number { const x = Math.floor(px / CELL), y = Math.floor(py / CELL); return x < 0 || y < 0 || x >= this.w * 2 || y >= this.h * 2 ? -1 : y * this.w * 2 + x; }
+  icedAt(px: number, py: number): boolean { return this.iced.size > 0 && this.iced.has(this.cell(px, py)); }
+  /** Freezes one square, or lets it go again. Only that square’s worked out: doing the whole map takes long enough for a phone to stumble. */
+  freeze(i: number): void { if (i < 0 || this.iced.has(i)) return; this.iced.add(i); if (this.solid[i] === 2) this.solid[i] = 0; }
+  thaw(i: number): void { if (!this.iced.delete(i)) return; const W = this.w * 2; if (this.solid[i] === 0 && this.liquidCell(i % W, Math.floor(i / W))) this.solid[i] = 2; }
   wobble(px: number, py: number): number {
     const s = (this.profile?.seed ?? 5) & 0xfff;
     return (noise2(s, px / 34, py / 34) - 0.5) * 0.34 + (noise2(s + 9, px / 9, py / 9) - 0.5) * 0.12;

@@ -16,6 +16,7 @@ import { activeCompanion } from './folk.ts';
 import { deepKey, makeFoe } from './foes.ts';
 import { did } from './deeds.ts';
 import { G } from './game.ts';
+import { nightAt } from './ground.ts';
 import { caravanStock, extraTargets, loot, propHooks, spill, version } from './interact.ts';
 import { enterUnder, leaveRoom, travel, wait } from './places.ts';
 import { giveRelic, pickRelic } from './relics.ts';
@@ -312,9 +313,9 @@ async function fish(): Promise<void> {
     G.sfx('throw'); G.addFx({ sprite: 'fx_14', x, y, dur: 0.5, scale: 0.4, grow: 0.4 });
     await wait(frog ? 0.5 : 0.8 + Math.random() * 1.2);
     G.sfx('alert'); p.emote(47, 0.9); G.addFx({ sprite: 'fx_14', x, y, dur: 0.5, scale: 0.6, grow: 0.6 });
-    const hits = (await G.ui.open('reel', { title: 'A bite!', hint: 'Hold to wind in, let go to give it line. Stay on the fish.', pull: 0.8 + Math.random() * 0.5 + (G.night ? 0.15 : 0), size: frog ? 0.42 : 0.3, icon: 115 })) as number;
+    const hits = (await G.ui.open('reel', { title: 'A bite!', hint: 'Hold to wind in, let go to give it line. Stay on the fish.', pull: 0.8 + Math.random() * 0.5 + (nightAt(G.player) ? 0.15 : 0), size: frog ? 0.42 : 0.3, icon: 115 })) as number;
     if (!hits) { await say('You reel in a very clean hook.'); return; }
-    const r = Math.random() * (frog ? 0.75 : 1), night = G.night, id = hits >= 3 && r < 0.07 ? 'goldfish' : hits >= 3 && (night || G.prof?.hush) && r < 0.24 ? 'ghostfish' : hits >= 2 && r < 0.4 ? (Math.random() < 0.5 ? 'oddfish' : 'eel') : r > 0.93 && !frog ? 'boot' : 'fish';
+    const r = Math.random() * (frog ? 0.75 : 1), night = nightAt(G.player), id = hits >= 3 && r < 0.07 ? 'goldfish' : hits >= 3 && (night || G.prof?.hush) && r < 0.24 ? 'ghostfish' : hits >= 2 && r < 0.4 ? (Math.random() < 0.5 ? 'oddfish' : 'eel') : r > 0.93 && !frog ? 'boot' : 'fish';
     G.award(id, id === 'fish' ? hits : 1); const f = G.save.codex.fish; f[id] = (f[id] ?? 0) + 1;
     if (f[id] === 1) { await say(ITEMS[id]!.desc); G.fame(1); if (Object.keys(f).length === 6) { const q = pickRelic(0xf15); if (q) await giveRelic(q); } }
     G.save.clock += 12;

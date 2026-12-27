@@ -91,6 +91,8 @@ export interface Save {
   beds?: ({ id: string; day: number } | null)[];
   /** Numbers somebody sent you a card from, so that each is only opened once. */
   cards?: string[];
+  /** Worlds kept to hand for the Door Wedge, newest last. */
+  ready?: number[];
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
 }
@@ -107,7 +109,7 @@ const CODEX = (): Save['codex'] => ({ kills: {}, bosses: {}, fish: {}, laws: [],
 export const wears = (s: Save, id: string) => s.worn.includes(id) || (!!s.active && s.crew.some((c) => c.gift === id && `${c.seed}:${c.id}` === s.active));
 /** Adds to a codex list once. True when it is new. */
 export function note(s: Save, list: 'laws' | 'biomes' | 'peoples' | 'sights' | 'rare' | 'origins' | 'read' | 'secret', id: string): boolean { const l = (s.codex[list] ??= []); if (l.includes(id)) return false; l.push(id); return true; }
-export const BAG = 10, CASE = 32, BEDS_MAX = 6, CARDS_MAX = 60;
+export const BAG = 10, CASE = 32, BEDS_MAX = 6, CARDS_MAX = 60, READY_MAX = 3;
 export const DAY = 1440, SAID_MAX = 300;
 
 const slots = (n: number): (Slot | null)[] => Array.from({ length: n }, () => null);
@@ -428,6 +430,7 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.meal !== undefined && !(isObj(s.meal) && DISH[s.meal.id as string] && Number.isFinite(s.meal.until))) delete s.meal;
   if (s.beds !== undefined) { s.beds = (Array.isArray(s.beds) ? s.beds : []).slice(0, BEDS_MAX).map((b) => (isObj(b) && typeof b.id === 'string' && ITEMS[b.id] ? { id: b.id, day: num(b.day, 0) } : null)); if (!s.beds.length) delete s.beds; }
   if (s.cards !== undefined) { s.cards = [...new Set(texts(s.cards).filter((c) => c.length <= 24))].slice(-CARDS_MAX); if (!s.cards.length) delete s.cards; }
+  if (s.ready !== undefined) { s.ready = [...new Set((Array.isArray(s.ready) ? s.ready : []).filter((n) => Number.isInteger(n) && !!s.worlds[n]?.visits))].slice(-READY_MAX); if (!s.ready.length) delete s.ready; }
   // Places you had already been keep the landmarks you found there. Everywhere else gets whichever version it was always going to have.
   if (!s.story.v15) { for (const w of Object.values(s.worlds)) if (w.visits > 0) w.flags.old = 1; s.story.v15 = 1; }
   // Names were matched to faces after that. People you’d met by then keep the name you know them by.

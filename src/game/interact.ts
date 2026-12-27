@@ -13,6 +13,7 @@ import { deepKey } from './foes.ts';
 import { G } from './game.ts';
 import { canRecall, enterRoom, leaveRoom, startRecall, story, travel, vaultFace, GARAGE, CITADEL } from './places.ts';
 import { peek, useClue } from './quests.ts';
+import { leaveAjar } from './wedge.ts';
 import * as S from './state.ts';
 import { compass, talkTo } from './talk.ts';
 import { pet } from './pets.ts';
@@ -179,20 +180,21 @@ export function caravanStock() {
 export async function dial(): Promise<void> {
   if (G.busy > 1) return;
   const to = await choose(false);
-  if (to !== null) await travel(to);
+  if (typeof to === 'number') await travel(to);
 }
 /** The portal gun, away from the garage: home, or straight on to another world. */
 export async function openGun(): Promise<void> {
   if (!canRecall()) return;
   const to = await choose(true);
-  if (to !== null) startRecall(to);
+  if (to !== null && typeof to === 'object') leaveAjar(to.ajar); else if (to !== null) startRecall(to);
 }
 /** Seed Zero, before anyone has been through and lived to say so. */
 export const lastDoor = (n: number): boolean => n === G.save.zero && !!G.save.up.null && !G.save.story.ending && !G.save.worlds[n]?.visits;
 export const zeroNote = (): string => `You can’t come home until the door’s sealed. Lines held in ${Math.min(6, S.pledgedWorlds(G.save))}/6 worlds.`;
-async function choose(away: boolean): Promise<number | null> {
-  const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | null;
+async function choose(away: boolean): Promise<number | { ajar: number } | null> {
+  const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | { ajar: number } | null;
   if (to === null || to === undefined) return null;
+  if (typeof to === 'object') return to;                                    // nobody’s going anywhere, so nobody can object
   if (to === 'home') return GARAGE;
   if (to === 'citadel') return CITADEL;
   const no = story.block(to);

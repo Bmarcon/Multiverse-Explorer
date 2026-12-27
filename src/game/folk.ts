@@ -10,6 +10,8 @@ import { gust } from './ambient.ts';
 import { hurt, statuses, shoot } from './combat.ts';
 import { folkDef } from './foes.ts';
 import { did } from './deeds.ts';
+import { FIRM, grip } from './footing.ts';
+import { fleet, leaks } from './ground.ts';
 import { G } from './game.ts';
 import { closeFor } from './quests.ts';
 import * as S from './state.ts';
@@ -64,6 +66,8 @@ export const witness = { f: (_on: Happening, _x?: string): boolean => false };
 export const hearing = { on: false };
 /** People with a story have better things to say at home than what anybody says over a fence. */
 const idler = (a: Actor) => !(G.kind === 'garage' && a.person?.story);
+/** Something’s opened in the ground that they’d rather not stand in. wedge.ts knows. */
+export const ring = { f: (_a: Actor, _dt: number): boolean => false, /** Something’s about to land on your own lot, and they’d rather it didn’t. */ duck: (_a: Actor, _dt: number): boolean => false };
 /** How a whole place has come to feel about you can overrule what one person was going to do. Says true when it has. */
 export const manners = { f: (_a: Actor, _d: number, _dt: number): boolean => false, notice: (_a: Actor): string | undefined => undefined };
 /** What a person feels about you, after the world has had its say. */
@@ -134,14 +138,19 @@ export function checkYield(a: Actor): void {
 export function walk(a: Actor, x: number, y: number, sp: number, dt: number, slack = 5): boolean {
   const d = dist(a.x, a.y, x, y);
   if (d < slack) { a.moving = false; return true; }
+  if ((a.ally || a.pet) && leaks(a.x, a.y)) sp *= Math.max(1, fleet(a));
   const dx = (x - a.x) / d, dy = (y - a.y) / d, ox = a.x, oy = a.y;
-  let ok = move(G.map, a, dx * sp * dt, dy * sp * dt);
+  // On ice you go where you were going, and then, after a bit, where you meant to.
+  const g = grip(a) * (a.ally || a.pet ? 1.7 : 1); if (g < FIRM) { a.vx = damp(a.vx, dx * sp, g, dt); a.vy = damp(a.vy, dy * sp, g, dt); }
+  let ok = g < FIRM ? move(G.map, a, a.vx * dt, a.vy * dt) : move(G.map, a, dx * sp * dt, dy * sp * dt);
   if (!ok && Math.hypot(a.x - ox, a.y - oy) < sp * dt * 0.4) { const s = a.id % 2 ? 1 : -1; ok = move(G.map, a, -dy * s * sp * dt, dx * s * sp * dt); a.line += dt; } else a.line = Math.max(0, a.line - dt * 0.5);
   a.fx = damp(a.fx, dx, 10, dt); a.fy = damp(a.fy, dy, 10, dt);
   a.moving = true; a.moveT += (dt * sp) / 62;
   return false;
 }
 const HOME = () => G.kind === 'world';
+/** They’ve stopped walking. Their feet haven’t. */
+function coast(a: Actor, dt: number): void { const g = grip(a); if (g >= FIRM || a.moving) { if (g >= FIRM) a.vx = a.vy = 0; return; } a.vx = damp(a.vx, 0, g, dt); a.vy = damp(a.vy, 0, g, dt); if (Math.hypot(a.vx, a.vy) < 3) a.vx = a.vy = 0; else move(G.map, a, a.vx * dt, a.vy * dt); }
 
 export function updateFolk(dt: number): void {
   const p = G.player, night = bed(), talking = G.talking, wild = HOME() && gust.v > 0.12;
@@ -156,6 +165,7 @@ export function updateFolk(dt: number): void {
     if (a.dead) { a.modeT += dt; if (a.modeT > 0.6) a.gone = true; continue; }
     if (a.script) { const s = a.script; if (walk(a, s.x, s.y, s.speed, dt, 6) || a.line > 2.5) { a.moving = false; a.script = undefined; a.line = 0; s.done(); } continue; }
     if (a.mode === 'script') { a.moving = false; continue; }
+    if (a.vx || a.vy) coast(a, dt);
     if (a.ally || a.pet) { follower(a, dt); continue; }
     if (a.passive) { animal(a, dt); continue; }
     if (!a.person) continue;
@@ -175,6 +185,7 @@ export function updateFolk(dt: number): void {
     }
     if (a.mode === 'inside') continue;
     if (a.mode === 'flee') { const dx = a.x - p.x, dy = a.y - p.y, k = Math.hypot(dx, dy) || 1; walk(a, a.x + (dx / k) * 80, a.y + (dy / k) * 80, 96, dt); if (a.modeT <= 0) { a.mode = 'idle'; a.modeT = 2; } continue; }
+    if (G.ajar.length && !G.busy && ring.f(a, dt)) { if (a.mode === 'chat') endChat(a); continue; }
     // Trouble nearby: stand well back, or help if you are liked and they are able.
     if (G.combatT > 0 && G.kind === 'world') {
       const near = G.actors.find((q) => q.team === 'foe' && !q.dead && q.aggro && dist(q.x, q.y, a.x, a.y) < 150);
@@ -270,6 +281,7 @@ function follower(a: Actor, dt: number): void {
   statuses(a, dt);
   if (a.downT > 0) { a.downT -= dt * (G.wears('knot') ? 2 : 1); a.moving = false; if (a.downT <= 0 || !G.inCombat() && a.downT < 9) { a.downT = 0; a.hp = a.maxHp * 0.5; a.say(a.pet ? '' : 'I’ve got my feet.', 1.6, a.pet ? 44 : 50); } return; }
   if (!G.inCombat()) a.hp = Math.min(a.maxHp, a.hp + dt * 6);
+  if (G.ajar.length && !G.busy && ring.duck(a, dt)) return;
   if (a.pet && nose.f(a, dt)) return;
   if (d > 420) { const q = G.map.nearestFree(p.x - p.fx * 30, p.y - p.fy * 30, 7); a.x = q.x; a.y = q.y; return; }
   a.cd -= dt;
