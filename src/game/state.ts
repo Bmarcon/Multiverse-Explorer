@@ -93,8 +93,21 @@ export interface Save {
   cards?: string[];
   /** Worlds kept to hand for the Door Wedge, newest last. */
   ready?: number[];
+  /** The route you’re on. Only there while you’re walking it. */
+  route?: Walk;
+  /** The rack of cards: how many you’ve walked, which cards have been dealt, and how few hops today’s has taken you. */
+  routes?: { done: number; dealt: number[]; day?: string; best?: number };
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
+}
+/** `on` is every world in the order you came to it, the first one included, and `from` is where you first came to each of them from. `had` and `cr` are what was in your bag and your pocket when you set off. */
+export interface Walk { a: number; b: number; par: number; /** Whose place on the rack the card came from. */ at: number; day?: string; on: number[]; from: Record<number, number>; ch: number; got: Record<number, number>; had: Record<string, number>; cr: number; found: Record<string, number>; pack: number[]; stair?: number }
+const ON_MAX = 400;
+/** A route that doesn’t add up is let go of, and nothing you’ve found on it is lost. */
+function mendWalk(x: unknown, s: Save): Walk | undefined {
+  if (!isObj(x) || s.where.kind !== 'world') return undefined; const five = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 10000 && (n as number) <= 99999, tally = (q: unknown) => Object.fromEntries(Object.entries(isObj(q) ? q : {}).filter(([, v]) => typeof v === 'number' && Number.isFinite(v))) as Record<string, number>;
+  const on = (Array.isArray(x.on) ? x.on : []).filter(five).slice(-ON_MAX); if (!five(x.a) || !five(x.b) || on[on.length - 1] !== s.where.seed) return undefined;
+  return { a: x.a, b: x.b, par: num(x.par, 5, 1, 20), at: num(x.at, 3, 0, 3), ...(typeof x.day === 'string' ? { day: x.day.slice(0, 10) } : {}), on, from: tally(x.from), ch: num(x.ch, 0, 0, 99), got: tally(x.got), had: tally(x.had), cr: num(x.cr, s.credits, 0), found: tally(x.found), pack: (Array.isArray(x.pack) ? x.pack : []).filter((n): n is number => Number.isInteger(n)).slice(0, READY_MAX), ...(Number.isInteger(x.stair) ? { stair: x.stair as number } : {}) };
 }
 /** `at`: 0 is waiting to be heard about, 99 is over. `d` holds who and what it is about. */
 export interface LifeRec { id: string; at: number; day: number; end?: string; d: Record<string, number | string> }
@@ -431,6 +444,8 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.beds !== undefined) { s.beds = (Array.isArray(s.beds) ? s.beds : []).slice(0, BEDS_MAX).map((b) => (isObj(b) && typeof b.id === 'string' && ITEMS[b.id] ? { id: b.id, day: num(b.day, 0) } : null)); if (!s.beds.length) delete s.beds; }
   if (s.cards !== undefined) { s.cards = [...new Set(texts(s.cards).filter((c) => c.length <= 24))].slice(-CARDS_MAX); if (!s.cards.length) delete s.cards; }
   if (s.ready !== undefined) { s.ready = [...new Set((Array.isArray(s.ready) ? s.ready : []).filter((n) => Number.isInteger(n) && !!s.worlds[n]?.visits))].slice(-READY_MAX); if (!s.ready.length) delete s.ready; }
+  if (s.route !== undefined) { const r = mendWalk(s.route, s); if (r) s.route = r; else delete s.route; }
+  if (s.routes !== undefined) { const q: unknown = s.routes; if (isObj(q)) s.routes = { done: num(q.done, 0, 0), dealt: [0, 1, 2].map((i) => Math.floor(num(Array.isArray(q.dealt) ? q.dealt[i] : 0, 0, 0))), ...(typeof q.day === 'string' ? { day: q.day.slice(0, 10), best: num(q.best, 99, 1) } : {}) }; else delete s.routes; }
   // Places you had already been keep the landmarks you found there. Everywhere else gets whichever version it was always going to have.
   if (!s.story.v15) { for (const w of Object.values(s.worlds)) if (w.visits > 0) w.flags.old = 1; s.story.v15 = 1; }
   // Names were matched to faces after that. People you’d met by then keep the name you know them by.

@@ -236,7 +236,7 @@ const chats = new Map<number, [readonly string[], number]>();
 /** Picks something nobody has said for a while. In a crowd, the same joke twice in a minute is worse than no joke. */
 const lately: string[] = [];
 export function unheard<T>(l: readonly T[], key: (q: T) => string): T {
-  const fresh = l.filter((q) => !lately.includes(key(q))), q = pick(fresh.length ? fresh : l), k = key(q), at = lately.indexOf(k);
+  const fresh = l.filter((q) => !lately.includes(key(q))), old = fresh.length ? fresh : [...l].sort((a, b) => lately.indexOf(key(a)) - lately.indexOf(key(b))).slice(0, Math.max(1, l.length >> 2)), q = pick(old), k = key(q), at = lately.indexOf(k);
   if (at >= 0) lately.splice(at, 1); lately.push(k); if (lately.length > 24) lately.shift(); return q;
 }
 function endChat(a: Actor): void { const b = a.partner; for (const q of [a, b]) if (q) { q.partner = undefined; if (q.mode === 'chat') q.mode = 'idle'; q.modeT = 4 + Math.random() * 8; } chats.delete(a.id); }

@@ -63,6 +63,11 @@ something shut with a tool → you bring a find home → the Exchange grows, and
 
 The portal gun can also be dialled out in the field, so a trip may cross several worlds before it ends at home.
 
+**The long way home** is a trip that has to. A card gives two numbers, and you walk from one to the other a digit at a time,
+between places with a country or a law in common. Each new world costs a charge, and charges come from doing something where you
+are. The gun won’t take you home for nothing: calling it in is instant, always works, and leaves half of what you found behind.
+Nothing you set out with is ever at risk. It’s always solvable, always reversible, and nobody has to do it.
+
 ## 5. Worlds
 
 * Dial 0 to 999,999,999. Generation is a pure function of the seed. What the player changed is

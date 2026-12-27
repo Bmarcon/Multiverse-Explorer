@@ -24,11 +24,27 @@ Leave a door ajar on a world you’ve been to, and a circle of the ground here g
 - **The scanner** has a rough idea of what a world would do before you’ve been, and a better one knows its name.
 - A few things out in the worlds notice what sort of ground they’re on. They aren’t listed here.
 
+## The Long Way Home
+
+- **How you get it.** Once you’ve got the gun, a scanner and a few worlds behind you, there’s a rack of cards by the ring at home, with a note from Linnet Rule. Nothing changes until you pick a card and set off.
+- **The rule.** A card’s two numbers. You get from one to the other a digit at a time, and the gun only catches where two places share a country or a law. Either country will do if a world’s stitched from two (`steps` in `src/world/routes.ts`). Every card has been solved before it’s dealt, and any step can be taken backwards.
+- **The dial on a route** shows where you can go from here and what you’d have in common with it. The better the scanner, the more it says: how bad it is, how many ways on there are from there, and then which ones.
+- **Charges.** Every new world costs one, and you earn them by doing something where you are: gathering, fighting, helping somebody, opening something that’s shut. Two to a world and no more. The number’s on the portal gun’s own button.
+- **Call it in.** It’s where Go home was, and it works from anywhere at once. It lists what stays behind first: half of what you’ve found since you set off and still have, and half the credits. Never what you started with, never your key ring, and never anything you’ve learned.
+- **Falling** costs the same, and half of what you dropped is lying where you fell.
+- **Getting there** pays by how bad the places were that you went through, and the button goes back to taking you home.
+- **Doors you can leave ajar** are the three you packed, and anywhere you’ve already passed.
+- **What’s only on routes.** Whoever walked it before you may have had to call it in too, so there’s a satchel near some landmark in each new world, and a chalk arrow where you come in that says which. It’s better the worse the world is.
+- **Today’s route** is the same for everybody until midnight. It keeps your fewest hops. Missing a day costs nothing.
+- **It keeps out of stories’ way.** No route goes through a world a story has a use for, and the rack waits while a story’s waiting for you. If a story takes you home, the route’s let go of and you keep everything.
+- Whoever’s with you has an opinion about pushing on.
+
 ## How it’s made
 
 - What rules hold *here* is one place to ask (`src/game/ground.ts`). Everything that used to ask what world it was in now asks about where somebody’s feet are. With no ring open the answers are the old ones, and so are the dice.
 - What a ring does by itself, and what it does to a blow or a shot, is in `src/game/leaks.ts`.
 
+- A route’s one record on the save, and everything about it is in `src/game/route.ts`. Other parts of the game only tell it when something’s been done (`G.worked`), ask it whether a way out goes the right way (`detour`), and let it say what falling costs (`fallen`). With no route, none of them do anything.
 - The map is never laid again. Only the squares in the ring are changed, and changed back (`freeze` and `thaw` in `src/world/map.ts`). Everything that asks about the ground gets the right answer without knowing why: walking, creatures finding their way, shots, the Pocket Door.
 - The picture is the other world’s own ground, painted on the shape of this one’s, a bit each frame while the ring opens (`windows` in `src/game/render.ts`). The weather, the light and the dark over there are drawn on top, inside the edge only (`spill`).
 
@@ -46,4 +62,7 @@ All optional. A save from any version since 1.1.0 opens.
 |---|---|---|
 | `ready` | The numbers you keep to hand for leaving ajar | 3 |
 
-An open ring is never saved.
+| `route` | The route you’re on: both numbers, every world so far, charges, and what you had when you set off. Only there while you’re walking it | 400 worlds |
+| `routes` | How many you’ve finished, which cards have been dealt, and today’s best | |
+
+An open ring is never saved. A route that doesn’t add up is let go of when the game’s opened, and nothing found on it is lost.

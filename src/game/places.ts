@@ -447,9 +447,14 @@ function foothold(): void {
   for (const a of G.actors) if (a.ally || a.pet) { const k = m.nearestFree(a.x + dx, a.y + dy, 7); a.x = k.x; a.y = k.y; }
   G.snapCam();
 }
+/** Why the way you’ve found won’t take you there today, if it won’t. route.ts knows. */
+export const detour = { f: (_to: number): string | undefined => undefined };
+/** What falling costs, for whoever’s on a route. It’s been taken already by the time this answers. */
+export const fallen = { f: (): { lost: S.Slot[]; fee: number; say: string } | null => null };
 /** Half as wide as you are when you walk. */
 const FEET = 5.6;
 export async function travel(to: number): Promise<void> {
+  const no = detour.f(to); if (no) { closeDoor(); G.toast(no, 62); return; }
   G.busy++;
   G.save.clock += 20;
   try {
@@ -530,11 +535,11 @@ export async function die(): Promise<void> {
     G.actors = G.actors.filter((a) => a.team !== 'foe'); G.shots = []; G.zones = []; G.teles = []; G.waves = []; G.boss = null; clearTimers(); resetCombat(); p.st = {};
     p.hp = p.maxHp; s.hp = p.maxHp; G.dead = false; G.busy--; await G.ui.fade(false); await story.entered(); return; }
   // Half of the loose materials stay where you fell. Everything else comes home with you.
-  const lost: S.Slot[] = [];
+  const walk = fallen.f(), lost: S.Slot[] = walk?.lost ?? [];
   const wedged = G.wedged; shutAll(); const below = G.kind === 'under', fell = below ? G.inside!.back : wedged && G.kind === 'world' ? ashore(p.x, p.y) : p;
   if (seed >= 0 && (G.kind === 'world' || G.kind === 'under')) {
-    s.bag.forEach((x) => { if (x && ITEMS[x.id]!.kind === 'mat' && x.n > 1) { const n = Math.floor(x.n / 2); lost.push({ id: x.id, n }); } });
-    for (const l of lost) S.take(s, l.id, l.n);
+    if (!walk) s.bag.forEach((x) => { if (x && ITEMS[x.id]!.kind === 'mat' && x.n > 1) { const n = Math.floor(x.n / 2); lost.push({ id: x.id, n }); } });
+    if (!walk) for (const l of lost) S.take(s, l.id, l.n);
     // An older satchel nobody went back for is gathered up with the new one.
     if (lost.length) {
       let old: S.Slot[] = []; try { old = (JSON.parse(String(G.d!.flags.satchel ?? '{}')) as { items?: S.Slot[] }).items ?? []; } catch { /* unreadable: start again */ }
@@ -542,15 +547,15 @@ export async function die(): Promise<void> {
       G.d!.flags.satchel = JSON.stringify({ x: Math.round(fell.x), y: Math.round(fell.y), items });
     }
   }
-  const fee = Math.floor(s.credits * 0.1);
-  s.credits -= fee;
+  const fee = walk ? walk.fee : Math.floor(s.credits * 0.1);
+  if (!walk) s.credits -= fee;
   p.hp = s.hp = S.maxHp(s); s.energy = S.maxEnergy(s);
   s.clock += 300;
   enterGarage();
   G.dead = false; G.busy--;
   G.persist();
   await G.ui.fade(false);
-  await G.ui.say(null, `The safety fires. You come round on the garage floor, five hours later and ${fee} credits lighter.`);
+  await G.ui.say(null, walk?.say ?? `The safety fires. You come round on the garage floor, five hours later and ${fee} credits lighter.`);
   if (lost.length) await G.ui.say(null, `Some materials stayed behind on world ${seed}. Look for your satchel ${below ? 'at the dungeon entrance' : 'where you fell'}.`);
   G.ui.endTalk();
   await story.entered();

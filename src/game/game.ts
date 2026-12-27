@@ -95,7 +95,10 @@ export class Game {
   autosaveT = 0; dead = false; ringOpen = false; resumed = false; liveScene = false; talking: Actor | null = null;
   view = { w: 480, h: 270 };
   /** Systems register here so that files stay independent. */
-  hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[], end: [] as (() => void)[] };
+  /** `work` is for anything that counts as having done something where you are: gathered it, opened it, put it right. */
+  hooks = { work: [] as ((n: number) => void)[], kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[], end: [] as (() => void)[] };
+
+  worked(n: number): void { for (const f of this.hooks.work) f(n); }
 
   /** Set by the renderer: is there a sprite with this name? */
   known: (sprite: string) => boolean = () => true;

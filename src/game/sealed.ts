@@ -20,7 +20,7 @@ import { G } from './game.ts';
 import { leaks } from './ground.ts';
 import { loot, propHooks, spill } from './interact.ts';
 import { hasTool } from './match.ts';
-import { enterUnder, overlay, travel, wait } from './places.ts';
+import { detour, enterUnder, overlay, travel, wait } from './places.ts';
 import { giveRelic, pickRelic } from './relics.ts';
 import * as S from './state.ts';
 import { found } from './surveys.ts';
@@ -63,7 +63,7 @@ async function pry(p: Prop, s: Site): Promise<void> {
   if (k === 'crystal') { for (let i = 0; i < 3; i++) { G.sfx('perfect', undefined, undefined, 0.6 + i * 0.15); G.addFx({ sprite: 'fx_14', x: G.player.x, y: G.player.y - 16, dur: 0.5, scale: 1 + i, grow: 1, tint: '#d8c0ff' }); G.shake(2 + i); await wait(0.34); } G.sfx('break'); G.sparks(x, y, 34, c, 170); }
   if (k === 'wall') { G.sfx('quiet'); for (let i = 0; i < 4; i++) { G.addFx({ sprite: 'fx_12', x, y, dur: 0.6, scale: 0.7 + i * 0.25, grow: 0.4, tint: c }); await wait(0.2); } G.sfx('door'); }
   if (k === 'veil') { G.sfx('block', undefined, undefined, 0.6); await G.ui.say({ name: G.save.name, portrait: G.save.look, pitch: 1.05 }, ['Hello? You’ve left the door shut.', 'Excuse me. I think you forgot something.', 'It’s all right. You can go home now.'][G.seed % 3]!); G.shake(5); G.sparks(x, y, 30, '#6a6a86', 120, -50); G.sfx('door'); }
-  d.opened[s.tag] = 1; opened(p, k); G.fame(3); pin(s, true); await wait(0.4); await enter(s);
+  d.opened[s.tag] = 1; opened(p, k); G.worked(4); G.fame(3); pin(s, true); await wait(0.4); await enter(s);
 }
 async function enter(s: Site): Promise<void> {
   const first = !G.d!.opened[`u${s.tag}:1:findbox`], { inside } = insideOf(G.prof!, s.i, s.kind);
@@ -112,7 +112,7 @@ async function inside(p: Prop): Promise<boolean> {
 // ---- what the number says ------------------------------------------------------------------------------------------------------
 async function number(p: Prop, l: string): Promise<void> {
   const d = G.d!, s = G.save, k = 'num:' + l, day = S.day(s);
-  if (l === 'mirror') { const to = nextMirror(G.seed), c = await G.ui.choose([{ t: `Go through to ${to}`, tag: 'ask' }, { t: 'Close it quietly', tag: 'bye' }], 'There’s a door standing up by itself. It’s on the latch. You can hear the same wind on the other side, going the other way.'); if (c === 0) { s.marks[to] = 'Through the door on the latch'; if (!s.dialled.includes(to)) s.dialled.push(to); later(0.1, () => void travel(to)); } }
+  if (l === 'mirror') { const to = nextMirror(G.seed), c = await G.ui.choose([{ t: `Go through to ${to}`, tag: 'ask', off: detour.f(to) }, { t: 'Close it quietly', tag: 'bye' }], 'There’s a door standing up by itself. It’s on the latch. You can hear the same wind on the other side, going the other way.'); if (c === 0) { s.marks[to] = 'Through the door on the latch'; if (!s.dialled.includes(to)) s.dialled.push(to); later(0.1, () => void travel(to)); } }
   if (l === 'thirteen' && !d.opened[k]) {
     d.opened[k] = 1; p.label = undefined; const n = Number(s.story.dug ?? 0) + 1; s.story.dug = n; G.sfx('break'); G.sparks(p.x, p.y - 6, 14, '#a9764a', 80); spill([{ id: 'credits', n: 13 * (3 + G.danger) }, ...loot('poi6t', 1).filter((q) => q.id !== 'credits')], p.x, p.y + 8);
     if (n < 13) await say(`There’s a tin, with a label tied on in very neat writing. “${['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][n - 1]} of thirteen.”`); else if (n === 13) { await say('“Thirteen of thirteen. If you’ve got them all then you’re as stubborn as I am, and I’d have liked you. That’s why.”'); const r = pickRelic(0x13); if (r) await giveRelic(r); G.fame(13); }

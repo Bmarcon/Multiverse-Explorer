@@ -14,7 +14,7 @@ import { edges } from './edges.ts';
 import { lay, wash } from './floor.ts';
 import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
 import { indoors } from './home.ts';
-import { homeFlash, homeThing, homeWalls } from './homeart.ts';
+import { cardRack, homeFlash, homeThing, homeWalls } from './homeart.ts';
 import { G, type Ajar, type Fx } from './game.ts';
 import { rule } from './rare/rules.ts';
 import { DOOR, HOLD } from './gun.ts';
@@ -373,7 +373,7 @@ function veiled(p: Prop): number {
   const v = damp(was, hid ? 0.42 : 1, 9, veilDt); if (v > 0.99) { veil.delete(p); return 1; } veil.set(p, v); return v;
 }
 function drawProp(p: Prop): void {
-  if (!p.sprite) return;
+  if (!p.sprite) { if (p.tag === 'rack') cardRack(cx, p.x - ox, p.y - oy); return; }
   const x = p.x - ox, y = p.y - oy, v = p.floor ? 1 : veiled(p);
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
@@ -830,7 +830,7 @@ export function render(dt: number): void {
   effects(true);
   const W = cv.width, H = cv.height, list: { y: number; f: () => void }[] = [];
   veilDt = dt; behind = [G.player]; for (const a of G.actors) if (a.team === 'foe' && a.aggro && !a.dead && !a.gone && !a.hidden) behind.push(a);
-  for (const p of G.map.props) { if (p.gone || !p.sprite || p.x < ox - 130 || p.x > ox + W + 130 || p.y < oy - 20 || p.y > oy + H + 250) continue; if (p.floor) drawProp(p); else list.push({ y: p.y - (p.bw === 0 ? 3 : 0), f: () => drawProp(p) }); }
+  for (const p of G.map.props) { if (p.gone || !p.sprite && p.tag !== 'rack' || p.x < ox - 130 || p.x > ox + W + 130 || p.y < oy - 20 || p.y > oy + H + 250) continue; if (p.floor) drawProp(p); else list.push({ y: p.y - (p.bw === 0 ? 3 : 0), f: () => drawProp(p) }); }
   for (const a of G.actors) if (a.x > ox - 90 && a.x < ox + W + 90 && a.y > oy - 40 && a.y < oy + H + 130) list.push({ y: a.y, f: () => drawActor(a) });
   for (const k of G.pickups) list.push({ y: k.y, f: () => { shadow(k.x - ox, k.y - oy, 5, 2, 0.25); draw(cx, `icons_${k.id === 'credits' ? 36 : iconOf(k.id)}`, k.x - ox, k.y - oy - 9 - k.z + (k.z ? 0 : Math.round(Math.sin(G.time * 4 + k.x) * 1.4)), { scale: 0.62, alpha: k.t > 230 ? 0.5 : undefined }); } });
   if (decoy) { const q = decoy.a, w = Math.sin(q.t * 26) * 0.14; list.push({ y: q.y, f: () => { shadow(q.x - ox, q.y - oy, 8, 3, 0.3); draw(cx, 'keep_59', q.x - ox + Math.round(Math.sin(q.t * 9) * 3), q.y - oy, { scale: 0.56, rot: w, flip: Math.floor(q.t * 2.2) % 2 === 0 }); } }); }

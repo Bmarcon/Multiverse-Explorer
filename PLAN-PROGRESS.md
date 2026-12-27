@@ -1,12 +1,12 @@
 # The Door Wedge: where it’s got to
 
-Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. What comes next stays on the branch until it’s asked for. No secrets in here. What’s been built is written up in `docs/updates/8-the-door-wedge.md`.
+Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 9 are being built one after another on the branch, and stay there until they’re asked for. No secrets in here. What’s been built is written up in `docs/updates/8-the-door-wedge.md`.
 
 | Step | | |
 |---|---|---|
 | 1 | The first wedge: the ring, the look, the dial, opening, closing, everybody in it | Done. It’s fun |
 | 2 | The rest of the ordinary wedges: every world does something | Built, tested and merged. In the preview, and in an Android package still numbered 1.7.0 |
-| 3 | The Long Way Home | |
+| 3 | The Long Way Home: the card rack, charges, calling it in, today’s route | Built and tested |
 | 4 | Still and Backwards | |
 | 5 | Creatures from wedges | |
 | 6 | What They Know | |
@@ -16,7 +16,7 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. What comes 
 
 ## Decided so far
 
-- Opening a second ring makes the first let go shortly afterwards, so there’s a moment to step from one to the other. Two that both last is left for a late upgrade.
+- Opening a second ring makes the first let go shortly afterwards, so there’s a moment to step from one to the other. Two that both last comes with a second hinge, which is a drawing behind the last card after a few routes.
 - The whole ring’s slippery, not only the water in it. Ice is worse.
 - Time in the ring waits while somebody’s talking to you.
 - A worse world makes a wider, longer, slicker ring, and costs a little more. The worst are cold enough to slow whoever’s in them.
@@ -24,6 +24,13 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. What comes 
 - The ring wins inside it, so it’s a shelter from the world’s own rule as well.
 - Rings wear a crowd down rather than clearing it, and can’t finish a guardian.
 - Plenty costs a crystal more and never gives crystals back.
+- **Routes.** A stitched world counts for either of its countries. That gives about five ways on from anywhere, which is what the plan guessed.
+- Three cards on the rack, a short one, a middling one and a long one, plus today’s. A finished card’s dealt again. One you called in is still there.
+- You set off with one charge. Each world has two to give, the first quicker than the second. Anywhere you’ve already been on the route is free, so you can always go back.
+- A number the needle won’t settle on costs two charges.
+- Falling costs what calling it in does, and never on top of the usual price for falling.
+- Trains, arches and doors in the wild go your way if it’s one digit off, and then they’re free. Otherwise they say so.
+- Today’s route pays the once. After that it’s for the count.
 - The version number, What’s new and the README wait for the last step.
 
 ## To do later, so it isn’t forgotten

@@ -22,12 +22,14 @@ const HEEL = 26;
 // ---- what the dial wants to know ------------------------------------------------------------------------------------
 /** The worse the world, the harder it is to hold the door. A rich one costs more, so that it never pays for itself. */
 export const costOf = (w: Wedge): number => 1 + Math.round(w.hard * 2) + (w.does.includes('bounty') ? 1 : 0);
+/** Whether you’ve got this one with you. Always, unless you’re on a route: then it’s the ones you packed and the places you’ve passed. */
+export const pack = { ok: (_n: number): boolean => true };
 /** What this number would do, and why it can’t if it can’t. */
 export function offer(n: number, s = G.save): { w: Wedge | null; off?: string } {
   if (!s.worlds[n]?.visits) return { w: null, off: 'Go there first' };
   const w = wedgeOf(G.profile(n)); if (n === s.zero) return { w: null, off: 'Nothing there would come through' };
   if (G.kind !== 'world') return { w, off: G.kind === 'citadel' ? 'Not in the Citadel' : 'Only out in a world' };
-  if (n === G.seed) return { w, off: 'Already here' };
+  if (n === G.seed) return { w, off: 'Already here' }; if (!pack.ok(n)) return { w, off: 'You didn’t pack that one' };
   const c = costOf(w); return S.count(s, 'rift') < c ? { w, off: `Needs ${c} rift crystal${c > 1 ? 's' : ''}` } : { w };
 }
 /** The few you’ve got to hand. Only ones that still do something. */
@@ -48,14 +50,14 @@ const sorts = (w: Ajar): Does[] => [...w.does, ...(w.other?.does ?? [])];
 export function leaveAjar(n: number): boolean {
   const { w, off } = offer(n); if (!w || off) { G.sfx('uiBad'); if (off) G.toast(off, 62); return false; }
   const p = G.player, m = G.map, k = Math.hypot(p.fx, p.fy) || 1, fx = p.fx / k, fy = p.fy / k, x = clamp(p.x + fx * (w.r - HEEL), 40, m.pw - 40), y = clamp(p.y + fy * (w.r - HEEL), 40, m.ph - 40);
-  S.take(G.save, 'rift', costOf(w)); if (!G.save.ready?.includes(n) && ready().length < S.READY_MAX) keep(n, true);
+  S.take(G.save, 'rift', costOf(w)); if (!G.save.route && !G.save.ready?.includes(n) && ready().length < S.READY_MAX) keep(n, true);
   const icy = w.does.includes('ice') || !!w.other?.does.includes('ice'), q: Ajar = { ...w, seed: n, x, y, ...(icy ? { home: home() } : {}), an: Math.atan2(fy, fx), s: (n % 97) / 7, t: 0, k: 0, cells: [], lost: [], groan: 0, bite: 1.6, said: 0 };
   for (let b = Math.floor((y - w.r * 1.1) / CELL); b <= (y + w.r * 1.1) / CELL; b++) for (let a = Math.floor((x - w.r * 1.1) / CELL); a <= (x + w.r * 1.1) / CELL; a++) {
     const X = a * CELL + CELL / 2, Y = b * CELL + CELL / 2, i = m.cell(X, Y), d = dist(X, Y, x, y); if (i < 0 || d > rim(q, Math.atan2(Y - y, X - x))) continue;
     q.cells.push({ i, x: X, y: Y, d, ice: icy && sideOf(q, X, Y).does.includes('ice'), at: (X - x) * fx + (Y - y) * fy + ((i * 37) % 23) - 11 });
   }
-  // The last one lets go as soon as this one’s taken hold, which is long enough to step from one to the other.
-  for (const o of G.ajar) o.life = Math.min(o.life, o.t + OPENS + GOES);
+  // The last one lets go as soon as this one’s taken hold, which is long enough to step from one to the other. With a second hinge it’s the one before that.
+  for (const o of G.ajar.slice(0, G.ajar.length - (G.save.up.wedge2 ? 1 : 0))) o.life = Math.min(o.life, o.t + OPENS + GOES);
   G.ajar.push(q); G.wedged = true; if (p.act === 'idle') p.start('shoot', 0.3); p.kx -= fx * 120; p.ky -= fy * 120; G.shake(5, -fx, -fy); G.sfx('foldShot'); G.sfx('ajar', x, y);
   for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, v = 60 + Math.random() * 170; G.addFx({ x: x + Math.cos(a) * 20, y: y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dur: 0.5 + Math.random() * 0.6, size: 2 + Math.floor(Math.random() * 2), color: Math.random() < 0.3 ? '#8ff5e4' : DUST[w.does[0]!] ?? '#ffffff' }); }
   hint('ajar', 'Whoever’s standing in the ring goes by its rules, and that means you too. When the edge flickers, get out', UPGRADE.wedge!.icon);
