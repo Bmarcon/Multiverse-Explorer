@@ -8,6 +8,7 @@ import { TOOLS } from '../content/tools.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 import { insideOf, type Chamber } from '../world/chamber.ts';
 import type { GameMap, Prop } from '../world/map.ts';
+import type { Does } from '../world/wedges.ts';
 import { LORES, layNumbers, nextMirror } from '../world/numbers.ts';
 import { profile, type WorldProfile } from '../world/profile.ts';
 import { OPENS, SEAL, layForage, laySeals, sealsOf, type SealKind, type Site } from '../world/sealed.ts';
@@ -16,6 +17,7 @@ import { as, extra, stroll } from '../story/lib.ts';
 import { arc, later } from './combat.ts';
 import { deepKey } from './foes.ts';
 import { G } from './game.ts';
+import { leaks } from './ground.ts';
 import { loot, propHooks, spill } from './interact.ts';
 import { hasTool } from './match.ts';
 import { enterUnder, overlay, travel, wait } from './places.ts';
@@ -44,9 +46,16 @@ const STUCK: Record<SealKind, string> = {
   gap: 'It’s twenty feet of water with an islet in the middle. There’s a post this side and a post that side. There used to be a rope.', ice: 'It’s frozen a yard thick. There’s a shape in there, about the size of a box. You breathe on it. That’s not going to do it.',
   crystal: 'The cave’s grown shut. You flick a splinter, and the whole thing hums, very quietly, on one note.', wall: 'It’s a wall. But the ivy goes up to a line and stops, and the line’s the shape of a door.', veil: 'There’s nothing in the arch. It isn’t empty. You put your hand out, and can’t hear your own sleeve.',
 };
+/** Some of them give way to the right sort of ground as well. Only once you’ve got the drawing, so that the tool’s had its say first. */
+const ALSO: Partial<Record<SealKind, [Does[], string, 'burn' | 'break' | 'rustle']>> = {
+  ice: [['embers', 'noon'], 'You don’t have to do anything. You stand back, and it weeps, and it creaks, and it’s a doorway.', 'burn'], crystal: [['brittle'], 'You flick a splinter off it, the way you did before. This time the whole lot comes down round your feet.', 'break'],
+  wall: [['roots'], 'The roots have found the line in the ivy before you have. They get their fingers in, and pull.', 'rustle'],
+};
 async function pry(p: Prop, s: Site): Promise<void> {
   const d = G.d!, k = s.kind, t = OPENS[k];
   if (k !== 'gap' && d.opened[s.tag]) { await enter(s); return; }
+  const also = ALSO[k], here = also && !d.opened[s.tag] && G.save.story['plan_' + t] && (leaks(p.x, p.y + 4) ?? leaks(G.player.x, G.player.y));
+  if (!hasTool(t) && also && here && also[0].some((q) => here.does.includes(q))) { G.sfx(also[2]); G.shake(4); G.sparks(p.x, p.y - 30, 26, SEAL[k].light, 120); await say(also[1]); d.opened[s.tag] = 1; opened(p, k); G.fame(3); pin(s, true); await wait(0.3); await enter(s); return; }
   if (!hasTool(t)) { pin(s); await say(STUCK[k]); await say(G.save.story['plan_' + t] ? `The ${TOOLS[t].name.toLowerCase()} would do it. The drawing’s on the bench at home.` : 'It’s on your map. You’ll be back.'); return; }
   if (k === 'gap') { const { x, y } = s.far!; arc(G.player.x, G.player.y - 16, x, y - 20, '#9ff0e0'); G.sfx('throw'); await wait(0.3); G.sfx('dodge'); G.player.face(x, y); await stroll(x, y, 460); G.shake(2); return; }
   const c = SEAL[k].light, x = p.x, y = p.y - 30; G.player.face(x, y);

@@ -4,7 +4,7 @@ import { G } from './game.ts';
 
 export const FIRM = 99;
 /** How hard the coldest door open here is pushing. */
-const push = () => G.ajar.reduce((k, w) => Math.max(k, w.hard), 0);
+const push = () => G.ajar.reduce((k, w) => (w.does.includes('ice') || w.other?.does.includes('ice') ? Math.max(k, w.hard) : k), 0);
 /** How quickly somebody can change which way they’re going. The bigger the number, the better the grip. */
 export function grip(a: Actor): number {
   if (a.hover) return FIRM;

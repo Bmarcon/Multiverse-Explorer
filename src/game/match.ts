@@ -7,6 +7,7 @@ import type { Status } from '../content/weapons.ts';
 import type { Actor } from './actor.ts';
 import { afflict, arc, assist, blast, foesNear, hurt, later, shoot, spend, type Hit } from './combat.ts';
 import { G } from './game.ts';
+import { pushed, rained } from './ground.ts';
 import { nap, rule } from './rare/rules.ts';
 import * as S from './state.ts';
 
@@ -17,7 +18,7 @@ const armed = (): Force => { const w = S.weaponOf(G.save); return w ? forceOf(w.
 /** Rain does it, and so does standing in something, and so does a bubble. */
 export function wet(a: Actor): boolean {
   if (a.soak > 0) return true;
-  if (G.kind === 'world') { const w = G.prof?.weather; if (w === 'rain' || w === 'neonrain' || w === 'bubbles' || G.law('storm')) return true; if (G.map.slick || G.map.slick2) return false; return [[0, 0], [22, 0], [-22, 0], [0, 18], [0, -18]].some(([x, y]) => G.map.wet(a.x + x!, a.y + y!) && !G.map.icedAt(a.x + x!, a.y + y!)); }
+  if (G.kind === 'world') { if (rained(a)) return true; if (G.map.slick || G.map.slick2) return false; return [[0, 0], [22, 0], [-22, 0], [0, 18], [0, -18]].some(([x, y]) => G.map.wet(a.x + x!, a.y + y!) && !G.map.icedAt(a.x + x!, a.y + y!)); }
   return G.kind === 'under' && rule.tide > 0.5;
 }
 /** The first time two things do something together it goes in the notebook. After that it only says so. */
@@ -71,7 +72,7 @@ export function mixed(a: Actor, st: Status): void {
   if (st === 'shock') {
     a.jolt = 3;
     if (!carrying && wet(a)) {
-      const l = foesNear(a.x, a.y, 120).filter((q) => q !== a && !q.st.shock).sort((b, c) => dist(b.x, b.y, a.x, a.y) - dist(c.x, c.y, a.x, a.y)).slice(0, 2); if (!l.length) return;
+      const pool = pushed('wet', a), l = foesNear(a.x, a.y, pool ? 150 : 120).filter((q) => q !== a && !q.st.shock).sort((b, c) => dist(b.x, b.y, a.x, a.y) - dist(c.x, c.y, a.x, a.y)).slice(0, pool ? 3 + Math.round(pool * 2) : 2); if (!l.length) return;
       combo('arc', a.x, a.y); carrying = true;
       try { for (const q of l) { arc(a.x, a.y - 12, q.x, q.y - 12, '#9feaff'); hurt(q, 9 * might(), { from: G.player, by: 'spark' }); afflict(q, ['shock', 1], true); } } finally { carrying = false; } G.sfx('zap', a.x, a.y);
     }

@@ -55,7 +55,7 @@ import { sayClause } from '../game/surveybook.ts';
 import { fitting, listen, wideEar } from '../game/surveys.ts';
 import { LORES } from '../world/numbers.ts';
 import { OPENS, SEAL, sealsOf } from '../world/sealed.ts';
-import type { Wedge } from '../world/wedges.ts';
+import { hintOf, type Wedge } from '../world/wedges.ts';
 import { costOf, offer, ready } from '../game/wedge.ts';
 import { crewKey, sendHome, settle, tied } from '../game/crew.ts';
 
@@ -315,6 +315,7 @@ export function scanLines(p: WorldProfile, lv: number, known: boolean): [string,
   if (lv >= 2 || known) L.push(['Population', p.folk ? p.folk : p.people ? `about ${p.people}, ${p.species.map(([s]) => s).join(' and ')}` : 'No reply'], ['Settlement', { thriving: 'thriving', village: 'village', outpost: 'outpost', cartel: 'held by a cartel', feud: 'divided', hermit: 'one household', lonely: 'empty' }[p.state]]);
   if (lv >= 3) L.push(['Danger', `${p.danger}/10`], ['Threats', p.calm ? 'none at all' : [...info.wild.map((e) => ENEMIES[e]!.name), ...(p.pois.includes('den') ? [ENEMIES[APEX[p.biome]!]!.name] : [])].join(', ') + (p.hush ? ', and something quiet' : '')]);
   if (lv >= 4) L.push(['Resources', p.richness > 1.5 ? 'very rich' : p.richness > 1.1 ? 'good' : p.richness > 0.8 ? 'fair' : 'thin'], ['Finds', [...new Set(p.res)].map((r) => ITEMS[r]!.name.toLowerCase()).join(', ') + (p.pois.includes('vault') ? ', a vault' : '') + (p.pois.includes('monolith') ? ', a black stone' : '')]);
+  if (!known && lv >= 1 && G.save.up.wedge && p.seed !== G.save.zero) L.push(['Left ajar', hintOf(p, lv)]);
   if (lv >= 5) L.push(['Turning point', DIVERGENCES[p.divergence]!.short], ['Your other life', { unborn: 'Never born', loved: 'Beloved', wanted: 'Wanted', buried: 'Buried', ordinary: 'Ordinary' }[p.echo]]);
   return L;
 }

@@ -19,6 +19,7 @@ import * as sealed from './game/sealed.ts';
 import * as surveys from './game/surveys.ts';
 import * as daily from './game/daily.ts';
 import { sealsOf } from './world/sealed.ts';
+import { wedgeOf } from './world/wedges.ts';
 import { themeOf } from './world/themes.ts';
 import { versionOf } from './world/variants.ts';
 import { initDaily } from './game/daily.ts';
@@ -308,7 +309,7 @@ async function boot(): Promise<void> {
   // Closing the window is held back only when the last save did not go through.
   window.addEventListener('beforeunload', (e) => { if (!running || left) return; if (!G.busy) G.persist(); if (!G.unsaved) return; e.preventDefault(); if (platform() === 'desktop') void unsaved(() => { left = true; running = false; quitApp(); }); });
   document.getElementById('boot')!.classList.add('gone');
-  Object.assign(globalThis, { MVX: { G, S, lives, rare, secret, hurt, input, places, quests, ui, talkTo, step, render, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile, deeds, echoes, home, aid, co, amb, edges, myst, hunts, evening, yard, sealed, surveys, daily, wedge, useProp, sealsOf, themeOf, versionOf } });
+  Object.assign(globalThis, { MVX: { G, S, lives, rare, secret, hurt, input, places, quests, ui, talkTo, step, render, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile, deeds, echoes, home, aid, co, amb, edges, myst, hunts, evening, yard, sealed, surveys, daily, wedge, wedgeOf, useProp, sealsOf, themeOf, versionOf } });
   title();
   requestAnimationFrame(loop);
 }

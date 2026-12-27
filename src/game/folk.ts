@@ -11,6 +11,7 @@ import { hurt, statuses, shoot } from './combat.ts';
 import { folkDef } from './foes.ts';
 import { did } from './deeds.ts';
 import { FIRM, grip } from './footing.ts';
+import { fleet, leaks } from './ground.ts';
 import { G } from './game.ts';
 import { closeFor } from './quests.ts';
 import * as S from './state.ts';
@@ -66,7 +67,7 @@ export const hearing = { on: false };
 /** People with a story have better things to say at home than what anybody says over a fence. */
 const idler = (a: Actor) => !(G.kind === 'garage' && a.person?.story);
 /** Something’s opened in the ground that they’d rather not stand in. wedge.ts knows. */
-export const ring = { f: (_a: Actor, _dt: number): boolean => false };
+export const ring = { f: (_a: Actor, _dt: number): boolean => false, /** Something’s about to land on your own lot, and they’d rather it didn’t. */ duck: (_a: Actor, _dt: number): boolean => false };
 /** How a whole place has come to feel about you can overrule what one person was going to do. Says true when it has. */
 export const manners = { f: (_a: Actor, _d: number, _dt: number): boolean => false, notice: (_a: Actor): string | undefined => undefined };
 /** What a person feels about you, after the world has had its say. */
@@ -137,6 +138,7 @@ export function checkYield(a: Actor): void {
 export function walk(a: Actor, x: number, y: number, sp: number, dt: number, slack = 5): boolean {
   const d = dist(a.x, a.y, x, y);
   if (d < slack) { a.moving = false; return true; }
+  if ((a.ally || a.pet) && leaks(a.x, a.y)) sp *= Math.max(1, fleet(a));
   const dx = (x - a.x) / d, dy = (y - a.y) / d, ox = a.x, oy = a.y;
   // On ice you go where you were going, and then, after a bit, where you meant to.
   const g = grip(a) * (a.ally || a.pet ? 1.7 : 1); if (g < FIRM) { a.vx = damp(a.vx, dx * sp, g, dt); a.vy = damp(a.vy, dy * sp, g, dt); }
@@ -279,6 +281,7 @@ function follower(a: Actor, dt: number): void {
   statuses(a, dt);
   if (a.downT > 0) { a.downT -= dt * (G.wears('knot') ? 2 : 1); a.moving = false; if (a.downT <= 0 || !G.inCombat() && a.downT < 9) { a.downT = 0; a.hp = a.maxHp * 0.5; a.say(a.pet ? '' : 'I’ve got my feet.', 1.6, a.pet ? 44 : 50); } return; }
   if (!G.inCombat()) a.hp = Math.min(a.maxHp, a.hp + dt * 6);
+  if (G.ajar.length && !G.busy && ring.duck(a, dt)) return;
   if (a.pet && nose.f(a, dt)) return;
   if (d > 420) { const q = G.map.nearestFree(p.x - p.fx * 30, p.y - p.fy * 30, 7); a.x = q.x; a.y = q.y; return; }
   a.cd -= dt;

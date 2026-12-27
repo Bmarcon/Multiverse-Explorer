@@ -21,7 +21,8 @@ import type { Actor } from '../src/game/actor.ts';
 const plain = (n: number) => { const p = G.profile(n); return !p.rare && !p.secret && !p.authored ? p : null; };
 const some = (from: number, f: (p: NonNullable<ReturnType<typeof plain>>) => boolean): number => { for (let n = from; ; n++) { const p = plain(n); if (p && f(p)) return n; } };
 start(42);
-const COLD = some(1000, (p) => p.biome === 'frost' && !p.second && p.danger <= 2), BITTER = some(1000, (p) => p.biome === 'frost' && p.danger >= 9), GLASS = some(1000, (p) => p.biome === 'glass' && p.danger >= 4 && p.danger <= 6), DULL = some(1000, (p) => p.biome === 'meadow' && !p.second);
+const only = (p: ReturnType<typeof G.profile>) => !p.second && !p.law, frozen = (p: ReturnType<typeof G.profile>) => [p.biome, p.second].some((b) => b === 'frost' || b === 'glass');
+const COLD = some(1000, (p) => p.biome === 'frost' && only(p) && p.danger <= 2), BITTER = some(1000, (p) => p.biome === 'frost' && only(p) && p.danger >= 9), GLASS = some(1000, (p) => p.biome === 'glass' && only(p) && p.danger >= 4 && p.danger <= 6), DRY = some(1000, (p) => p.biome === 'meadow' && only(p) && p.weather === 'clear');
 const LAKE = some(2000, (p) => p.biome === 'meadow' && !p.second && p.weather === 'clear' && !p.law);
 const alone = () => { G.map.groups.length = 0; G.actors = [G.player]; };
 /** Somewhere to stand with water in front of you, and which way it is. */
@@ -30,7 +31,7 @@ function shore(): { x: number; y: number; fx: number; fy: number } {
   throw new Error('no lake');
 }
 /** Out by the water, with everything you’d need. */
-function out(n = COLD, seed = LAKE): S.Save { const s = start(seed); s.up.wedge = true; for (const k of [COLD, BITTER, GLASS, DULL]) S.delta(s, k).visits = 1; S.give(s, 'rift', 10); alone(); Object.assign(G.player, shore()); G.player.kx = G.player.ky = 0; if (n) { assert.ok(leaveAjar(n), toasts.join()); G.player.kx = G.player.ky = 0; } return s; }
+function out(n = COLD, seed = LAKE): S.Save { const s = start(seed); s.up.wedge = true; for (const k of [COLD, BITTER, GLASS, DRY]) S.delta(s, k).visits = 1; S.give(s, 'rift', 10); alone(); Object.assign(G.player, shore()); G.player.kx = G.player.ky = 0; if (n) { assert.ok(leaveAjar(n), toasts.join()); G.player.kx = G.player.ky = 0; } return s; }
 const pass = (secs: number, f?: () => void) => { for (let t = 0; t < secs - 1e-6; t += 0.05) { tick(0.05); f?.(); } };
 const w = () => G.ajar[0]!;
 /** The middle of the water in the ring. */
@@ -38,13 +39,13 @@ const middle = () => { const l = w().cells.filter((c) => G.map.wet(c.x, c.y) && 
 
 test('it’s a number you’ve been to, out in a world, and a few crystals, and it says so first', () => {
   const s = out(0); s.up.wedge = true; assert.equal(offer(COLD).off, undefined); assert.match(offer(COLD).w!.line, /everybody slides\.$/);
-  assert.equal(offer(99999).off, 'Go there first'); assert.ok(offer(DULL).off); assert.equal(offer(DULL).w, null);
+  assert.equal(offer(99999).off, 'Go there first'); assert.equal(offer(DRY).off, undefined); assert.equal(offer(s.zero).w, null);
   s.bag = s.bag.map(() => null); const c = costOf(wedgeOf(G.profile(BITTER))!); assert.match(offer(BITTER).off!, new RegExp(`Needs ${c} rift crystal`)); assert.equal(leaveAjar(BITTER), false); assert.equal(G.ajar.length, 0);
   S.give(s, 'rift', c); assert.ok(leaveAjar(BITTER)); assert.equal(S.count(s, 'rift'), 0, 'and it’s paid for once'); assert.ok(c <= 3 && costOf(wedgeOf(G.profile(COLD))!) < c, 'a quiet world costs less');
   start(P.CITADEL); S.delta(G.save, COLD).visits = 1; S.give(G.save, 'rift', 5); assert.ok(offer(COLD).off); assert.equal(leaveAjar(COLD), false);
 });
 test('what a number’s good for is the same for everybody, in one sentence, and worse places push harder', () => {
-  let n = 0; for (let k = 1000; k < 4000; k++) { const p = G.profile(k), q = wedgeOf(p); assert.deepEqual(q, wedgeOf(p)); assert.equal(!!q, [p.biome, p.second].some((b) => b === 'frost' || b === 'glass')); if (!q) continue; n++; assert.match(q.line, /^[A-Z].*\.$/); assert.ok(q.name.length < 20 && !/undefined|\d/.test(q.line + q.name)); assert.ok(q.life >= 30 && q.life <= 60, String(q.life)); assert.ok(q.r * 2 / 32 >= 6 && q.r * 2 / 32 <= 9); }
+  let n = 0; for (let k = 1000; k < 4000; k++) { const p = G.profile(k), q = wedgeOf(p); assert.deepEqual(q, wedgeOf(p)); n++; if (!p.law && frozen(p)) assert.ok(q.does.includes('ice') || q.other?.does.includes('ice')); assert.ok(q.does.length === 1 || q.does.length === 2 && !q.other, 'the strongest one or two'); assert.match(q.line, /^[A-Z].*\.$/); assert.ok(q.line.length < 170, q.line); assert.ok(q.name.length < 28 && !/undefined|\d/.test(q.line + q.name)); assert.ok(q.life >= 30 && q.life <= 60, String(q.life)); assert.ok(q.r * 2 / 32 >= 6 && q.r * 2 / 32 <= 9); }
   assert.ok(n > 100); const a = wedgeOf(G.profile(COLD))!, b = wedgeOf(G.profile(BITTER))!; assert.ok(b.r > a.r && b.life > a.life && b.hard > a.hard && b.line !== a.line);
 });
 test('water in the ring’s a floor, nothing outside it has changed, and afterwards it’s all as it was', () => {
@@ -57,7 +58,7 @@ test('water in the ring’s a floor, nothing outside it has changed, and afterwa
 });
 test('thirty islands nobody could walk to, and you can', () => {
   let n = 0, seen = 0; for (let k = 2000; n < 30; k++) {
-    const p = plain(k); if (!p || !sealsOf(p).includes('gap') || wedgeOf(p)) continue; start(k); alone(); const m = G.map, s = G.save; for (const site of m.sites.filter((q) => q.kind === 'gap')) {
+    const p = plain(k); if (!p || !sealsOf(p).includes('gap') || frozen(p)) continue; start(k); alone(); const m = G.map, s = G.save; for (const site of m.sites.filter((q) => q.kind === 'gap')) {
       const c = m.byTag.get(site.tag + 'c'); if (!c || linked(c.x, c.y + 10)) continue; seen++; S.delta(s, COLD).visits = 1; S.give(s, 'rift', 3); let ok = false;
       // From the post, facing across, the way anybody would.
       const q = m.nearestFree(site.x, site.y + 12, 7); Object.assign(G.player, q); G.player.face(c.x, c.y); assert.ok(leaveAjar(COLD)); pass(OPENS + 0.1); const f = m.nearestFree(c.x, c.y + 14, 7); ok = linked(f.x, f.y); assert.ok(ok, `${k}: no way across`); P.enterWorld(k); n++; break;
@@ -131,13 +132,13 @@ test('save it, leave, go indoors or fall, and it’s shut when you’re back', a
   const s = out(); S.give(s, 'scrap', 20); pass(OPENS + 0.1); c = middle(); Object.assign(G.player, { x: c.x, y: c.y }); await finish(P.die()); const q = JSON.parse(String(s.worlds[LAKE]!.flags.satchel)) as { x: number; y: number }; P.enterWorld(LAKE); assert.notEqual(G.map.solidAt(q.x, q.y), 2); const f = G.map.nearestFree(q.x, q.y + 6, 6); assert.ok(linked(f.x, f.y)); assert.equal(G.ajar.length, 0);
 });
 test('cut off on an island, and going home and back doesn’t put you on it again', async () => {
-  const k = some(2000, (p) => sealsOf(p).includes('gap') && !wedgeOf(p)), s = start(k); alone(); S.delta(s, COLD).visits = 1; S.give(s, 'rift', 5); const at = G.map.sites.find((q) => q.kind === 'gap')!, c = G.map.byTag.get(at.tag + 'c')!; Object.assign(G.player, G.map.nearestFree(at.x, at.y + 12, 7)); G.player.face(c.x, c.y); assert.ok(leaveAjar(COLD)); pass(OPENS + 0.1); const isle = G.map.nearestFree(c.x, c.y + 14, 7);
+  const k = some(2000, (p) => sealsOf(p).includes('gap') && !frozen(p)), s = start(k); alone(); S.delta(s, COLD).visits = 1; S.give(s, 'rift', 5); const at = G.map.sites.find((q) => q.kind === 'gap')!, c = G.map.byTag.get(at.tag + 'c')!; Object.assign(G.player, G.map.nearestFree(at.x, at.y + 12, 7)); G.player.face(c.x, c.y); assert.ok(leaveAjar(COLD)); pass(OPENS + 0.1); const isle = G.map.nearestFree(c.x, c.y + 14, 7);
   Object.assign(G.player, isle); pass(70); assert.equal(linked(G.player.x, G.player.y), false); const dry = ashore(isle.x, isle.y); assert.ok(linked(dry.x, dry.y)); await finish(P.travel(P.GARAGE)); await finish(P.travel(k)); assert.ok(linked(G.player.x, G.player.y));
   // With the line in your bag it’s somewhere you can leave whenever you like, so that’s where you’ll be.
   s.up.line = true; Object.assign(G.player, isle); G.wedged = true; await finish(P.travel(P.GARAGE)); await finish(P.travel(k)); assert.ok(Math.hypot(G.player.x - isle.x, G.player.y - isle.y) < 20);
 });
 test('on the islet with nothing to swing with, the post says so, and with the line it takes you back', async () => {
-  const k = some(2000, (p) => sealsOf(p).includes('gap') && !wedgeOf(p)), s = start(k); alone(); const at = G.map.sites.find((q) => q.kind === 'gap')!, b = G.map.byTag.get(at.tag + 'b')!, isle = G.map.nearestFree(at.far!.x, at.far!.y + 12, 7); Object.assign(G.player, isle); heard.length = 0; await finish(useProp(b)); assert.ok(heard.length); assert.equal(G.player.x, isle.x);
+  const k = some(2000, (p) => sealsOf(p).includes('gap') && !frozen(p)), s = start(k); alone(); const at = G.map.sites.find((q) => q.kind === 'gap')!, b = G.map.byTag.get(at.tag + 'b')!, isle = G.map.nearestFree(at.far!.x, at.far!.y + 12, 7); Object.assign(G.player, isle); heard.length = 0; await finish(useProp(b)); assert.ok(heard.length); assert.equal(G.player.x, isle.x);
   s.up.line = true; await finish(useProp(b)); assert.ok(linked(G.player.x, G.player.y + 4) || Math.hypot(G.player.x - at.x, G.player.y - at.y) < 30);
 });
 test('it waits while you’re talking, and a story that needs the room gets it', () => {

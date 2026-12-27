@@ -8,7 +8,7 @@ import { HOUSES } from '../world/houses.ts';
 import { TILE, T_LIQUID, T_PATH, type Building, type GameMap, type Prop } from '../world/map.ts';
 import type { Actor } from './actor.ts';
 import { witness } from './folk.ts';
-import { GOES, leftOf } from './wedge.ts';
+import { GOES, ajarAt, leftOf, sideOf } from './ground.ts';
 import { G } from './game.ts';
 import * as S from './state.ts';
 
@@ -78,20 +78,20 @@ export const prints: Print[] = [], PRINTS = 240, PRINT_LIFE = 50;
 const SOFT: Record<string, Print['on']> = { frost: 'snow', glass: 'sand', reef: 'sand', ash: 'ash' };
 let next = 0; const last = new WeakMap<Actor, { x: number; y: number; n: number }>();
 export function underfoot(m: GameMap, x: number, y: number): Print['on'] | null {
-  if (m.icedAt(x, y)) { const w = G.ajar.find((q) => q.cells.some((c) => c.i === m.cell(x, y))); return w && !m.wet(x, y) ? SOFT[w.biome] ?? null : null; }
+  const w = G.ajar.length ? ajarAt(x, y) : undefined; if (w) return m.wet(x, y) ? null : SOFT[sideOf(w, x, y).biome] ?? null;
   const on = SOFT[m.tiles2 && m.side(x, y) > 0 ? m.tiles2 : m.tiles]; if (!on) return null;
   const a = Math.floor(x / TILE), b = Math.floor(y / TILE); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const c = m.c(a + i, b + j); if (c === T_LIQUID || c === T_PATH && on !== 'snow') return null; }
   return on;
 }
 function tread(dt: number): void {
-  const m = G.map; for (const q of prints) { q.t += dt * (1 + gust.v * 5); if (q.lent && !m.icedAt(q.x, q.y)) q.t = PRINT_LIFE; }
+  const m = G.map; for (const q of prints) { q.t += dt * (1 + gust.v * 5); if (q.lent && !ajarAt(q.x, q.y)) q.t = PRINT_LIFE; }
   if (!SOFT[m.tiles] && !SOFT[m.tiles2 ?? ''] && !G.ajar.length) return;
   for (const a of G.actors) {
     if (!a.moving || a.hover || a.hidden || a.dead || a.def?.boss || Math.abs(a.x - G.cam.x) > 460 || Math.abs(a.y - G.cam.y) > 460) continue;
     const paw = !!a.pet || !a.human, w = last.get(a), d = w ? dist(a.x, a.y, w.x, w.y) : 99; if (w && d < (paw ? 9 : 11)) continue;
     const an = w && d < 60 ? Math.atan2(a.y - w.y, a.x - w.x) : Math.atan2(a.fy, a.fx), n = (w?.n ?? 0) + 1, s = n % 2 ? 2.6 : -2.6; last.set(a, { x: a.x, y: a.y, n }); if (d > 60 && w) continue;
     const on = underfoot(m, a.x, a.y); if (!on || !m.profile) continue;
-    prints[next] = { x: a.x - Math.sin(an) * s, y: a.y + Math.cos(an) * s * 0.7, t: 0, paw, a: an, on, lent: m.icedAt(a.x, a.y) }; next = (next + 1) % PRINTS;
+    prints[next] = { x: a.x - Math.sin(an) * s, y: a.y + Math.cos(an) * s * 0.7, t: 0, paw, a: an, on, lent: G.ajar.length > 0 && !!ajarAt(a.x, a.y) }; next = (next + 1) % PRINTS;
   }
 }
 

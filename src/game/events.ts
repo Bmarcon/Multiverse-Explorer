@@ -12,6 +12,7 @@ import { activeCompanion, dog, walkTo, witness } from './folk.ts';
 import { makeFoe, strikeAt } from './foes.ts';
 import { did } from './deeds.ts';
 import { G } from './game.ts';
+import { leaks } from './ground.ts';
 import { linked, rally, watched } from './lines.ts';
 import { rule } from './rare/rules.ts';
 import { caravanStock, extraTargets, loot, propHooks, spill } from './interact.ts';
@@ -142,7 +143,7 @@ async function meetSelf(a: Actor): Promise<void> {
 function tickEvents(dt: number): void {
   if (G.kind !== 'world' || !G.prof || rule.strange) return;
   if (G.gloom > 0) G.gloom -= dt;
-  if (G.prof.law === 'storm') { storm -= dt; if (storm <= 0) { storm = 3.5 + Math.random() * 4; const foe = G.hostiles().find((a) => dist(a.x, a.y, G.player.x, G.player.y) < 300), at = foe && Math.random() < 0.4 ? foe : nearby(Math.random() * 120); strikeAt(at.x, at.y, 38, 1.1, 10 + G.danger * 2.4); if (foe && at === foe) later(1.1, () => blast(at.x, at.y, 38, 26 + G.danger * 5, { team: 'player', status: ['shock', 0.6] })); } }
+  if (G.prof.law === 'storm') { storm -= dt; if (storm <= 0) { storm = 3.5 + Math.random() * 4; const foe = G.hostiles().find((a) => dist(a.x, a.y, G.player.x, G.player.y) < 300), at = foe && Math.random() < 0.4 ? foe : nearby(Math.random() * 120); if (!leaks(at.x, at.y)) strikeAt(at.x, at.y, 38, 1.1, 10 + G.danger * 2.4); if (foe && at === foe && !leaks(at.x, at.y)) later(1.1, () => blast(at.x, at.y, 38, 26 + G.danger * 5, { team: 'player', status: ['shock', 0.6] })); } }
   if (lead) {
     const a = lead, g = a.goal!, d = dist(a.x, a.y, G.player.x, G.player.y); a.alpha = 0.45 + Math.sin(G.time * 3) * 0.12;
     if (a.gone || dist(a.x, a.y, g.x, g.y) < 60) { lead = null; if (!a.gone) { a.emote(44, 1.4); later(1.2, () => { puff(a.x, a.y, 'fx_15'); a.gone = true; G.drop('herb', 2, a.x, a.y); G.sfx('bark', a.x, a.y, 0.7); }); } } else if (d < 170 && !a.script) void walkTo(a, a.x + ((g.x - a.x) / dist(a.x, a.y, g.x, g.y)) * 70, a.y + ((g.y - a.y) / dist(a.x, a.y, g.x, g.y)) * 70, 118); else if (d > 520) { a.gone = true; lead = null; } else if (!a.script) { a.moving = false; a.face(G.player.x, G.player.y); }

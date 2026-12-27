@@ -6,6 +6,7 @@ import { ITEMS } from '../content/items.ts';
 import { WEAPONS, mkMul, type Status, type WeaponDef } from '../content/weapons.ts';
 import { Actor, move } from './actor.ts';
 import { grip } from './footing.ts';
+import { drift, fleet, flung, given, holds, leaks, murk, nightAt, pushed, taken } from './ground.ts';
 import { G, type Shot } from './game.ts';
 import { fade, felled, landed as after, mixed, plenty, useTool, weigh } from './match.ts';
 import { DISH, type Meal } from '../content/kitchen.ts';
@@ -26,13 +27,15 @@ export function afflict(a: Actor, st: [Status, number] | undefined, force = fals
   if (st && a !== G.player && !force && G.wears('brooch')) st = [st[0], st[1] * 1.6];
   if (!st || a.dead) return;
   if (force || Math.random() < st[1]) {
-    const dur = { burn: 3, chill: 2.6, shock: a === G.player && rule.tide > 0.5 ? 1.2 : 0.8, poison: 4.5, hush: 3 }[st[0]];
+    const dur = { burn: 3, chill: 2.6, shock: a === G.player && (rule.tide > 0.5 || pushed('wet', a) || pushed('thick', a)) ? 1.2 : 0.8, poison: 4.5, hush: 3 }[st[0]];
     a.st[st[0]] = Math.max(a.st[st[0]] ?? 0, a.def?.boss ? dur * 0.45 : dur);
     mixed(a, st[0]);
   }
 }
 /** The portal gun’s other button. It lives in gun.ts, which needs everything in here. */
 export const rift = { f: (_dt: number, _mx: number, _my: number, _free: boolean): void => {}, unfold: (_a: Actor): void => {} };
+/** What a door left ajar has to say about a blow, a dash or a shot. leaks.ts knows, and only gets asked while there’s one open. */
+export const leak = { hit: (_a: Actor, _n: number, _h: Hit): void => {}, trip: (_a: Actor): void => {}, shot: (_s: Shot, _dt: number): number => 1 };
 export interface Hit { proof?: boolean; from?: Actor; kx?: number; ky?: number; status?: [Status, number]; stagger?: number; pure?: boolean; /** No luck in it, good or bad. The water isn’t aiming. */ steady?: boolean; /** A slow one, with everything behind it. */ heavy?: boolean; own?: boolean; /** What sort of blow, when it isn’t your weapon’s own. */ by?: Force; worth?: number }
 export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (a.dead || a.gone || a.mode === 'inside' || a.away > 0) return;
@@ -41,8 +44,10 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   if (a.guard) { G.sfx('block', a.x, a.y, 1.2); G.sparks(a.x, a.y - 18, 5, '#ffd0ec', 110); a.kx += (h.kx ?? 0) * 0.25; a.ky += (h.ky ?? 0) * 0.25; if (h.from === G.player) G.float(a.x, a.y - 44, 'Blocked', '#ffd0ec'); return; }
   if (h.steady) h = { ...h }; else if (h.from === G.player) { h = { ...h }; dmg = weigh(a, dmg * edge(a), h); } else if (h.from?.ally && S.ate(G.save, 'dine_dumpling')) dmg *= 1.25;
   if (!h.steady && a.expose > 0 && (h.from === G.player || h.from?.ally)) dmg *= a.def?.boss ? 1.2 : 1.35;
-  if (!h.steady && G.law('brittle')) dmg *= 1.4;
-  if (G.law('lowgrav')) { h = { ...h, kx: (h.kx ?? 0) * 1.9, ky: (h.ky ?? 0) * 1.9 }; }
+  if (!h.steady) dmg *= taken(a) * (h.from === G.player || h.from?.ally ? given(h.from) : 1);
+  // Somebody you walked up to in the dark.
+  if (G.ajar.length && !h.steady && !a.aggro && a.team === 'foe' && !a.def?.boss && h.from === G.player && (murk(a) || murk(G.player))) { dmg *= 1.7; G.float(a.x, a.y - 56, 'Never saw you', '#c8b8ff'); }
+  const far = flung(a); if (far !== 1) h = { ...h, kx: (h.kx ?? 0) * far, ky: (h.ky ?? 0) * far };
   const crit = !h.steady && Math.random() < (h.from === G.player && G.wears('eye') ? 0.17 : 0.08), n = Math.max(1, Math.round(dmg * (h.steady ? 1 : 0.92 + Math.random() * 0.16) * (crit ? 1.6 : 1) * (!h.steady && a.st.hush && !a.def?.hush ? 1.15 : 1)));
   a.hp -= n;
   a.flash = 0.12;
@@ -56,6 +61,7 @@ export function hurt(a: Actor, dmg: number, h: Hit = {}): void {
   G.float(a.x, a.y - 34 * a.scale - a.hover, String(n), crit ? '#ffd75e' : a.team === 'player' ? '#ff8a80' : (h.worth ?? 1) >= 1.2 ? '#c8ffb0' : (h.worth ?? 1) <= 0.85 ? '#b4b4c8' : '#fff', crit);
   if (h.from === G.player) after(a, h, n, crit);
   if (h.from === G.player || h.from?.ally) { G.combatT = 5; a.aggro = true; a.lostT = 0; }
+  if (G.ajar.length) leak.hit(a, n, h);
   if (G.minute > 0 && a.def?.boss && (G.minuteHurt += n) >= a.maxHp * 0.08) spare();
   // People give up before they die. What happens after that is a choice, made in words.
   if (a.person && !a.ally && !a.yielded && a.hp <= 0) a.hp = 1;
@@ -88,13 +94,15 @@ function edge(a: Actor): number {
   let k = 1;
   if (a.def?.boss && G.wears('crown')) k *= 1.15;
   if (a.def?.hush && G.wears('cube')) k *= 1.25;
-  if (G.night && G.kind === 'world' && G.wears('cap')) k *= 1.18;
+  if (G.kind === 'world' && G.wears('cap') && nightAt(G.player)) k *= 1.18;
   if (a.act === 'stun' && G.wears('card')) k *= 1.3;
   if (a.def && !a.def.boss && (G.save.codex.kills[a.def.id] ?? 0) >= 25) k *= 1.08;
   return k;
 }
 /** Some fights end in words. However hard the last blow was, they stop here, once, and nothing is counted as a death. */
 function hold(a: Actor): void { spare(); a.held = true; a.pin = a.expose = 0; a.lure = undefined; a.hp = Math.max(1, a.maxHp * a.stop! * 0.95); a.act = 'idle'; a.strike = undefined; a.queue = []; a.dashing = false; a.st = {}; a.kx = a.ky = 0; }
+/** Things there’s never two of. */
+const DEAR = ['rift', 'null', 'watch'];
 export function kill(a: Actor, from?: Actor): void {
   if (a.dead || a.held) return;
   if (a.stop !== undefined) return hold(a);
@@ -108,7 +116,9 @@ export function kill(a: Actor, from?: Actor): void {
   if (a.def?.boss) { G.shake(9); G.hitstop = 0.18; }
   if (a.def) {
     const rich = (a.elite ? 1.4 : 1) * (G.wears('clover') ? 1.3 : 1) * plenty() * (a.scale > 1.5 ? 1.6 : 1);
-    for (let twice = G.law('bounty') ? 2 : 1; twice > 0; twice--) for (const [id, p, lo, hi] of a.def.drops) if (Math.random() < p * rich) G.drop(id, lo + Math.floor(Math.random() * (hi - lo + 1)), a.x, a.y);
+    // A borrowed seam never gives back what it cost to borrow.
+    const lent = pushed('bounty', a) > 0;
+    for (let twice = holds('bounty', a) ? 2 : 1; twice > 0; twice--) for (const [id, p, lo, hi] of a.def.drops) if (!(lent && twice === 1 && DEAR.includes(id)) && Math.random() < p * rich) G.drop(id, lo + Math.floor(Math.random() * (hi - lo + 1)), a.x, a.y);
     const cr = Math.round(a.def.credits * (0.8 + G.danger * 0.08) * (a.elite ? 2 : 1));
     if (cr && (a.human || a.def.boss || Math.random() < 0.4)) G.drop('credits', cr, a.x, a.y);
   }
@@ -123,7 +133,7 @@ const nerve = (): number => (G.wears('coward') ? 0.2 + 1.1 * (G.player.hp / G.pl
 function hurtPlayer(dmg: number, h: Hit): void {
   const p = G.player;
   if (G.dead || G.busy || (p.act === 'dodge' && p.actT < 0.24) || G.buffs.dash > 0) return;
-  let n = dmg * diffTaken() * S.armour(G.save) * (S.ate(G.save, 'dine_pie') ? 0.86 : 1) * (G.law('brittle') ? 1.25 : 1);
+  let n = dmg * diffTaken() * S.armour(G.save) * (S.ate(G.save, 'dine_pie') ? 0.86 : 1) * taken(p);
   if (P.shield && !h.pure && !h.proof) {
     const win = G.save.up.field1 ? 0.26 : 0.18;
     if (P.shieldT < win) {
@@ -146,12 +156,14 @@ function hurtPlayer(dmg: number, h: Hit): void {
   p.hp -= n;
   p.flash = 0.16;
   p.hurtT = h.pure ? 0 : 0.42;
-  p.kx += h.kx ?? 0;
-  p.ky += h.ky ?? 0;
+  const far = leaks(p.x, p.y) ? flung(p) : 1;
+  p.kx += (h.kx ?? 0) * far;
+  p.ky += (h.ky ?? 0) * far;
   if (h.kx || h.ky) { const m = Math.hypot(h.kx ?? 0, h.ky ?? 0); p.hx = (h.kx ?? 0) / m; p.hy = (h.ky ?? 0) / m; p.hitT = 1.2; }
   if (!h.pure) { G.combatT = 5; G.sfx('hurt'); G.shake(4, h.kx, h.ky); if (!G.save.up.recall2) { P.rift = 0; if (G.recallT >= 0) { G.recallT = -1; G.door = null; G.toast('You were hit, and the portal closed', 47); } } }
   afflict(p, h.status);
   G.float(p.x, p.y - 46, String(n), '#ff6b6b', n > 20);
+  if (G.ajar.length) leak.hit(p, n, h);
   if (p.hp <= 0 && G.wears('second') && G.d && G.d.flags.second !== G.d.visits) { G.d.flags.second = G.d.visits; p.hp = Math.round(p.maxHp * 0.35); p.hurtT = 1.6; G.slow = 1.2; G.sfx('heal'); G.toast('Second Heart kept you alive', 44); G.addFx({ sprite: 'fx_15', x: p.x, y: p.y - 18, dur: 0.8, scale: 1.6, grow: 0.8 }); return; }
   if (p.hp <= 0 && G.wears('minute') && G.d && G.d.flags.minute !== G.d.visits) { G.d.flags.minute = G.d.visits; p.hp = 1; p.hurtT = 1; p.st = {}; G.minute = MINUTE; G.minuteHurt = 0; G.slow = 0.8; G.sfx('perfect', undefined, undefined, 0.5); G.ui.banner('Borrowed', 'Defeat an enemy before it runs out'); return; }
   if (p.hp <= 0) { p.hp = 0; onPlayerDeath(); }
@@ -225,7 +237,7 @@ export const setMouseWorld = (f: typeof mouseWorld) => { mouseWorld = f; };
 function melee(def: WeaponDef, dmg: number, reach: number, arc: number, o: { push?: number; stagger?: number; force?: boolean; heavy?: boolean } = {}): boolean {
   if (G.wears('tooth')) dmg *= 1.12;
   const p = G.player, face = Math.atan2(p.fy, p.fx);
-  let any = false;
+  let any = false; reach *= p.size;
   for (const a of G.actors) {
     if (a.dead || a.gone || a === p || a.ally || a.pet || a.mode === 'inside' || a.away > 0) continue;
     const d = dist(p.x, p.y, a.x, a.y) - a.r, off = Math.abs(angDiff(face, Math.atan2(a.y - p.y, a.x - p.x)));
@@ -498,7 +510,7 @@ const keepPress = (): void => { for (const b of EARLY) if (input.pressed(b)) { s
 /** Always the way the stick is pushed, and never into whoever you had just been hitting. */
 function roll(mx: number, my: number): void {
   const p = G.player, m = Math.hypot(mx, my); if (m > 0.2) { p.fx = mx / m; p.fy = my / m; }
-  P.shield = false; P.charge = 0; p.start('dodge', G.law('lowgrav') ? 0.42 : 0.3); G.sfx('dodge');
+  P.shield = false; P.charge = 0; p.start('dodge', holds('lowgrav', p) ? 0.42 : 0.3); G.sfx('dodge');
   if (G.wears('static')) for (const a of foesNear(p.x, p.y, 74)) { arc(p.x, p.y - 14, a.x, a.y - 14, '#9feaff'); hurt(a, 6 + S.renown(G.save) * 2, { from: p }); afflict(a, ['shock', 1], true); }
   G.addFx({ sprite: 'fx_13', x: p.x, y: p.y, dur: 0.3, scale: 0.4, grow: 0.4, ground: true });
 }
@@ -518,7 +530,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
   P.comboT -= dt; P.fireT -= dt; P.stun -= dt;
   p.hurtT = Math.max(0, p.hurtT - dt);
   P.regenWait -= dt;
-  if (P.regenWait <= 0 && !P.shield) s.energy = Math.min(S.maxEnergy(s), s.energy + (s.up.cap2 ? 30 : 21) * dt * (S.ate(s, 'dine_fizz') ? 1.5 : 1) * (p.st.hush ? 0.4 : 1) * (G.inCombat() ? 1 : 1.6));
+  if (P.regenWait <= 0 && !P.shield) s.energy = Math.min(S.maxEnergy(s), s.energy + (s.up.cap2 ? 30 : 21) * dt * (S.ate(s, 'dine_fizz') ? 1.5 : 1) * (p.st.hush ? 0.4 : 1) * (G.inCombat() ? 1 : 1.6) * (pushed('noon', p) ? 1.7 : 1));
   for (let i = timers.length - 1; i >= 0; i--) { const q = timers[i]; if (!q) continue; q.t -= dt; if (q.t <= 0) { timers.splice(i, 1); q.f(); } }
 
   let mx = I.move.x, my = I.move.y;
@@ -554,7 +566,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
   if (p.act === 'charge' && !I.held('heavy') && P.charge === 0) p.act = 'idle';
   // On a long walk with nothing about, there’s no need to hold anything down. Somebody asleep, or a dark stair, is another matter.
   P.going = G.set.run && (G.kind === 'world' && !G.prof?.rare || G.kind === 'citadel') && G.recallT < 0 && !G.inCombat() && p.act === 'idle' && !P.shield && Math.hypot(mx, my) > 0.85 ? P.going + dt : 0;
-  P.sprint = (I.held('dodge') || P.going > STROLL) && p.act === 'idle' && Math.hypot(mx, my) > 0.5 && !P.shield && s.energy > 2;
+  P.sprint = (I.held('dodge') || P.going > STROLL) && p.act === 'idle' && Math.hypot(mx, my) > 0.5 && !P.shield && s.energy > 2 && !pushed('roots', p);
   if (P.sprint && G.inCombat()) { s.energy -= 9 * dt; P.regenWait = 0.3; }
 
   // Act timeline.
@@ -568,7 +580,7 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
   if (P.burst > 0) { P.burstT -= dt; if (P.burstT <= 0 && w) { P.burst--; P.burstT = 0.07; fire(w.def, w.def.dmg * w.mul * 1.15, faceAng() + (P.burst - 1) * 0.05, { heavy: true }); G.sfx('shoot'); } }
 
   // Movement.
-  let sp = 108 * (G.wears('boots') ? 1.12 : 1) * (G.law('swift') ? 1.15 : 1) * (G.buffs.stim > 0 ? 1.2 : 1) * (S.ate(s, 'dine_tea') ? 1.1 : 1) * (p.st.chill ? 0.62 : 1) * (p.st.hush ? 0.85 : 1);
+  let sp = 108 * (G.wears('boots') ? 1.12 : 1) * fleet(p) * (G.buffs.stim > 0 ? 1.2 : 1) * (S.ate(s, 'dine_tea') ? 1.1 : 1) * (p.st.chill ? 0.62 : 1) * (p.st.hush ? 0.85 : 1);
   if (P.sprint) sp *= 1.55;
   if (P.shield) sp *= G.wears('coward') && p.hp < p.maxHp * 0.5 ? 1.05 : 0.5;
   if (p.act === 'charge') sp *= 0.55;
@@ -576,14 +588,14 @@ export function updatePlayer(dt: number, interact: () => boolean): void {
   if (p.act === 'shoot') sp *= 0.72;
   if (G.recallT >= 0) sp *= 0.7;                                          // you are holding it open
   let vx = mx * sp, vy = my * sp;
-  if (p.act === 'dodge') { const k = 300 * (G.wears('feather') ? 1.25 : 1) * (1 - (p.actT / p.actDur) * 0.6); vx = p.fx * k; vy = p.fy * k; }
+  if (p.act === 'dodge') { const k = 300 * (G.wears('feather') ? 1.25 : 1) * (pushed('roots', p) ? 0.62 : 1) * (1 - (p.actT / p.actDur) * 0.6); vx = p.fx * k; vy = p.fy * k; }
   const hold = grip(p); p.vx = damp(p.vx, vx, Math.min(16, hold), dt);
   p.vy = damp(p.vy, vy, Math.min(16, hold), dt);
   if (dash && G.buffs.dash > 0) {
     move(G.map, p, dash.x * dt, dash.y * dt);
     G.addFx({ sprite: 'fx_0', x: p.x, y: p.y - 14, dur: 0.2, scale: 0.8, rot: faceAng(), tint: '#66ffe3' });
     for (const a of foesNear(p.x, p.y, 26)) if (!dash.hit.has(a.id)) { dash.hit.add(a.id); hurt(a, dash.dmg, { from: p, stagger: 0.5 }); }
-  } else { dash = null; move(G.map, p, (p.vx + p.kx) * dt, (p.vy + p.ky) * dt); }
+  } else { dash = null; const d = drift(p); move(G.map, p, (p.vx + p.kx + (d ? d.x : 0)) * dt, (p.vy + p.ky + (d ? d.y : 0)) * dt); }
   p.kx = damp(p.kx, 0, Math.min(9, hold * 1.2), dt); p.ky = damp(p.ky, 0, Math.min(9, hold * 1.2), dt);
   const m = Math.hypot(mx, my);
   p.moving = m > 0.12 && p.act !== 'dodge';
@@ -617,9 +629,10 @@ export function statuses(a: Actor, dt: number): void {
 }
 
 // ---- shots, zones, waves ---------------------------------------------------------------
-export function updateShots(dt: number): void {
+export function updateShots(real: number): void {
   const p = G.player;
   for (const s of G.shots) {
+    const dt = G.ajar.length ? real * leak.shot(s, real) : real;
     s.t += dt; s.life -= dt;
     if (s.orbit !== undefined) { const a = s.orbit + s.t * 5; s.x = p.x + Math.cos(a) * 46; s.y = p.y + Math.sin(a) * 38; if (Math.floor(s.t * 2.5) !== Math.floor((s.t - dt) * 2.5)) s.hit.clear(); }
     else {
@@ -662,9 +675,9 @@ export function updateShots(dt: number): void {
   }
   G.shots = G.shots.filter((s) => s.life > 0);
   for (const z of G.zones) {
-    z.life -= dt; z.tick -= dt;
+    z.life -= real; z.tick -= real;
     if (z.tick > 0) continue;
-    z.tick = 0.5;
+    z.tick = 0.5; if (z.on) { z.on(z); continue; }
     const st: [Status, number] = z.kind === 'fire' ? ['burn', 0.6] : z.kind === 'acid' ? ['poison', 0.6] : z.kind === 'frost' ? ['chill', 1] : ['hush', 0.8];
     if (z.team === 'player') blast(z.x, z.y, z.r, z.dmg, { status: st, push: 0, by: z.kind === 'fire' ? 'heat' : z.kind === 'acid' ? 'acid' : z.kind === 'frost' ? 'cold' : 'null' });
     else if (dist(p.x, p.y, z.x, z.y) < z.r + 2) hurtPlayer(z.dmg, { status: st });
@@ -672,11 +685,11 @@ export function updateShots(dt: number): void {
   G.zones = G.zones.filter((z) => z.life > 0);
   for (const w of G.waves) {
     const r0 = w.r;
-    w.r += w.speed * dt;
+    w.r += w.speed * real;
     const d = dist(p.x, p.y, w.x, w.y);
     if (!w.hit && d >= r0 - 8 && d <= w.r + 8) { if (p.act === 'dodge' || G.buffs.dash > 0) w.hit = true; else { w.hit = true; const a = Math.atan2(p.y - w.y, p.x - w.x); hurtPlayer(w.dmg, { kx: Math.cos(a) * 160, ky: Math.sin(a) * 160, status: w.status }); } }
   }
   G.waves = G.waves.filter((w) => w.r < w.max);
-  for (const t of G.teles) t.t += dt;
+  for (const t of G.teles) t.t += real;
   G.teles = G.teles.filter((t) => t.t < t.dur);
 }
