@@ -257,9 +257,9 @@ export function enterGarage(x?: number, y?: number): void {
   refreshFetch();
   story.settle();
 }
-/** `at` when you are only coming back out of one of its rooms. */
-export function enterCitadel(at?: { x: number; y: number }): void {
-  if (!at) G.save.story.visits = Number(G.save.story.visits ?? 0) + 1;
+/** `at` when you are only coming back out of one of its rooms, or, with `trip`, when a door has opened where you last stood. */
+export function enterCitadel(at?: { x: number; y: number }, trip = !at): void {
+  if (trip) G.save.story.visits = Number(G.save.story.visits ?? 0) + 1;
   if (G.save.where.kind === 'world') leaving();
   const m = citadelMap();
   setScene('citadel', CITADEL, m, at?.x ?? m.spawn.x, at?.y ?? m.spawn.y);
@@ -273,6 +273,7 @@ export function enterCitadel(at?: { x: number; y: number }): void {
     if (i >= 0) { const f = m.nearestFree(a.x, a.y, 8); a.x = p.x = f.x; a.y = p.y = f.y; }
     G.actors.push(a);
   }
+  if (at && trip) foothold();
   addCrew();
   audio.play('citadel');
 }
@@ -330,6 +331,7 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
   placeQuestProps();
   if (d.flags.satchel) dropSatchel();
   map.rebuildSolid();
+  if (at) foothold();
   const r = new Rng(hash32(seed, 0xa7));
   for (const p of people) if (present(p)) {
     const a = makeFolk(p);
@@ -346,6 +348,8 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
   refreshFetch(); checkClears();
   G.explore();
   G.hooks.enter.forEach((f) => f());
+  // Things have been put down since, and one of them may be where you were standing. Whatever chased you off may be there too.
+  if (at) { foothold(); if (map.groups.some((g) => !d.cleared[g.i] && dist(g.x, g.y, G.player.x, G.player.y) < 420)) G.player.hurtT = 1.6; }
   songOf();
   // People you did not pay off talk. People who listen to them come looking.
   if (s.heat >= 3 && S.exStage(s) < 5 && !prof.authored && !prof.rare && s.act >= 1) later(16 + Math.random() * 18, () => { if (G.kind === 'world' && G.seed === seed && !G.busy) hunters(); });
@@ -424,6 +428,26 @@ export function enterUnder(poi: string, pi: number, depth: number): void {
 }
 
 // ---- crossing over ---------------------------------------------------------------------------------------
+/** Where a door here should bring you back to. The garage has a ring of its own. Indoors and underground, it’s the way in. */
+function standing(): { x: number; y: number } | undefined {
+  if (G.seed === GARAGE) return undefined;
+  return G.map.hall ? hallBack : G.inside?.back ?? G.player;
+}
+/** Where you were standing when you last left, if you did it on your feet. Told once: losing a fight, or closing the game, puts you back at the landing. */
+function lastStood(seed: number): { x: number; y: number } | undefined {
+  const d = G.save.worlds[seed], q = d?.left; if (!d || !q) return undefined;
+  delete d.left; return { x: q[0], y: q[1] };
+}
+/** Moves you off anything that has turned up where you were standing. If there’s no room near by, you start from the landing. */
+function foothold(): void {
+  const p = G.player, m = G.map, off = p.x < FEET || p.y < FEET || p.x > m.pw - FEET || p.y > m.ph - FEET; if (!off && !m.blocked(p.x, p.y, FEET)) return;
+  let q = m.nearestFree(p.x, p.y, FEET); if (off || dist(q.x, q.y, p.x, p.y) > 64) q = m.spawn;
+  const dx = q.x - p.x, dy = q.y - p.y; p.x = p.homeX = q.x; p.y = p.homeY = q.y;
+  for (const a of G.actors) if (a.ally || a.pet) { const k = m.nearestFree(a.x + dx, a.y + dy, 7); a.x = k.x; a.y = k.y; }
+  G.snapCam();
+}
+/** Half as wide as you are when you walk. */
+const FEET = 5.6;
 export async function travel(to: number): Promise<void> {
   G.busy++;
   G.save.clock += 20;
@@ -437,7 +461,8 @@ export async function travel(to: number): Promise<void> {
     await wait(at ? 0.2 : 0.55);
     G.sfx('portal');
     await G.ui.fade(true, G.set.calm ? '#17353c' : '#c9fff4');
-    if (to === GARAGE) enterGarage(); else if (to === CITADEL) enterCitadel(); else enterWorld(to);
+    const from = standing(); if (from) S.delta(G.save, G.seed).left = [from.x, from.y];
+    if (to === GARAGE) enterGarage(); else if (to === CITADEL) enterCitadel(lastStood(to), true); else enterWorld(to, lastStood(to));
     G.persist();
     if (G.kind !== 'garage') G.portal = { x: G.player.x, y: G.player.y, t: 0.5, closing: true };
     await G.ui.fade(false);
@@ -493,7 +518,7 @@ export function updateRecall(dt: number): void {
 // ---- losing a fight ------------------------------------------------------------------------------------------
 export async function die(): Promise<void> {
   if (G.dead) return;
-  G.dead = true; G.busy++;
+  G.dead = true; G.busy++; if (G.d) delete G.d.left;
   const s = G.save, seed = G.seed, p = G.player;
   G.sfx('quiet'); G.shake(8);
   await wait(1.1);

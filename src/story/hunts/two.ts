@@ -57,7 +57,7 @@ export const lamp: Hunt = {
     if (r.done || G.kind !== 'world') return;
     if (behind && n(r, 'lead')) {
       const p = G.player, d = Math.hypot(p.x - behind.x, p.y - behind.y); behind.t += dt; behind.hover = 26 + Math.sin(behind.t * 2) * 5; if (d > 64) { const v = Math.min(170, d); behind.x += ((p.x - behind.x) / d) * v * dt; behind.y += ((p.y - behind.y) / d) * v * dt; behind.fx = Math.sign(p.x - behind.x) || 1; } behind.moving = true; behind.moveT += dt;
-      if (bright(G.prof!) && !G.inCombat() && Math.hypot(p.x - G.map.spawn.x, p.y - G.map.spawn.y) > 130) { void settle(r); }
+      if (bright(G.prof!) && !G.busy && !G.inCombat() && Math.hypot(p.x - G.map.spawn.x, p.y - G.map.spawn.y) > 130) { void settle(r); }
       return;
     }
     if (field && !fighting() && lamps.length && lamps.every((q) => q.n === 1)) { if ((dusk += dt) > 1.6) { dusk = 0; G.toast('Something’s in front of the stars', 128); G.sfx('hollow'); begin('bigmoth', field.x, field.y - 150, { lamps }); } } else dusk = 0;

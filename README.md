@@ -13,8 +13,8 @@ Somebody stepped into your garage, killed your dog, and vanished. You build a po
 
 | Where | How |
 | --- | --- |
-| Android 8 or newer | Copy `MultiverseExplorer-1.6.0.apk` to the phone, open it, and allow installing from that source when Android asks. |
-| Windows 10 or 11 | Unzip `MultiverseExplorer-1.6.0-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
+| Android 8 or newer | Copy `MultiverseExplorer-1.7.0.apk` to the phone, open it, and allow installing from that source when Android asks. |
+| Windows 10 or 11 | Unzip `MultiverseExplorer-1.7.0-windows.zip` and open `Multiverse Explorer.exe`. The game is not signed, so Windows may warn you: choose "More info", then "Run anyway". |
 
 Neither version uses the internet. The Android app does not even hold the permission for it.
 
@@ -47,7 +47,7 @@ Something you can’t get into yet goes on your map, and in the journal under *T
 
 Any world will make a postcard of itself, from the map page. Whoever you send it to can dial the number and be standing in the same place.
 
-The bag and the shelves have a Sort button. The case, the bench and the shops show a weapon beside the one in your hand. The creatures page in the notebook fills in as you fight them, or as Juno reads them.
+The bag and the shelves have a Sort button. On the shelves, press something once to read about it and again to move it. A door back to a world opens where you left it, unless you lost a fight there. The case, the bench and the shops show a weapon beside the one in your hand. The creatures page in the notebook fills in as you fight them, or as Juno reads them.
 
 Every menu can be used from a controller, including the ones you write in: it gets letters to choose from. Photo mode hides everything but the picture and holds the moment still. Take the picture with your device’s own screenshot.
 

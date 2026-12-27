@@ -25,12 +25,12 @@ const CH = 512, UP = 8;
 let cv: HTMLCanvasElement, cx: CanvasRenderingContext2D, lightCv: HTMLCanvasElement, lx: CanvasRenderingContext2D;
 let fitted: unknown = null, wasRoom = false;
 let view: View = { w: 480, h: 270, scale: 3, css: 3 }, zoom = 1, frameNo = 0;
-let atlasPage: (i: number) => HTMLImageElement;
+let atlasPage: (i: number) => HTMLImageElement | HTMLCanvasElement;
 const chunks = new Map<string, HTMLCanvasElement>();
 let chunkMap: GameMap | null = null;
 export const PAL = { ink: '#1a1420', paper: '#f4e3c1', teal: '#4fe8d0', amber: '#ffb45e' };
 
-export function initRender(canvas: HTMLCanvasElement, page: (i: number) => HTMLImageElement): void {
+export function initRender(canvas: HTMLCanvasElement, page: (i: number) => HTMLImageElement | HTMLCanvasElement): void {
   cv = canvas;
   cx = cv.getContext('2d', { alpha: false })!;
   lightCv = document.createElement('canvas');

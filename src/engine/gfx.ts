@@ -1,10 +1,11 @@
 // Atlas, pixel text and view sizing.
-import { recolour } from './hue.ts';
+import { dress, recolour } from './hue.ts';
+import { paints, type Worn } from '../content/wardrobe.ts';
 import { lay } from './glyphs.ts';
 export type Rect = [page: number, x: number, y: number, w: number, h: number, ax: number, ay: number];
 interface AtlasJson { pages: string[]; s: Record<string, Rect>; f: Record<string, number> }
 
-const pages: HTMLImageElement[] = [];
+const pages: (HTMLImageElement | HTMLCanvasElement)[] = [];
 let S: Record<string, Rect> = {}, F: Record<string, number> = {};
 const images = new Map<string, HTMLImageElement>();
 
@@ -79,6 +80,29 @@ function hued(name: string, r: Rect, deg: number): HTMLCanvasElement {
   hueCache.set(k, c);
   return c;
 }
+
+// ---- the hero, in whatever they picked --------------------------------------------------------------------------
+/** Where the hero’s own pictures are, while painted ones stand in for them. */
+let drawn: Record<string, Rect> = {}, extra = -1;
+const heroOf = (look: string) => new RegExp(`^(ch|wk|atk|aim|po)_${look}([_#]|$)`);
+/** One picture of the hero, cut out and painted. */
+function painted(name: string, w: Worn): HTMLCanvasElement {
+  const r = drawn[name] ?? S[name]!, c = document.createElement('canvas'), x = c.getContext('2d')!, { hair, coat } = paints(w); c.width = r[3]; c.height = r[4];
+  x.drawImage(pages[r[0]]!, r[1], r[2], r[3], r[4], 0, 0, r[3], r[4]);
+  if (hair || coat) { const d = x.getImageData(0, 0, c.width, c.height); dress(d.data, c.width, name.startsWith('po_'), hair, coat); x.putImageData(d, 0, 0); }
+  return c;
+}
+/** From now on every picture of the hero is in these colours, wherever it’s drawn. They go on a page of their own, once, so it costs nothing after that. */
+export function wear(w: Worn): void {
+  Object.assign(S, drawn); drawn = {}; hueCache.clear(); urls.clear();
+  const { hair, coat } = paints(w); if (!hair && !coat) return;
+  const mine = heroOf(w.look), names = Object.keys(S).filter((n) => mine.test(n)), W = 512, at: [string, HTMLCanvasElement, number, number][] = []; let x = 0, y = 0, tall = 0;
+  for (const n of names) { const c = painted(n, w); if (x + c.width > W) { x = 0; y += tall + 1; tall = 0; } at.push([n, c, x, y]); x += c.width + 1; tall = Math.max(tall, c.height); }
+  const sheet = document.createElement('canvas'), s = sheet.getContext('2d')!; sheet.width = W; sheet.height = y + tall; if (extra < 0) extra = pages.length; pages[extra] = sheet;
+  for (const [n, c, X, Y] of at) { s.drawImage(c, X, Y); const r = drawn[n] = S[n]!; S[n] = [extra, X, Y, r[3], r[4], r[5], r[6]]; }
+}
+/** The hero in any colours, for a menu, whoever is playing. */
+export const wornUrl = (kind: 'po' | 'ch', w: Worn): string => { const n = `${kind}_${w.look}${kind === 'ch' ? '_s' : ''}`, k = `${n}|${w.hair}|${w.coat}`; let u = urls.get(k); if (!u) urls.set(k, u = painted(n, w).toDataURL()); return u; };
 
 export function draw(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, o: DrawOpt = {}): boolean {
   const r = S[name];

@@ -35,6 +35,17 @@ try {
   await go(42); await p.evaluate(() => { const G = MVX.G; G.save.bag = G.save.bag.map(() => null); MVX.S.give(G.save, 'scrap', 2); G.actors = [G.player]; }); await menu(0); await button('Drop').click(); await close(); await wait(2200); need(await p.evaluate(() => MVX.S.count(MVX.G.save, 'scrap') === 0 && MVX.G.pickups.some((k) => k.id === 'scrap')), 'it jumped back into the bag'); await shot('dropped');
   await p.evaluate(() => { const G = MVX.G; MVX.S.give(G.save, 'medgel', 4); G.player.hp = 1; G.cds.item = 0; G.combatT = 5; }); await menu(0); await button(/^Use$/).click(); await wait(); need(await button(/^Use/).isDisabled(), 'several at once in a fight'); await shot('bag'); await close(); need(await p.evaluate(() => MVX.S.count(MVX.G.save, 'medgel') === 3), 'used more than one');
 
+  // The shelves: once to read, twice to move.
+  await go(-1); await p.evaluate(() => { const s = MVX.G.save; s.bag = s.bag.map(() => null); s.locker = [{ id: 'battery', n: 4 }]; void MVX.ui.open('locker'); }); await wait(); const cell = p.locator('.stock .cell.mat').first(); await cell.click(); await wait(); await shot('shelves');
+  need(/Battery Cell/.test(await p.locator('.label').textContent()) && await p.evaluate(() => MVX.G.save.locker.length === 1), 'one press moved it, or said nothing'); await cell.click(); await wait(); need(await p.evaluate(() => !MVX.G.save.locker.length && MVX.S.count(MVX.G.save, 'battery') === 4), 'a second press did not move it'); await close();
+
+  // A keepsake with a message in it, read slowly. The question used to land on top of the line before it, and nothing answered after that.
+  for (const say of ['Shut it', 'Read it']) {
+    await go(42); await p.evaluate(() => { const G = MVX.G; G.actors = [G.player]; G.save.quests = [{ id: '42:p0', seed: 42, who: 'p0', whoName: 'A', kind: 'find', twist: 'read', title: 'T', text: '', goal: '', need: 1, have: 0, state: 'active', reward: { credits: 0, items: [], rel: 0, fame: 0 } }]; G.map.add({ sprite: 'pr_common_14', x: G.player.x, y: G.player.y + 14, bw: 0, bh: 0, kind: 'clue', tag: 'find:p0', label: 'Worn keepsake', data: { find: '42:p0' } }); });
+    await wait(300); await p.keyboard.press('KeyE'); await wait(1300); need(/Half hidden/.test(await text()), 'something was said on top of finding it'); await p.locator('#ui .say').click(); await p.locator('#ui .opt', { hasText: say }).click({ timeout: 5000 }); await talk(p, [], 6000); need(await p.evaluate(() => !MVX.G.busy && !MVX.ui.modal()), `${say} and the game never came back`);
+  }
+  await p.evaluate(() => { MVX.G.save.quests = []; }); await go(42);
+
   // A bounty that can no longer be done.
   await p.evaluate(() => { MVX.G.combatT = 0; void MVX.ui.open('board', { bounty: true }); }); await wait(600); await shot('board'); await button('Accept').click(); await wait(300);
   await p.evaluate(() => { const s = MVX.G.save, q = s.quests.at(-1), d = MVX.S.delta(s, q.toSeed), keep = MVX.G.kind; void keep; for (let i = 0; i < 60; i++) d.cleared[i] = -1; }); await close(); await p.evaluate(() => { void MVX.ui.open('board', { bounty: true }); }); await wait(600); await shot('swap'); await button('Replace').click(); await wait(500); need(await p.evaluate(() => MVX.G.save.quests.filter((q) => q.kind === 'bounty').length === 1 && MVX.quests.huntable(MVX.G.save.quests.at(-1))), 'the new one cannot be done either'); await close();

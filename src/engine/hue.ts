@@ -28,3 +28,40 @@ export function recolour(a: Uint8ClampedArray, w: number, deg: number, least = 0
     a[i] = f(5); a[i + 1] = f(3); a[i + 2] = f(1);
   }
 }
+type Paint = readonly [r: number, g: number, b: number];
+/** Patches of pixels that pass, joined along their sides. */
+function patches(n: number, w: number, on: (i: number) => boolean): number[][] {
+  const seen = new Uint8Array(n), out: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    if (seen[i] || !on(i)) continue; const l = [i]; seen[i] = 1;
+    for (let k = 0; k < l.length; k++) { const q = l[k]!, X = q % w; for (const j of [q - w, q + w, X ? q - 1 : -1, X < w - 1 ? q + 1 : -1]) if (j >= 0 && j < n && !seen[j] && on(j)) { seen[j] = 1; l.push(j); } }
+    out.push(l);
+  }
+  return out;
+}
+/**
+ * Which parts of a picture of the hero are hair (1) and which are coat (2). Hair is brown and starts near the top, and boots are brown and don’t.
+ * A coat is pale and hangs below the chin, and the whites of the eyes are pale and don’t. `face` is a portrait: bigger, with more shading to trip over.
+ */
+export function parts(a: Uint8ClampedArray, w: number, face: boolean): Uint8Array {
+  const n = a.length / 4, h = n / w, out = new Uint8Array(n), row = (i: number) => Math.floor(i / w) / h;
+  const top = (i: number) => Math.max(a[i * 4]!, a[i * 4 + 1]!, a[i * 4 + 2]!), sat = (i: number) => { const m = top(i); return m ? (m - Math.min(a[i * 4]!, a[i * 4 + 1]!, a[i * 4 + 2]!)) / m : 0; };
+  const brown = (i: number) => { const [r, g, b] = [a[i * 4]!, a[i * 4 + 1]!, a[i * 4 + 2]!], m = top(i), s = sat(i); return !!a[i * 4 + 3] && r >= g && g >= b - 4 && m < 173 && s > 0.28 && (face ? m > 44 && (m < 104 || s > 0.63) : m > 23 && m * s >= 9); };
+  const pale = (i: number) => !!a[i * 4 + 3] && top(i) >= (face ? 70 : 88) && sat(i) < 0.24;
+  // Long hair comes down either side of a face, and a shadow under the chin is in the middle, and so are the eyes.
+  const beside = (l: number[]) => l.length > 9 && l.reduce((t, i) => t + Math.abs((i % w) + 0.5 - w / 2), 0) / l.length > w * 0.2;
+  for (const l of patches(n, w, brown)) if (row(l[0]!) < (face ? 0.52 : l.length > 5 ? 0.42 : 0.3) || (face && beside(l))) for (const i of l) if (face || row(i) < 0.6) out[i] = 1;
+  // A glint in the hair is nearly the colour of skin. It has hair all round it, and skin doesn’t.
+  if (!face) for (let i = w; i < n - w; i++) if (!out[i] && a[i * 4 + 3] && top(i) >= 100 && sat(i) > 0.45 && [-w - 1, -w, 1 - w, -1, 1, w - 1, w, w + 1].filter((d) => out[i + d] === 1).length > 5) out[i] = 1;
+  for (const l of patches(n, w, pale)) if (face ? l.length > 14 && l.reduce((t, i) => t + row(i), 0) / l.length > 0.74 : row(l[l.length - 1]!) > 0.47 || l.length > 9) for (const i of l) out[i] = 2;
+  return out;
+}
+/** Paints the hero’s hair and coat, keeping the light and shade they were drawn with. Leave a colour out to leave that part alone. */
+export function dress(a: Uint8ClampedArray, w: number, face: boolean, hair?: Paint, coat?: Paint): void {
+  if (!hair && !coat) return; const p = parts(a, w, face);
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i] === 1 ? hair : p[i] === 2 ? coat : undefined; if (!c) continue;
+    const k = i * 4, t = Math.max(a[k]!, a[k + 1]!, a[k + 2]!) / (c === hair ? 112 : 244);
+    for (let j = 0; j < 3; j++) a[k + j] = Math.round(t <= 1 ? c[j]! * t : c[j]! + (255 - c[j]!) * Math.min(0.6, (t - 1) * 0.6));
+  }
+}
