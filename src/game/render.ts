@@ -631,7 +631,7 @@ function lighting(): void {
   for (const s of G.shots) add(s.x, s.y - s.z, 30, s.team === 'foe' ? '#ff9a7a' : '#9ff5e4');
   for (const z of G.zones) if (z.kind === 'fire') add(z.x, z.y, z.r * 2, '#ff8a3a');
   if (G.portal) add(G.portal.x, G.portal.y - 40, 130, '#4fe8d0');
-  for (const w of G.ajar) for (const k of [1.45, 1.1]) add(w.x, w.y, w.r * k * w.k * (0.7 + 0.3 * glowOf(w)), SKY[w.biome] ?? '#cff');
+  for (const w of G.ajar) add(w.x, w.y, w.r * 1.4 * w.k * (0.75 + 0.25 * glowOf(w)), SKY[w.biome] ?? '#cff');
   if (playerState.shield) add(G.player.x, G.player.y - 18, 70, '#4fe8d0');
   const w = glow('#ffffff');
   for (const [x, y, r] of list) lx.drawImage(w, x - r, y - r, r * 2, r * 2);
