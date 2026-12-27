@@ -10,13 +10,14 @@ import { SAYS, hintOf, wedgeOf, type Does } from '../src/world/wedges.ts';
 import { sealsOf } from '../src/world/sealed.ts';
 import { hurt, kill, playerState, shoot, updatePlayer, updateShots } from '../src/game/combat.ts';
 import { dmgOf, makeFoe, updateFoes } from '../src/game/foes.ts';
-import { makeCompanion, makeDog, updateFolk } from '../src/game/folk.ts';
+import { makeCompanion, makeDog, makeFolk, updateFolk } from '../src/game/folk.ts';
 import { across, ajarAt, drift, fleet, flung, given, holds, hourAt, leaks, murk, nightAt, pushed, rained, sideOf, taken, within } from '../src/game/ground.ts';
 import { harm } from '../src/game/leaks.ts';
 import { wet } from '../src/game/match.ts';
 import { GOES, OPENS, costOf, leaveAjar, leftOf, shutAll } from '../src/game/wedge.ts';
 import { useProp } from '../src/game/interact.ts';
 import type { Actor } from '../src/game/actor.ts';
+import type { Person } from '../src/world/people.ts';
 
 const plain = (n: number) => { const p = G.profile(n); return !p.rare && !p.secret && !p.authored ? p : null; };
 const some = (from: number, f: (p: WorldProfile) => boolean): number => { for (let n = from; n < from + 400000; n++) { const p = plain(n); if (p && f(p)) return n; } throw new Error('nowhere'); };
@@ -142,6 +143,19 @@ test('live ground, thirsty flowers, letting go and close to the bone', () => {
   out('thirst'); stand(); p.hp = 100; const me = G.player; me.maxHp = 500; me.hp = 100; const b = foe('boar', 30, 0); b.hp = b.maxHp = 1e4; hurt(b, 60, { from: me }); assert.ok(me.hp > 100 && me.hp < 130); const h = b.hp; me.hurtT = 0; hurt(me, 40, { from: b }); assert.ok(b.hp > h, 'them as well');
   out('loose'); stand(); const c = foe('boar', 30, 0); c.hp = c.maxHp = 1e4; c.start('wind', 1); hurt(c, 5, { from: G.player, heavy: true }); assert.equal(c.act, 'stun');
   out('finish'); stand(); const d = foe('boar', 30, 0); d.maxHp = 1e5; d.aggro = true; const near = usual(() => { d.hp = 2e4; hurt(d, 40, { from: G.player }); return 2e4 - d.hp; }), fine = usual(() => { d.hp = 9e4; hurt(d, 40, { from: G.player }); return 9e4 - d.hp; }); assert.ok(near > fine * 1.3);
+});
+test('somebody who’s given up is left alone, whatever’s coming down', () => {
+  for (const d of ['storm', 'embers', 'spores', 'doubles'] as const) {
+    out(d, FIELD, true); stand(0, 30); const p = G.player; p.maxHp = p.hp = 1e5; const at = spot(20, 0), q = { id: 'p1', name: 'Al', species: 'human', sprite: 'guard', portrait: 'guard', job: 'guard', traits: [], danger: 3, home: 0, x: at.x, y: at.y, ties: [], likes: [], pitch: 1, tip: { kind: 'lore', text: '', need: 0, price: 0 }, trades: false, canJoin: false } as unknown as Person;
+    const a = foe('gunner', 20, 0); a.person = q; a.mem = S.mem(G.d!, 'p1'); a.maxHp = 400; a.hp = 110; a.pin = 1e3; const still = rooted(a); hurt(a, 20, { from: p }); run(0.2, still); assert.ok(a.yielded, `${d}: hands up`); const hp = a.hp; run(d === 'doubles' ? 2 : 30, () => { still(); w().t = 2; }); assert.ok(a.yielded && !a.dead && a.hp >= hp, `${d}: ${hp} to ${a.hp}`); assert.ok(!a.st.burn && !a.st.poison);
+  }
+});
+test('townspeople are never hurt by it, never burnt and never blame you', () => {
+  for (const d of ['storm', 'embers', 'spores', 'wet', 'split', 'wind', 'doubles', 'brittle'] as const) {
+    const s = out(d, FIELD, true); stand(0, 30); const p = G.player; p.maxHp = p.hp = 1e5; const at = spot(20, 0), a = makeFolk({ id: 'p1', name: 'Al', species: 'human', sprite: 'guard', portrait: 'guard', job: 'guard', traits: [], danger: 3, home: 0, x: at.x, y: at.y, ties: [], likes: [], pitch: 1, tip: { kind: 'lore', text: '', need: 0, price: 0 }, trades: false, canJoin: false } as unknown as Person); G.actors.push(a); Object.assign(a, at); const hp = a.hp, rel = a.mem!.rel, still = rooted(a), b = foe('boar', 35, 5); b.hp = b.maxHp = 1e5; b.pin = 1e3; const stay = rooted(b);
+    for (let i = 0; i < 24; i++) { w().t = 2; if (i % 3 === 0) { shoot({ x: p.x, y: p.y - 8, ang: Math.atan2(a.y - p.y, a.x - p.x), speed: 260, life: 1, dmg: 10, team: 'player', sprite: 9, from: p } as Parameters<typeof shoot>[0]); hurt(b, 10, { from: p, status: ['shock', 1] }); } run(1, () => { still(); stay(); }); }
+    assert.equal(a.hp, hp, d); assert.deepEqual(Object.keys(a.st).filter((k) => (a.st as Record<string, number>)[k]! > 0), [], d); assert.equal(a.team, 'folk', d); assert.ok(a.mem!.rel >= rel && !a.mem!.grudge, d); assert.equal(s.fame >= 0, true);
+  }
 });
 test('long grass: everybody mends, slowly, and a guardian doesn’t', () => {
   out('mend'); stand(); const p = G.player, a = foe('boar', 30, 0), big = foe('rimeback', -30, 0); p.maxHp = 100; p.hp = 20; a.maxHp = 100; a.hp = 20; const was = (big.hp = big.maxHp / 2); pass(10); assert.ok(p.hp > 30 && p.hp < 60, String(p.hp)); assert.ok(a.hp > 21 && a.hp < p.hp); assert.equal(big.hp, was);
