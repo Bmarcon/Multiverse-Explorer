@@ -171,7 +171,8 @@ last moment and it goes back. The same gun, away from home, fires its doorway on
 **The door can be left ajar.** The last thing built for the gun props a visited world’s door open, and a circle of the ground
 goes by that world’s rules for the best part of a minute. There’s one rule: if your feet are in it, it applies to you, and that’s true
 of everybody. It’s a window. Creatures and weather come through it, and the player doesn’t go the other way. Closing is
-something you see and hear coming, never a number counting down. See `docs/updates/8-the-door-wedge.md`.
+something you see and hear coming, never a number counting down. Every world does something, two things at the very most, and the dial
+says it in a sentence first. It helps with a guardian and never finishes one. See `docs/updates/8-the-door-wedge.md`.
 
 **The first weapons (12):** pipe wrench, nail driver, shock baton, frost saw, ember thrower, gravity hammer,
 acid sprayer, crystal blade, rail lens, rift disc, swarm hive, null cleaver. Each upgrades to Mk V.

@@ -4,8 +4,8 @@ Branch `claude/gracious-einstein-xofpq0`. Main is untouched. No secrets in here.
 
 | Step | | |
 |---|---|---|
-| 1 | The first wedge: the ring, the look, the dial, opening, closing, everybody in it | Built and tested. Waiting to hear whether it’s fun |
-| 2 | The rest of the ordinary wedges | |
+| 1 | The first wedge: the ring, the look, the dial, opening, closing, everybody in it | Done. It’s fun |
+| 2 | The rest of the ordinary wedges: every world does something | Built and tested, and in the preview |
 | 3 | The Long Way Home | |
 | 4 | Still and Backwards | |
 | 5 | Creatures from wedges | |
@@ -20,10 +20,14 @@ Branch `claude/gracious-einstein-xofpq0`. Main is untouched. No secrets in here.
 - The whole ring’s slippery, not only the water in it. Ice is worse.
 - Time in the ring waits while somebody’s talking to you.
 - A worse world makes a wider, longer, slicker ring, and costs a little more. The worst are cold enough to slow whoever’s in them.
+- A world with a law brings its law. A loud country comes with it, and never more than two things at once. A world stitched from two brings the seam.
+- The ring wins inside it, so it’s a shelter from the world’s own rule as well.
+- Rings wear a crowd down rather than clearing it, and can’t finish a guardian.
+- Plenty costs a crystal more and never gives crystals back.
 - The version number, What’s new and the README wait for the last step.
 
 ## To do later, so it isn’t forgotten
 
 - Things coming through from dangerous worlds (step 5). Until then the dial doesn’t promise any.
-- Scanner upgrades that hint at a wedge before you’ve been (step 2, when there’s more than one kind to hint at).
+- Strange and rare worlds only do what the ordinary country under them would, until their own steps (4, 7 and 8).
 - Sounds have been checked for playing at the right moments. Nobody’s listened to them yet.
