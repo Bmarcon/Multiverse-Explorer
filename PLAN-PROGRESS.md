@@ -1,6 +1,6 @@
 # The Door Wedge: where it’s got to
 
-Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 9 were built one after another on the branch, and stay there until they’re asked for. No secrets in here. What’s been built is written up in `docs/updates/8-the-door-wedge.md`.
+Branch `claude/gracious-einstein-xofpq0`. All nine steps are on main, as 1.8.0. No secrets in here. What’s been built is written up in `docs/updates/8-the-door-wedge.md`.
 
 | Step | | |
 |---|---|---|
