@@ -16,6 +16,7 @@ const D: [string, string, ItemKind, number, number, number, string][] = [
   ['ember', 'Ember Crystal', 'mat', 8, 20, 18, 'A day’s heat caught in a red stone.'],
   ['frost', 'Frost Crystal', 'mat', 9, 20, 18, 'A bead of winter that won’t thaw.'],
   ['rift', 'Rift Crystal', 'mat', 10, 20, 30, 'Hums a fraction behind the gun.'],
+  ['geode', 'Rift Cluster', 'mat', 236, 10, 160, 'Crystals that grew up together and won’t be parted.'],
   ['resin', 'Amber Resin', 'mat', 11, 30, 7, 'Still sticky after a lifetime in the dark.'],
   ['ichor', 'Ichor', 'mat', 12, 20, 10, 'The jar wants to be kept upright.'],
   ['gel', 'Slime Gel', 'mat', 13, 30, 6, 'Conducts a current. Also conducts a smell.'],
@@ -101,4 +102,5 @@ export const RECIPES: Recipe[] = [
   { out: 'circuit', n: 1, cost: { copper: 2, screws: 4, gel: 1 }, bench: 1 },
   { out: 'alloy', n: 1, cost: { scrap: 4, ember: 1 }, bench: 1 },
   { out: 'rift', n: 1, cost: { ember: 1, frost: 1, lens: 1 }, bench: 2 },
+  { out: 'rift', n: 5, cost: { geode: 1 }, bench: 1, story: 'routes' },
 ];

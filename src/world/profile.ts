@@ -210,19 +210,36 @@ export function matches(p: WorldProfile, q: TipQuery): boolean {
     (!q.minRich || p.richness >= q.minRich) && (!q.maxDanger || p.danger <= q.maxDanger) && (!q.minDanger || p.danger >= q.minDanger) && (!q.echo || p.echo === q.echo) && (q.hush === undefined || !!p.hush === q.hush);
 }
 // ---- the needle won't settle --------------------------------------------------------------------------
-export type Rare = 'midnight' | 'mirror' | 'sleeping';
-export const RARES: readonly Rare[] = ['midnight', 'mirror', 'sleeping'];
+export type Rare = 'midnight' | 'mirror' | 'sleeping' | 'still' | 'backwards' | 'flooded' | 'endless';
+/** The first of them were drawn from this list, so it can never get any longer: a longer one would move the ones that are already out there. */
+const FIRST: readonly Rare[] = ['midnight', 'mirror', 'sleeping'];
+/** The ones that came later. Each has dice of its own and only ever takes a number that was ordinary. Another would go on the end, and nothing above it would move. */
+const LATER: { id: Rare; salt: number; one: number; fits: (p: WorldProfile) => boolean }[] = [
+  { id: 'still', salt: 0x571c, one: 1 / 380, fits: (p) => lived(p) && !p.law },
+  { id: 'backwards', salt: 0xbac4, one: 1 / 530, fits: (p) => lived(p) && p.danger >= 2 && p.law !== 'gentle' && p.law !== 'garden' && p.law !== 'giants' && p.law !== 'tiny' },
+  { id: 'flooded', salt: 0xf100, one: 1 / 88, fits: (p) => lived(p) && !p.law && !p.second && COAST.includes(p.landform) && SEAS.includes(p.biome) },
+  { id: 'endless', salt: 0xe4d1, one: 1 / 380, fits: (p) => lived(p) && !p.law },
+];
+/** Where there’s enough of a shore for it to matter, and water that’s water. */
+const COAST: readonly Landform[] = ['lakes', 'archipelago', 'causeway', 'spiral', 'island', 'valley'], SEAS: readonly Biome[] = ['meadow', 'verdant', 'autumn', 'drowned', 'reef', 'bloom', 'crystal', 'city'];
+const lived = (p: WorldProfile): boolean => p.people >= 4 && !p.hush && p.state !== 'lonely' && p.state !== 'cartel' && p.state !== 'feud';
+export const RARES: readonly Rare[] = [...FIRST, ...LATER.map((k) => k.id)];
 /** Numbers that a mystery needs to be exactly what they are. */
 export const KEPT = new Set<number>([6107]);
-/** About one number in 150, settled by the number alone and on dice of its own. The world underneath is the one it always was. */
+/** About one number in a hundred, settled by the number alone and on dice of its own. The world underneath is the one it always was. */
 export function rareOf(seed: number): Rare | undefined {
   if (seed < 100 || AUTHORED[seed] || KEPT.has(seed)) return undefined;
+  const was = firstOf(seed); if (was || SECRETS[seed]) return was;
+  for (const k of LATER) if (new Rng(hash32(seed, k.salt)).chance(k.one) && k.fits(profile(seed))) return k.id;
+  return undefined;
+}
+function firstOf(seed: number): Rare | undefined {
   const r = new Rng(hash32(seed, 0x4a7e)); if (!r.chance(1 / 118)) return undefined;
   const p = profile(seed);
   if (p.state === 'lonely') return p.hush ? undefined : 'mirror';
   if (p.people < 4 || p.state === 'cartel') return r.chance(0.55) ? 'mirror' : undefined;
   if (p.law === 'noon' || p.law === 'night') return 'sleeping';
-  return r.pick(RARES);
+  return r.pick(FIRST);
 }
 // ---- numbers people tell each other ----------------------------------------------------------------------
 export type Secret = 'one' | 'dogs' | 'street' | 'god' | 'after' | 'feast';

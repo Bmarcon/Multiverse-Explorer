@@ -110,6 +110,9 @@ for i in range(64): centred(f'icons_{i}', load(f'icons_{i}')); centred(f'icons_{
 for i in range(16): centred(f'weapons_{16 + i}', load(f'weapons2_{i}')); centred(f'weapons_{32 + i}', load(f'weapons3_{i}')); put(f'pr_extra_{i}', load(f'pr_extra_{i}'))
 for i in range(16): put(f'pr_echo_{i}', load(f'pr_echo_{i}')); put(f'pr_home_{i}', load(f'pr_home_{i}')); put(f'pr_tale_{i}', load(f'pr_tale_{i}'))
 for i in range(32): put(f'pr_myst_{i}', load(f'pr_myst_{i}'))
+for i in range(1, 9): put(f'pr_idea_{i}', load(f'pr_idea_{i}'))                                                         # What They Know
+for i in (1, 2, 5, 6, 7): put(f'pr_tide_{i}', load(f'pr_tide_{i}'))                                                       # Flooded
+for i in range(1, 5): put(f'pr_road_{i}', load(f'pr_road_{i}'))                                                         # Endless Road
 for i in range(26): put(f'pr_life_{i}', load(f'pr_life_{i}'))
 for i in range(88): centred(f'keep_{i}', load(f'keep_{i}'))
 for i in range(16): centred(f'weapons_{i}', load(f'weapons_{i}')); centred(f'fx_{i}', load(f'fx_{i}'))
@@ -155,6 +158,7 @@ for b in BIOMES:
             i = sum(w for k, w in (('NW', 8), ('NE', 4), ('SW', 2), ('SE', 1)) if c[k] == 'lower')
             strip.paste(sheet.crop((bb['x'], bb['y'], bb['x'] + bb['width'], bb['y'] + bb['height'])), (i * 32, row * 32)); ok += 1
     sprites[f'tiles_{b}'] = (strip, 0, 0)
+sprites['tiles_bed'] = (Image.open(os.path.join(RAW, 'tl_bed.png')).convert('RGBA'), 0, 0)                                  # what's under the water
 
 # ---- shelf packing
 pages, table = [], {}

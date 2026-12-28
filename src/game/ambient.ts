@@ -72,22 +72,23 @@ function blow(dt: number): void {
 }
 
 // ---- where everybody has been ---------------------------------------------------------------------------------------
-export interface Print { x: number; y: number; t: number; paw: boolean; a: number; on: 'snow' | 'sand' | 'ash'; /** In snow that’s only visiting. */ lent?: boolean }
+export interface Print { x: number; y: number; t: number; paw: boolean; a: number; on: 'snow' | 'sand' | 'ash' | 'mud'; /** In snow that’s only visiting. */ lent?: boolean }
 /** Two hundred and forty, and then the oldest goes. */
-export const prints: Print[] = [], PRINTS = 240, PRINT_LIFE = 50;
+export const prints: Print[] = [], /** And some that somebody put there on purpose. */ trail: Print[] = [], PRINTS = 240, PRINT_LIFE = 50;
 const SOFT: Record<string, Print['on']> = { frost: 'snow', glass: 'sand', reef: 'sand', ash: 'ash' };
 let next = 0; const last = new WeakMap<Actor, { x: number; y: number; n: number }>();
 export function underfoot(m: GameMap, x: number, y: number): Print['on'] | null {
   const w = G.ajar.length ? ajarAt(x, y) : undefined; if (w) return m.wet(x, y) ? null : SOFT[sideOf(w, x, y).biome] ?? null;
+  if (m.loop) return m.terrainAt(x, y) === T_PATH ? 'sand' : null;
   const on = SOFT[m.tiles2 && m.side(x, y) > 0 ? m.tiles2 : m.tiles]; if (!on) return null;
   const a = Math.floor(x / TILE), b = Math.floor(y / TILE); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const c = m.c(a + i, b + j); if (c === T_LIQUID || c === T_PATH && on !== 'snow') return null; }
   return on;
 }
 function tread(dt: number): void {
   const m = G.map; for (const q of prints) { q.t += dt * (1 + gust.v * 5); if (q.lent && !ajarAt(q.x, q.y)) q.t = PRINT_LIFE; }
-  if (!SOFT[m.tiles] && !SOFT[m.tiles2 ?? ''] && !G.ajar.length) return;
+  if (!SOFT[m.tiles] && !SOFT[m.tiles2 ?? ''] && !G.ajar.length && !m.loop) return;
   for (const a of G.actors) {
-    if (!a.moving || a.hover || a.hidden || a.dead || a.def?.boss || Math.abs(a.x - G.cam.x) > 460 || Math.abs(a.y - G.cam.y) > 460) continue;
+    if (m.loop && a !== G.player || !a.moving || a.hover || a.hidden || a.dead || a.def?.boss || Math.abs(a.x - G.cam.x) > 460 || Math.abs(a.y - G.cam.y) > 460) continue;
     const paw = !!a.pet || !a.human, w = last.get(a), d = w ? dist(a.x, a.y, w.x, w.y) : 99; if (w && d < (paw ? 9 : 11)) continue;
     const an = w && d < 60 ? Math.atan2(a.y - w.y, a.x - w.x) : Math.atan2(a.fy, a.fx), n = (w?.n ?? 0) + 1, s = n % 2 ? 2.6 : -2.6; last.set(a, { x: a.x, y: a.y, n }); if (d > 60 && w) continue;
     const on = underfoot(m, a.x, a.y); if (!on || !m.profile) continue;

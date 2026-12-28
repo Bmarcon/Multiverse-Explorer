@@ -195,6 +195,34 @@ export const TUNES: Record<string, Tune> = {
     B: ['4 1 4 1 6 2 5 5', '6 - - - 1\' - | 5 - - - 3 - | 6 - - - 1\' - | 5 - - - - - | 1\' - - - 6 - | 4 - - - 6 - | 5 - - - 7 - | 2 - - - . .'],
     form: ['A l', 'A lp', 'B lpa', 'A lpa', 'B p'], lead: ['box'], pad: 'warm', arp: ['harp'], pats: ['1 - 3 - 4 -'], bass: 'bass', low: ['1 - - - - -'], fight: 'q.....t.....',
   },
+  still: {
+    // Sixty to the minute, and it never gets as far as the note it’s going to.
+    key: 62, mode: 'dor', bpm: 60, wet: 0.7, gain: 0.72,
+    A: ['1 4 1 5 1 4 5 5', '1 - 3 - 5 - - - | 4 - 3 - 4 - - - | 1 - 3 - 5 - 6 - | 7 - - - - - . . | 1 - 3 - 5 - - - | 6 - 5 - 4 - 3 - | 2 - 3 - 4 - 2 - | 7, - - - - - . .'],
+    B: ['6 3 4 5 6 3 5 5', '1\' - - 7 6 - - - | 5 - - - 3 - - - | 4 - - 5 6 - 4 - | 5 - - - . . . . | 1\' - - 7 6 - - - | 5 - 6 - 7 - - - | 2\' - - - 7 - - - | 7 - - - - - . .'],
+    form: ['A l', 'A lp', 'B lpa', 'A lpa', 'B lp'], lead: ['box', 'kalimba'], pad: 'warm', arp: ['glass'], pats: ['1 . . . 4 . . .'], bass: 'bass', low: ['1 - - - - - - -'], fight: 'w...i...w...i...',
+  },
+  flooded: {
+    // Up for two bars, and down for two. It’s never late.
+    key: 63, mode: 'maj', bpm: 66, bar: 6, wind: 0.22, wet: 0.62, gain: 0.74,
+    A: ['1 4 6 5 1 4 5 1', '1 - 2 3 - 5 | 6 - - - - - | 1\' - 7 6 - 5 | 5 - - - - - | 5 - 4 3 - 2 | 4 - - 1 - - | 3 - 2 1 - 7, | 1 - - - . .'],
+    B: ['6 3 4 1 6 3 2 5', '1\' - - 7 6 - | 5 - - - - - | 4 - 5 6 - 4 | 3 - - - - - | 1\' - - 2\' 3\' - | 2\' - - 7 - - | 6 - 5 4 - 3 | 5 - - - . .'],
+    form: ['A l', 'A lpa', 'B lspa', 'A lpab', 'B lpa'], lead: ['reed', 'whistle'], second: 'mallet', pad: 'strings', arp: ['harp'], pats: ['1 3 5 8 5 3'], bass: 'bass', low: ['1 - - 5 - -'], fight: 'q..t..q.t.t.',
+  },
+  endless: {
+    // The same eight bars again. There’s only ever the one note different.
+    key: 62, mode: 'maj', bpm: 74, bar: 6, wet: 0.72, gain: 0.7,
+    A: ['1 6 4 5 1 6 4 1', '3 - 2 1 - - | 3 - 2 1 - - | 4 - 3 1 - - | 2 - - - - - | 3 - 2 1 - - | 3 - 2 6 - - | 4 - 3 1 - - | 1 - - - . .'],
+    B: ['1 6 4 5 1 6 4 1', '3 - 2 1 - - | 3 - 2 6, - - | 4 - 3 6 - - | 2 - - 5 - - | 3 - 2 5 - - | 3 - 2 1\' - - | 4 - 3 4 - - | 1 - - - . .'],
+    form: ['A l', 'A lp', 'B lp', 'A lpa', 'B lpa'], lead: ['kalimba', 'box'], pad: 'warm', arp: ['harp'], pats: ['1 . 5 . 3 .'], bass: 'bass', low: ['1 - - - - -'], fight: 'q..t..q.t.t.',
+  },
+  backwards: {
+    // Two notes, going up. You’ve heard them go down.
+    key: 64, mode: 'maj', bpm: 92, wet: 0.5, gain: 0.7, swing: 0.12,
+    A: ['5 1 4 1 5 6 4 1', '. . 3 - 5 - - - | . . 3 - 5 - - - | 6 - 5 - 4 - 6 - | 5 - - - - - . . | . . 2 - 4 - - - | . . 3 - 6 - - - | 4 - 6 - 1\' - 6 - | 5 - - - 3 - . .'],
+    B: ['4 5 3 6 4 5 1 1', '1\' - 6 - 4 - - - | 2\' - 7 - 5 - - - | 7 - 5 - 3 - - - | 6 - - - - - . . | 4 - 6 - 1\' - - - | 5 - 7 - 2\' - - - | . . 3 - 5 - 1\' - | 1\' - - - - - . .'],
+    form: ['A l', 'A lpb', 'B lspb', 'A lapb', 'C lpab'], lead: ['clar', 'whistle', 'reed'], second: 'mallet', pad: 'strings', arp: ['mallet'], pats: ['5 . 4 . 3 . 1 .'], bass: 'bass', low: ['5 - - - 1 - - -'], fight: 'q..q ..q. t..q ..q.',
+  },
 };
 
 // ---- reading them ------------------------------------------------------------------------------------------------------------

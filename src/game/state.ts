@@ -1,6 +1,7 @@
 // Saved state and the rules that change it. No drawing, no DOM: everything here runs in tests.
 import { EV } from '../content/evidence.ts';
 import { ITEMS, type Cost, type Recipe } from '../content/items.ts';
+import { ENEMIES } from '../content/enemies.ts';
 import { UPGRADE, WEAPONS, mkCost, MAX_MK } from '../content/weapons.ts';
 import { FIND, FIT_COST, MAX_SLOTS, slotsAt } from '../content/finds.ts';
 import { COAT, HAIR, chosen } from '../content/wardrobe.ts';
@@ -11,6 +12,8 @@ import type { Tier } from '../content/voices.ts';
 import type { QuestKind } from '../world/people.ts';
 import type { Keys } from '../engine/keys.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
+import { RARES, rareOf, type Rare } from '../world/profile.ts';
+import { IDEA_LIST, type Idea } from '../world/ideas.ts';
 import { DEED_MAX, isDeed, type Deed } from './deeds.ts';
 
 export interface Slot { id: string; n: number }
@@ -20,6 +23,10 @@ export interface PersonMem {
   dead?: boolean; away?: boolean; tip?: boolean; sided?: 'with' | 'against' | 'both'; quest?: 'active' | 'ready' | 'done' | 'failed'; asked?: boolean; stole?: boolean; truth?: boolean; moved?: string; card?: string; anchor?: boolean;
   co?: Pick<Companion, 'trips' | 'lastTrip' | 'favour' | 'gift' | 'told' | 'named'> & { mark?: string };   // travelling together, kept while they are elsewhere
 }
+/** An idea that’s got somewhere. `from` is the town it came from, when it came down the wire by itself. */
+export interface Heard { k: Idea; d: number; from?: number }
+/** Something somebody’s cousin saw. `got` is which digits you’ve been told, and `told` is who’s told you and on what day. */
+export interface Rumour { n: number; k: Rare; d: number; got: number[]; told: [seed: number, day: number][] }
 export interface WorldDelta {
   seed: number; visits: number; firstDay: number; lastDay: number;
   gone: Record<number, number>;            // prop id -> day it returns, -1 for never
@@ -34,6 +41,7 @@ export interface WorldDelta {
   deeds?: Deed[];                          // what you did here, and when. Missing only in saves from before anybody was counting
   noted?: string[];                        // changes already in the journal
   told?: string;                           // the last change somebody sent word of
+  ideas?: Heard[];                         // what somebody’s told them about, and when it got there. Never more than two
   left?: [x: number, y: number];           // where you were standing when you went. Used once, by the next door you open here
   name?: string; note?: string; fav?: 1;   // yours: what you call it, what you wrote about it, whether you starred it
 }
@@ -93,8 +101,27 @@ export interface Save {
   cards?: string[];
   /** Worlds kept to hand for the Door Wedge, newest last. */
   ready?: number[];
+  /** The route you’re on. Only there while you’re walking it. */
+  route?: Walk;
+  /** The rack of cards: how many you’ve walked, which cards have been dealt, and how few hops today’s has taken you. */
+  routes?: { done: number; dealt: number[]; day?: string; best?: number };
+  /** Whatever’s folded up in the gun. */
+  pocket?: Kept[];
+  rumour?: Rumour;
   /** Stacks this version has no name for. Kept, never shown. */
   unknown?: Slot[];
+}
+/** Something folded up small enough to carry. `from` is the number it came out of, or less than nothing if nobody knows. `out` is while it’s been let out and hasn’t come back. */
+export interface Kept { id: string; from: number; lvl: number; hp: number; day: number; /** How many it’s seen off for you. */ won?: number; /** Folded up on the way somewhere, so it’s part of what you stand to lose. */ way?: 1; out?: 1 }
+export const POCKETS = 2;
+/** `on` is every world in the order you came to it, the first one included, and `from` is where you first came to each of them from. `had` and `cr` are what was in your bag and your pocket when you set off. */
+export interface Walk { a: number; b: number; par: number; /** Whose place on the rack the card came from. */ at: number; day?: string; on: number[]; from: Record<number, number>; ch: number; got: Record<number, number>; had: Record<string, number>; cr: number; found: Record<string, number>; pack: number[]; stair?: number }
+const ON_MAX = 400;
+/** A route that doesn’t add up is let go of, and nothing you’ve found on it is lost. */
+function mendWalk(x: unknown, s: Save): Walk | undefined {
+  if (!isObj(x) || s.where.kind !== 'world') return undefined; const five = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 10000 && (n as number) <= 99999, tally = (q: unknown) => Object.fromEntries(Object.entries(isObj(q) ? q : {}).filter(([, v]) => typeof v === 'number' && Number.isFinite(v))) as Record<string, number>;
+  const on = (Array.isArray(x.on) ? x.on : []).filter(five).slice(-ON_MAX); if (!five(x.a) || !five(x.b) || on[on.length - 1] !== s.where.seed) return undefined;
+  return { a: x.a, b: x.b, par: num(x.par, 5, 1, 20), at: num(x.at, 3, 0, 3), ...(typeof x.day === 'string' ? { day: x.day.slice(0, 10) } : {}), on, from: tally(x.from), ch: num(x.ch, 0, 0, 99), got: tally(x.got), had: tally(x.had), cr: num(x.cr, s.credits, 0), found: tally(x.found), pack: (Array.isArray(x.pack) ? x.pack : []).filter((n): n is number => Number.isInteger(n)).slice(0, READY_MAX), ...(Number.isInteger(x.stair) ? { stair: x.stair as number } : {}) };
 }
 /** `at`: 0 is waiting to be heard about, 99 is over. `d` holds who and what it is about. */
 export interface LifeRec { id: string; at: number; day: number; end?: string; d: Record<string, number | string> }
@@ -123,7 +150,7 @@ export function newSave(slot: number, name: string, look: Save['look'], born: nu
     v: 1, slot, name, look, born, playtime: 0, clock: 19 * 60, hp: 100, energy: 100, credits: 0, fame: 0,
     bag: slots(BAG), locker: [], weapons: [], hands: [null, null, null], hand: 0, quick: null, up: {},
     where: { kind: 'garage', seed: -1 }, worlds: {}, dialled: [], marks: {}, quests: [], crew: [], active: null, dog: false,
-    act: 0, story: { v15: 1, v16: 1 }, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [], plain: [],
+    act: 0, story: { v15: 1, v16: 1, kinds: RARES.length }, zero, digits: [null, null, null, null, null], evidence: [], heat: 0, kills: 0, helped: 0, journal: [], keys: [], relics: [], worn: [], codex: CODEX(), deep: 0, lit: [], plain: [],
   };
 }
 /** Only what isn’t the usual is written down. */
@@ -230,6 +257,8 @@ export function buyUpgrade(s: Save, id: string): string | null {
   s.up[id] = true;
   return null;
 }
+/** How many you can have folded up at once. */
+export const pockets = (s: Save): number => (s.up.pocket2 ? POCKETS : s.up.pocket ? 1 : 0);
 export const scanLevel = (s: Save) => (s.up.scan5 ? 5 : s.up.scan4 ? 4 : s.up.scan3 ? 3 : s.up.scan2 ? 2 : s.up.scan1 ? 1 : 0);
 export const maxHp = (s: Save) => 100 + (s.up.suit1 ? 25 : 0) + (s.up.suit2 ? 35 : 0) + (s.up.suit3 ? 45 : 0) + (renown(s) - 1) * 5 + (wears(s, 'globe') ? 30 : 0);
 export const maxEnergy = (s: Save) => 100 + (s.up.cap1 ? 30 : 0) + (s.up.cap2 ? 40 : 0) + (wears(s, 'fuse') ? 25 : 0);
@@ -361,6 +390,7 @@ function mendWorld(x: Raw, seed: number): WorldDelta {
   w.seen = typeof x.seen === 'string' && /^[0-9a-f]*$/.test(x.seen) ? x.seen : ''; w.found = texts(x.found);
   if (x.deeds !== undefined) w.deeds = (Array.isArray(x.deeds) ? x.deeds : []).filter(isDeed).slice(-DEED_MAX);
   const some = (k: 'name' | 'note' | 'told', max: number) => { const t = typeof x[k] === 'string' ? (x[k] as string).trim().slice(0, max) : ''; if (t) w[k] = t; else delete w[k]; };
+  if (x.ideas !== undefined) { w.ideas = (Array.isArray(x.ideas) ? x.ideas : []).filter((q): q is Heard => isObj(q) && IDEA_LIST.includes(q.k as Idea) && typeof q.d === 'number' && Number.isFinite(q.d) && (q.from === undefined || Number.isInteger(q.from))).filter((q, i, l) => l.findIndex((o) => o.k === q.k) === i).slice(-2); if (!w.ideas.length) delete w.ideas; }
   some('name', NAME_MAX); some('note', NOTE_MAX); some('told', 60); if (x.fav) w.fav = 1; else delete w.fav;
   if (x.noted !== undefined) w.noted = texts(x.noted).slice(-NOTED_MAX);
   if (x.left !== undefined && !(Array.isArray(x.left) && x.left.length === 2 && x.left.every((n) => typeof n === 'number' && Number.isFinite(n)))) delete w.left;
@@ -431,6 +461,12 @@ function mendSave(s: Save, slot?: number): Save {
   if (s.beds !== undefined) { s.beds = (Array.isArray(s.beds) ? s.beds : []).slice(0, BEDS_MAX).map((b) => (isObj(b) && typeof b.id === 'string' && ITEMS[b.id] ? { id: b.id, day: num(b.day, 0) } : null)); if (!s.beds.length) delete s.beds; }
   if (s.cards !== undefined) { s.cards = [...new Set(texts(s.cards).filter((c) => c.length <= 24))].slice(-CARDS_MAX); if (!s.cards.length) delete s.cards; }
   if (s.ready !== undefined) { s.ready = [...new Set((Array.isArray(s.ready) ? s.ready : []).filter((n) => Number.isInteger(n) && !!s.worlds[n]?.visits))].slice(-READY_MAX); if (!s.ready.length) delete s.ready; }
+  if (s.route !== undefined) { const r = mendWalk(s.route, s); if (r) s.route = r; else delete s.route; }
+  // Whatever was out when you stopped is back where you keep it.
+  if (s.rumour !== undefined && !(isObj(s.rumour) && Number.isInteger(s.rumour.n) && RARES.includes(s.rumour.k) && rareOf(s.rumour.n) === s.rumour.k && typeof s.rumour.d === 'number' && [s.rumour.got, s.rumour.told].every(Array.isArray))) delete s.rumour;
+  if (s.rumour) { const q = s.rumour; q.got = [...new Set(q.got.filter((i) => Number.isInteger(i) && i >= 0 && i < String(q.n).length))]; q.told = q.told.filter((l) => Array.isArray(l) && l.length === 2 && l.every((v) => typeof v === 'number' && Number.isFinite(v))).slice(-20); }
+  if (s.pocket !== undefined) { s.pocket = (Array.isArray(s.pocket) ? s.pocket : []).filter((q) => isObj(q) && typeof q.id === 'string' && !!ENEMIES[q.id] && !ENEMIES[q.id]!.boss && !ENEMIES[q.id]!.human).sort((a, b) => Number(!!a.out) - Number(!!b.out)).slice(0, POCKETS).map((q) => ({ id: q.id, from: num(q.from, -1), lvl: num(q.lvl, 1, 1, 10), hp: num(q.hp, 1, 0.05, 1), day: num(q.day, 1, 0), ...(num(q.won, 0, 0) ? { won: num(q.won, 0, 0) } : {}), ...(q.way && s.route ? { way: 1 as const } : {}) })); if (!s.pocket.length) delete s.pocket; }
+  if (s.routes !== undefined) { const q: unknown = s.routes; if (isObj(q)) s.routes = { done: num(q.done, 0, 0), dealt: [0, 1, 2].map((i) => Math.floor(num(Array.isArray(q.dealt) ? q.dealt[i] : 0, 0, 0))), ...(typeof q.day === 'string' ? { day: q.day.slice(0, 10), best: num(q.best, 99, 1) } : {}) }; else delete s.routes; }
   // Places you had already been keep the landmarks you found there. Everywhere else gets whichever version it was always going to have.
   if (!s.story.v15) { for (const w of Object.values(s.worlds)) if (w.visits > 0) w.flags.old = 1; s.story.v15 = 1; }
   // Names were matched to faces after that. People you’d met by then keep the name you know them by.

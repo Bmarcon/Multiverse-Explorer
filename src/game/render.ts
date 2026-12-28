@@ -1,4 +1,5 @@
 // Draws the world. Reads game state, never changes it.
+import { bird } from './birds.ts';
 import { clamp, damp, dir8, dist, TAU } from '../engine/math.ts';
 import { noise2 } from '../engine/rng.ts';
 import { draw, frames, has, image, imageNow, rect, spriteUrl, text, textImg, viewFor, type View } from '../engine/gfx.ts';
@@ -6,16 +7,22 @@ import { input } from '../engine/input.ts';
 import { keyName } from '../engine/keys.ts';
 import { padName } from '../engine/pads.ts';
 import { WEAPONS } from '../content/weapons.ts';
-import { TILE, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
+import { TILE, T_FLAT, T_LIQUID, T_PATH, type GameMap, type Prop } from '../world/map.ts';
 import type { Act, Actor } from './actor.ts';
 import { decoy } from './aid.ts';
 import { MINUTE, playerState, setMouseWorld } from './combat.ts';
 import { edges } from './edges.ts';
+import { ROUND, SPARE } from '../world/road.ts';
+import { between } from '../world/tide.ts';
+import { coming, letGo } from './again.ts';
+import { fill, patches, sheet, stale, type Sheet } from './tidewater.ts';
 import { lay, wash } from './floor.ts';
-import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
+import { gust, lean, panes, prints, PRINT_LIFE, star, trail } from './ambient.ts';
 import { indoors } from './home.ts';
-import { homeFlash, homeThing, homeWalls } from './homeart.ts';
+import { cardRack, homeFlash, homeThing, homeWalls } from './homeart.ts';
 import { G, type Ajar, type Fx } from './game.ts';
+import { rate, waits, world as slowly } from './pace.ts';
+import { ALONE, GROWN, turned } from './wane.ts';
 import { rule } from './rare/rules.ts';
 import { DOOR, HOLD } from './gun.ts';
 import { recallTime } from './places.ts';
@@ -61,7 +68,8 @@ export const viewNow = () => view;
 /** The square being painted ahead of time, a little in each frame. They all share the same few sheets of scrap paper, so there’s only ever one on the go. */
 let job: { k: string; it: Generator<void, void> } | null = null;
 function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
-  if (chunkMap !== m) { chunks.clear(); chunkMap = m; job = null; }
+  if (chunkMap !== m) { chunks.clear(); seas.clear(); chunkMap = m; job = null; }
+  if (m.loop) i = turn(m, i);
   const k = i + ',' + j, hit = chunks.get(k);
   if (hit) return hit;
   // Wanted now. Whatever was half done is finished first.
@@ -73,13 +81,22 @@ function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
 function ahead(m: GameMap, i0: number, j0: number, i1: number, j1: number): void {
   if (!job) {
     let best = 1e9, at: [number, number] | null = null; const px = G.player.x + G.player.fx * 160, py = G.player.y + G.player.fy * 160;
-    for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has(i + ',' + j)) { const d = Math.hypot((i + 0.5) * CH - px, (j + 0.5) * CH - py); if (d < best) { best = d; at = [i, j]; } }
-    if (!at) return; job = { k: at.join(), it: paint(m, at[0], at[1]) };
+    for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has((m.loop ? turn(m, i) : i) + ',' + j)) { const d = Math.hypot((i + 0.5) * CH - px, (j + 0.5) * CH - py); if (d < best) { best = d; at = [i, j]; } }
+    if (!at) return; if (m.loop) at = [turn(m, at[0]), at[1]]; job = { k: at.join(), it: paint(m, at[0], at[1]) };
   }
   for (const until = performance.now() + 3.5; performance.now() < until;) if (job.it.next().done) { job = null; return; }
 }
+/** Where the road goes round there are only so many squares, and they come up again. */
+const turn = (m: GameMap, i: number): number => { const n = m.loop! / CH; return ((i % n) + n) % n; };
 /** Paints one square, stopping for breath wherever it says `yield`. */
 function* paint(m: GameMap, i: number, j: number): Generator<void, void> {
+  const c = yield* square(m, i, j);
+  // The first square’s left edge has to meet the last one’s right. So the ground that would have come next is laid over it, and thins out.
+  if (m.loop && i === 0) { const o = yield* square(m, m.loop / CH, j), q = o.getContext('2d')!, g = q.createLinearGradient(0, 0, 220, 0); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); q.globalCompositeOperation = 'destination-in'; q.fillStyle = g; q.fillRect(0, 0, CH, CH); c.getContext('2d')!.drawImage(o, 0, 0); }
+  if (chunks.size > 26) { const old = chunks.keys().next().value!; chunks.delete(old); seas.delete(old); }
+  chunks.set(i + ',' + j, c);
+}
+function* square(m: GameMap, i: number, j: number): Generator<void, HTMLCanvasElement> {
   const c = document.createElement('canvas'), x = c.getContext('2d')!, r = rect('tiles_' + m.tiles)!, pg = atlasPage(r[0]), n = CH / TILE, raw = m.profile?.tint ?? 0, tint = m.tiles === 'fire' ? clamp(raw, -10, 10) : raw;  // lava is lava, wherever you are
   c.width = c.height = CH;
   if (tint) x.filter = `hue-rotate(${tint}deg)`;
@@ -95,8 +112,23 @@ function* paint(m: GameMap, i: number, j: number): Generator<void, void> {
   // Broad light and dark patches stop the ground from reading as a grid.
   const s = (m.profile?.seed ?? 7) & 0xffff;
   wash(x, i * CH, j * CH, CH, (X, Y) => { const v = noise2(s, X / 150, Y / 130) * 0.65 + noise2(s + 5, X / 46, Y / 40) * 0.35 - 0.5, a = Math.min(0.15, Math.abs(v) * 0.3); return v < 0 ? [28, 18, 51, a] : [255, 243, 208, a]; });
-  if (chunks.size > 26) chunks.delete(chunks.keys().next().value!);
-  chunks.set(i + ',' + j, c);
+  if (m.tide) seas.set(i + ',' + j, yield* sheet(atlasPage, CH, i * CH, j * CH, (X, Y) => m.tide!.at(X, Y), m.tiles, m.profile?.seed ?? 7, tint, patches(s, i * CH, j * CH, CH)));
+  return c;
+}
+/** The water for each square, in a world where it comes and goes. */
+const seas = new Map<string, Sheet>();
+const shoreOf = (tiles: string): [[number, number, number], [number, number, number]] => [hex(RIM[tiles]?.foam ?? '#e8fbff'), hex(RIM[tiles]?.bank ?? '#2c2430')];
+function tideOver(m: GameMap, i0: number, j0: number, i1: number, j1: number): void {
+  // It breathes a little even when it’s stopped. There’s only time for one square in each frame, so it’s whichever’s furthest behind.
+  const lv = m.tide!.lv, now = lv <= 0.004 ? -0.2 : lv + (G.set.lean ? 0 : Math.sin(G.time * 1.3) * 0.014), [foam, bank] = shoreOf(m.tiles), l: Sheet[] = [];
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = seas.get(i + ',' + j); if (!q) continue; if (q.at < 0) fill(q, now, foam, bank); else if (stale(q, now)) l.push(q); }
+  l.sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0)); for (const q of l.slice(0, 1)) { fill(q, now, foam, bank); q.seen = frameNo; }
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = seas.get(i + ',' + j); if (q && q.at > q.lo - 9) cx.drawImage(q.out, i * CH - ox, j * CH - oy); }
+}
+/** How far up something the water’s come. */
+function deep(x: number, y: number): number {
+  const m = G.map, w = G.ajar.find((q) => q.sea && q.k >= 1 && within(q, x, y)); if (w) { const s = w.sea!; return Math.max(0, s.lv - between(s.h, s.W, s.W, x - s.X0, y - s.Y0)) * 92; }
+  return m.tide && !m.held.has(m.cell(x, y)) ? Math.max(0, m.tide.lv - Math.max(0, m.tide.at(x, y))) * 92 : 0;
 }
 const scratch = () => { const c = document.createElement('canvas'); c.width = c.height = CH; return c; };
 const seenCols = new Map<string, [string, string, string] | null>();
@@ -153,16 +185,21 @@ function* stitched(m: GameMap, i: number, j: number, x: CanvasRenderingContext2D
   x.drawImage(seamCv, 0, 0);
 }
 let secCv: HTMLCanvasElement | null = null, seamCv: HTMLCanvasElement | null = null;
+/** What’s at the bottom, once it’s had a look at the sky. */
+const SILT: Record<string, string> = { meadow: '182,164,140', verdant: '156,146,121', autumn: '175,151,127', bloom: '204,175,156', reef: '233,218,182', drowned: '145,146,135', fungal: '140,129,151', crystal: '164,151,182', city: '151,148,151', neon: '121,114,140', frost: '202,218,234', ash: '118,103,103', glass: '226,198,154', bone: '212,194,169', sky: '222,226,242', zero: '150,150,145' };
 /** Fills a chunk with ground, then lays paths and liquid over it along smooth, slightly ragged edges. */
-function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2D, tiles: string, size = CH, seed = m.profile?.seed ?? 7): Generator<void, void> {
+function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2D, tiles: string, size = CH, seed = m.profile?.seed ?? 7, dry = false): Generator<void, void> {
   const r = rect('tiles_' + tiles)!, pg = atlasPage(r[0]), sx = r[1], sy = r[2], n = size / TILE, W = m.w + 1;
   lay(x, tiles, '', pg, sx, sy, seed, X0, Y0, size); yield;
   maskCv ??= scratch(); layCv ??= scratch();
   const mx = maskCv.getContext('2d')!, l = layCv.getContext('2d')!, R = size + UP * 2;
-  for (const t of [T_PATH, T_LIQUID]) {
-    const f = m.field(t), on = new Uint8Array(R * R);
-    let any = false;
-    for (let b = -1; b <= n; b++) { if (any) yield; for (let a = -1; a <= n; a++) {
+  // With the water off it, wherever there was water there’s the bottom instead.
+  for (const [t, low] of (dry ? [[T_PATH], [T_LIQUID, true]] : m.flats ? [[T_PATH], [T_FLAT, true], [T_LIQUID]] : [[T_PATH], [T_LIQUID]]) as [number, boolean?][]) {
+    const f = m.field(t), on = new Uint8Array(R * R), sand = low && !dry && m.tide && tiles === m.tiles ? m.tide : undefined;
+    let any = !!sand;
+    // Wherever the sea ever gets to looks as if it has. You can tell what’s going under by what you’re standing on.
+    if (sand) for (let v = 0; v < R; v++) { if (v % 12 === 0) yield; for (let u = 0; u < R; u++) { const X = X0 + u - UP, Y = Y0 + v - UP; if (sand.at(X, Y) + (m.wobble(X, Y) - 0.02) * 0.2 < 0.95) on[v * R + u] = 1; } }
+    else for (let b = -1; b <= n; b++) { if (any) yield; for (let a = -1; a <= n; a++) {
       const tx = X0 / TILE + a, ty = Y0 / TILE + b;
       if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
       const k = ty * W + tx, q0 = f[k]!, q1 = f[k + 1]!, q2 = f[k + W]!, q3 = f[k + W + 1]!, lo = Math.min(q0, q1, q2, q3), hi = Math.max(q0, q1, q2, q3);
@@ -179,7 +216,7 @@ function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2
       }
     } }
     if (!any) continue;
-    const mask = mx.createImageData(size, size), rim = x.createImageData(size, size), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID;
+    const mask = mx.createImageData(size, size), rim = x.createImageData(size, size), md = mask.data, rd = rim.data, look = RIM[tiles], foam = hex(look?.foam ?? '#e8fbff'), bank = hex(look?.bank ?? '#2c2430'), liq = t === T_LIQUID && !low;
     for (let y = 0; y < size; y++) { if (y % 32 === 0) yield; for (let z = 0; z < size; z++) {
       const p = (y + UP) * R + z + UP, o = (y * size + z) * 4, me = on[p]!;
       if (me) md[o + 3] = 255;
@@ -187,6 +224,7 @@ function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2
       if (me) {
         const up = !on[p - R] ? 1 : !on[p - R * 2] ? 2 : !on[p - R * 3] ? 3 : !on[p - R * 4] ? 4 : !on[p - R * 5] ? 5 : !on[p - R * 6] ? 6 : 0, near = !on[p - 1] || !on[p + 1] || !on[p + R], near2 = !on[p - 2] || !on[p + 2] || !on[p + R * 2];
         if (liq) { if (up && up < 5) { c = bank; al = up < 4 ? 215 : 150; } else if (up || near) { c = foam; al = 165; } else if (near2) { c = foam; al = 60; } }
+        else if (low) { if (up && up < 6) { c = bank; al = up < 3 ? 190 : 110 - up * 12; } else if (near) { c = bank; al = 90; } }
         else if (up && up < 3 || near) { c = [22, 12, 30]; al = up ? 70 : 38; }
       } else if (on[p - 1] || on[p + 1] || on[p - R] || on[p + R]) { c = liq ? bank : [22, 12, 30]; al = liq ? 120 : 46; }
       else if (liq && on[p + R * 2]) { c = [255, 250, 230]; al = 70; }
@@ -197,7 +235,8 @@ function* organic(m: GameMap, X0: number, Y0: number, x: CanvasRenderingContext2
     l.globalCompositeOperation = 'copy'; l.drawImage(maskCv, 0, 0); l.globalCompositeOperation = 'source-in';
     if (!fillCv) { fillCv = scratch(); }
     const g = fillCv.getContext('2d')!;
-    lay(g, tiles, liq ? '~' : '-', pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), seed, X0, Y0, size); yield;
+    if (low) { const bed = rect('tiles_bed'); if (bed) lay(g, 'bed', '', atlasPage(bed[0]), bed[1], bed[2], seed, X0, Y0, size); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${SILT[tiles] ?? SILT.meadow})`; g.fillRect(0, 0, size, size); g.globalCompositeOperation = 'source-over'; }
+    else lay(g, tiles, liq ? '~' : '-', pg, sx + 15 * TILE, sy + (liq ? 0 : TILE), seed, X0, Y0, size); yield;
     l.drawImage(fillCv, 0, 0);
     x.drawImage(layCv, 0, 0);
     mx.putImageData(rim, 0, 0);
@@ -224,13 +263,14 @@ function ground(m: GameMap): void {
   }
   const i0 = Math.floor(ox / CH), j0 = Math.floor(oy / CH), i1 = Math.floor((ox + cv.width) / CH), j1 = Math.floor((oy + cv.height) / CH);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cx.drawImage(chunk(m, i, j), i * CH - ox, j * CH - oy);
+  if (m.tide) tideOver(m, i0, j0, i1, j1);
   // The ground just out of sight gets painted before anybody’s walked to it, so walking never waits.
   ahead(m, i0, j0, i1, j1);
   // Glints on water, ice, lava, void.
   const t = G.time, col = ({ ash: '#ffcf75', frost: '#ffffff', glass: '#fff6d8', fungal: '#d8b8ff', citadel: '#8fd8ff', zero: '#c8d0c0', neon: '#ff8fe0', reef: '#d6fff6', bloom: '#fff2b0', bone: '#ff9a9a', sky: '#ffffff' } as Record<string, string>)[m.tiles] ?? '#e8fbff';
   cx.fillStyle = col;
   for (let y = Math.floor(oy / TILE); y <= (oy + cv.height) / TILE; y++) for (let x = Math.floor(ox / TILE); x <= (ox + cv.width) / TILE; x++) {
-    if (m.c(x, y) !== T_LIQUID || m.c(x + 1, y + 1) !== T_LIQUID || m.c(x + 1, y) !== T_LIQUID || m.c(x, y + 1) !== T_LIQUID) continue;
+    if ((m.c(x, y) !== T_LIQUID || m.c(x + 1, y + 1) !== T_LIQUID || m.c(x + 1, y) !== T_LIQUID || m.c(x, y + 1) !== T_LIQUID) && !(m.tide && m.underAt(x * TILE + 8, y * TILE + 8) && m.underAt(x * TILE + 24, y * TILE + 24))) continue;
     const h = noise2(77, x * 3.7, y * 5.3), p = (t * (0.24 + h * 0.2) + h * 9) % 1;
     if (h < 0.34 || p > 0.4) continue;
     const a = Math.sin((p / 0.4) * Math.PI);
@@ -242,7 +282,7 @@ function ground(m: GameMap): void {
 }
 // ---- a door left ajar ---------------------------------------------------------------------------------------------
 /** The ground on the other side, laid over the shape of the ground on this one: their snow, and their ice wherever there’s water here. */
-interface Win { c: HTMLCanvasElement; X0: number; Y0: number; done: boolean; flakes: { x: number; y: number; v: number; t: number; s: number }[] }
+interface Win { /** Where the middle of it was, the last time anybody looked. */ at: number; sea?: Sheet; c: HTMLCanvasElement; X0: number; Y0: number; done: boolean; flakes: { x: number; y: number; v: number; t: number; s: number }[] }
 const wins = new Map<Ajar, Win>();
 /** What each country’s air does to the colour of the ground, and the light that comes off it. */
 const VEIL: Record<Biome, [number, number, number, number]> = { frost: [206, 230, 255, 0.13], glass: [255, 206, 130, 0.14], ash: [255, 120, 60, 0.12], verdant: [150, 230, 120, 0.1], fungal: [190, 140, 255, 0.14], drowned: [110, 170, 190, 0.16], meadow: [255, 244, 170, 0.12], crystal: [170, 200, 255, 0.14], city: [180, 180, 200, 0.12], neon: [255, 120, 220, 0.12], reef: [80, 220, 230, 0.18], autumn: [255, 170, 80, 0.13], sky: [220, 240, 255, 0.14], bloom: [255, 170, 210, 0.13], bone: [240, 214, 170, 0.14] };
@@ -257,8 +297,9 @@ function* paintWin(m: GameMap, w: Ajar, q: Win): Generator<void, void> {
   const x = q.c.getContext('2d')!, size = q.c.width, tint = G.profile(w.seed).tint, s = w.seed & 0xffff;
   for (const f of w.other ? [w, w.other] : [w]) {
     const c = document.createElement('canvas'), z = c.getContext('2d')!; c.width = c.height = size;
-    yield* organic(m, q.X0, q.Y0, z, f.biome, size, w.seed & 0xffffff);
+    yield* organic(m, q.X0, q.Y0, z, f.biome, size, w.seed & 0xffffff, f.does.includes('ebb') || f.does.includes('tide'));
     const [r, g, b, k] = VEIL[f.biome]; wash(z, q.X0, q.Y0, size, (X, Y) => { const v = noise2(s, X / 90, Y / 80); return [r, g, b, k * (0.5 + v)]; });
+    if (w.sea && f.does.includes('tide')) { const h = w.sea; q.sea = yield* sheet(atlasPage, size, q.X0, q.Y0, (X, Y) => between(h.h, h.W, h.W, X - h.X0, Y - h.Y0), f.biome, w.seed & 0xffffff, tint, (z) => { z.fillStyle = `rgba(${r},${g},${b},${k * 0.6})`; z.fillRect(0, 0, size, size); }); }
     x.save(); if (f !== w) { seamed(w, x, w.x - q.X0, w.y - q.Y0); x.clip(); } if (tint) x.filter = `hue-rotate(${tint}deg)`; x.drawImage(c, 0, 0); x.restore(); yield;
   }
   // The stitching.
@@ -272,15 +313,22 @@ function edge(w: Ajar, grow = 0): void {
   const N = 64, t = G.time; cx.beginPath();
   for (let i = 0; i <= N; i++) { const an = (i / N) * TAU, r = rimOf(w, an) * w.k + Math.sin(an * 4 + t * 2.1) * 1.7 + Math.sin(an * 7 - t * 3.3) * 1.1 + grow, x = w.x - ox + Math.cos(an) * r, y = w.y - oy + Math.sin(an) * r; if (i) cx.lineTo(x, y); else cx.moveTo(x, y); }
 }
+/** The sea in a ring. If half of it’s from somewhere else, it stops at the seam. */
+function waves(w: Ajar, q: Win): void {
+  const s = q.sea!, lv = w.sea!.lv; if (lv <= 0.004) { s.at = -1; return; } const tiles = w.does.includes('tide') ? w.biome : w.other!.biome, [foam, bank] = shoreOf(tiles); fill(s, lv + (G.set.lean ? 0 : Math.sin(G.time * 2) * 0.012), foam, bank);
+  cx.save(); if (w.other && w.does.includes('tide') !== w.other.does.includes('tide')) { seamed(w, cx, w.x - ox, w.y - oy); if (w.does.includes('tide')) { const R = w.r * 1.5; cx.rect(w.x - ox + R, w.y - oy - R, -R * 2, R * 2); cx.clip('evenodd'); } else cx.clip(); }
+  cx.drawImage(s.out, q.X0 - ox, q.Y0 - oy); cx.restore();
+}
 function windows(m: GameMap): void {
   for (const w of wins.keys()) if (!G.ajar.includes(w)) wins.delete(w);
   for (const w of G.ajar) {
     let q = wins.get(w);
     if (!q) {
-      const X0 = Math.floor((w.x - w.r * 1.1 - 6) / TILE) * TILE, Y0 = Math.floor((w.y - w.r * 1.1 - 6) / TILE) * TILE, c = document.createElement('canvas'); c.width = c.height = Math.ceil((w.r * 2.2 + 12) / TILE + 1) * TILE; q = { c, X0, Y0, done: false, flakes: [] }; wins.set(w, q);
+      const X0 = Math.floor((w.x - w.r * 1.1 - 6) / TILE) * TILE, Y0 = Math.floor((w.y - w.r * 1.1 - 6) / TILE) * TILE, c = document.createElement('canvas'); c.width = c.height = Math.ceil((w.r * 2.2 + 12) / TILE + 1) * TILE; q = { at: w.x, c, X0, Y0, done: false, flakes: [] }; wins.set(w, q);
       // It goes to the front of the queue for the painter, who only has the one set of paper. Whatever was on it is finished first.
       if (job) while (!job.it.next().done); job = { k: 'win', it: paintWin(m, w, q) };
     }
+    if (q.at !== w.x) { q.X0 += w.x - q.at; q.at = w.x; }
     if (!q.done && !job) job = { k: 'win', it: paintWin(m, w, q) };
     if (!q.done && w.k >= 1 && job) { while (!job.it.next().done); job = null; }
     // What’s gone back is broken off a piece at a time, and leaves a white edge on whatever’s still there.
@@ -291,9 +339,9 @@ function windows(m: GameMap): void {
     const g = glowOf(w), going = leftOf(w) < GOES, X = w.x - ox, Y = w.y - oy; if (X < -w.r - 30 || Y < -w.r - 30 || X > cv.width + w.r + 30 || Y > cv.height + w.r + 30) continue;
     const half = () => { if (!going) return; const f = front(w), ux = Math.cos(w.an), uy = Math.sin(w.an), R = w.r * 1.4; cx.beginPath(); cx.moveTo(X + ux * f - uy * R, Y + uy * f + ux * R); cx.lineTo(X + ux * f + uy * R, Y + uy * f - ux * R); cx.lineTo(X - ux * R + uy * R, Y - uy * R - ux * R); cx.lineTo(X - ux * R - uy * R, Y - uy * R + ux * R); cx.closePath(); cx.clip(); };
     cx.save(); edge(w); cx.clip();
-    if (q.done) { cx.globalAlpha = going ? 1 : 0.72 + 0.28 * g; cx.drawImage(q.c, q.X0 - ox, q.Y0 - oy); cx.globalAlpha = 1; } else { cx.fillStyle = SKY[w.biome] ?? '#dff'; cx.globalAlpha = 0.8; cx.fillRect(X - w.r * 1.2, Y - w.r * 1.2, w.r * 2.4, w.r * 2.4); cx.globalAlpha = 1; }
+    if (q.done) { cx.globalAlpha = going ? 1 : 0.72 + 0.28 * g; cx.drawImage(q.c, q.X0 - ox, q.Y0 - oy); if (q.sea) waves(w, q); cx.globalAlpha = 1; } else { cx.fillStyle = SKY[w.biome] ?? '#dff'; cx.globalAlpha = 0.8; cx.fillRect(X - w.r * 1.2, Y - w.r * 1.2, w.r * 2.4, w.r * 2.4); cx.globalAlpha = 1; }
     // Light catching on it, where there’s anything to catch.
-    if (!going) { for (let i = 0; i < 14; i++) { const h = noise2(91, i * 3.1 + w.s, 4.7), v = noise2(92, i * 5.3, w.s), p = (G.time * (0.2 + h * 0.2) + h * 9) % 1; if (p > 0.4) continue; const a = h * TAU * 2, d = Math.sqrt(v) * w.r * 0.9, wx = w.x + Math.cos(a) * d, wy = w.y + Math.sin(a) * d, c = GLINT[sideOf(w, wx, wy).does.find((e) => GLINT[e])!]; if (!c) continue; const sx = Math.round(wx - ox), sy = Math.round(wy - oy); cx.fillStyle = c; cx.globalAlpha = Math.sin((p / 0.4) * Math.PI) * 0.8; cx.fillRect(sx, sy - 2, 1, 5); cx.fillRect(sx - 2, sy, 5, 1); } cx.globalAlpha = 1; }
+    if (!going) { for (let i = 0; i < 14; i++) { const h = noise2(91, i * 3.1 + w.s, 4.7), v = noise2(92, i * 5.3, w.s), p = (G.time * (0.2 + h * 0.2) + h * 9) % 1; if (p > 0.4) continue; const a = h * TAU * 2, d = Math.sqrt(v) * w.r * 0.9, wx = w.x + Math.cos(a) * d, wy = w.y + Math.sin(a) * d, c = GLINT[sideOf(w, wx, wy).does.find((e) => GLINT[e])!]; if (!c || w.sea && !m.underAt(wx, wy)) continue; const sx = Math.round(wx - ox), sy = Math.round(wy - oy); cx.fillStyle = c; cx.globalAlpha = Math.sin((p / 0.4) * Math.PI) * 0.8; cx.fillRect(sx, sy - 2, 1, 5); cx.fillRect(sx - 2, sy, 5, 1); } cx.globalAlpha = 1; }
     cx.restore();
     // The edge itself, in the gun’s own colour.
     cx.save(); half(); cx.lineJoin = 'round';
@@ -301,10 +349,17 @@ function windows(m: GameMap): void {
     // Beads of it, running round.
     cx.globalAlpha = g; for (let i = 0; i < 18; i++) { const an = (i / 18) * TAU * 3 + G.time * (i % 2 ? 0.9 : -0.6) + i, r = rimOf(w, an) * w.k + Math.sin(G.time * 5 + i * 2) * 3; cx.fillStyle = i % 3 ? '#ffffff' : '#9ff5e4'; cx.fillRect(Math.round(X + Math.cos(an) * r) - 1, Math.round(Y + Math.sin(an) * r) - 1, 2, 2); }
     cx.restore(); cx.globalAlpha = 1;
+    if (w.does.includes('loop')) round(w, X, Y);
   }
 }
+/** Where you’d come in if you kept walking, faintly. And the bit of the edge by you going slack, once it’s nearly let go. */
+function round(w: Ajar, X: number, Y: number): void {
+  const p = G.player, q = coming(), l = within(w, p.x, p.y) ? letGo() : 0;
+  if (q) { const x = q.x - ox, y = q.y - oy; cx.save(); shadow(x, y - 1, 10, 4, 0.12 * q.k); draw(cx, `ch_${p.sprite}_${dir8(p.fx, p.fy)}`, x, y, { alpha: 0.42 * q.k * (0.85 + 0.15 * Math.sin(G.time * 5)) }); cx.restore(); }
+  if (l > 0.05) { const an = Math.atan2(p.y - w.y, p.x - w.x), h = 0.14 + 0.3 * l; cx.save(); cx.lineCap = 'round'; for (const [lw, c, a] of [[11, '#e6fffa', 0.18], [3.4, '#ffffff', 0.9]] as const) { cx.lineWidth = lw; cx.strokeStyle = c; cx.globalAlpha = a * l; cx.beginPath(); for (let i = 0; i <= 10; i++) { const t = an - h + (h * 2 * i) / 10, r = rimOf(w, t) + 7 * l * Math.cos(((i - 5) / 5) * 1.57); if (i) cx.lineTo(X + Math.cos(t) * r, Y + Math.sin(t) * r); else cx.moveTo(X + Math.cos(t) * r, Y + Math.sin(t) * r); } cx.stroke(); } cx.restore(); }
+}
 /** What twinkles, and in what colour. */
-const GLINT: Partial<Record<Does, string>> = { ice: '#ffffff', bounty: '#ffd75e', split: '#e6d0ff', live: '#fff08a', noon: '#fff6d0', thirst: '#ffc8dc' };
+const GLINT: Partial<Record<Does, string>> = { ice: '#ffffff', bounty: '#ffd75e', split: '#e6d0ff', live: '#fff08a', noon: '#fff6d0', thirst: '#ffc8dc', tide: '#e8fbff' };
 /** How each sort of weather moves and what it looks like: how fast it goes, its colour, how strong, and how big a speck. */
 type Speck = [vx: number, vy: number, c: string, a: number, w: number, h: number];
 const FALLS: Record<Weather, (v: number, t: number, s: number) => Speck> = {
@@ -316,7 +371,7 @@ const FALLS: Record<Weather, (v: number, t: number, s: number) => Speck> = {
 /** Their weather, on this side of the door. It gets about a yard past the edge and remembers itself. */
 function spill(dt: number): void {
   for (const [w, q] of wins) {
-    const thin = G.set.calm || G.set.lean, all = [...w.does, ...(w.other?.does ?? [])], rains = all.includes('storm') || all.includes('wet'), most = thin ? 18 : rains ? 84 : 44, k = w.k * Math.min(1, leftOf(w) / GOES), T = Math.min(dt, 0.05), half = (d: Does) => { if (w.other && (w.does.includes(d) !== w.other.does.includes(d))) { seamed(w, cx, w.x - ox, w.y - oy); if (w.does.includes(d)) { const R = w.r * 1.5; cx.rect(w.x - ox + R, w.y - oy - R, -R * 2, R * 2); cx.clip('evenodd'); } else cx.clip(); } };
+    const thin = G.set.calm || G.set.lean, all = [...w.does, ...(w.other?.does ?? [])], rains = all.includes('storm') || all.includes('wet'), most = thin ? 18 : rains ? 84 : 44, k = w.k * Math.min(1, leftOf(w) / GOES), still = all.includes('still'), up = all.includes('back') ? -1 : 1, T = Math.min(dt, 0.05) * (still ? rate() : 1), half = (d: Does) => { if (w.other && (w.does.includes(d) !== w.other.does.includes(d))) { seamed(w, cx, w.x - ox, w.y - oy); if (w.does.includes(d)) { const R = w.r * 1.5; cx.rect(w.x - ox + R, w.y - oy - R, -R * 2, R * 2); cx.clip('evenodd'); } else cx.clip(); } };
     // Dark you could trip over, or a sun that has nowhere to be.
     for (const d of ['night', 'noon'] as const) if (all.includes(d)) {
       cx.save(); edge(w); cx.clip(); half(d); const X = w.x - ox, Y = w.y - oy, R = w.r * 1.1, g = cx.createRadialGradient(X, Y, R * 0.2, X, Y, R);
@@ -336,7 +391,7 @@ function spill(dt: number): void {
     while (q.flakes.length < most) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * w.r; q.flakes.push({ x: Math.cos(a) * d, y: Math.sin(a) * d - 20, v: 0.6 + Math.random() * 0.8, t: Math.random() * 3, s: 1 + Math.floor(Math.random() * 2) }); }
     q.flakes.forEach((f, i) => {
       const on = sideOf(w, w.x + f.x, w.y + f.y + 6).air; if ((on === 'clear' || on === 'fog') && i % 2 || on === 'fog' && i % 4) return;
-      f.t += T; const [vx, vy, c, al, W, H] = FALLS[on](f.v, f.t, f.s); f.x += vx * T; f.y += vy * T;
+      f.t += T; const [ax, ay, c, al, W, H] = FALLS[on](f.v, f.t, f.s), vx = ax * up, vy = ay * up; f.x += vx * T; f.y += vy * T;
       const d = Math.hypot(f.x, f.y + 6), a = Math.min(1, (w.r + 24 - d) / 34) * k, m = Math.hypot(vx, vy); if (d > w.r + 24 || f.t > (m > 100 ? 3 : 6)) { const back = Math.atan2(-vy, -vx), an = m > 60 ? back + (Math.random() - 0.5) * 2 : Math.random() * TAU, r = w.r * (0.25 + Math.random() * 0.7); f.x = Math.cos(an) * r; f.y = Math.sin(an) * r; f.t = 0; return; }
       if (a <= 0 || al <= 0) return; cx.globalAlpha = Math.min(1, a * Math.min(1, f.t * 3) * al); cx.fillStyle = c; const X = Math.round(w.x + f.x - ox), Y = Math.round(w.y + f.y - oy);
       if (on === 'fog') { cx.beginPath(); cx.ellipse(X, Y, 52 * f.v, 17 * f.v, 0, 0, TAU); cx.fill(); } else if (on === 'bubbles') { cx.fillRect(X + 1, Y, W, 1); cx.fillRect(X, Y + 1, 1, H); cx.fillRect(X + W + 1, Y + 1, 1, H); cx.fillRect(X + 1, Y + H + 1, W, 1); } else cx.fillRect(X, Y, W, H);
@@ -344,21 +399,21 @@ function spill(dt: number): void {
     // And where it lands.
     if (rains && !thin) for (let i = 0; i < 16; i++) { const t = w.t * 2.6 + i * 0.37, n = Math.floor(t), f = t - n; if (f > 0.5) continue; const a = noise2(41, n * 1.7 + i * 5.1, w.s) * TAU * 2, r = Math.sqrt(noise2(42, n * 2.3 + i * 3.3, w.s)) * w.r * 0.96, wx = w.x + Math.cos(a) * r, wy = w.y + Math.sin(a) * r, on = sideOf(w, wx, wy).air; if (on !== 'rain' && on !== 'neonrain') continue; const X = Math.round(wx - ox), Y = Math.round(wy - oy), s = 1 + Math.floor(f * 7); cx.globalAlpha = k * (1 - f * 2) * 0.9; cx.fillStyle = '#e4f4ff'; cx.fillRect(X - s, Y, 1, 1); cx.fillRect(X + s, Y, 1, 1); if (f < 0.25) cx.fillRect(X, Y - s, 1, 2); }
     // Under water, or under that sky, the whole ring’s a colour.
-    for (const d of ['fog', 'thick', 'storm', 'wet'] as const) if (all.includes(d)) { cx.save(); edge(w); cx.clip(); half(d); cx.globalAlpha = k * { fog: 0.32, thick: 0.16, storm: 0.24, wet: 0.13 }[d]; cx.fillStyle = { fog: '#dfe6ee', thick: '#48c8dc', storm: '#141a44', wet: '#1c3458' }[d]; cx.fillRect(w.x - ox - w.r * 1.1, w.y - oy - w.r * 1.1, w.r * 2.2, w.r * 2.2); cx.restore(); }
+    for (const d of ['fog', 'thick', 'storm', 'wet', 'still', 'back'] as const) if (all.includes(d)) { cx.save(); edge(w); cx.clip(); half(d); cx.globalAlpha = k * { fog: 0.32, thick: 0.16, storm: 0.24, wet: 0.13, still: 0.1 + 0.18 * (1 - rate()), back: 0.17 }[d]; cx.fillStyle = { fog: '#dfe6ee', thick: '#48c8dc', storm: '#141a44', wet: '#1c3458', still: '#9cc0ff', back: '#7a48c8' }[d]; cx.fillRect(w.x - ox - w.r * 1.1, w.y - oy - w.r * 1.1, w.r * 2.2, w.r * 2.2); cx.restore(); }
   }
   cx.globalAlpha = 1;
 }
 export const bgUrl = (n: string) => `${(globalThis as { MVX_BASE?: string }).MVX_BASE ?? 'assets/'}bg/${n}.png`;
 
 // ---- who has been here ------------------------------------------------------------------------------------------
-const DENT = { snow: ['#6489bd', '#ffffff', 0.74], sand: ['#7d5231', '#ffeec2', 0.52], ash: ['#120a10', '#8a7a80', 0.4] } as const;
+const DENT = { snow: ['#6489bd', '#ffffff', 0.74], sand: ['#7d5231', '#ffeec2', 0.52], ash: ['#120a10', '#8a7a80', 0.4], mud: ['#2a1a12', '#c9a877', 0.85] } as const;
 function tracks(): void {
-  for (const q of prints) {
-    const x = Math.round(q.x - ox), y = Math.round(q.y - oy), left = 1 - q.t / PRINT_LIFE; if (left <= 0 || x < -4 || y < -4 || x > cv.width + 4 || y > cv.height + 4) continue;
+  for (const q of trail.length ? [...prints, ...trail] : prints) {
+    const x = Math.round(q.x - ox), y = Math.round(q.y - oy), left = 1 - q.t / PRINT_LIFE; if (left <= 0 || x < -4 || y < -4 || x > cv.width + 4 || y > cv.height + 4 || G.map.underAt(q.x, q.y)) continue;
     const [dark, lip, k] = DENT[q.on], up = Math.abs(Math.sin(q.a)) > 0.7, a = k * Math.min(1, left * 2.2);
     cx.globalAlpha = a; cx.fillStyle = dark;
     if (q.paw) { cx.fillRect(x - 1, y, 2, 2); cx.fillRect(x + (up ? -2 : Math.cos(q.a) > 0 ? 2 : -3), y - 1, 1, 1); cx.fillRect(x + (up ? 1 : Math.cos(q.a) > 0 ? 2 : -3), y + (up ? -1 : 1), 1, 1); }
-    else { cx.fillRect(x - (up ? 1 : 2), y - (up ? 2 : 1), up ? 3 : 5, up ? 4 : 2); cx.globalAlpha = a * 0.7; cx.fillStyle = lip; cx.fillRect(x - (up ? 1 : 2), y + (up ? 2 : 1), up ? 3 : 5, 1); }
+    else { if (q.on === 'mud') cx.fillRect(x - 2, y - 2, 5, 3); cx.fillRect(x - (up ? 1 : 2), y - (up ? 2 : 1), up ? 3 : 5, up ? 4 : 2); cx.globalAlpha = a * 0.7; cx.fillStyle = lip; cx.fillRect(x - (up ? 1 : 2), y + (up ? 2 : 1), up ? 3 : 5, 1); }
   }
   cx.globalAlpha = 1;
 }
@@ -372,13 +427,22 @@ function veiled(p: Prop): number {
   const w = r[3] * k, x0 = p.x - (p.flip ? r[3] - r[5] : r[5]) * k + w * 0.12, top = p.y - r[6] * k, was = veil.get(p) ?? 1, hid = behind.some((a) => a.y < p.y - 4 && a.y - 20 > top && a.x > x0 && a.x < x0 + w * 0.76); if (was === 1 && !hid) return 1;
   const v = damp(was, hid ? 0.42 : 1, 9, veilDt); if (v > 0.99) { veil.delete(p); return 1; } veil.set(p, v); return v;
 }
+let drowning = false;
 function drawProp(p: Prop): void {
-  if (!p.sprite) return;
+  if (!p.sprite) { if (p.tag === 'rack') cardRack(cx, p.x - ox, p.y - oy); return; }
   const x = p.x - ox, y = p.y - oy, v = p.floor ? 1 : veiled(p);
+  // Up to its middle in it, or right under. A buoy’s the only thing that comes up with the water.
+  const d = drowning || p.kind === 'building' ? 0 : deep(p.x, p.y - 4); if (d > 3) {
+    if (p.floor) return; const X = Math.round(x), up = Math.round(d); if (p.sprite === 'pr_tide_6') { draw(cx, p.sprite, X, y - Math.min(up, 34) + 10 + Math.sin(G.time * 2.1) * 1.5, { rot: Math.sin(G.time * 1.4) * 0.09 }); return; }
+    const r = rect(p.sprite), tall = (r?.[4] ?? 32) * (p.scale ?? 1), wide = Math.max(8, Math.min((r?.[3] ?? 32) * (p.scale ?? 1) * 0.42, p.kind === 'tree' ? 9 : 60)); if (up >= tall && p.wild) return; drowning = true;
+    if (up < tall) { cx.save(); cx.beginPath(); cx.rect(0, 0, cv.width + 2, y - up); cx.clip(); drawProp(p); cx.restore(); } if (!p.wild) { const was = p.alpha; cx.save(); cx.beginPath(); cx.rect(0, y - up, cv.width + 2, cv.height); cx.clip(); p.alpha = 0.2; drawProp(p); p.alpha = was; cx.restore(); } drowning = false;
+    if (up < tall) { cx.fillStyle = '#ffffff'; cx.globalAlpha = 0.5 + Math.sin(G.time * 3 + p.x) * 0.2; cx.fillRect(Math.round(X - wide), Math.round(y - up), Math.round(wide * 2), 1); cx.globalAlpha = 1; } return;
+  }
   if (p.kind === 'tree') shadow(x, y - 3, 22, 8); else if (p.bw > 20 && p.kind !== 'building') shadow(x, y - 3, p.bw * 0.52, Math.min(12, p.bh * 0.5), 0.2); else if (p.kind === 'building') shadow(x, y - 8, 96, 18, 0.24);
   const sway = p.kind === 'tree' || /_[2345]$/.test(p.sprite) && p.sprite.startsWith('pr_') && p.kind === 'deco' ? Math.round(Math.sin(G.time * 1.3 + p.x * 0.05) * 0.6) : 0;
   const l = lean.get(p);
-  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y, { rot: l?.k ?? p.rot, flip: p.flip, scale: p.scale, alpha: v < 1 ? v * (p.alpha ?? 1) : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
+  if (p.lift !== undefined) shadow(x, y - 1, 7, 3, 0.26);
+  draw(cx, p.sprite, x + (p.bh === 0 ? sway : 0), y - (p.lift ?? 0), { rot: l?.k ?? p.rot, flip: p.flip, scale: p.scale, alpha: v < 1 ? v * (p.alpha ?? 1) : p.alpha, hue: p.hue ?? (p.wild ? castOf() : undefined) });
   if (p.over) for (const q of p.over) draw(cx, q.s, x + q.dx, y + q.dy, { scale: q.k, flip: q.flip, ...(v < 1 ? { alpha: v } : {}) });
   if (p.tag && G.kind === 'garage') homeThing(cx, p, x, y);
 }
@@ -386,9 +450,11 @@ const isChar = (s: string) => has(`ch_${s}_s`);
 /** A swing in five poses: back, going, there, past it, and up again. A heavy one hangs back longer, to go with whatever is in the hand. */
 const POSE: Partial<Record<Act, number[]>> = { light: [0.1, 0.22, 0.52, 0.76], heavy: [0.4, 0.47, 0.72, 0.88], special: [0.14, 0.28, 0.62, 0.84] };
 const pose = (act: Act, t: number): number => { const c = POSE[act]; if (!c) return 0; const i = c.findIndex((v) => t < v); return i < 0 ? c.length : i; };
+/** Their own time, for anybody who only goes when you do. Everybody else is on the usual one. */
+const clk = (a: Actor): number => (a !== G.player && waits(a) ? a.t : G.time);
 function drawActor(a: Actor): void {
   if (a.gone || a.hidden) return;
-  let x = Math.round(a.x - ox), y = Math.round(a.y - oy); const S0 = a.scale * a.size * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1), me = a === G.player;
+  let x = Math.round(a.x - ox), y = Math.round(a.y - oy); const S0 = a.scale * a.size * (a.sprite === 'biscuit' || a.sprite === 'crumb' ? 0.8 : 1) * (a.team === 'foe' && a.hp < a.maxHp && a.tag !== GROWN && turned(a) ? 0.72 + (0.28 * Math.max(0, a.hp)) / a.maxHp : 1), me = a === G.player;
   let alpha = a.alpha;
   if (a.dead) alpha *= Math.max(0, 1 - a.modeT * 2.2);
   if (me && a.hurtT > 0) alpha *= G.set.calm ? 0.75 : Math.floor(G.time * 18) % 2 ? 0.55 : 1;
@@ -397,27 +463,29 @@ function drawActor(a: Actor): void {
   if (a.hitT > 0) { const k = a.hitT * (a.def?.boss ? 2 : a.r > 15 ? 3 : 5); x += Math.round(a.hx * k); y += Math.round(a.hy * k * 0.6); }
   const flash = a.flash > 0 ? '#ffffff' : a.st.chill ? '#8fdcff' : a.st.burn ? '#ff9a4a' : a.st.poison ? '#a5e65a' : a.st.hush && !a.def?.hush ? '#6a6a88' : a.guard ? '#ff9ad8' : undefined, flashA = a.flash > 0 ? (G.set.calm ? 0.3 : 0.85) : 0.28;
   if (!isChar(a.sprite)) { creature(a, x, y, S0, alpha, flash, flashA); return; }
-  const n = a.sprite, up = Math.abs(a.fy) > Math.abs(a.fx) * 1.05, d = a.pet || Math.abs(a.fx) < 0.01 && Math.abs(a.fy) < 0.01 ? dir8(a.fx, a.fy) : dir8(a.fx, a.fy);
+  // Where they say hello on the way out, they walk that way as well.
+  const rev = rule.back && a.team === 'folk' && a.moving && !a.ally && !a.pet && !a.script && G.prof?.rare === 'backwards' ? -1 : 1, fx = a.fx * rev, fy = a.fy * rev;
+  const n = a.sprite, up = Math.abs(fy) > Math.abs(fx) * 1.05, d = dir8(fx, fy);
   let name = `ch_${n}_${d}`, flip = false, by = 0;
-  const side = up ? (a.fy < 0 ? 'n' : 's') : 'e', left = side === 'e' && a.fx < 0;
+  const side = up ? (fy < 0 ? 'n' : 's') : 'e', left = side === 'e' && fx < 0;
   if (a.pet && !a.moving && a.act === 'idle' && frames(`sit_${n}`) && G.kind === 'garage') { name = `sit_${n}#${Math.floor(G.time * 5) % frames(`sit_${n}`)}`; }
   else if ((me || a.tag === 'reflection') && (a.act === 'light' || a.act === 'heavy' || a.act === 'special' || a.act === 'shoot' || a.act === 'charge' && !a.moving)) {
     const w = S.weaponOf(G.save), k = w && WEAPONS[w.id]!.kind === 'ranged' ? 'aim' : 'atk', c = frames(`${k}_${n}_${side}`);
     if (c) { const t = a.act === 'charge' ? 1 : a.actT / a.actDur; name = `${k}_${n}_${side}#${Math.min(c - 1, k === 'aim' ? Math.floor(t * c) : pose(a.act, t))}`; flip = side === 'e' ? left : k === 'atk' && a.act === 'light' && playerState.combo % 2 === 1; }
   } else if (a.moving || (me && a.act === 'dodge')) {
     const dd = me && frames(`wk_${n}_${d.replace('w', 'e')}`) ? d.replace('w', 'e') : side, c = frames(`wk_${n}_${dd}`);
-    if (c) { name = `wk_${n}_${dd}#${Math.floor(a.moveT * 11) % c}`; flip = (me && dd === d.replace('w', 'e') ? d.includes('w') : left); }
+    if (c) { const f = Math.floor(a.moveT * 11) % c; name = `wk_${n}_${dd}#${rev < 0 ? c - 1 - f : f}`; flip = (me && dd === d.replace('w', 'e') ? d.includes('w') : left); }
     else by = -Math.abs(Math.round(Math.sin(a.moveT * 9) * 2));
   }
   let rot = !me && a.hitT > 0 && !a.dead ? a.hx * a.hitT * 0.14 : 0, sy = 1;
   if (a.downT > 0) rot = 1.45;
   if (me && a.act === 'dodge') { rot = (a.actT / a.actDur) * TAU * (a.fx < 0 ? -1 : 1); by = -14; }
   if (a.hop > 0) by = -Math.abs(Math.round(Math.sin(a.hop * 13) * 4));
-  if (a.act === 'wind') by = Math.floor(G.time * 24) % 2 ? 0 : -1;
+  if (a.act === 'wind') by = Math.floor(clk(a) * 24) % 2 ? 0 : -1;
   const wpn = me || a.tag === 'reflection' ? weaponArt(a) : null;
   if (wpn && wpn.behind) wpn.draw(x, y);
   if (rot && me) { cx.save(); cx.translate(x, y - 20); cx.rotate(rot); draw(cx, name, 0, 20, { flip, scale: S0 * 0.92, alpha, hue: a.hue }); cx.restore(); }
-  else if (!a.moving && a.act === 'idle' && !rot && S0 === 1 && !a.pet) breathe(name, x, y + by, flip, alpha, a.hue, (G.time * 1.1 + a.t) % 2 > 1.35, flash, flashA);
+  else if (!a.moving && a.act === 'idle' && !rot && S0 === 1 && !a.pet) breathe(name, x, y + by, flip, alpha, a.hue, (clk(a) * 1.1 + a.t) % 2 > 1.35, flash, flashA);
   else draw(cx, name, x, y + by, { flip, scale: S0, sy, alpha, rot, hue: a.hue, flash, flashA });
   if (wpn && !wpn.behind) wpn.draw(x, y);
   if (a.pet && a.act === 'light') draw(cx, 'fx_14', x + a.fx * 16, y - 8, { scale: 0.3 });
@@ -456,18 +524,18 @@ function weaponArt(a: Actor): { behind: boolean; draw: (x: number, y: number) =>
   return { behind: Math.sin(an) < -0.35, draw: (x, y) => { cx.save(); cx.translate(Math.round(x + Math.cos(an) * r), Math.round(y - 16 + Math.sin(an) * r * 0.8)); cx.rotate(an); if (flip) cx.scale(1, -1); cx.rotate(TILT[w.id] ?? 0); draw(cx, art, 8, TILT[w.id] ? -5 : 0, { scale: 0.52 }); cx.restore(); } };
 }
 function creature(a: Actor, x: number, y: number, s: number, alpha: number, flash?: string, flashA?: number): void {
-  const b = `cr_${a.sprite}`, flip = a.fx < 0, boss = !!a.def?.boss;
+  const b = `cr_${a.sprite}`, flip = a.fx < 0, boss = !!a.def?.boss, now = clk(a);
   let n = b, by = 0, sx = 1, sy = 1;
-  if (a.hover) by = -a.hover - Math.round(Math.sin(G.time * 3 + a.t * 5) * 2);
+  if (a.hover) by = -a.hover - Math.round(Math.sin(now * 3 + a.t * 5) * 2);
   if (a.act === 'wind' || a.act === 'strike') {
     const c = frames(b + '_at'), k = a.act === 'wind' ? (a.actT / Math.max(0.01, a.actDur)) * 0.55 : 0.55 + (a.actT / Math.max(0.01, a.actDur)) * 0.45;
     if (c) n = `${b}_at#${Math.min(c - 1, Math.floor(k * c))}`;
     else if (a.act === 'wind') { sy = 1 - 0.14 * k * 1.8; sx = 1 + 0.12 * k * 1.8; } else { sy = 1.08; sx = 0.95; }
-    if (a.act === 'wind' && !boss) x += Math.floor(G.time * 30) % 2;
+    if (a.act === 'wind' && !boss) x += Math.floor(now * 30) % 2;
   } else {
     const c = frames(b + '_mv');
-    if (c) n = `${b}_mv#${Math.floor((a.moving ? a.moveT * 11 : G.time * 5 + a.t * 3)) % c}`;
-    else if (a.moving) by -= Math.abs(Math.round(Math.sin(a.moveT * 10) * 2.4)); else sy = 1 + Math.sin(G.time * 2.4 + a.t) * 0.02;
+    if (c) n = `${b}_mv#${Math.floor((a.moving ? a.moveT * 11 : now * 5 + a.t * 3)) % c}`;
+    else if (a.moving) by -= Math.abs(Math.round(Math.sin(a.moveT * 10) * 2.4)); else sy = 1 + Math.sin(now * 2.4 + a.t) * 0.02;
   }
   if (boss && a.enraged && !flash) { flash = a.def!.hush ? '#ffffff' : '#ff5a3a'; flashA = G.set.calm ? 0.12 : 0.1 + Math.sin(G.time * 8) * 0.08; }
   draw(cx, n, x, y + by, { flip, scale: s * (a.passive ? 0.8 : 1), sx, sy, alpha, flash, flashA });
@@ -494,6 +562,16 @@ function hatch(): CanvasPattern {
   return (hatched = cx.createPattern(c, 'repeat')!);
 }
 /** A ring that closes on whoever is about to strike, and a dotted line to whoever they are aiming at. */
+/** On the road you can only see so far, whichever way you look. Once somebody’s stopped, it thins, and there’s a bright place in it at the end. */
+function haze(W: number, H: number): void {
+  const m = G.map, met = !!G.d?.flags.met, top = met ? 0.3 : 0.74, wide = (x0: number, x1: number, k: number) => { const g = cx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, 'rgba(222,230,236,0)'); g.addColorStop(0.55, `rgba(222,230,236,${k * 0.42})`); g.addColorStop(1, `rgba(222,230,236,${k})`); cx.fillStyle = g; cx.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), H); };
+  const mid = G.player.x - ox, half = Math.min(300, W / 2 - 8), from = half * 0.4; wide(mid + from, mid + half + 30, top); wide(mid - from, mid - half - 30, top); cx.fillStyle = `rgba(222,230,236,${top})`; if (mid + half + 30 < W) cx.fillRect(mid + half + 30, 0, W, H); if (mid - half - 30 > 0) cx.fillRect(0, 0, mid - half - 30, H);
+  for (const [a, b] of [[430, 270], [690, 860]] as const) { const g = cx.createLinearGradient(0, a - oy, 0, b - oy); g.addColorStop(0, 'rgba(222,230,236,0)'); g.addColorStop(1, `rgba(226,233,238,${met ? 0.5 : 0.92})`); cx.fillStyle = g; if (b < a) cx.fillRect(0, 0, W, a - oy); else cx.fillRect(0, a - oy, W, H); }
+  if (met) for (let x = SPARE - ROUND; x < m.pw + 300; x += ROUND) {
+    const X = x - ox; if (X < -330 || X > W + 330) continue;
+    for (const [w, k, v] of [[300, 0.42, 0.5], [190, 0.6, -0.8], [90, 0.85, 1.1]] as const) { const c = X + Math.sin(G.time * v) * 9, g = cx.createLinearGradient(c - w, 0, c + w, 0); g.addColorStop(0, 'rgba(251,253,246,0)'); g.addColorStop(0.5, `rgba(251,253,246,${k})`); g.addColorStop(1, 'rgba(251,253,246,0)'); cx.fillStyle = g; cx.fillRect(c - w, 0, w * 2, H); }
+  }
+}
 function warnings(): void {
   for (const a of G.actors) {
     if (a.team !== 'foe' || a.dead || a.gone || a.hidden || a.act !== 'wind') continue;
@@ -575,7 +653,7 @@ const HARD = 2.2;
 interface Bit { x: number; y: number; v: number; s: number; p: number }
 let bits: Bit[] = [], bitKind = '';
 function weather(dt: number): void {
-  const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : gust.v > 0 ? gust.sky : G.prof!.weather) : G.kind === 'citadel' && !G.map.hall ? 'motes' : 'clear', W = cv.width, H = cv.height;
+  const w = G.kind === 'world' ? (G.d?.flags.quiet ? 'fog' : gust.v > 0 ? gust.sky : rule.still && G.prof!.weather === 'clear' ? 'motes' : rule.back && G.prof!.weather !== 'snow' ? 'rain' : G.prof!.weather) : G.kind === 'citadel' && !G.map.hall ? 'motes' : 'clear', W = cv.width, H = cv.height;
   const hard = G.kind === 'world' ? gust.v : 0;
   if (w !== bitKind) { bitKind = w; bits = []; const n = { clear: 0, snow: 90, ashfall: 70, rain: 110, spores: 46, dust: 50, fog: 14, motes: 34, petals: 44, leaves: 40, bubbles: 46, neonrain: 90, embers: 40 }[w]; for (let i = 0; i < n * (1 + HARD); i++) bits.push({ x: Math.random() * W, y: Math.random() * H, v: 0.6 + Math.random() * 0.8, s: 1 + Math.floor(Math.random() * 2), p: Math.random() * 9 }); }
   const cxm = G.cam.x, cym = G.cam.y, many = Math.round(bits.length * (1 + hard * HARD) / (1 + HARD));
@@ -642,6 +720,7 @@ function glint(f: Actor): void { const x = Math.round(f.x - ox), y = Math.round(
 const inLight = (a: Actor) => Math.hypot(a.x - G.player.x, a.y - G.player.y) < rule.lamp * 0.8 || rule.lights.some((l) => Math.hypot(a.x - l.x, a.y - l.y) < l.r + 24);
 /** Too big to belong to the ground, or to be hit from it. */
 function overhead(): void {
+  for (const q of rule.hang) { const x = Math.round(q.x - ox), y = Math.round(q.y - oy), w = (rect(q.s)?.[3] ?? 20) * 0.32 * (q.k ?? 1); if (x < -90 || x > cv.width + 90 || y < -60 || y - q.h > cv.height + 60) continue; shadow(x, y, w * (1 - Math.min(0.5, q.h / 260)), w * 0.34, 0.26); if (q.wing !== undefined) { cx.save(); cx.translate(x, y - Math.round(q.h)); if (q.flip) cx.scale(-1, 1); cx.drawImage(bird(q.wing), -12, -8); cx.restore(); } else draw(cx, q.s, x, y - Math.round(q.h), { scale: q.k, flip: q.flip, rot: q.rot }); }
   const b = rule.big; if (!b) return; const x = Math.round(b.x - ox), y = Math.round(b.y - oy), k = 1 - Math.min(0.55, b.h / 420), beat = 1 + Math.sin(G.time * 5) * 0.05 * Math.min(1, b.h / 60);
   shadow(x, y, 96 * k, 34 * k, 0.42 * b.a); draw(cx, 'lm_sleeper', x, y - b.h, { scale: b.s * beat, flip: b.flip, alpha: b.a });
 }
@@ -721,7 +800,7 @@ function labels(): void {
   for (const a of G.actors) {
     if (a.gone || a.dead || a.hidden) continue;
     if (G.prof?.rare === 'midnight' && rule.dark && a.team === 'foe' && !inLight(a)) continue;
-    if (a.team === 'foe' && !a.def?.boss && a.tag !== 'reflection' && (a.hp < a.maxHp || a.aggro)) { const w = a.elite ? 34 : 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - (isChar(a.sprite) ? 52 : 40) * a.scale * a.size - a.hover); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = '#5a2a34'; cx.fillRect(x, y, w, 3); cx.fillStyle = a.elite ? '#ffb45e' : '#ef5b5b'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 3); }
+    if (a.team === 'foe' && !a.def?.boss && a.tag !== 'reflection' && (a.hp < a.maxHp || a.aggro)) { const w = a.elite ? 34 : 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - (isChar(a.sprite) ? 52 : 40) * a.scale * a.size - a.hover); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 5); cx.fillStyle = '#5a2a34'; cx.fillRect(x, y, w, 3); cx.fillStyle = a.left > ALONE ? '#c8a0ff' : a.elite ? '#ffb45e' : '#ef5b5b'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 3); }
     if (a.team === 'foe' && (a.expose > 0 || a.pin > 0)) { const top = Math.round(a.y - oy - (a.def?.boss ? 104 : isChar(a.sprite) ? 66 : 54) * a.scale * a.size - a.hover), x = Math.round(a.x - ox); if (a.expose > 0) draw(cx, 'icons_5', x + (a.pin > 0 ? 8 : 0), top + 8, { scale: 0.42 + Math.sin(G.time * 7) * 0.05, alpha: Math.min(1, a.expose) }); if (a.pin > 0) draw(cx, 'weapons_14', x - (a.expose > 0 ? 8 : 0), Math.round(a.y - oy) + 3, { scale: 0.4, rot: 1.1, alpha: Math.min(1, a.pin * 2) }); }
     if (a.ally && G.inCombat()) { const w = 24, x = Math.round(a.x - ox - w / 2), y = Math.round(a.y - oy - 52); cx.fillStyle = PAL.ink; cx.fillRect(x - 1, y - 1, w + 2, 4); cx.fillStyle = '#7de08a'; cx.fillRect(x, y, Math.ceil((w * a.hp) / a.maxHp), 2); }
     if (a.person && (a.team === 'folk' || a.ally) && !a.bubble && !G.inCombat() && a !== G.talking) { const q = marker(a); if (q) draw(cx, `icons_${q}`, a.x - ox, a.y - oy - (G.target?.actor === a && !G.busy ? 82 : 58) + Math.round(Math.sin(G.time * 3) * 2), { scale: 0.6 }); }
@@ -830,7 +909,7 @@ export function render(dt: number): void {
   effects(true);
   const W = cv.width, H = cv.height, list: { y: number; f: () => void }[] = [];
   veilDt = dt; behind = [G.player]; for (const a of G.actors) if (a.team === 'foe' && a.aggro && !a.dead && !a.gone && !a.hidden) behind.push(a);
-  for (const p of G.map.props) { if (p.gone || !p.sprite || p.x < ox - 130 || p.x > ox + W + 130 || p.y < oy - 20 || p.y > oy + H + 250) continue; if (p.floor) drawProp(p); else list.push({ y: p.y - (p.bw === 0 ? 3 : 0), f: () => drawProp(p) }); }
+  for (const p of G.map.props) { if (p.gone || !p.sprite && p.tag !== 'rack' || p.x < ox - 130 || p.x > ox + W + 130 || p.y < oy - 20 || p.y > oy + H + 250) continue; if (p.floor) drawProp(p); else list.push({ y: p.y - (p.bw === 0 ? 3 : 0), f: () => drawProp(p) }); }
   for (const a of G.actors) if (a.x > ox - 90 && a.x < ox + W + 90 && a.y > oy - 40 && a.y < oy + H + 130) list.push({ y: a.y, f: () => drawActor(a) });
   for (const k of G.pickups) list.push({ y: k.y, f: () => { shadow(k.x - ox, k.y - oy, 5, 2, 0.25); draw(cx, `icons_${k.id === 'credits' ? 36 : iconOf(k.id)}`, k.x - ox, k.y - oy - 9 - k.z + (k.z ? 0 : Math.round(Math.sin(G.time * 4 + k.x) * 1.4)), { scale: 0.62, alpha: k.t > 230 ? 0.5 : undefined }); } });
   if (decoy) { const q = decoy.a, w = Math.sin(q.t * 26) * 0.14; list.push({ y: q.y, f: () => { shadow(q.x - ox, q.y - oy, 8, 3, 0.3); draw(cx, 'keep_59', q.x - ox + Math.round(Math.sin(q.t * 9) * 3), q.y - oy, { scale: 0.56, rot: w, flip: Math.floor(q.t * 2.2) % 2 === 0 }); } }); }
@@ -845,8 +924,10 @@ export function render(dt: number): void {
   if (wins.size) spill(dt);
   effects(false);
   // Ordinary weather is lit like everything else. A squall comes between you and it.
-  const blowing = G.kind === 'world' && gust.v > 0.15; if (!blowing) weather(dt);
-  lighting(); if (rule.dark && G.prof?.rare === 'midnight') eyes(); if (blowing) weather(dt);
+  const blowing = G.kind === 'world' && gust.v > 0.15, sky = rule.back ? -dt : dt * slowly(); if (!blowing) weather(sky);
+  // It gets colder to look at, the longer nothing happens.
+  if ((rule.still || rule.back) && G.kind === 'world') { cx.globalAlpha = rule.back ? 0.08 : 0.05 + 0.13 * (1 - rate()); cx.fillStyle = rule.back ? '#8a5ad0' : '#8fb6ff'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
+  lighting(); if (rule.dark && G.prof?.rare === 'midnight') eyes(); if (blowing) weather(sky); if (G.map.loop) haze(W, H);
   if (G.kind === 'garage') homeFlash(cx, W, H);
   if (star.t >= 0 && G.kind === 'world') wish(W, H);
   if (G.kind === 'world' && (G.prof?.hush || G.d?.flags.quiet)) { cx.globalCompositeOperation = 'saturation'; cx.globalAlpha = G.d?.flags.quiet ? 0.75 : 0.5; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }

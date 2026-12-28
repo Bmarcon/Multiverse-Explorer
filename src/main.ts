@@ -40,6 +40,10 @@ import * as echoes from './game/echoes.ts';
 import * as amb from './game/ambient.ts';
 import { initAmbient } from './game/ambient.ts';
 import * as home from './game/home.ts';
+import * as ideas from './game/ideas.ts';
+import * as idea from './world/ideas.ts';
+import * as kickabout from './game/kickabout.ts';
+import * as swept from './game/swept.ts';
 import './story/echoes.ts';
 import { initMysteries } from './story/mysteries/index.ts';
 import * as secret from './story/secret/index.ts';
@@ -54,7 +58,11 @@ import { initSword } from './story/sword.ts';
 import * as rare from './game/rare/index.ts';
 import { initRare } from './game/rare/index.ts';
 import { initGun } from './game/gun.ts';
+import { flow, paceAt, world as slowly } from './game/pace.ts';
 import * as wedge from './game/wedge.ts';
+import * as routes from './game/route.ts';
+import * as pocket from './game/pocket.ts';
+import * as lodgers from './game/lodgers.ts';
 import { initPets } from './game/pets.ts';
 import * as aid from './game/aid.ts';
 import * as co from './game/company.ts';
@@ -102,7 +110,7 @@ function step(dt: number): void {
     for (let i = G.waits.length - 1; i >= 0; i--) { const w = G.waits[i]!; w.t -= dt; if (w.t <= 0) { G.waits.splice(i, 1); w.ok(); } }
     if (G.portal) { G.portal.t += dt; if (G.portal.closing && G.portal.t > 1.4) G.portal = null; }
     if (!paused) {
-      G.time += dt;
+      flow(dt); G.time += dt * slowly();
       if (G.hitstop > 0) { G.hitstop -= dt; dt *= 0.06; }
       world(dt);
     }
@@ -116,7 +124,7 @@ function step(dt: number): void {
 function world(dt: number): void {
   const s = G.save, p = G.player;
   s.playtime += dt;
-  if (!G.busy) s.clock += dt * 1.6;
+  if (!G.busy) s.clock += dt * 1.6 * slowly();
   if (G.busy === 0) p.t += dt;
   G.combatT = Math.max(0, G.combatT - dt);
   p.flash = Math.max(0, p.flash - dt);
@@ -132,7 +140,7 @@ function world(dt: number): void {
   updatePickups(dt);
   updateRecall(dt);
   if (!G.busy) { G.explore(); discover(); }
-  for (const f of G.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += f.g * dt; }
+  for (const f of G.fx) { const d = dt * paceAt(f); f.t += d; f.x += f.vx * d; f.y += f.vy * d; f.vy += f.g * d; }
   G.fx = G.fx.filter((f) => f.t < f.dur);
   for (const t of G.texts) t.t += dt;
   G.texts = G.texts.filter((t) => t.t < (t.dur ?? 0.95));
@@ -277,7 +285,7 @@ async function boot(): Promise<void> {
   setMarker((a) => { const p = a.person!, q = a.from && questOf(a.from); if (a.ally || a.tag === 'crew') { if (asks(a)) return 49; if (a.ally) return 0; const c = crewOf(a); return c && favourReady(c) ? 44 : 0; } if (q?.state === 'ready') return 53; if (story.mark?.(p)) return 47; if (local(a) && canOffer(p) && a.mem!.rel > -10) return 48; if (p.dispute && G.d && !G.d.disputes[p.dispute.id] && !G.d.flags['heard:' + p.dispute.id + p.dispute.side]) return 46; return 0; });
   G.hooks.kill.push(recordClear, onKill, (a) => { if (a.def && !a.person) { const c = G.save.codex; c.kills[a.def.id] = (c.kills[a.def.id] ?? 0) + 1; if (a.def.boss) c.bosses[a.def.id] = (c.bosses[a.def.id] ?? 0) + 1; if (c.kills[a.def.id] === 25 && !a.def.boss) G.toast(`${a.def.name} studied · +8% damage`, 60); } if (a.def && !a.person) G.fame(a.def.fame * (a.elite ? 2 : 1)); });
   G.hooks.pickup.push(() => refreshFetch());
-  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany(); initGun(); wedge.initWedge(); initMysteries(); initLines(); lives.initLives(); square.initSquare(); hunts.initHunts(); secret.initSecrets(); evening.initEvening(); initSword(); initRare(); initUnder(); initSurveys(); initSealed(); initVariants(); initYard(); initDaily(); initLessons();
+  initSights(); initEvents(); initRelight(); initPets(); initFavours(); echoes.initEchoes(); initAmbient(); home.initHome(); initEdges(); initTrack(); aid.initAid(); co.initCompany(); initGun(); wedge.initWedge(); initMysteries(); initLines(); lives.initLives(); square.initSquare(); hunts.initHunts(); secret.initSecrets(); evening.initEvening(); initSword(); initRare(); initUnder(); initSurveys(); ideas.initIdeas(); initSealed(); initVariants(); initYard(); initDaily(); initLessons(); routes.initRoutes(); pocket.initPocket(); lodgers.initLodgers();
   G.known = (n) => !!rect(n);
   setPlayerDeath(() => void die());
   setObjective(objective as never);
@@ -309,7 +317,7 @@ async function boot(): Promise<void> {
   // Closing the window is held back only when the last save did not go through.
   window.addEventListener('beforeunload', (e) => { if (!running || left) return; if (!G.busy) G.persist(); if (!G.unsaved) return; e.preventDefault(); if (platform() === 'desktop') void unsaved(() => { left = true; running = false; quitApp(); }); });
   document.getElementById('boot')!.classList.add('gone');
-  Object.assign(globalThis, { MVX: { G, S, lives, rare, secret, hurt, input, places, quests, ui, talkTo, step, render, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile, deeds, echoes, home, aid, co, amb, edges, myst, hunts, evening, yard, sealed, surveys, daily, wedge, wedgeOf, useProp, sealsOf, themeOf, versionOf } });
+  Object.assign(globalThis, { MVX: { G, S, routes, lives, rare, secret, hurt, input, places, quests, ui, talkTo, step, render, dial, view: viewNow, spriteUrl, audio, GARAGE, startEvent, favour: favourOf, foe: makeFoe, item: useItem, find: (q: Parameters<typeof matches>[1], n = 1) => findSeed(new Rng(n), q), profile, deeds, echoes, home, aid, co, amb, edges, myst, hunts, evening, yard, sealed, surveys, daily, wedge, pocket, lodgers, ideas, kickabout, swept, idea, wedgeOf, useProp, sealsOf, themeOf, versionOf } });
   title();
   requestAnimationFrame(loop);
 }

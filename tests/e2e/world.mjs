@@ -80,7 +80,9 @@ const RUN = {
     await travel(page, seed); await page.evaluate(() => { const G = MVX.G, q = G.map.nearestFree(G.map.centre.x, G.map.centre.y + 40, 9); G.player.x = q.x; G.player.y = q.y; G.player.hp = G.player.maxHp = 99999; });
     if (!(await page.evaluate(() => { for (const f of MVX.G.actors) if (f.team === 'foe') f.gone = true; return MVX.item('anchor'); }))) throw new Error('could not plant the anchor');
     for (let i = 0; i < 260; i++) { const r = await page.evaluate(() => { const G = MVX.G; G.player.hp = G.player.maxHp; for (const f of G.actors) if (f.tag === 'relight' && !f.dead) MVX.hurt(f, 9999, { from: G.player }); if (!G.busy) for (let k = 0; k < 24; k++) MVX.step(0.016); return G.save.lit.length; }); if (r) break; await page.waitForTimeout(60); }
-    await talk(page, [], 40000); const r = await page.evaluate(() => [MVX.G.save.lit.length, MVX.G.people.length, MVX.G.prof.state]); if (r[0] !== 1 || r[1] !== 6) throw new Error('nobody answered: ' + r);
+    await talk(page, [], 40000); const r = await page.evaluate(() => [MVX.G.save.lit.length, MVX.G.people.length, MVX.G.prof.state, MVX.G.prof.law]);
+    // Six, and in a world where people come in twos, three of them bring somebody.
+    if (r[0] !== 1 || r[1] !== (r[3] === 'doubles' ? 9 : 6)) throw new Error('nobody answered: ' + r);
     await travel(page, seed); const back = await page.evaluate(() => MVX.G.actors.filter((a) => a.person).length); if (back < 6) throw new Error('they left again: ' + back); log.push('six people came back');
   },
   async company(page, log) {

@@ -5,7 +5,7 @@ import { G } from './game.ts';
 import { mendQuests } from './quests.ts';
 import { roster } from './places.ts';
 import * as S from './state.ts';
-import { rareOf, secretOf } from '../world/profile.ts';
+import { RARES, rareOf, secretOf } from '../world/profile.ts';
 
 /** Forgets everything that was only happening, so that none of it reaches the next save. What must be paid back is already written in the file. */
 export function endSession(): void {
@@ -29,10 +29,14 @@ function fold(h: S.PersonMem, o: S.PersonMem): void {
 /** Repairs that need the world itself to be looked at, done once a save has been read. */
 export function mend(s: S.Save): void {
   // From before some numbers were strange. Anywhere you have been, been sent or been told about stays exactly as you knew it.
-  const knew = () => [...new Set([...Object.keys(s.worlds), ...Object.keys(s.marks), ...s.dialled, ...s.quests.flatMap((q) => [q.seed, q.toSeed ?? q.seed]), ...s.crew.flatMap((c) => (c.favour ? [c.favour] : []))].map(Number))];
-  if (s.plain === undefined) s.plain = knew().filter((n) => rareOf(n));
+  const told = [...Object.values(s.myst ?? {}), ...Object.values(s.hunts ?? {})].flatMap((r) => [...(r.seed === undefined ? [] : [r.seed]), ...(r.been ?? [])]), way = s.route ? [s.route.a, s.route.b, ...s.route.on, ...s.route.pack] : [];
+  const knew = () => [...new Set([...Object.keys(s.worlds), ...Object.keys(s.marks), ...s.dialled, ...(s.ready ?? []), ...(s.cards ?? []), ...told, ...way, ...s.quests.flatMap((q) => [q.seed, q.toSeed ?? q.seed]), ...s.crew.flatMap((c) => (c.favour ? [c.favour] : []))].map(Number))];
+  // Every time there’s a new sort of strange, it’s asked again about just that sort. The ones you’ve already got to know stay as strange as they were.
+  const had = s.plain === undefined ? 0 : Number(s.story.kinds ?? 3);
+  if (had < RARES.length) s.plain = [...new Set([...(s.plain ?? []), ...knew().filter((n) => { const k = rareOf(n); return !!k && RARES.indexOf(k) >= had; })])];
+  s.story.kinds = RARES.length;
   // The same again, for the numbers people tell each other.
-  if (!s.codex.secret) { s.plain = [...new Set([...knew().filter((n) => secretOf(n)), ...s.plain])]; s.codex.secret = []; }
+  if (!s.codex.secret) { s.plain = [...new Set([...knew().filter((n) => secretOf(n)), ...(s.plain ?? [])])]; s.codex.secret = []; }
   // Citadel neighbours and visitors used to be remembered as if they were somebody new.
   const there = s.worlds[-2]?.people ?? {};
   const home = (id: string) => { const o = S.origin(s, -2, id); if (o.seed === -2 || !there[id]) return; fold(S.mem(S.delta(s, o.seed), o.id), there[id]!); delete there[id]; };

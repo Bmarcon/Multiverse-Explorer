@@ -22,6 +22,7 @@ import { amount } from '../content/amounts.ts';
 import { bounties, huntable, quarry, swapBounty, takeBounty, complete } from '../game/quests.ts';
 import * as S from '../game/state.ts';
 import { RARE, RARE_LIST } from '../game/rare/index.ts';
+import { seenThrough } from '../game/rare/lib.ts';
 import type { StockLine } from '../game/talk.ts';
 import { favourOf, favourReady } from '../game/favours.ts';
 import { lastDoor, zeroNote } from '../game/interact.ts';
@@ -40,9 +41,12 @@ import { HUNT } from '../story/hunts/lib.ts';
 import { photo } from './photo.ts';
 import { heading, tools } from './worlds.ts';
 import { mapPane } from './mappage.ts';
+import { rackPanel, routePanel, walkedPanel } from './routes.ts';
 import { layoutTouch, refreshTouch } from './touch.ts';
+import type { Walked } from '../game/route.ts';
 import { reel, tune, type ReelArg } from './games.ts';
-import { album, exchange, fittings, forceLine, stove } from './workshop.ts';
+import { album, exchange, fittings, forceLine, plugs, stove } from './workshop.ts';
+import { knowing } from '../game/ideas.ts';
 import { material } from '../content/enemies.ts';
 import { FINDS } from '../content/finds.ts';
 import { COMBOS, COMBO_LIST, FORCES, MADE_NAME, MATCH, forceOf, type Force } from '../content/forces.ts';
@@ -57,6 +61,9 @@ import { LORES } from '../world/numbers.ts';
 import { OPENS, SEAL, sealsOf } from '../world/sealed.ts';
 import { hintOf, type Wedge } from '../world/wedges.ts';
 import { costOf, offer, ready } from '../game/wedge.ts';
+import { LODGERS } from '../content/strays.ts';
+import { complaint } from '../game/lodgers.ts';
+import { company, health, holding, nameOf, stuck as notOut } from '../game/pocket.ts';
 import { crewKey, sendHome, settle, tied } from '../game/crew.ts';
 
 const costRow = (c: Cost) => h('div', { class: 'cost' }, ...Object.entries(c).map(([id, n]) => { const have = S.countAll(G.save, id); return h('span', { class: have >= n ? 'ok' : 'no', title: ITEMS[id]!.name }, icon(ITEMS[id]!.icon, 0.6), h('em', {}, `${have}/${n}`), h('small', {}, ITEMS[id]!.name)); }));
@@ -223,7 +230,7 @@ function beasts(l: typeof CREATURES, size: number, badge?: (e: (typeof CREATURES
   const row = (t: string, v?: string) => (v ? [h('dt', {}, t), h('dd', {}, v)] : []);
   const cells = l.map((e) => { const n = known(e.id), read = c.read.includes(e.id), p = page(e.id, n, read, e.boss ? DECK[e.id] : undefined); const b: HTMLElement = h('button', { class: 'cell beast' + (p ? '' : ' unknown'), 'data-f': 1, disabled: !p, title: p ? e.name : 'Undiscovered', on: () => {
     audio.sfx('ui'); for (const q of cells) q.classList.toggle('sel', q === b);
-    leaf.replaceChildren(h('h4', {}, p!.name), h('p', {}, p!.look), h('dl', { class: 'stats' }, ...row('Attacks', p!.comes), ...row('', p!.leaves), ...row('Carries', p!.carries), ...row('Resists', p!.shrugs), ...row('Made of', known(e.id) >= 3 || read ? `${MADE_NAME[material(e)]}. Mind less: ${(Object.keys(FORCES) as Force[]).filter((f) => MATCH[f][material(e)] <= 0.85).map((f) => FORCES[f].name.toLowerCase()).join(', ') || 'nothing'}. Mind most: ${(Object.keys(FORCES) as Force[]).filter((f) => MATCH[f][material(e)] >= 1.2).map((f) => FORCES[f].name.toLowerCase()).join(', ')}` : undefined), ...row('Works', p!.works), ...row('Juno', p!.reading)), p!.more ? h('p', { class: 'fine' }, p!.more) : '');
+    leaf.replaceChildren(h('h4', {}, p!.name), h('p', {}, p!.look), h('dl', { class: 'stats' }, ...row('Attacks', p!.comes), ...row('', p!.leaves), ...row('Carries', p!.carries), ...row('Let go', Number(G.save.story['let:' + e.id] ?? 0) >= 2 ? LODGERS[e.id]?.does : undefined), ...row('Resists', p!.shrugs), ...row('Made of', known(e.id) >= 3 || read ? `${MADE_NAME[material(e)]}. Mind less: ${(Object.keys(FORCES) as Force[]).filter((f) => MATCH[f][material(e)] <= 0.85).map((f) => FORCES[f].name.toLowerCase()).join(', ') || 'nothing'}. Mind most: ${(Object.keys(FORCES) as Force[]).filter((f) => MATCH[f][material(e)] >= 1.2).map((f) => FORCES[f].name.toLowerCase()).join(', ')}` : undefined), ...row('Works', p!.works), ...row('Juno', p!.reading)), p!.more ? h('p', { class: 'fine' }, p!.more) : '');
     leaf.scrollIntoView({ block: 'nearest' });
   } }, sprite('cr_' + e.sprite, size), h('small', {}, p ? e.name : '?'), badge?.(e) ?? null); return b; });
   return h('div', {}, h('div', { class: 'grid beasts' }, ...cells), leaf);
@@ -248,7 +255,7 @@ function codexPane(box: HTMLElement): void {
       { id: 'versions', name: 'Rare landmarks', have: VARIANTS.filter((v) => c.sights.includes('v_' + v.id)).length, of: VARIANTS.length, pay: 400, body: h('div', { class: 'grid beasts' }, ...VARIANTS.map((v) => { const met = c.sights.includes('v_' + v.id); return h('div', { class: 'cell beast' + (met ? '' : ' unknown'), title: met ? v.name : '?' }, sprite('lm_v_' + v.id, 0.42), h('small', {}, met ? v.name : '?')); })) },
       { id: 'finds', name: 'Sealed treasures', have: FINDS.filter((f) => had(f.biome)).length, of: FINDS.length, pay: 500, body: h('div', { class: 'odds' }, ...FINDS.map((f) => { const met = had(f.biome); return h('div', { class: 'origin' + (met ? '' : ' unknown') }, icon(f.icon, 1), h('div', {}, h('h4', {}, met ? f.name : '?'), h('small', {}, BIOME_INFO[f.biome].label), met ? h('p', {}, `${f.desc} ${f.does}`) : null)); })) },
       { id: 'combos', name: 'Weapon combos', have: COMBO_LIST.filter((k) => s.story['cb_' + k]).length, of: COMBO_LIST.length, pay: 150, body: h('div', { class: 'odds' }, ...COMBO_LIST.map((k) => { const met = !!s.story['cb_' + k]; return h('div', { class: 'origin' + (met ? '' : ' unknown') }, icon(COMBOS[k].icon, 1), h('div', {}, h('h4', {}, met ? COMBOS[k].name : '?'), met ? h('p', {}, COMBOS[k].line) : null)); })) },
-      { id: 'rare', name: 'Rare worlds', have: c.rare.length, of: RARE_LIST.length, pay: 400, body: h('div', { class: 'odds' }, ...RARE_LIST.map((r) => { const met = c.rare.includes(r.id), done = Object.values(s.worlds).some((w) => w.visits > 0 && w.flags[{ midnight: 'dawn', mirror: 'mirror', sleeping: 'woke' }[r.id]] || r.id === 'sleeping' && w.flags.sat); return h('div', { class: 'origin' + (met ? '' : ' unknown') }, h('h4', {}, met ? r.name : '?'), met ? h('p', {}, done ? r.after : r.page) : null); })) },
+      { id: 'rare', name: 'Rare worlds', have: c.rare.length, of: RARE_LIST.length, pay: 400, body: h('div', { class: 'odds' }, ...RARE_LIST.map((r) => { const met = c.rare.includes(r.id), done = seenThrough(s, r.id); return h('div', { class: 'origin' + (met ? '' : ' unknown') }, h('h4', {}, met ? r.name : '?'), met ? h('p', {}, done ? r.after : r.page) : null); })) },
       { id: 'origins', name: 'Legendary things', have: c.origins.length, of: ORIGINS.length, pay: 500, body: h('div', { class: 'odds' }, ...ORIGINS.map((o) => { const met = c.origins.includes(o.id), w = WEAPONS[o.id]; return h('div', { class: 'origin' + (met ? '' : ' unknown') }, met ? sprite(w ? `weapons_${w.icon}` : `icons_${RELIC[o.id]!.icon + 64}`, w ? 0.7 : 1.2) : null, h('div', {}, h('h4', {}, met ? w?.name ?? RELIC[o.id]!.name : '?'), met ? h('small', {}, o.from) : null, met ? h('p', {}, `${o.lore} ${o.how}`) : null, met ? h('p', { class: 'fine' }, o.use) : null)); })) },
       { id: 'fish', name: 'Fish', have: FISH.filter((k) => c.fish[k]).length, of: FISH.length, pay: 120, body: h('div', { class: 'grid five' }, ...FISH.map((k) => h('div', { class: 'cell' + (c.fish[k] ? '' : ' unknown'), title: c.fish[k] ? ITEMS[k]!.name : '?' }, icon(ITEMS[k]!.icon, 1), c.fish[k] ? h('b', {}, String(c.fish[k])) : null))) },
     ];
@@ -309,7 +316,7 @@ function bench(): Promise<unknown> {
 // ---- dial and scanner ---------------------------------------------------------------------------------------------------------
 export function scanLines(p: WorldProfile, lv: number, known: boolean): [string, string][] {
   const L: [string, string][] = [], info = BIOME_INFO[p.biome];
-  if (known) L.push(['Name', p.name]);
+  if (known) { L.push(['Name', p.name]); const k = knowing(p.seed); if (k) L.push(['They know about', k]); }
   if (lv >= 1 || known) L.push(['Terrain', `${info.label}, ${{ island: 'one island', valley: 'broken valley', river: 'river country', ring: 'ring lake', archipelago: 'islands', plain: 'open plain', spiral: 'spiral water', delta: 'river delta', lakes: 'lake country', causeway: 'stepping islands' }[p.landform]}${p.second ? `, stitched to ${BIOME_INFO[p.second].label.toLowerCase()}` : ''}`], ['Weather', { clear: 'clear', snow: 'snow', ashfall: 'ashfall', rain: 'rain', spores: 'spores', dust: 'dust', fog: 'fog', motes: 'light motes', petals: 'falling petals', leaves: 'falling leaves', bubbles: 'rising bubbles', neonrain: 'lit rain', embers: 'embers' }[p.weather]]);
   if (p.law && (lv >= 1 || known)) L.push(['Local law', known ? LAWS[p.law].label : LAWS[p.law].scan]);
   if (lv >= 2 || known) L.push(['Population', p.folk ? p.folk : p.people ? `about ${p.people}, ${p.species.map(([s]) => s).join(' and ')}` : 'No reply'], ['Settlement', { thriving: 'thriving', village: 'village', outpost: 'outpost', cartel: 'held by a cartel', feud: 'divided', hermit: 'one household', lonely: 'empty' }[p.state]]);
@@ -319,7 +326,12 @@ export function scanLines(p: WorldProfile, lv: number, known: boolean): [string,
   if (lv >= 5) L.push(['Turning point', DIVERGENCES[p.divergence]!.short], ['Your other life', { unborn: 'Never born', loved: 'Beloved', wanted: 'Wanted', buried: 'Buried', ordinary: 'Ordinary' }[p.echo]]);
   return L;
 }
-type Dialled = number | 'citadel' | 'home' | { ajar: number };
+type Dialled = number | 'citadel' | 'home' | { ajar: number } | { pocket: number };
+/** Whatever’s folded up in the gun. In a fight it comes straight out, and otherwise you’re asked. */
+export function pocketRows(close: (v: { pocket: number }) => void): HTMLElement[] {
+  const l = holding(), no = G.inCombat() ? notOut() : undefined; if (!l.length) return [];
+  return [h('h3', {}, 'In the gun'), ...l.map((q, i) => { const k = health(q), how = `${k > 0.85 ? 'Well rested' : k > 0.45 ? 'Sore' : 'Badly hurt'}${q.won ? ` · ${q.won} seen off` : ''}`; return h('button', { class: 'rowb ajar kept', 'data-f': 1, disabled: !!no, title: `Let the ${nameOf(q.id)} out`, on: () => { audio.sfx('ui'); close({ pocket: i }); } }, sprite('cr_' + ENEMIES[q.id]!.sprite, 0.3), h('span', {}, nameOf(q.id), h('small', {}, no ?? how))); })];
+}
 function dialPanel(away: boolean): Promise<Dialled | undefined> {
   let v = '', offered = false;                                              // a number the story filled in, not one you typed
   return panel<Dialled>('Dial a world', (box, close) => {
@@ -329,7 +341,7 @@ function dialPanel(away: boolean): Promise<Dialled | undefined> {
     const home = away ? button('Go home', () => close('home'), { cls: 'go' }) : null; if (home) home.dataset.first = '1';
     // The other thing you can do with a door. It says what would come through before you spend anything on it.
     const prop = away && s.up.wedge ? button('Leave it ajar', () => { if (v) close({ ajar: Number(v) }); }, { cls: 'go ajar' }) : null, price = (w: Wedge) => h('em', {}, icon(ITEMS.rift!.icon, 0.45), `${costOf(w)}`), does = h('div', { class: 'does' }); // and again under the button, for a phone held upright, where the readout’s a scroll away
-    const wedge = (n: number): void => { if (!prop) return; const { w, off } = offer(n); does.replaceChildren(); prop.disabled = !v || !!off; prop.replaceChildren('Leave it ajar', ...(w ? [price(w)] : [])); if (v && (w || s.worlds[n]?.visits)) for (const to of [read, does]) to.append(h('p', { class: 'fit ajar' }, icon(249, 0.5), h('span', {}, w ? h('b', {}, `${w.name}. `) : null, w ? w.line : 'Leave this one ajar and nothing would come through.', w && off ? h('i', {}, ` ${off}.`) : null))); };
+    const wedge = (n: number): void => { if (!prop) return; const { w, off, more } = offer(n), p = G.profile(n); does.replaceChildren(); prop.disabled = !v || !!off; prop.replaceChildren('Leave it ajar', ...(w ? [price(w)] : [])); if (v && (w || s.worlds[n]?.visits)) for (const to of [read, does]) to.append(h('p', { class: 'fit ajar' }, icon(249, 0.5), h('span', {}, w ? h('b', {}, `${w.name}. `) : null, w ? w.line : 'Leave this one ajar and nothing would come through.', more ? ' There’s more to this one than that. It won’t come through yet.' : null, w && !p.rare && (s.worlds[n]?.visits || lv >= 3) ? ` ${company(n)}` : null, w && off ? h('i', {}, ` ${off}.`) : null))); };
     const upd = () => {
       disp.textContent = v.padStart(1, '_'); go.disabled = !v; read.replaceChildren();
       heard();
@@ -365,7 +377,7 @@ function dialPanel(away: boolean): Promise<Dialled | undefined> {
       const saved = l.filter((e) => !e.been && (e.mark || e.note || e.fav)), seen = l.filter((e) => !saved.includes(e)), lead = o?.seed !== undefined ? [ent(o.seed, s.worlds[o.seed]?.visits ? called(o.seed) : 'Next lead', 'own')] : [];
       // The few that are kept to hand go straight off. In a fight there isn’t time to press two things.
       const hand = prop ? ready().map((n) => { const { w, off } = offer(n); return h('button', { class: 'rowb ajar', 'data-f': 1, disabled: !!off, title: `Leave ${n} ajar`, on: () => { audio.sfx('dial'); close({ ajar: n }); } }, icon(w!.icon, 0.7), h('span', {}, w!.name, h('small', {}, off ?? `${called(n)} · ${n}`)), price(w!)); }).reverse() : [];
-      rows.replaceChildren(...(hand.length ? [h('h3', {}, 'Leave ajar'), ...hand] : []), ...lead, saved.length ? h('h3', {}, 'Saved numbers') : '', ...saved.slice(0, MOST).map((e) => ent(e.seed, name(e), 'can', e)), seen.length ? h('h3', {}, 'Visited worlds') : '', ...seen.slice(0, MOST).map((e) => ent(e.seed, name(e), '', e)), seen.length > MOST ? h('p', { class: 'fine' }, `And ${seen.length - MOST} more. Search for them.`) : '');
+      rows.replaceChildren(...(away ? pocketRows(close) : []), ...(hand.length ? [h('h3', {}, 'Leave ajar'), ...hand] : []), ...lead, saved.length ? h('h3', {}, 'Saved numbers') : '', ...saved.slice(0, MOST).map((e) => ent(e.seed, name(e), 'can', e)), seen.length ? h('h3', {}, 'Visited worlds') : '', ...seen.slice(0, MOST).map((e) => ent(e.seed, name(e), '', e)), seen.length > MOST ? h('p', { class: 'fine' }, `And ${seen.length - MOST} more. Search for them.`) : '');
     });
     find.addEventListener('input', fill);
     find.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (find.value) { find.value = ''; fill(); } else pad.querySelector('button')?.focus(); } else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); rows.querySelector<HTMLElement>('[data-f]')?.focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); pad.querySelector('button')?.focus(); } });
@@ -423,7 +435,8 @@ function board(a: { bounty: boolean }): Promise<unknown> {
       const s = G.save;
       if (!a.bounty) {
         const ask = G.people.filter((p) => p.quest && !S.mem(G.d!, p.id).quest && !S.mem(G.d!, p.id).dead), dis = G.people.filter((p) => p.dispute?.side === 'a' && !G.d!.disputes[p.dispute.id]);
-        box.replaceChildren(h('div', { class: 'scroll notices' }, h('p', { class: 'note' }, `${G.prof!.name} · ${{ thriving: 'Visitors welcome. Please bring your own chair.', village: 'Kindly stop teaching the well new words.', outpost: 'Drinking water only. Wash boots elsewhere.', cartel: 'Keep your receipt where we can see it.', feud: 'Public meeting adjourned until we agree where to sit.', hermit: 'Knock once if you’ve brought tea. Otherwise don’t.', lonely: 'We’ll be back before the paste dries.' }[G.prof!.state]}`), ...ask.map((p) => h('p', { class: 'note' }, h('b', {}, 'Help wanted'), `Ask ${p.name}.`)), ...dis.map((p) => h('p', { class: 'note' }, h('b', {}, 'Taking sides'), `${p.name} and ${G.people.find((q) => q.id === p.dispute!.other)?.name ?? 'someone'} are asking for a hearing.`)), G.save.heat >= 2 ? h('p', { class: 'note' }, h('b', {}, 'Wanted'), 'A familiar face in a white coat. They’ve got the hair right.') : null, G.prof!.authored || G.prof!.danger < 4 ? null : h('p', { class: 'note' }, h('b', {}, 'Warning'), `Danger ${G.prof!.danger}/10. Take care beyond town.`)));
+        const c = complaint(), yours = c ? h('div', { class: 'note mine' }, h('b', {}, c.head), h('strong', {}, c.title), ` ${c.text}`, h('div', { class: 'acts' }, c.taken ? h('p', { class: 'fine' }, `It’s on your list. ${c.goal}.`) : button('That’ll be mine', () => { c.take(); show(); }, { cls: 'lit' }))) : null;
+        box.replaceChildren(h('div', { class: 'scroll notices' }, h('p', { class: 'note' }, `${G.prof!.name} · ${{ thriving: 'Visitors welcome. Please bring your own chair.', village: 'Kindly stop teaching the well new words.', outpost: 'Drinking water only. Wash boots elsewhere.', cartel: 'Keep your receipt where we can see it.', feud: 'Public meeting adjourned until we agree where to sit.', hermit: 'Knock once if you’ve brought tea. Otherwise don’t.', lonely: 'We’ll be back before the paste dries.' }[G.prof!.state]}`), yours, ...ask.map((p) => h('p', { class: 'note' }, h('b', {}, 'Help wanted'), `Ask ${p.name}.`)), ...dis.map((p) => h('p', { class: 'note' }, h('b', {}, 'Taking sides'), `${p.name} and ${G.people.find((q) => q.id === p.dispute!.other)?.name ?? 'someone'} are asking for a hearing.`)), G.save.heat >= 2 ? h('p', { class: 'note' }, h('b', {}, 'Wanted'), 'A familiar face in a white coat. They’ve got the hair right.') : null, G.prof!.authored || G.prof!.danger < 4 ? null : h('p', { class: 'note' }, h('b', {}, 'Warning'), `Danger ${G.prof!.danger}/10. Take care beyond town.`)));
         return;
       }
       const up = offered(s), live = Object.entries(s.hunts ?? {}).flatMap(([k, r]) => (HUNT[k]?.report && !r.done ? [[HUNT[k]!, r] as const] : [])), owed = owing(s);
@@ -481,8 +494,12 @@ setOpener(async (p, a) => {
     case 'reel': return reel(a as ReelArg);
     case 'tune': return tune(a as ReelArg);
     case 'exchange': return (await exchange()) ?? null;
+    case 'plugs': return (await plugs()) ?? null;
     case 'cook': return stove();
     case 'letterbox': return (await album()) ?? null;
+    case 'rack': return (await rackPanel()) ?? null;
+    case 'route': return (await routePanel((a ?? {}) as { stuck?: string })) ?? null;
+    case 'walked': return walkedPanel(a as Walked);
     case 'dial': return (await dialPanel(!!(a as { away?: boolean } | undefined)?.away)) ?? null;
     case 'shop': return shop(a as ShopArg);
     case 'gift': return (await gift(a as { who: string })) ?? null;

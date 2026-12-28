@@ -1,9 +1,11 @@
 // What a world is good for when its door’s left ajar. Worked out from what the world is like and nothing else, so a number that’s any use to you is the same use to everybody.
 // A whole world’s leaning on one small gap, so what comes through is stronger than it ever was over there. That’s how somewhere with no law of its own can still do something.
-import type { Biome, Law, Weather, WorldProfile } from './profile.ts';
+import type { Biome, Law, Rare, Weather, WorldProfile } from './profile.ts';
 
 /** One thing a circle of ground can go by: a law, or something about the country. Mint underfoot and long grass come to the same. */
-export type Does = Exclude<Law, 'garden'> | 'ice' | 'embers' | 'spores' | 'roots' | 'wet' | 'fog' | 'mend' | 'split' | 'live' | 'thick' | 'loose' | 'wind' | 'thirst' | 'finish';
+export type Own = Exclude<Law, 'garden'> | 'ice' | 'embers' | 'spores' | 'roots' | 'wet' | 'fog' | 'mend' | 'split' | 'live' | 'thick' | 'loose' | 'wind' | 'thirst' | 'finish' | 'still' | 'back' | 'tide' | 'loop';
+/** And what a town’s taken to can bring along as well. ideas.ts knows which does what. */
+export type Does = Own | 'late' | 'half' | 'ebb' | 'song' | 'cheer' | 'party' | 'snowballs' | 'shanty';
 export interface Side { does: Does[]; /** The country whose ground shows through. */ biome: Biome; /** What’s in the air. */ air: Weather }
 export interface Wedge extends Side {
   /** A world stitched out of two comes through with the seam still in it. This is what’s on the other side of that. */
@@ -18,7 +20,7 @@ export interface Wedge extends Side {
 
 /** What each one’s called, the sentence for it, and the same thing said in the middle of somebody else’s sentence. `sort` is as much as a cheap scanner can tell. */
 interface Says { name: string; word: string; line: string; bit: string; icon: number; sort: 'ground' | 'air' | 'light' | 'size' | 'fight' }
-export const SAYS: Record<Does, Says> = {
+export const SAYS: Record<Own, Says> = {
   ice: { name: 'Ice underfoot', word: 'ice', line: 'Water freezes hard enough to walk on, and everybody slides.', bit: 'water freezes and everybody slides', icon: 58, sort: 'ground' },
   storm: { name: 'Loaded sky', word: 'lightning', line: 'Lightning comes down in there, on them and on you. The ground’s marked first.', bit: 'lightning comes down on everybody', icon: 56, sort: 'air' },
   lowgrav: { name: 'Low gravity', word: 'low gravity', line: 'Hit anybody in there and they fly a very long way. So do you.', bit: 'anybody who’s hit flies a long way', icon: 134, sort: 'size' },
@@ -44,9 +46,16 @@ export const SAYS: Record<Does, Says> = {
   wind: { name: 'High wind', word: 'wind', line: 'There’s a gale in there. It blows the way you fired, and takes everybody and every shot along with it.', bit: 'a gale blows everybody the way you fired', icon: 91, sort: 'air' },
   thirst: { name: 'Thirsty flowers', word: 'flowers', line: 'Whoever lands a blow in there gets a bit of life back. That’s them as well.', bit: 'whoever lands a blow gets a bit of life back', icon: 226, sort: 'fight' },
   finish: { name: 'Close to the bone', word: 'bones', line: 'Anybody in there who’s nearly finished is hurt far worse. Keep an eye on your own health.', bit: 'anybody who’s nearly finished is hurt far worse', icon: 211, sort: 'fight' },
+  still: { name: 'Nothing moves', word: 'stillness', line: 'Nobody in there moves unless you do, and nor does anything they’ve thrown. Stand still and have a think. Swinging counts as moving.', bit: 'nobody moves unless you do', icon: 89, sort: 'fight' },
+  tide: { name: 'In and out', word: 'tide', line: 'The water goes right out in there, and then it comes right in. Cross while it’s out. Whoever’s in the middle when it turns gets washed to the edge.', bit: 'the tide goes out and comes back in', icon: 122, sort: 'ground' },
+  loop: { name: 'Round again', word: 'the road', line: 'Walk out of one side and you come in at the other. So does everybody else, and so do the shots. Stand still at the edge and it lets you go.', bit: 'whoever walks out of one side comes in at the other', icon: 240, sort: 'ground' },
+  back: { name: 'The wrong way round', word: 'backwards', line: 'Whatever’s hurt in there mends when it’s hit, and fades when it’s left alone. Land one blow, then get well away.', bit: 'whatever’s hurt mends when it’s hit', icon: 75, sort: 'fight' },
 };
+/** What a strange number does, once you’ve been all the way through it. Until then it only does what the ordinary country underneath would. */
+export const BEYOND: Partial<Record<Rare, Own>> = { still: 'still', backwards: 'back', flooded: 'tide', endless: 'loop' };
+export function strange(p: WorldProfile, d: Own): Wedge { const w = wedgeOf(p), q = SAYS[d]; return { r: w.r + 8, life: w.life + 6, hard: w.hard, does: [d], biome: p.biome, air: w.air === 'clear' ? AIR[d] ?? 'motes' : w.air, name: q.name, line: q.line, icon: q.icon }; }
 /** What a country does when nobody’s passed a law about it. Rain comes first: a wet world’s a wet world. */
-function land(b: Biome, w: Weather): Does {
+function land(b: Biome, w: Weather): Own {
   if (b === 'frost' || b === 'glass') return 'ice';
   if (b === 'reef') return 'thick';
   if (w === 'rain' || w === 'neonrain') return 'wet';
@@ -56,7 +65,7 @@ function land(b: Biome, w: Weather): Does {
 /** The countries that are still there when there’s a law as well. The others are quiet about it. */
 const LOUD: Does[] = ['ice', 'embers', 'spores', 'thick'];
 /** What’s in the air when that’s going on, whatever it says on the weather line. */
-const AIR: Partial<Record<Does, Weather>> = { embers: 'embers', spores: 'spores', storm: 'rain', thick: 'bubbles', fog: 'fog', thirst: 'petals', loose: 'leaves', split: 'motes' };
+const AIR: Partial<Record<Does, Weather>> = { embers: 'embers', spores: 'spores', storm: 'rain', thick: 'bubbles', fog: 'fog', thirst: 'petals', loose: 'leaves', split: 'motes', still: 'motes', back: 'rain' };
 const air = (does: Does[], b: Biome, w: Weather): Weather => {
   for (const d of does) if (d === 'wet') return b === 'neon' || w === 'neonrain' ? 'neonrain' : 'rain'; else if (AIR[d]) return AIR[d]!;
   return does.includes('ice') ? (b === 'glass' ? 'dust' : 'snow') : w;
@@ -65,11 +74,11 @@ const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Every world does something. */
 export function wedgeOf(p: WorldProfile): Wedge {
-  const d = Math.max(1, Math.min(10, p.danger)), hard = (d - 1) / 9, a = land(p.biome, p.weather), b = p.second ? land(p.second, p.weather) : a, law: Does | undefined = p.law === 'garden' ? 'mend' : p.law;
+  const d = Math.max(1, Math.min(10, p.danger)), hard = (d - 1) / 9, a = land(p.biome, p.weather), b = p.second ? land(p.second, p.weather) : a, law: Own | undefined = p.law === 'garden' ? 'mend' : p.law;
   const size = { r: 108 + Math.round(hard * 26), life: 38 + Math.round(hard * 14), hard };
   if (law) {
     // A law, and the ground as well if it’s ground you’d notice. With two countries it’s the louder one that gets through.
-    const swap = !LOUD.includes(a) && LOUD.includes(b), biome = swap ? p.second! : p.biome, on = swap ? b : a, does = LOUD.includes(on) && on !== law ? [law, on] : [law], q = SAYS[law], o = does[1] && SAYS[does[1]];
+    const swap = !LOUD.includes(a) && LOUD.includes(b), biome = swap ? p.second! : p.biome, on = swap ? b : a, does: Own[] = LOUD.includes(on) && on !== law ? [law, on] : [law], q = SAYS[law], o = does[1] && SAYS[does[1]];
     return { ...size, does, biome, air: air(does, biome, p.weather), icon: p.law === 'garden' ? 7 : q.icon, name: o ? `${cap(o.word)} and ${q.word}` : p.law === 'garden' ? 'Mint underfoot' : q.name, line: o ? `${cap(o.bit)}, and ${q.bit}.` : q.line };
   }
   const one: Side = { does: [a], biome: p.biome, air: air([a], p.biome, p.weather) };
@@ -81,5 +90,5 @@ export function wedgeOf(p: WorldProfile): Wedge {
 /** What a scanner can make of a number nobody’s been to: roughly what sort of thing it’d be, or with a better one, what it’s called. */
 export function hintOf(p: WorldProfile, lv: number): string {
   const w = wedgeOf(p); if (lv >= 3) return w.name;
-  return { ground: 'Something about the ground', air: 'Something in the air', light: 'Something about the light', size: 'Something about size and speed', fight: 'Something about how blows land' }[SAYS[w.does[0]!].sort];
+  return { ground: 'Something about the ground', air: 'Something in the air', light: 'Something about the light', size: 'Something about size and speed', fight: 'Something about how blows land' }[SAYS[w.does[0]! as Own].sort];
 }

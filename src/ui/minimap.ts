@@ -30,7 +30,7 @@ export function drawMini(c: HTMLCanvasElement, dt: number, aim: { x?: number; y?
   const at = (v: number, size: number) => Math.round(Math.max(0, Math.min(size * K - N, (v / TILE) * K - N / 2))), ox = at(p.x, m.w), oy = at(p.y, m.h);
   x.fillStyle = under ? '#0f0b14' : mapColours(m)[1]; x.fillRect(0, 0, N, N); x.drawImage(lay(m), -ox, -oy);
   // Where you have not been yet is dark. Below ground that is every room you have not stood in.
-  const cell = under ? 6 : m.w / S.SEEN_W, known = under ? (i: number, j: number) => G.deep!.seen.has(i * 100 + j) : (i: number, j: number) => S.isSeen(G.d!, i, j), w = cell * K;
+  const cell = under ? 6 : m.w / S.SEEN_W, known = under ? (i: number, j: number) => G.deep!.seen.has(i * 100 + j) : (i: number, j: number) => !!m.loop || S.isSeen(G.d!, i, j), w = cell * K;
   x.fillStyle = '#17111d';
   for (let j = Math.floor(oy / w); j * w < oy + N; j++) for (let i = Math.floor(ox / w); i * w < ox + N; i++) if (i >= 0 && j >= 0 && !known(i, j)) x.fillRect(Math.round(i * w - ox), Math.round(j * w - oy), Math.ceil(w), Math.ceil(w));
   const dot = (px: number, py: number, f: string, r = 1): void => { const a = Math.round((px / TILE) * K) - ox, b = Math.round((py / TILE) * K) - oy; if (a < -2 || b < -2 || a > N + 1 || b > N + 1) return; x.fillStyle = INK; x.fillRect(a - r - 1, b - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = f; x.fillRect(a - r, b - r, r * 2, r * 2); };

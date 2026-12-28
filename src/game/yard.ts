@@ -16,6 +16,10 @@ import { enterGarage, enterYard, travel } from './places.ts';
 import * as S from './state.ts';
 import { deskTopics } from './surveys.ts';
 import { truth } from './sealed.ts';
+import { cant, forgets, overheard, tell } from './ideas.ts';
+import { TOLD } from '../content/ideas.ts';
+import { IDEAS, type Idea } from '../world/ideas.ts';
+import { voice } from './lines.ts';
 
 const say = (t: string) => G.ui.say(null, t), today = () => S.day(G.save);
 /** The door opens once there’s somewhere to go home from. */
@@ -43,19 +47,29 @@ export async function hookUp(n: number): Promise<void> { const s = G.save, on = 
 /** What’s been sent down the wire and not yet picked up: a little a day from each, for as long as three days. */
 export function post(s = G.save): { seed: number; id: string; n: number }[] { return wired().flatMap((seed) => { const days = Math.min(3, today() - Number(s.story['wire:' + seed] ?? today())), id = GOODS[G.profile(seed).biome]![seed % 2]!; return days > 0 ? [{ seed, id, n: id === 'rift' || id === 'alloy' ? days : days * 2 }] : []; }); }
 export function collect(): number { const s = G.save, l = post(s); for (const q of l) { G.award(q.id, q.n); s.story['wire:' + q.seed] = today(); } return l.length; }
+/** Whether these two have spoken before. */
+export const met = (a: number, b: number): boolean => { const l = pairs(); return l.includes(`${a}|${b}`) || l.includes(`${b}|${a}`); };
 const pairs = () => { try { return JSON.parse(String(G.save.story.put ?? '[]')) as string[]; } catch { return []; } };
 /** Two towns that have never spoken. Each pair only gets to say hello for the first time once. */
 export function canPut(): [number, number][] { const on = wired(), had = pairs(), out: [number, number][] = []; for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) if (!had.includes(`${on[i]}|${on[j]}`)) out.push([on[i]!, on[j]!]); return out; }
 async function put(a: number, b: number): Promise<void> { const s = G.save, l = pairs(); l.push(`${a}|${b}`); s.story.put = JSON.stringify(l.slice(-80)); await introduce(a, b); for (const n of [a, b]) for (const m of Object.values(S.delta(s, n).people)) if (!m.dead) S.addRel(m, 4); G.fame(4); G.award('rift', 1); G.gain('credits', 60 + l.length * 5); }
 
+/** Who’s talking, who’s listening, and what about. The second one’s changed by it in a couple of days, and so’s their number. */
+export interface Through { a: number; b: number; k?: Idea }
+export async function through(q: Through): Promise<void> {
+  const s = G.save, { a, b, k } = q; if (!met(a, b)) await put(a, b); if (!k || cant(b, k)) return; const lost = forgets(b), A = voice(a), B = voice(b), t = TOLD[k].tell; G.sfx('dial');
+  for (const [v, n, l] of [[A, a, t[0]], [B, b, t[1]]] as const) await G.ui.say({ name: v ? `${v.name}, ${G.profile(n).name}` : called(n), portrait: v?.portrait ?? 'voice', pitch: v?.pitch ?? 1.1 }, l); G.ui.endTalk();
+  tell(b, k); G.sfx('level'); G.toast(`${called(b)} · ${IDEAS[k].word}, in a couple of days`, IDEAS[k].icon); S.log(s, `I put ${called(a)} through to ${called(b)}, and they talked about ${IDEAS[k].word}.${lost ? ` They’ll have forgotten about ${IDEAS[lost].word} by the weekend.` : ''}`); G.persist();
+}
+
 /** Picking up the receiver. */
 async function phone(): Promise<void> {
   const s = G.save, x = S.exStage(s), voice = as(DESK.name, 'avi2', 1.35);
   for (;;) {
-    const p = canPut(), line = x >= 3 && Number(s.story.party ?? -1) < today(), c = await G.ui.choose([{ t: 'Survey desk, please', tag: 'quest' }, { t: 'Put two towns through', tag: 'talk', off: x < 2 ? 'Needs the switchboard' : p.length ? undefined : 'Nobody new to introduce' }, { t: 'Listen to the party line', tag: 'ask', off: x < 3 ? 'Needs the batteries' : line ? undefined : 'They’ve said it all for today' }, ...(x >= 5 ? [{ t: 'Talk to the operator', tag: 'heart' }] : []), { t: 'Hang up', tag: 'bye' }], 'Somewhere a long way off, it’s ringing.');
+    const line = x >= 3 && Number(s.story.party ?? -1) < today(), c = await G.ui.choose([{ t: 'Survey desk, please', tag: 'quest' }, { t: 'Put two towns through', tag: 'talk', off: x < 2 ? 'Needs the switchboard' : wired().length > 1 ? undefined : 'You need two towns on the wire' }, { t: 'Listen to the party line', tag: 'ask', off: x < 3 ? 'Needs the batteries' : line ? undefined : 'They’ve said it all for today' }, ...(x >= 5 ? [{ t: 'Talk to the operator', tag: 'heart' }] : []), { t: 'Hang up', tag: 'bye' }], 'Somewhere a long way off, it’s ringing.');
     if (c === 0) { const t = deskTopics(voice); if (!t.length) { await voice('Nothing’s changed since you last rang. I’ve got a biscuit, if you’re interested.'); continue; } const k = await G.ui.choose([...t.map((q) => ({ t: q.t, tag: q.tag, off: q.off })), { t: 'Bye, then', tag: 'bye' }]); if (k >= 0 && k < t.length) await t[k]!.run(); continue; }
-    if (c === 1) { const l = p.slice(0, 6), k = await G.ui.choose([...l.map(([a, b]) => ({ t: `${called(a)} and ${called(b)}`, tag: 'talk' })), { t: 'Not just now', tag: 'bye' }], 'You’ve got a plug in each hand.'); if (k >= 0 && k < l.length) await put(...l[k]!); continue; }
-    if (c === 2) { s.story.party = today(); const t = truth(); await say('Six people are talking at once. You hold your breath, and it sorts itself out.'); if (t) { await say(`“—no, ${t.seed}, love. There’s ${SEAL[t.kind].scan} there. ${t.line}”`); s.marks[t.seed] = `${SEAL[t.kind].name} · off the party line`; if (!s.dialled.includes(t.seed)) s.dialled.push(t.seed); G.toast(`World ${t.seed} saved to your dial`, 62); } else await say('It’s all about somebody’s hip.'); continue; }
+    if (c === 1) { const q = (await G.ui.open('plugs')) as Through | null; if (q) await through(q); continue; }
+    if (c === 2) { s.story.party = today(); await say('Six people are talking at once. You hold your breath, and it sorts itself out.'); if (await overheard()) continue; const t = truth(); if (t) { await say(`“—no, ${t.seed}, love. There’s ${SEAL[t.kind].scan} there. ${t.line}”`); s.marks[t.seed] = `${SEAL[t.kind].name} · off the party line`; if (!s.dialled.includes(t.seed)) s.dialled.push(t.seed); G.toast(`World ${t.seed} saved to your dial`, 62); } else await say('It’s all about somebody’s hip.'); continue; }
     if (c === 3 && x >= 5) { await say(OPERATOR[today() % OPERATOR.length]!); if (s.heat) { s.heat = 0; await say('She crosses something out. “There,” she says. “They’ve gone home.”'); } continue; }
     return;
   }

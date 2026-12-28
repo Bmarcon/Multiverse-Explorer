@@ -18,8 +18,9 @@ import { did } from './deeds.ts';
 import { G } from './game.ts';
 import { nightAt } from './ground.ts';
 import { caravanStock, extraTargets, loot, propHooks, spill, version } from './interact.ts';
-import { enterUnder, leaveRoom, travel, wait } from './places.ts';
+import { detour, enterUnder, leaveRoom, travel, wait } from './places.ts';
 import { giveRelic, pickRelic } from './relics.ts';
+import { lamplit } from './lodgers.ts';
 import * as S from './state.ts';
 import { sentence } from './surveybook.ts';
 import { spy } from './surveys.ts';
@@ -110,7 +111,7 @@ const SIGHT: Record<string, Sight> = {
       await say(c === 0 ? v.ra : v.rb); const g = c === 0 ? v.ga : v.gb; if (g) G.award(g[0], g[1]); G.fame(2);
     }
     const next = findSeed(new Rng(hash32(G.seed, 0x7a11)), { poi: 'train' }), q = G.profile(next);
-    const c = await G.ui.choose([{ t: `Ride to ${q.name}`, tag: 'ask' }, { t: 'Get off now', tag: 'bye' }], 'A bell rings up front. You feel the floor begin to pull away.');
+    const c = await G.ui.choose([{ t: `Ride to ${q.name}`, tag: 'ask', off: detour.f(next) }, { t: 'Get off now', tag: 'bye' }], 'A bell rings up front. You feel the floor begin to pull away.');
     if (c === 0) { mark(next, 'Next stop on a railway without tracks.'); later(0.1, () => void travel(next)); }
   },
   async circus(p) {
@@ -162,7 +163,7 @@ const SIGHT: Record<string, Sight> = {
   async arch(p, first) {
     const to = findSeed(new Rng(hash32(G.seed, 0xa7c4)), { poi: 'arch' }), n = ((G.save.story.walk as number) ?? 0);
     if (first) { G.d!.opened[p.tag!] = 1; await say('Beyond the crystal the shadows fall the other way.'); }
-    const c = await G.ui.choose([{ t: `Cross to world ${to}`, tag: 'ask' }, { t: 'Stay here', tag: 'bye' }], n ? `Crossings since home · ${n}. Your seams are beginning to glow.` : 'The arches make one long road. Nobody’s found the end.');
+    const c = await G.ui.choose([{ t: `Cross to world ${to}`, tag: 'ask', off: detour.f(to) }, { t: 'Stay here', tag: 'bye' }], n ? `Crossings since home · ${n}. Your seams are beginning to glow.` : 'The arches make one long road. Nobody’s found the end.');
     if (c !== 0) return;
     G.save.story.walk = n + 1; mark(to, 'Far side of a crystal arch.');
     if ((n + 1) % 5 === 0) { const r = pickRelic(n, 0xa7); if (r) await giveRelic(r); else G.award('null', 1); } else if ((n + 1) % 2 === 0) G.award('rift', 1);
@@ -279,14 +280,14 @@ async function useUnder(p: Prop): Promise<boolean> {
     const n = p.data!.brazier as number, all = [0, 1, 2].map((i) => G.map.byTag.get('brazier' + i)!);
     p.light = { r: 130, c: '#ff9a4a', dy: -34, flicker: true }; p.label = undefined; G.sfx('burn', p.x, p.y); q.lit.push(n);
     if (q.order[q.lit.length - 1] !== n) { q.lit = []; later(0.5, () => { for (const b of all) { b.light = undefined; b.label = 'Light brazier'; } G.sfx('quiet'); G.toast('Wrong order. Something heard that.', 47); for (let i = 0; i < 2; i++) { const f = G.map.nearestFree(p.x + (i ? 70 : -70), p.y + 60, 9), e = makeFoe('shadeling', f.x, f.y); e.aggro = true; G.addFx({ sprite: 'fx_6', x: f.x, y: f.y - 14, dur: 0.6, scale: 1, grow: 0.5 }); } }); return true; }
-    if (q.lit.length === 3) { const c = G.map.byTag.get('sealed')!; d.opened[deepKey('sealed')] = 1; c.sprite = 'pr_common_3'; c.label = undefined; G.sfx('open'); spill([...loot('poi9' + q.depth, 3), { id: 'cell', n: 1 }], c.x, c.y + 8); G.fame(3); }
+    if (q.lit.length === 3) { const c = G.map.byTag.get('sealed')!; d.opened[deepKey('sealed')] = 1; c.sprite = 'pr_common_3'; c.label = undefined; G.sfx('open'); G.worked(4); spill([...loot('poi9' + q.depth, 3), { id: 'cell', n: 1 }], c.x, c.y + 8); G.fame(3); }
     return true;
   }
   if (/^lore/.test(tag)) { const i = (G.seed + q.depth * 3 + q.pi) % PLINTHS.length; await say(PLINTHS[i]!); if (S.note(G.save, 'sights', 'plinth' + i)) { G.fame(2); S.log(G.save, `Under ${G.prof!.name}. “${PLINTHS[i]!}”`); const n = G.save.codex.sights.filter((x) => x.startsWith('plinth')).length; G.toast(`Plinths read · ${n}/${PLINTHS.length}`, 127); if (n === PLINTHS.length) { const r = pickRelic(0x911); if (r) await giveRelic(r); } } return true; }
   if (tag === 'rest') { healUp(); const a = activeCompanion(); if (a && !d.opened[k]) { d.opened[k] = 1; await fireside(); } else await say('Someone’s kept a coal alive under the ash. You sit until your fingers uncurl.'); return true; }
   if (tag === deepKey('reliquary')) {
     if (!p.label) return true;
-    d.opened[tag] = 1; p.sprite = 'pr_common_3'; p.label = undefined; G.sfx('open');
+    d.opened[tag] = 1; p.sprite = 'pr_common_3'; p.label = undefined; G.sfx('open'); G.worked(6);
     const id = pickRelic(G.seed, q.pi, q.depth);
     if (id) await giveRelic(id); else spill([{ id: 'null', n: 1 }, { id: 'rift', n: 4 }], p.x, p.y + 10);
     spill(loot('poi8' + q.depth, 3), p.x, p.y + 10);
@@ -315,7 +316,7 @@ async function fish(): Promise<void> {
     G.sfx('alert'); p.emote(47, 0.9); G.addFx({ sprite: 'fx_14', x, y, dur: 0.5, scale: 0.6, grow: 0.6 });
     const hits = (await G.ui.open('reel', { title: 'A bite!', hint: 'Hold to wind in, let go to give it line. Stay on the fish.', pull: 0.8 + Math.random() * 0.5 + (nightAt(G.player) ? 0.15 : 0), size: frog ? 0.42 : 0.3, icon: 115 })) as number;
     if (!hits) { await say('You reel in a very clean hook.'); return; }
-    const r = Math.random() * (frog ? 0.75 : 1), night = nightAt(G.player), id = hits >= 3 && r < 0.07 ? 'goldfish' : hits >= 3 && (night || G.prof?.hush) && r < 0.24 ? 'ghostfish' : hits >= 2 && r < 0.4 ? (Math.random() < 0.5 ? 'oddfish' : 'eel') : r > 0.93 && !frog ? 'boot' : 'fish';
+    const r = Math.random() * (frog ? 0.75 : 1) * (lamplit() ? 0.62 : 1), night = nightAt(G.player), id = hits >= 3 && r < 0.07 ? 'goldfish' : hits >= 3 && (night || G.prof?.hush) && r < 0.24 ? 'ghostfish' : hits >= 2 && r < 0.4 ? (Math.random() < 0.5 ? 'oddfish' : 'eel') : r > 0.93 && !frog ? 'boot' : 'fish';
     G.award(id, id === 'fish' ? hits : 1); const f = G.save.codex.fish; f[id] = (f[id] ?? 0) + 1;
     if (f[id] === 1) { await say(ITEMS[id]!.desc); G.fame(1); if (Object.keys(f).length === 6) { const q = pickRelic(0xf15); if (q) await giveRelic(q); } }
     G.save.clock += 12;

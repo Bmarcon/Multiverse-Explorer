@@ -87,12 +87,36 @@ const TICKS: Partial<Record<Does, (w: Ajar, dt: number) => void>> = {
   },
   gentle() {
     for (const a of inIt('gentle')) {
-      if (!a.aggro || a.sore || !tame(a)) continue; a.aggro = false; a.lostT = 1.4; a.act = 'idle'; a.strike = undefined; a.queue.length = 0; a.dashing = false; a.guardX = undefined; a.vx *= 0.2; a.vy *= 0.2; G.teles = G.teles.filter((t) => t.by !== a); if (!a.bubble) a.emote(44, 1.3);
+      if (!a.aggro || a.sore || !tame(a)) continue; rest(a); if (!a.bubble) a.emote(44, 1.3);
     }
+  },
+  // They’ve been running about all afternoon. They put their hands on their knees.
+  half() {
+    for (const a of inIt('half')) if (a.aggro && !a.sore && man(a)) { rest(a); if (!a.bubble) { a.emote(84, 1.2); a.say(BREATHER[Math.floor(Math.random() * BREATHER.length)]!, 2.4); } }
+  },
+  party(w, dt) {
+    if (!every(w, 'party', dt, 4.4)) return; const l = inIt('party').filter((a) => a !== G.player); if (!l.length) return; G.sfx('level', w.x, w.y, 1.3);
+    for (const a of l) { a.start('stun', boss(a) ? 0.5 : 1.5); a.queue.length = 0; a.dashing = false; a.hop = boss(a) ? 0.5 : 1.5; a.face(a.x + (Math.random() - 0.5), a.y + 1); G.teles = G.teles.filter((t) => t.by !== a); for (let i = 0; i < 4; i++) mote(a.x + (i - 1.5) * 9, a.y - 34 * a.scale - a.hover, ['#ff8fb4', '#ffe45e', '#7ff5e2', '#c8a0ff'][i]!, { vx: (i - 1.5) * 14, vy: -26, dur: 0.9, size: 3 }); }
+  },
+  snowballs(w, dt) {
+    if (!every(w, 'snowballs', dt, 0.62 - w.hard * 0.14)) return; const l = inIt('snowballs').filter((a) => a !== G.player && a.act !== 'stun'), a = l[Math.floor(Math.random() * l.length)]; if (!a) return;
+    const t = inIt('snowballs').filter((q) => q !== a && q !== G.player).sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y))[0]; if (!t) return;
+    const T = 0.34, x = a.x, y = a.y - 20 * a.scale - a.hover, X = t.x, Y = t.y - 16 - t.hover; a.cd = Math.max(a.cd, 0.8); a.face(t.x, t.y); G.sfx('throw', x, y, 1.3); G.addFx({ x, y, vx: (X - x) / T, vy: (Y - y) / T - 110, g: 220 / T, dur: T, size: 5, color: '#ffffff' });
+    later(T, () => { if (t.dead || t.gone || !G.ajar.includes(w)) return; const m = dist(x, y, X, Y) || 1; harm(w, t, 4 + fierce(w) * 1.3, { status: ['chill', 0.3], stagger: 0.5, kx: ((X - x) / m) * 90, ky: ((Y - y) / m) * 90 }); G.sfx('hit', X, Y, 1.5); for (let i = 0; i < 9; i++) mote(X, Y, '#ffffff', { vx: (Math.random() - 0.5) * 120, vy: -Math.random() * 90, g: 260, dur: 0.4, size: 2 }); });
+  },
+  shanty(w, dt) {
+    if (!every(w, 'shanty', dt, 5 - w.hard)) return; G.sfx('splash', w.x, w.y, 0.55); G.sfx('level', w.x, w.y, 0.7); const T = 0.7, R = w.r * 0.95;
+    for (let s = 0; s < 5; s++) later((s / 5) * T, () => { if (!G.ajar.includes(w)) return; const r = ((s + 0.6) / 5) * R; for (let i = 0; i < 22; i++) { const an = (i / 22) * TAU + s, c = Math.cos(an), v = Math.sin(an); mote(w.x + c * r, w.y + v * r, i % 3 ? '#bfeaff' : '#ffffff', { vx: c * 130, vy: v * 130 - 60, g: 260, dur: 0.42, size: i % 2 ? 3 : 4 }); }
+      for (const a of inIt('shanty')) { if (a === G.player) continue; const d = dist(a.x, a.y, w.x, w.y); if (d > r + 22 || d < r - R / 5 - 6) continue; const k = boss(a) ? 60 : 420; a.kx += ((a.x - w.x) / (d || 1)) * k; a.ky += ((a.y - w.y) / (d || 1)) * k; a.soak = 5; if (!boss(a)) interrupt(a, 0.5); } });
   },
   night(_w, dt) { lose('night', dt); },
   fog(_w, dt) { lose('fog', dt); },
 };
+/** Lost interest, and whatever it was in the middle of doing. */
+function rest(a: Actor): void { a.aggro = false; a.lostT = 1.4; a.act = 'idle'; a.strike = undefined; a.queue.length = 0; a.dashing = false; a.guardX = undefined; a.vx *= 0.2; a.vy *= 0.2; G.teles = G.teles.filter((t) => t.by !== a); }
+/** Somebody who’d know what half-time was. */
+export const man = (a: Actor): boolean => !!a.def?.human && !a.def.boss;
+const BREATHER = ['Hang on. Hang on.', 'Is it half-time?', 'I’ve got a stitch.', 'Anybody got an orange?', 'Good game, this.'];
 /** Nothing with a motor in it breathes, and neither do the quiet ones. Whatever’s poison already grew up in it. */
 const breathes = (a: Actor): boolean => a === G.player || !!a.def && !['machine', 'quiet'].includes(material(a.def)) && a.def.status?.[0] !== 'poison';
 export const tame = (a: Actor): boolean => !!a.def && !a.def.human && !a.def.boss && !a.def.hush && !a.person;
@@ -127,7 +151,7 @@ leak.hit = (a: Actor, n: number, h: Hit): void => {
       G.addFx({ sprite: 'fx_14', x: a.x, y: a.y - 14 - a.hover, dur: 0.25, scale: 0.6, grow: 0.8, tint: '#c8b8ff' }); if (me) hurt(a, n * 0.35, { pure: true, kx: (h.kx ?? 0) * 0.3, ky: (h.ky ?? 0) * 0.3 }); else hurt(a, n * (0.35 + 0.25 * w.hard) * (boss(a) ? 0.4 : 1), { from: by, by: h.by, steady: true, kx: (h.kx ?? 0) * 0.4, ky: (h.ky ?? 0) * 0.4 }); });
     if (d === 'live' && G.time > (me ? w.zap ?? 0 : 0) && (me || a.jolt <= 0) && Math.random() < (me ? 0.2 : 0.35) + w.hard * 0.2) { if (me) w.zap = G.time + 4; for (let i = 0; i < 3; i++) arc(x, y, x + (Math.random() - 0.5) * 46, a.y + (Math.random() - 0.5) * 14, '#ffe45e'); G.sfx('zap', x, y, 1.3); afflict(a, ['shock', 1], !me); }
     if (d === 'loose') { if (me) { if (playerState.charge > 0) { playerState.charge = 0; a.act = 'idle'; G.float(a.x, a.y - 50, 'Where was I?', '#ffb23e'); } } else if (h.heavy && interrupt(a, 0.8 + w.hard * 0.5)) { G.float(a.x, a.y - 50 * a.scale, 'Forgot', '#ffb23e', true); for (let i = 0; i < 6; i++) mote(x, y, i % 2 ? '#e8542c' : '#ffb23e', { vx: (Math.random() - 0.5) * 90, vy: -30, g: 90, dur: 0.7, size: 3 }); } }
-    if (d === 'gentle' && !me && tame(a) && (by === G.player || by?.ally)) a.sore = true;
+    if ((d === 'gentle' && tame(a) || d === 'half' && man(a)) && !me && (by === G.player || by?.ally)) a.sore = true;
     if (d === 'lowgrav' && !me && !boss(a) && Math.hypot(h.kx ?? 0, h.ky ?? 0) > 260) a.shoved = 0.5;
   }
 };

@@ -16,6 +16,7 @@ import { furnish } from './echoes.ts';
 import { dressHome, homeTune, sounds } from './home.ts';
 import { furnishHome, neighbours } from '../story/mysteries/index.ts';
 import { exit, message, prop, st, type Spot } from '../story/lib.ts';
+import { goal as onRoute } from './route.ts';
 export { newGame };
 
 const ilse = STORY.ilse!.before!;
@@ -83,6 +84,7 @@ export interface Objective { text: string; x?: number; y?: number; seed?: number
 /** What you are following: something of your own if you picked one, and otherwise the story. */
 export function objective(): Objective | null {
   const w = bound(); if (w) { const at = w.at!(); return { text: w.text, x: at?.x, y: at?.y, icon: w.icon, person: w.person, mine: true }; }
+  const r = onRoute(); if (r) return r;
   const e = favourSpot();
   if (e) return { text: `Go together to ${e.spot}`, x: e.x, y: e.y, icon: 44, mine: true };
   const t = aim(); if (t) { const at = t.at?.(); return { text: t.text, seed: t.seed, x: at?.x, y: at?.y, icon: t.icon, person: t.person, mine: true }; }

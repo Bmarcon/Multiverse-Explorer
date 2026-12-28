@@ -4,6 +4,7 @@ import { draw, has, rect } from '../engine/gfx.ts';
 import type { Prop } from '../world/map.ts';
 import { ITEMS } from '../content/items.ts';
 import { G } from './game.ts';
+import * as S from './state.ts';
 import { daylight, room } from './home.ts';
 import { bulb } from './lines.ts';
 
@@ -93,6 +94,14 @@ export function homeThing(cx: CanvasRenderingContext2D, p: Prop, x: number, y: n
     at.forEach(([a, b], i) => { const o = 0.75 + 0.25 * Math.sin(t * 1.6 + i * 2.4); cx.globalAlpha = 0.28 * o; cx.fillStyle = '#ffb347'; cx.fillRect(a - 1, b - 1, 3, 3); cx.globalAlpha = o; cx.fillStyle = '#ffe6a3'; cx.fillRect(a, b, 1, 1); }); cx.globalAlpha = 1;
   }
   if (p.tag === 'cabinet') { const X = Math.round(x) - 21, Y = Math.round(y) - 62, at: [number, number][] = [[20, 25], [33, 21], [7, 24], [20, 39], [33, 35], [7, 38], [20, 52], [33, 48], [7, 51]]; room.show.forEach((s, i) => stand(cx, s, 11, X + at[i]![0], Y + at[i]![1])); }
+}
+/** A wooden rack that turned up by the ring, with four cards in it. The last one’s today’s, and it’s a different colour every day. */
+export function cardRack(cx: CanvasRenderingContext2D, x: number, y: number): void {
+  const X = Math.round(x) - 13, Y = Math.round(y) - 43, r = (c: string, a: number, b: number, w: number, h: number) => { cx.fillStyle = c; cx.fillRect(X + a, Y + b, w, h); };
+  cx.fillStyle = 'rgba(10,6,14,.34)'; cx.beginPath(); cx.ellipse(X + 13, Y + 43, 15, 4, 0, 0, TAU); cx.fill();
+  r('#1c1218', 0, 0, 26, 44); r('#6b3f26', 1, 1, 24, 40); r('#8a5532', 2, 1, 22, 2); r('#4c2b1d', 2, 38, 22, 3); r('#1c1218', 5, 41, 16, 3); r('#33201a', 3, 5, 20, 32);
+  const out = G.save.route?.at ?? -1, cards: [number, number, string][] = [[4, 7, '#4fa8a0'], [14, 7, '#c9583f'], [4, 22, '#6f7fc4'], [14, 22, `hsl(${(S.day(G.save) * 47) % 360} 62% 56%)`]];
+  cards.forEach(([a, b, c], i) => { if (i !== out) { r('#1c1218', a - 1, b, 10, 13); r('#f3e6c8', a, b + 1, 8, 11); r(c, a, b + 1, 8, 4); r('#a8957a', a + 1, b + 7, 6, 1); r('#a8957a', a + 1, b + 9, 4, 1); } r('#a8683c', a - 1, b + 11, 10, 3); r('#6b3f26', a - 1, b + 13, 10, 1); });
 }
 /** The whole room, for an instant, when it lightens. */
 export function homeFlash(cx: CanvasRenderingContext2D, w: number, h: number): void { if (room.on && room.flash > 0) { cx.fillStyle = `rgba(226,236,255,${room.flash * (G.set.calm ? 0.05 : 0.22)})`; cx.fillRect(0, 0, w, h); } }

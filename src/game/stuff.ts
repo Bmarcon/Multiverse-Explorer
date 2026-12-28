@@ -35,6 +35,7 @@ export const useLine = (s: Save, id: string, n = 5) => list(usesOf(s, id), n);
 export function findLine(s: Save, id: string): string {
   const l = landsOf(id).map((b) => BIOME_INFO[b].label.toLowerCase()), d = dropsOf(s, id).map(plural), k = knownFor(s, id), also = d.length ? ` Also dropped by ${list(d, 2)}.` : '';
   if (COMMON.includes(id)) return `Nearly every world.${also}`;
+  if (id === 'geode') return 'Only on a route, in what other walkers couldn’t carry.';
   if (l.length) { const t = list(l, 4); return `${t[0]!.toUpperCase()}${t.slice(1)} worlds.${k ? ` You’ve been to one: ${k.name}, ${k.seed}.` : ''}${also}`; }
   return d.length ? `Dropped by ${list(d, 2)}.` : ENEMIES.shade!.drops.some(([q]) => q === id) ? 'Worlds the Quiet has been to.' : 'Shops, chests and guardians.';
 }

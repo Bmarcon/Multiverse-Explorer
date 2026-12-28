@@ -41,7 +41,7 @@ function tidy(frame: HTMLElement): void {
 let watch: ResizeObserver | null = null;
 export function mapPane(box: HTMLElement, close: () => void): void {
   if (G.kind === 'under') return under(box, close);
-  const m = chartOf(), d = G.d!, P = feet(), world = !!G.prof, known = world ? { n: S.SEEN_W, f: (i: number, j: number) => S.isSeen(d, i, j) } : null;
+  const m = chartOf(), d = G.d!, P = feet(), world = !!G.prof, known = world && !m.loop ? { n: S.SEEN_W, f: (i: number, j: number) => S.isSeen(d, i, j) } : null;
   const list = spots(), go = (s: Spot): void => { audio.sfx('ui'); if (choose(s)) close(); else mapPane(box, close); }, on = bound()?.key;
   const dot = (x: number, y: number, t: string, cls: string, s?: Spot) => h(s ? 'button' : 'div', { class: 'pin ' + cls, style: `left:${(x / m.pw) * 100}%;top:${(y / m.ph) * 100}%`, tabindex: -1, 'aria-label': t, on: s ? () => go(s) : undefined }, h('i'), h('span', {}, t));
   // A name on the map is short, so for people it’s the one everybody calls them by.
@@ -52,7 +52,7 @@ export function mapPane(box: HTMLElement, close: () => void): void {
   const some = (t: string, l: Spot[]) => (l.length ? [h('h3', {}, t), ...l.map(row)] : []), places = list.filter((s) => s.kind !== 'who'), people = list.filter((s) => s.kind === 'who');
   const side = h('div', { class: 'mapside' }), tell = (): void => redraw(side, () => side.replaceChildren(
     ...(world ? [heading(entry(G.save, G.seed)), h('p', { class: 'fine' }, `${BIOME_INFO[G.prof!.biome].label} · Landmarks ${d.found.length}/${m.pois.length}`), tools(G.seed, tell)] : [h('div', { class: 'wname' }, h('h4', {}, NAME[G.map.hall ?? ''] ?? (G.kind === 'garage' ? 'The garage' : 'The Citadel')))]),
-    h('p', { class: 'fine' }, list.length ? 'Choose a place or a person to be pointed there.' : 'Walk about. What you find goes on here.'),
+    h('p', { class: 'fine' }, m.loop ? 'It keeps drawing the same café.' : list.length ? 'Choose a place or a person to be pointed there.' : 'Walk about. What you find goes on here.'),
     ...some('Places', places), ...some('People', people),
     h('div', { class: 'acts end' }, world ? button([icon(242, 0.6), 'Make a postcard'], () => void postcard(G.seed)) : null, on ? button('Stop pointing', () => { headFor(null); mapPane(box, close); }) : null, camera(close))));
   tell(); box.replaceChildren(h('div', { class: 'mapcols' }, wrap, side));

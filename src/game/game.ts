@@ -20,8 +20,10 @@ export interface Ajar extends Wedge {
   /** Which way the gun was pointing, a number that gives the edge its own shape, how long it’s been there, and how far open it is. */
   an: number; s: number; t: number; k: number;
   /** The squares it covers that haven’t gone back yet. `d` is how far they are from the middle, and "at" how far along they are the way the gun was pointing. */
-  cells: { i: number; x: number; y: number; d: number; at: number; ice: boolean }[];
-  /** Where you could walk to before it opened. Only if there’s ice in it, since nothing else makes a floor. */
+  cells: { i: number; x: number; y: number; d: number; at: number; ice: boolean; bare?: boolean; /** How high it is, if there’s a tide in there, and whether it was water to begin with. */ sea?: number; lake?: boolean }[];
+  /** The tide: how high every square is, and where the water’s got to. */
+  sea?: { h: Float32Array; W: number; X0: number; Y0: number; lv: number; up: boolean; rung?: boolean };
+  /** Where you could walk to before it opened. Only if there’s ice in it, or the water’s drawn back, since nothing else makes a floor. */
   home?: FlowField;
   /** Squares that have gone back since the picture was last touched up. */
   lost: { x: number; y: number }[];
@@ -43,9 +45,9 @@ export interface Ui {
   hud(): void;
   modal(): boolean;
 }
-export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; team: 'player' | 'foe'; sprite: number; r: number; pierce: number; hit: Set<number>; status?: [Status, number]; home?: boolean; back?: Actor; t: number; boom?: number; tint?: string; from?: Actor; /** What it does to things, when that isn’t what your weapon does. */ by?: Force; heavy?: boolean; root?: boolean; orbit?: number; z: number; proof?: boolean; on?: (a: Actor) => void; /** It’s been through a prism, and it only does that once. */ split?: boolean }
+export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; team: 'player' | 'foe'; sprite: number; r: number; pierce: number; hit: Set<number>; status?: [Status, number]; home?: boolean; back?: Actor; t: number; boom?: number; tint?: string; from?: Actor; /** What it does to things, when that isn’t what your weapon does. */ by?: Force; heavy?: boolean; root?: boolean; orbit?: number; z: number; proof?: boolean; on?: (a: Actor) => void; /** It’s been through a prism, and it only does that once. */ split?: boolean; /** Whoever fired it, if that was one of them. */ own?: Actor }
 export interface Zone { x: number; y: number; r: number; life: number; max: number; kind: 'fire' | 'acid' | 'frost' | 'hush'; team: 'player' | 'foe'; dmg: number; tick: number; /** Whose it is if it’s nobody’s: a ring sees to its own. */ on?: (z: Zone) => void }
-export interface Tele { shape: 'circle' | 'line' | 'cone'; x: number; y: number; r: number; ang: number; w: number; t: number; dur: number; foe: boolean; by?: Actor }
+export interface Tele { shape: 'circle' | 'line' | 'cone'; x: number; y: number; r: number; ang: number; w: number; t: number; dur: number; foe: boolean; by?: Actor; /** Whoever put it there, even when it doesn’t move about with them. */ own?: Actor }
 export interface Wave { x: number; y: number; r: number; speed: number; max: number; dmg: number; hit: boolean; status?: [Status, number]; color: string }
 export interface Fx { sprite?: string; anim?: number; x: number; y: number; vx: number; vy: number; g: number; t: number; dur: number; size: number; color: string; rot?: number; scale?: number; grow?: number; tint?: string; flip?: boolean; ground?: boolean; /** The mark a swing leaves: whose, from where to where, how far out, and how thick. From and to being the same makes it a thrust. */ sweep?: { a: Actor; from: number; to: number; r: number; w: number } }
 export interface Pickup { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; z: number; vz: number; left?: boolean }
@@ -95,13 +97,16 @@ export class Game {
   autosaveT = 0; dead = false; ringOpen = false; resumed = false; liveScene = false; talking: Actor | null = null;
   view = { w: 480, h: 270 };
   /** Systems register here so that files stay independent. */
-  hooks = { kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[], end: [] as (() => void)[] };
+  /** `work` is for anything that counts as having done something where you are: gathered it, opened it, put it right. */
+  hooks = { work: [] as ((n: number) => void)[], kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], /** The few that still count when there’s no town to arrive in. */ road: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[], end: [] as (() => void)[] };
+
+  worked(n: number): void { for (const f of this.hooks.work) f(n); }
 
   /** Set by the renderer: is there a sprite with this name? */
   known: (sprite: string) => boolean = () => true;
   law(id: string): boolean { return this.prof?.law === id; }
   wears(id: string): boolean { return S.wears(this.save, id); }
-  get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.rare === 'midnight') return 0; if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
+  get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.rare === 'midnight') return 0; if (this.prof?.rare === 'still' && this.d && !this.d.flags.ran) return 15 + 56 / 60; if (this.map?.loop) return this.d?.flags.met ? 16.02 : 15 + 51 / 60; if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
   get night(): boolean { const h = this.hour; return h < 6 || h >= 20; }
   get danger(): number { return (this.prof?.danger ?? 1) + (this.kind === 'under' && this.deep ? (this.deep.depth - 1) * 1.5 : 0); }
   private lit = new Map<number, WorldProfile>(); private odd = new Map<number, Rare | null>(); private strange = new Map<number, WorldProfile>();
@@ -261,7 +266,7 @@ export class Game {
   forget(): void { this.lit.clear(); this.odd.clear(); this.strange.clear(); }
 
   explore(): void {
-    if (!this.d || this.kind !== 'world') return;
+    if (!this.d || this.kind !== 'world' || this.map.loop) return;
     const k = (this.map.w * TILE) / S.SEEN_W;
     S.markSeen(this.d, Math.floor(this.player.x / k), Math.floor(this.player.y / k));
   }

@@ -6,6 +6,7 @@ import { UPGRADES, WEAPON_LIST, mkCost } from '../src/content/weapons.ts';
 import { ENEMIES, APEX } from '../src/content/enemies.ts';
 import { BIOMES, BIOME_INFO } from '../src/world/profile.ts';
 import { JOBS } from '../src/content/voices.ts';
+import { left } from '../src/game/route.ts';
 
 const fresh = () => S.newSave(0, 'Test', 'hero', 123);
 test('ten slots, stacking, overflow is reported and nothing vanishes', () => {
@@ -36,7 +37,7 @@ test('every cost and drop names a real item', () => {
 });
 test('every material can be found or made somewhere', () => {
   const nodes = ['fish', 'frost', 'ember', 'resin', 'gel', 'lens', 'chitin', 'rift', 'circuit', 'herb', 'scrap', 'screws', 'copper'];
-  const got = new Set([...nodes, ...BIOMES.map((b) => 'sv_' + b), ...Object.values(JOBS).flatMap((j) => j.sells), ...Object.values(ENEMIES).flatMap((e) => e.drops.map((d) => d[0])), ...RECIPES.map((r) => r.out)]);
+  const got = new Set([...left(9, 5).map((x) => x.id), ...nodes, ...BIOMES.map((b) => 'sv_' + b), ...Object.values(JOBS).flatMap((j) => j.sells), ...Object.values(ENEMIES).flatMap((e) => e.drops.map((d) => d[0])), ...RECIPES.map((r) => r.out)]);
   for (const c of [...WEAPON_LIST.map((w) => w.cost), ...UPGRADES.map((u) => u.cost), ...RECIPES.map((r) => r.cost)]) for (const id of Object.keys(c)) assert.ok(got.has(id), `${id} has no source`);
 });
 test('upgrades respect order, bench and credits', () => {

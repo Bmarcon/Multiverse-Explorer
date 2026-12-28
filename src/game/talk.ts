@@ -11,6 +11,7 @@ import { kill } from './combat.ts';
 import { crewFull, crewOf, enlist } from './crew.ts';
 import { did, guilty } from './deeds.ts';
 import { assault, fill, hushed, provoke, spare, speaker, unheard } from './folk.ts';
+import { strangeHello } from './rare/rules.ts';
 import { G, type Choice } from './game.ts';
 import { accept, canOffer, complete, doneLine, local, more, offer, questOf, receives, refreshFetch, refused, setReady } from './quests.ts';
 import { TWIST } from '../content/jobs.ts';
@@ -70,7 +71,7 @@ export const regard = { hello: (_a: Actor): [string, number?] | undefined => und
 /** Somebody in the middle of something cannot pack a bag. */
 export const needed = { f: (_o: S.Origin): boolean => false };
 async function hello(a: Actor, say: Say, st?: StoryTalk): Promise<void> {
-  const p = a.person!, m = a.mem!, t = S.tier(m), own = st?.greet?.(a);
+  const p = a.person!, m = a.mem!, t = S.tier(m), own = st?.greet?.(a) ?? strangeHello.f(a);
   if (own) { await say(own); return; }
   if (a.yielded) { await say('I put my hands up. What more do you want?', 50); return; }
   if (m.saw && !m.silenced && !m.asked && guilty(G.d ?? undefined)) { m.asked = true; await say(p.danger > 5 ? 'I saw what you did. Give me a reason to keep that to myself.' : 'I was stood right there. I saw you. I haven’t told anyone. Yet.', 47); return; }

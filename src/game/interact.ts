@@ -7,13 +7,16 @@ import { isHoard } from '../world/dungeon.ts';
 import type { Poi, Prop } from '../world/map.ts';
 import { altName } from '../world/variants.ts';
 import type { Actor } from './actor.ts';
-import { witness, witnesses, activeCompanion } from './folk.ts';
+import { abed, witness, witnesses, activeCompanion } from './folk.ts';
 import { did } from './deeds.ts';
 import { deepKey } from './foes.ts';
 import { G } from './game.ts';
 import { canRecall, enterRoom, leaveRoom, startRecall, story, travel, vaultFace, GARAGE, CITADEL } from './places.ts';
+import { gun } from './route.ts';
 import { peek, useClue } from './quests.ts';
 import { leaveAjar } from './wedge.ts';
+import { bolted, regrow } from './lodgers.ts';
+import { handle } from './pocket.ts';
 import * as S from './state.ts';
 import { compass, talkTo } from './talk.ts';
 import { pet } from './pets.ts';
@@ -47,14 +50,14 @@ export function findTarget(): void {
   for (const k of G.pickups) if (k.left && k.t > 0.3) see(k.x, k.y, 44, () => (G.target = { label: `Pick up ${ITEMS[k.id]!.name}`, run: () => { k.n = G.gain(k.id, k.n); if (!k.n) G.sfx('pickup'); } }), 22);
   for (const f of extraTargets) f(see);
   // Nobody goes in for a sit-down while they are holding the door.
-  if (G.kind === 'world' && !G.d?.flags.siege && !(G.seed === 3 && G.save.story.siege)) for (const b of G.map.buildings) see(b.doorX, b.doorY, 30, () => (G.target = { building: b, label: G.hour >= 22 || G.hour < 6 ? 'Knock and enter' : 'Enter' }));
+  if (G.kind === 'world' && !G.d?.flags.siege && !(G.seed === 3 && G.save.story.siege)) for (const b of G.map.buildings) see(b.doorX, b.doorY, 30, () => (G.target = { building: b, label: abed() ? 'Knock and enter' : 'Enter' }));
 }
 export function interact(): boolean {
   const t = G.target;
   if (!t) return false;
   if (t.actor) { if (t.actor.pet) void pat(t.actor); else void talkTo(t.actor); return true; }
   if (t.run) { t.run(); return true; }
-  if (t.building) { const no = story.shut(t.building); if (no) { G.sfx('uiBad'); G.toast(no, 37); } else enterRoom(t.building); return true; }
+  if (t.building) { const no = story.shut(t.building) ?? bolted(t.building); if (no) { G.sfx('uiBad'); G.toast(no, 37); } else enterRoom(t.building); return true; }
   void useProp(t.prop!);
   return true;
 }
@@ -93,7 +96,7 @@ export async function useProp(p: Prop): Promise<void> {
     if (tag === 'board' || tag === 'bounty') { await G.ui.open('board', { bounty: tag === 'bounty' }); return; }
     if (tag === 'satchel') { try { const q = JSON.parse(d.flags.satchel as string) as { items: S.Slot[] }; const left: S.Slot[] = []; for (const i of q.items) { const n = G.gain(i.id, i.n); if (n) left.push({ id: i.id, n }); } if (left.length) d.flags.satchel = JSON.stringify({ x: p.x, y: p.y, items: left }); else { delete d.flags.satchel; G.map.removeProp(p); } } catch { delete d.flags.satchel; G.map.removeProp(p); } return; }
     if (tag.startsWith('search:')) return void (await search(p));
-    if (p.kind === 'chest') { d.opened[tag] = 1; p.sprite = p.sprite === 'pr_common_2' || isHoard(p.sprite) ? 'pr_common_3' : 'pr_common_1'; p.label = undefined; G.sfx('open'); spill(loot(tag, p.n ?? 1), p.x, p.y + 8); return; }
+    if (p.kind === 'chest') { d.opened[tag] = 1; p.sprite = p.sprite === 'pr_common_2' || isHoard(p.sprite) ? 'pr_common_3' : 'pr_common_1'; p.label = undefined; G.sfx('open'); spill(loot(tag, p.n ?? 1), p.x, p.y + 8); G.worked(3); return; }
     const poi = G.map.pois.find((q) => q.tag === tag);
     if (/^poi\d+p\d$/.test(tag)) return void (await pylon(p));
     if (poi) await landmark(p, poi.kind, today);
@@ -101,8 +104,8 @@ export async function useProp(p: Prop): Promise<void> {
 }
 function harvest(p: Prop): void {
   const n = p.n ?? 1, id = p.res!;
-  G.map.removeProp(p);
-  if (G.kind === 'under') G.d!.opened[deepKey(p.tag!)] = S.day(G.save) + 3; else G.d!.gone[p.id] = S.day(G.save) + 3;
+  G.map.removeProp(p); G.worked(1);
+  if (G.kind === 'under') G.d!.opened[deepKey(p.tag!)] = S.day(G.save) + 3; else G.d!.gone[p.id] = S.day(G.save) + regrow(id);
   G.sfx(id === 'herb' ? 'pickup' : 'break', p.x, p.y);
   G.sparks(p.x, p.y - 10, 10, id === 'herb' ? '#8df59a' : p.light?.c ?? '#d8c8a8', 80);
   for (let i = 0; i < n; i++) G.drop(id, id === 'screws' && i === 0 ? n : 1, p.x, p.y);
@@ -132,7 +135,7 @@ async function pylon(p: Prop): Promise<void> {
   G.sfx('upgrade'); G.sparks(p.x, p.y - 50, 16, '#4fe8d0', 80, -30);
   const n = [0, 1, 2].filter((i) => d.opened[`${base}p${i}`]).length;
   G.toast(n === 3 ? 'The vault’s unlocked' : `Pylons lit · ${n}/3`, 56);
-  vaultFace(G.map, d); if (n === 3) { G.shake(5); G.sfx('door'); }
+  vaultFace(G.map, d); if (n === 3) { G.shake(5); G.sfx('door'); } G.worked(1);
 }
 const FROM = () => ({ x: G.map.centre.x, y: G.map.centre.y });
 async function landmark(p: Prop, kind: string, today: number): Promise<void> {
@@ -152,7 +155,7 @@ async function landmark(p: Prop, kind: string, today: number): Promise<void> {
       if (!first) { await say('Bare shelves, all the way back. You were very thorough.'); return; }
       const n = [0, 1, 2].filter((i) => d.opened[`${tag}p${i}`]).length;
       if (n < 3) { await say(`Lights above the wheel · ${n}/3. Wake the nearby pylons.`); return; }
-      d.opened[tag] = 1; G.sfx('door'); G.shake(6); await say('One finger’s enough to turn the wheel now.'); G.sfx('open'); vaultFace(G.map, d); spill(loot(tag, 3), p.x, p.y); G.fame(8); S.log(s, `Opened the vault in ${G.prof!.name}.`); return;
+      d.opened[tag] = 1; G.sfx('door'); G.shake(6); await say('One finger’s enough to turn the wheel now.'); G.sfx('open'); vaultFace(G.map, d); spill(loot(tag, 3), p.x, p.y); G.worked(6); G.fame(8); S.log(s, `Opened the vault in ${G.prof!.name}.`); return;
     }
     case 'monolith': await say(`“${MONOLITH[G.seed % MONOLITH.length]}”`); if (first) { d.opened[tag] = 1; G.fame(3); G.player.st.hush = 3; spill([{ id: 'ink', n: 1 + (G.danger > 5 ? 1 : 0) }, ...(G.danger >= 7 ? [{ id: 'null', n: 1 }] : [])], p.x, p.y); G.sfx('quiet'); S.log(s, `Stone at ${G.prof!.name}. “${MONOLITH[G.seed % MONOLITH.length]}”`); } return;
     case 'mast': if (!first) { await say('A slow count underneath the static.'); return; } d.opened[tag] = 1; G.sfx('dial'); await say('One turn of the dish and the landmarks light up like pins on a circuit board.'); for (const q of G.map.pois) if (!d.found.includes(q.tag)) d.found.push(q.tag); G.toast('All landmarks mapped', 43); G.fame(1); return;
@@ -178,21 +181,22 @@ export function caravanStock() {
   return ids.map((id) => ({ id, n: r.int(1, ITEMS[id]!.price > 20 ? 3 : 8), price: ITEMS[id]!.price }));
 }
 export async function dial(): Promise<void> {
-  if (G.busy > 1) return;
+  if (G.busy > 1) return; if (G.save.route) return gun();
   const to = await choose(false);
   if (typeof to === 'number') await travel(to);
 }
 /** The portal gun, away from the garage: home, or straight on to another world. */
 export async function openGun(): Promise<void> {
+  if (G.save.route) return gun();
   if (!canRecall()) return;
   const to = await choose(true);
-  if (to !== null && typeof to === 'object') leaveAjar(to.ajar); else if (to !== null) startRecall(to);
+  if (to !== null && typeof to === 'object') { if ('pocket' in to) await handle(to.pocket); else leaveAjar(to.ajar); } else if (to !== null) startRecall(to);
 }
 /** Seed Zero, before anyone has been through and lived to say so. */
 export const lastDoor = (n: number): boolean => n === G.save.zero && !!G.save.up.null && !G.save.story.ending && !G.save.worlds[n]?.visits;
 export const zeroNote = (): string => `You can’t come home until the door’s sealed. Lines held in ${Math.min(6, S.pledgedWorlds(G.save))}/6 worlds.`;
-async function choose(away: boolean): Promise<number | { ajar: number } | null> {
-  const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | { ajar: number } | null;
+async function choose(away: boolean): Promise<number | { ajar: number } | { pocket: number } | null> {
+  const to = (await G.ui.open('dial', { away })) as number | 'citadel' | 'home' | { ajar: number } | { pocket: number } | null;
   if (to === null || to === undefined) return null;
   if (typeof to === 'object') return to;                                    // nobody’s going anywhere, so nobody can object
   if (to === 'home') return GARAGE;

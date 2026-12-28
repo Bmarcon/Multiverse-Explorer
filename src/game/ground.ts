@@ -36,10 +36,12 @@ export function pushed(d: Does, p: At): number { const q = leaks(p.x, p.y); retu
 const big = (a: Actor): boolean => !!a.def?.boss;
 const ease = (a: Actor, k: number): number => (big(a) ? 1 + (k - 1) * 0.35 : k);
 
+/** There’s a song going on in here, and it’s holding you up. Only your own lot know the words. */
+const sung = (a: Actor, l: Does[]): boolean => (a === G.player || a.ally || a.pet) && (l.includes('song') || l.includes('shanty'));
 /** How much harder a blow is on somebody because of where they’re standing. */
 export function taken(a: Actor): number {
-  const me = a === G.player, q = leaks(a.x, a.y); if (!q) return G.law('brittle') ? (me ? 1.25 : 1.4) : 1; if (a.ally || a.pet) return 1;
-  let k = 1; const h = q.w.hard;
+  const me = a === G.player, q = leaks(a.x, a.y); if (!q) return G.law('brittle') ? (me ? 1.25 : 1.4) : 1; const kind = sung(a, q.does) ? 0.7 : 1; if (a.ally || a.pet) return kind;
+  let k = kind; const h = q.w.hard;
   for (const d of q.does) {
     if (d === 'brittle') k *= me ? 1.2 + 0.15 * h : ease(a, 1.3 + 0.3 * h);
     if (d === 'giants') k *= ease(a, 0.8);
@@ -51,7 +53,7 @@ export function taken(a: Actor): number {
 /** And how much harder they hit from it. */
 export function given(a: Actor): number { let k = 1; if (G.ajar.length) for (const d of at(a)) k *= d === 'giants' ? ease(a, 1.3) : d === 'tiny' ? ease(a, 0.62) : 1; return k; }
 /** How much further a knock sends them. */
-export function flung(a: Actor): number { const q = leaks(a.x, a.y); if (!q) return G.law('lowgrav') ? 1.9 : 1; return q.does.includes('lowgrav') ? 2 + q.w.hard : q.does.includes('roots') ? 0.35 : 1; }
+export function flung(a: Actor): number { const q = leaks(a.x, a.y); if (!q) return G.law('lowgrav') ? 1.9 : 1; if (sung(a, q.does)) return 0.12; return q.does.includes('lowgrav') ? 2 + q.w.hard : q.does.includes('roots') ? 0.35 : 1; }
 /** How quick they are on their feet. */
 export function fleet(a: Actor): number {
   const me = a === G.player, q = leaks(a.x, a.y); if (!q) return G.law('swift') ? (me ? 1.15 : 1.2) : 1;

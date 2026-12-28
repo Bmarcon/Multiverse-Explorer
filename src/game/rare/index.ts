@@ -9,10 +9,14 @@ import type { RareDef } from './lib.ts';
 import { midnight } from './midnight.ts';
 import { mirror } from './mirror.ts';
 import { sleeping } from './sleeping.ts';
-import { plainRules, rule, strangeSong } from './rules.ts';
+import { still } from './still.ts';
+import { backwards, hello } from './backwards.ts';
+import { flooded, seaside } from './flooded.ts';
+import { endless } from './endless.ts';
+import { plainRules, rule, strangeHello, strangeSong } from './rules.ts';
 
-/** Still, Backwards, Flooded and Endless Road would each be a file, a word in `Rare`, and a line here. */
-export const RARE: Record<Rare, RareDef> = { midnight, mirror, sleeping };
+/** Each is a file, a word in `Rare`, and a line here. New ones go on the end. */
+export const RARE: Record<Rare, RareDef> = { midnight, mirror, sleeping, still, backwards, flooded, endless };
 export const RARE_LIST = Object.values(RARE);
 const here = (): RareDef | undefined => (G.kind === 'world' || G.kind === 'interior') && G.prof?.rare ? RARE[G.prof.rare] : undefined;
 
@@ -39,8 +43,14 @@ export function hearsay(s: S.Save): { kind: Rare; seed: number; t: string } | un
   return { kind: r.id, seed, t: r.hearsay.replace('{s}', String(seed)) };
 }
 export function initRare(): void {
-  G.hooks.enter.push(arrive);
+  G.hooks.enter.push(arrive); G.hooks.road.push(arrive);
   G.hooks.end.push(() => { plainRules(); for (const r of RARE_LIST) r.end?.(); });
   G.hooks.tick.push((dt) => { const big = rule.big; plainRules(); rule.big = big; const r = here(); if (r) { if (G.kind === 'interior') r.indoors?.(); else r.tick(dt); } lantern(); });
+  strangeHello.f = (a) => (rule.back && G.prof?.rare === 'backwards' && !a.person?.story && !a.ally ? hello(a) : G.prof?.rare === 'flooded' && !a.person?.story && !a.ally ? seaside(a) : undefined);
   strangeSong.f = () => { const r = here(); return r && G.kind === 'world' && !r.over() ? r.song : undefined; };
 }
+export { rareOf } from '../../world/profile.ts';
+export { moments } from './still.ts';
+export { grown } from './backwards.ts';
+export { shore } from './flooded.ts';
+export { roadway } from './endless.ts';

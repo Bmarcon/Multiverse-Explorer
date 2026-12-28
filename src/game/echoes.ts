@@ -3,6 +3,7 @@ import { dist } from '../engine/math.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 import { CAMP, CARTER, DEN, FEAR, GRAVE, HERO, LOST, MACHINE, MOURN, NOTES, CALLS, ROBBED, RUMOURS, SCRAPPED, SCREEN, SUPPER, TABLE, TENDED, THANKS_AT, WATCH } from '../content/echoes.ts';
 import { PASSIVE } from '../content/enemies.ts';
+import { LODGERS } from '../content/strays.ts';
 import { boarded } from '../world/houses.ts';
 import type { Prop } from '../world/map.ts';
 import type { Person } from '../world/people.ts';
@@ -10,9 +11,10 @@ import { Actor } from './actor.ts';
 import { cold } from './ambient.ts';
 import { changes, did, milestones, mood, now, type Change, type Mood } from './deeds.ts';
 import { gossip } from './events.ts';
-import { manners, provoke, flee, fill } from './folk.ts';
+import { manners, provoke, flee, fill, late } from './folk.ts';
 import { makeFoe } from './foes.ts';
 import { G } from './game.ts';
+import { settle, vacate, victim } from './lodgers.ts';
 import { caravanStock, extraTargets, propHooks } from './interact.ts';
 import { roster } from './places.ts';
 import * as S from './state.ts';
@@ -65,7 +67,7 @@ export function chatter(a: Actor, lines: string[], pair?: Actor, every = 7): voi
 /** Runs about a spot. Children, dogs, and one machine. */
 export function roam(a: Actor, at: P2, r: number, sp = 92): void { a.mode = 'script'; runners.push({ a, at, r, sp }); }
 export function meet(a: Actor, name: string, run: () => Promise<void> | void): void { spoken.push({ a, label: name, run }); }
-export const daytime = () => G.prof?.law === 'night' || G.hour >= 6 && G.hour < 21.5;
+export const daytime = () => late.f() || G.prof?.law === 'night' || G.hour >= 6 && G.hour < 21.5;
 const mid = (a: P2, b: P2): P2 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 export const doorOf = (p: Person | undefined): P2 => { const b = p && G.map.buildings[p.home]; return b ? { x: b.doorX, y: b.doorY + 30 } : p ? { x: p.x, y: p.y } : G.map.centre; };
 /** Leaves the player and whoever is with them standing on open ground. */
@@ -189,6 +191,7 @@ function show(c: Change, name: string, r: Rng): void {
       put('pr_common_4', q, { bw: 22, bh: 10, label: 'Your old campfire', alpha: L < 3 ? 0.9 : undefined, light: L >= 3 ? { r: 130, c: '#ff9a4a', dy: -10, flicker: true } : { r: 26, c: '#ff7a4a', dy: -6 } }, async () => { await say(CAMP[L - 1]!); if (L >= 3) { G.player.hp = G.player.maxHp; G.sfx('heal'); } });
       if (L >= 2) for (const k of [-1, 1]) put(`pr_${biome}_7`, { x: q.x + k * 42, y: q.y + 8 }, { bw: 22, bh: 10, flip: k > 0 }); break;
     }
+    case 'beast': settle(c, name, r); break;
     case 'tended': { const o = m.byTag.get(c.x ?? ''); if (!o || L < 2) break; note(o); put('pr_echo_13', { x: o.x + 34, y: o.y + 8 }, { label: 'Flowers', light: { r: 46, c: '#ffb45e', dy: -10, flicker: true } }, TENDED[L - 2]!); if (L >= 3) put(`pr_${biome}_5`, { x: o.x - 32, y: o.y + 6 }); break; }
   }
 }
@@ -200,7 +203,7 @@ export const OWN: Record<number, Own> = {};
 export function worldChanges(s: S.Save, seed: number, t = now(s)): Change[] { const d = s.worlds[seed]; if (!d) return []; return [...changes(d, t, d.deeds?.length ? roster(seed) : []), ...(OWN[seed]?.changes(s, t) ?? [])]; }
 
 function arrive(): void {
-  clear(); nth = 0; cold.clear();
+  clear(); vacate(); nth = 0; cold.clear();
   if (G.kind !== 'world') return;
   milestones(G.save);
   const t = now(G.save), d = G.d!, l = worldChanges(G.save, G.seed, t); look = mood(d.deeds ?? [], t);
@@ -267,7 +270,7 @@ export interface News { seed: number; c: Change; key: string; who?: string }
 export function newsOf(s: S.Save, seed: number): News[] {
   const d = s.worlds[seed]; if (!d?.deeds?.length || d.flags.quiet || seed < 0) return [];
   const t = now(s), then = Math.min(t, d.lastDay + 1), was = new Map(worldChanges(s, seed, then).map((c) => [`${c.k}:${c.x ?? ''}`, c.lvl]));
-  const order = ['story', 'hero', 'meal', 'grave', 'fear', 'feud', 'watch', 'cart', 'mend', 'raidlost', 'rob', 'den', 'camp', 'thanks', 'tended', 'scrap'];
+  const order = ['story', 'beast', 'hero', 'meal', 'grave', 'fear', 'feud', 'watch', 'cart', 'mend', 'raidlost', 'rob', 'den', 'camp', 'thanks', 'tended', 'scrap'];
   return worldChanges(s, seed, t).filter((c) => c.lvl >= 2 && c.lvl > (was.get(`${c.k}:${c.x ?? ''}`) ?? 0) && !d.noted?.includes(label(c)) && d.told !== label(c)).sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k)).map((c) => ({ seed, c, key: label(c) }));
 }
 const lately = (s: S.Save) => Object.values(s.worlds).filter((w) => w.seed >= 0 && w.deeds?.length && !(s.where.kind === 'world' && s.where.seed === w.seed)).sort((a, b) => b.lastDay - a.lastDay);
@@ -280,16 +283,19 @@ function seek(): void {
 }
 /** Somebody there who likes you well enough to pick up the telephone. */
 const friend = (s: S.Save, seed: number, not: string[]): Person | undefined => roster(seed).filter((p) => { const m = s.worlds[seed]?.people[p.id]; return m && m.met && !m.dead && !m.away && !m.moved && m.rel >= 15 && !not.includes(p.id) && !p.quiet; }).sort((a, b) => s.worlds[seed]!.people[b.id]!.rel - s.worlds[seed]!.people[a.id]!.rel)[0];
+/** How it’s told. Whatever you’ve let go has words of its own. */
+const tale = (how: 'call' | 'rumour', k: string, x: string | undefined, lvl: number): string | undefined => (k === 'beast' ? LODGERS[x ?? '']?.[how][Math.max(0, lvl - 2)] : (how === 'call' ? CALLS : RUMOURS)[k]);
 function ring(seed: number): boolean {
   const s = G.save, n = newsOf(s, seed); if (!n.length) return false;
   for (const q of n) {
-    const f = q.c.k === 'story' ? OWN[seed]?.call(q.c)?.who : CALLS[q.c.k] ? friend(s, seed, q.c.x ? [q.c.x] : [])?.id : undefined; if (!f) continue;
+    const f = q.c.k === 'story' ? OWN[seed]?.call(q.c)?.who : tale('call', q.c.k, q.c.x, q.c.lvl) ? friend(s, seed, q.c.k === 'beast' ? [victim(seed, s)?.id ?? ''] : q.c.x ? [q.c.x] : [])?.id : undefined; if (!f) continue;
     s.worlds[seed]!.told = q.key; const id = `w|${seed}|${f}|${q.c.k}|${q.c.lvl}|${q.c.x ?? ''}`, l = String(s.story.inbox ?? '').split(',').filter(Boolean); if (l.includes(id) || String(s.story.heard ?? '').split(',').includes(id)) continue;
     l.push(id); s.story.inbox = l.join(','); s.story.message = 1; G.sfx('dial'); const m = G.map.byTag.get('machine'); if (m && G.kind === 'garage') m.light = { r: 26, c: '#ff5a4a', dy: -20, flicker: true }; return true;
   }
   return false;
 }
 const names = (s: S.Save, seed: number, x?: string): Record<string, string> => {
+  if (LODGERS[x ?? '']) { const a = victim(seed, s)?.name ?? 'somebody'; return { p: G.profile(seed).name, a, b: '', l: '', w: '' }; }
   const R = roster(seed), [id, v] = (x ?? '').split(':'), A = R.find((p) => p.dispute?.id === id && p.dispute!.side === 'a'), B = R.find((p) => p.dispute?.id === id && p.dispute!.side === 'b'), one = R.find((p) => p.id === x);
   return { p: G.profile(seed).name, a: one?.name ?? A?.name ?? '', b: B?.name ?? '', l: (v === 'a' ? B : A)?.name ?? '', w: (v === 'a' ? A : B)?.name ?? '' };
 };
@@ -297,12 +303,12 @@ const names = (s: S.Save, seed: number, x?: string): Record<string, string> => {
 export function call(id: string): { from: string; p: string; pitch: number; t: string[] } | undefined {
   const [w, n, who, k, lvl, x] = id.split('|'), seed = Number(n); if (w !== 'w' || !Number.isInteger(seed) || !G.save.worlds[seed]) return undefined;
   if (k === 'story') { const c = OWN[seed]?.call({ k: 'story', x, lvl: Number(lvl) as Change['lvl'], days: 0 }); return c && { from: c.from, p: c.p, pitch: c.pitch, t: c.t }; }
-  const f = roster(seed).find((q) => q.id === who), t = CALLS[k!]; if (!f || !t) return undefined;
+  const f = roster(seed).find((q) => q.id === who), t = tale('call', k!, x, Number(lvl)); if (!f || !t) return undefined;
   return { from: `${f.name}, ${G.profile(seed).name}`, p: f.portrait, pitch: f.pitch, t: [words(t, names(G.save, seed, x || undefined)), `Number’s ${seed}, if you’ve lost it.`] };
 }
 /** What the pedlar knows. He never says who told him. */
 function rumour(): string | undefined {
-  const s = G.save; for (const w of lately(s).slice(0, 5)) { for (const q of newsOf(s, w.seed)) { const t = q.c.k === 'story' ? OWN[w.seed]?.rumour?.(q.c) : RUMOURS[q.c.k]; if (t) { w.told = q.key; return `${words(t, names(s, w.seed, q.c.x))} Seed ${w.seed}.`; } } }
+  const s = G.save; for (const w of lately(s).slice(0, 5)) { for (const q of newsOf(s, w.seed)) { const t = q.c.k === 'story' ? OWN[w.seed]?.rumour?.(q.c) : tale('rumour', q.c.k, q.c.x, q.c.lvl); if (t) { w.told = q.key; return `${words(t, names(s, w.seed, q.c.x))} Seed ${w.seed}.`; } } }
   return undefined;
 }
 
@@ -316,7 +322,7 @@ export function initEchoes(): void {
   manners.f = shy;
   manners.notice = (a) => { if (!a.person || a.ally || G.kind !== 'world') return undefined; const rel = a.mem?.rel ?? 0; if (wary(a) && look.standing === 'feared') return any(FEAR.notice); if (look.fear && rel >= 15 && Math.random() < 0.5) return any(FEAR.friend); if (look.hero && rel > -15 && Math.random() < 0.7) { a.hop = 0.75; return any(HERO.notice); } return undefined; };
   // Somebody up at the Citadel for the day has news of home.
-  const visitor = (a: Actor): string | undefined => { const o = a.from; if (!o || o.seed < 0 || a.tag === 'crew') return undefined; const n = newsOf(G.save, o.seed).find((q) => CALLS[q.c.k] && !q.c.x?.split(':').includes(o.id)); if (!n) return undefined; G.save.worlds[o.seed]!.told = n.key; return words(CALLS[n.c.k]!, names(G.save, o.seed, n.c.x)); };
+  const visitor = (a: Actor): string | undefined => { const o = a.from; if (!o || o.seed < 0 || a.tag === 'crew') return undefined; const n = newsOf(G.save, o.seed).find((q) => tale('call', q.c.k, q.c.x, q.c.lvl) && !q.c.x?.split(':').includes(o.id)); if (!n) return undefined; G.save.worlds[o.seed]!.told = n.key; return words(tale('call', n.c.k, n.c.x, n.c.lvl)!, names(G.save, o.seed, n.c.x)); };
   regard.hello = (a) => { if (G.kind === 'citadel') { const t = visitor(a); return t ? [t, -44] : undefined; } if (!a.person || a.ally || a.tag === 'crew' || G.kind === 'garage' || G.d?.flags.quiet) return undefined; if (look.fear && wary(a) && Math.random() < 0.8) return look.standing === 'feared' ? [any(FEAR.hello), 50] : [any(FEAR.mend)]; if (look.hero && (a.mem?.rel ?? 0) > -15 && Math.random() < 0.5) return [any(HERO.hello), 44]; return undefined; };
   regard.price = () => (G.kind === 'garage' || G.kind === 'citadel' ? 1 : [1, 0.97, 0.92, 0.86][look.hero]! * [1, 1.05, 1.15, 1.3][look.fear]!);
   gossip.f = rumour;

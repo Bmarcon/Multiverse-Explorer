@@ -36,6 +36,8 @@ export const FLOOR: Record<string, Floor> = {
   roots: { loose: true, calm: [0.26, 0.56], bits: [bit('twig', 18, 2, '#45361b #6d5833'), bit('cap', 10, 3, '#d8a45c #f9ebc6 #cdbb96 #8a6231'), bit('pebble', 14, 2, '#a89668 #7a693f #473b22')] },
   crypt: { calm: [0.16, 0.4], bits: [bit('bone', 11, 1, '#efeadb #9c9684'), bit('crack', 14, 1, '#626160')] }, deep: { calm: [0.12, 0.36], bits: [bit('weed', 16, 2, '#7a9664 #54703f'), bit('crack', 14, 1, '#564c5d')] },
   water: { calm: [0.14, 0.4], bits: [bit('weed', 24, 3, '#86aa62 #557a40')] }, works: { calm: [0.16, 0.42], bits: [bit('scrap', 8, 1, '#a48f72 #6e5a42'), bit('crack', 10, 1, '#484949')] }, fire: { calm: [0.08, 0.3], bits: [bit('spark', 16, 4, '#ff8a3c #a8401f')] },
+  // What’s at the bottom of the sea, when it’s out.
+  bed: { loose: true, calm: [0.4, 0.72], bits: [bit('shell', 13, 2, '#f7ead2 #cfa684 #8f6a52', '#e9eef0 #9fb0b8 #6d7d88'), bit('weed', 26, 3, '#6f8f52 #4d6b3c', '#5d8a72 #3f6656'), bit('pebble', 24, 4, '#c9b592 #927a5a #5c4836'), bit('star', 4, 1, '#e08a5a #b8603a'), bit('drift', 22, 2, '#e9d3a8', '#a88a62')] },
   ice: { calm: [0.18, 0.44] }, loft: { calm: [0.16, 0.4] },
   // Water, and whatever a country has instead. Where there’s something floating on it, that’s in drifts as well.
   '~': { loose: true, calm: [0.26, 0.56] }, 'autumn~': { loose: true, calm: [0.6, 0.94], tone: '#0f1a58' }, 'ash~': { loose: true, calm: [0.12, 0.36] }, 'fire~': { loose: true, calm: [0.16, 0.44] }, 'city~': { loose: true, calm: [0.5, 0.86], tone: '#3a5356' },

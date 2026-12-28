@@ -19,6 +19,7 @@ import { since, standing } from './deeds.ts';
 import { G } from './game.ts';
 import { propHooks } from './interact.ts';
 import { refreshCrew } from './places.ts';
+import { open as racked } from './route.ts';
 import * as S from './state.ts';
 
 /** What the player calls a world, or its own name if they never gave it one. */
@@ -234,6 +235,8 @@ export function dressHome(m: GameMap): void {
   if (s.up.tank) { const t = thing(m, 'tank', 'Aquarium', 'pr_home_2', 164, 212, 1); block(m, 142, 194, 186, 212); lamp(t, 62, '#7fe8ff', -32, true); room.fish = Object.keys(s.codex.fish).filter((k) => s.codex.fish[k]! > 0); }
   if (s.up.cabinet) { const c = thing(m, 'cabinet', 'Display cabinet', 'pr_home_3', 182, 364, 1); block(m, 160, 346, 204, 368); lamp(c, 60, '#ffd98a', -34, true); room.show = (s.show ?? []).filter((k) => shown(s, k)).map((k) => shown(s, k)!.sprite); }
   if (q.lines === 3) { const l = thing(m, 'mapoflights', 'Map of lights', 'pr_life_7', 125, 366, 0.86); block(m, 102, 350, 148, 370); l.light = { r: 34 + Math.min(40, s.lit.length * 2), c: '#ffcf7a', dy: -26 }; }
+  // The rack of cards, once Linnet has somebody worth sending them to.
+  if (racked(s)) { thing(m, 'rack', 'Card rack', '', 410, 184, 1, s.story.routes ? {} : { light: { r: 40, c: '#ffd98a', dy: -24, flicker: true } }); block(m, 400, 176, 420, 185); }
   // Daylight falls in under the window.
   const l = daylight(G.hour); if (l > 0.2) win.light = { r: 40 + l * 70, c: room.sky === 'clear' ? '#fff0c8' : '#cfdcea', dy: -40 };
   setLamps();

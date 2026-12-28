@@ -5,9 +5,11 @@ import { readFileSync } from 'node:fs';
 import { G, P, S, disk, reload, start } from './help/play.ts';
 import { mend } from '../src/game/session.ts';
 import { standing } from '../src/game/deeds.ts';
-import { odd, profile, rareOf, secretOf } from '../src/world/profile.ts';
+import { RARES, odd, profile, rareOf, secretOf } from '../src/world/profile.ts';
 
-const RARE: number[] = []; for (let n = 1000; RARE.length < 90; n++) if (rareOf(n) && !secretOf(n)) RARE.push(n);
+/** Strange in the three ways there were to begin with. The newer ones have a test of their own, in strange.test.ts. */
+const first = (n: number): boolean => { const k = rareOf(n); return !!k && RARES.indexOf(k) < 3; };
+const RARE: number[] = []; for (let n = 1000; RARE.length < 90; n++) if (first(n) && !secretOf(n)) RARE.push(n);
 const SECRET = 2468, LAST = 13594, SIXTIETH = 13466;
 /** What a version before 1.3 left behind: marks on the dial, and no word of anything being strange. */
 function before(l: number[]): S.Save { const s = start(P.GARAGE); for (const n of l) s.marks[n] = 'Been here'; delete s.plain; delete s.codex.secret; G.forget(); return s; }
@@ -35,7 +37,7 @@ for (const [v, worlds, been] of [['1.1.0', 12, 11], ['1.3.0', 89, undefined], ['
 });
 test('a finished 1.4.0 save keeps its ending, its tasks, its promises and its good name', async () => {
   start(P.GARAGE); disk.clear(); disk.set('mvx.save0', file('1.4.0')); const raw = JSON.parse(file('1.4.0')) as S.Save, s = G.save = G.slot(0).save!; G.forget(); mend(s);
-  const see = (q: S.Save) => ({ story: { ...q.story, crewfix: 1, v15: 1, v16: 1 }, digits: q.digits, zero: q.zero, act: q.act, up: q.up, quests: q.quests.map((x) => [x.kind, x.state, x.seed]), marks: q.marks, evidence: q.evidence, weapons: q.weapons, pledged: S.pledgedWorlds(q), names: Object.values(q.worlds).map((w) => [w.seed, standing(w.deeds ?? []), w.deeds?.length ?? 0]), people: Object.values(q.worlds).map((w) => Object.entries(w.people).map(([id, m]) => [id, m.rel, m.anchor, m.dead])) });
+  const see = (q: S.Save) => ({ story: { ...q.story, crewfix: 1, v15: 1, v16: 1, kinds: RARES.length }, digits: q.digits, zero: q.zero, act: q.act, up: q.up, quests: q.quests.map((x) => [x.kind, x.state, x.seed]), marks: q.marks, evidence: q.evidence, weapons: q.weapons, pledged: S.pledgedWorlds(q), names: Object.values(q.worlds).map((w) => [w.seed, standing(w.deeds ?? []), w.deeds?.length ?? 0]), people: Object.values(q.worlds).map((w) => Object.entries(w.people).map(([id, m]) => [id, m.rel, m.anchor, m.dead])) });
   assert.equal(raw.story.ending, 'answered'); assert.equal(raw.quests.length, 4); assert.equal(S.pledgedWorlds(raw), 6); const was = see(raw);
   for (let i = 0; i < 3; i++) { assert.deepEqual(see(G.save), was); P.enterGarage(); assert.equal(G.persist(), true); await reload(); }
 });

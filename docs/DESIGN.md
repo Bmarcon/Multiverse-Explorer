@@ -63,6 +63,11 @@ something shut with a tool → you bring a find home → the Exchange grows, and
 
 The portal gun can also be dialled out in the field, so a trip may cross several worlds before it ends at home.
 
+**The long way home** is a trip that has to. A card gives two numbers, and you walk from one to the other a digit at a time,
+between places with a country or a law in common. Each new world costs a charge, and charges come from doing something where you
+are. The gun won’t take you home for nothing: calling it in is instant, always works, and leaves half of what you found behind.
+Nothing you set out with is ever at risk. It’s always solvable, always reversible, and nobody has to do it.
+
 ## 5. Worlds
 
 * Dial 0 to 999,999,999. Generation is a pure function of the seed. What the player changed is
@@ -82,11 +87,11 @@ The portal gun can also be dialled out in the field, so a trip may cross several
   seeds and found one where it does.
 * Authored seeds: 3, 47, 112, 808, 2600, the player's personal Seed Zero, plus small secrets such
   as 0, 42, 404, 777 and 1337.
-* **Rare worlds.** About one number in 150 breaks a rule. The number decides, on a stream of its own, and the
+* **Rare worlds.** About one number in 100 breaks a rule. The number decides, on a stream of its own, and the
   world underneath is the one it always had. Each kind is one file in `src/game/rare/` that lays things over the
-  map and changes `rule`, which the rest of the game reads. There are three: Midnight, Mirror and Sleeping. Each has
-  somebody in it, a new way to play for a quarter of an hour, and something to decide. A number a save already
-  knew before 1.3 never turns into one.
+  map and changes `rule`, which the rest of the game reads. Midnight, Mirror and Sleeping came first. Still and
+  Backwards are half as common, picked from what was left. Each has somebody in it, a new way to play for a quarter
+  of an hour, and something to decide. A number a save already knew before a kind existed never turns into one.
 * **Mysteries.** Six stories with no quest arrow, in `src/story/mysteries/`. Each describes itself: which worlds suit its
   hook, what it lays down, what the journal may say, and one nudge if you’re stuck. They start after the first visit to
   the Citadel, one at a time, in an order settled with the save. The journal only ever holds what you’ve seen. A number

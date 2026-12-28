@@ -1,11 +1,13 @@
 // What you did in each world, and what comes of it. Nothing here draws, moves or rolls dice: the same save on the same day always gives the same answer.
 import * as S from './state.ts';
 
-export type DeedKind = 'task' | 'raid' | 'raidlost' | 'cart' | 'rob' | 'mend' | 'scrap' | 'dispute' | 'theft' | 'fright' | 'attack' | 'kill' | 'spare' | 'amend' | 'guardian' | 'lit' | 'camp' | 'respect' | 'story';
+export type DeedKind = 'task' | 'raid' | 'raidlost' | 'cart' | 'rob' | 'mend' | 'scrap' | 'dispute' | 'theft' | 'fright' | 'attack' | 'kill' | 'spare' | 'amend' | 'guardian' | 'lit' | 'camp' | 'respect' | 'story' | 'loose' | 'calm' | 'took';
 /** `d` is the day, `n` how many times. An entry that stands for several days also has the last of them in `to`, and in `c` what it counts for if that is more than it looks. */
 export interface Deed { k: DeedKind; d: number; n?: number; x?: string; to?: number; c?: number }
 export const DEED_MAX = 24;
-const KINDS: Record<DeedKind, number> = { task: 1, raid: 3, raidlost: 0, cart: 2, rob: -2, mend: 1, scrap: -0.5, dispute: 1, theft: -1.5, fright: -1, attack: -3, kill: -6, spare: 1, amend: 2.5, guardian: 2, lit: 4, camp: 0, respect: 0, story: 0 };
+const KINDS: Record<DeedKind, number> = { task: 1, raid: 3, raidlost: 0, cart: 2, rob: -2, mend: 1, scrap: -0.5, dispute: 1, theft: -1.5, fright: -1, attack: -3, kill: -6, spare: 1, amend: 2.5, guardian: 2, lit: 4, camp: 0, respect: 0, story: 0, loose: 0, calm: 1, took: 0 };
+/** What’s been let go here, how that’s gone, and whether it’s been fetched away again. Never forgotten, or it’d walk off by itself. */
+const BEAST: readonly DeedKind[] = ['loose', 'calm', 'took'];
 export const isDeed = (x: unknown): x is Deed => { const q = x as Deed; return !!q && typeof q === 'object' && typeof q.k === 'string' && Object.prototype.hasOwnProperty.call(KINDS, q.k) && typeof q.d === 'number' && Number.isFinite(q.d) && (q.x === undefined || typeof q.x === 'string') && [q.n, q.to, q.c].every((v) => v === undefined || typeof v === 'number' && Number.isFinite(v)) && (q.to === undefined || q.to >= q.d && (q.n ?? 1) > 1) && (q.c === undefined || q.c >= 0); };
 /** Story milestones that a place has reason to be glad of. */
 const GLAD: Record<string, number> = { boiler: 4, quiet: 4, vancedead: 4, third: 4, thessaly: 2, oom: -1, route: 2, wyrm: 2 };
@@ -20,6 +22,7 @@ export function did(s: S.Save, seed: number, k: DeedKind, x?: string, at = now(s
   if (seed < 0) return;
   const l = (S.delta(s, seed).deeds ??= []);
   if (k === 'story' && l.some((q) => q.k === k && q.x === x)) return;
+  if (k === 'loose') for (let i = l.length; i--;) if (BEAST.includes(l[i]!.k)) l.splice(i, 1);
   const e = l.find((q) => q.k === k && q.x === x && q.to === undefined && Math.floor(q.d) === Math.floor(at));
   if (e) e.n = (e.n ?? 1) + 1; else l.push(x === undefined ? { k, d: at } : { k, d: at, x });
   trim(l);
@@ -37,12 +40,12 @@ function join(a: Deed, b: Deed): Deed {
 }
 /** A long history is told in fewer entries, the oldest first. What changes nothing goes together before anything that people would remember, and nothing is thrown away while two of anything are left. */
 function trim(l: Deed[]): void {
-  const pair = (ok: (a: Deed, b: Deed) => boolean): boolean => { for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (l[i]!.k === l[j]!.k && l[i]!.k !== 'story' && ok(l[i]!, l[j]!)) { l[i] = join(l[i]!, l[j]!); l.splice(j, 1); return true; } return false; };
+  const pair = (ok: (a: Deed, b: Deed) => boolean): boolean => { for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (l[i]!.k === l[j]!.k && l[i]!.k !== 'story' && !BEAST.includes(l[i]!.k) && ok(l[i]!, l[j]!)) { l[i] = join(l[i]!, l[j]!); l.splice(j, 1); return true; } return false; };
   while (l.length > DEED_MAX) {
     // Three different kindnesses make a hero, and errands for different people are different. Three are always left.
     const sorts = new Set(l.filter((q) => worth(q) > 0 && q.k !== 'amend').map(sort)).size;
     if (pair((a) => NEUTRAL.includes(a.k)) || pair((a, b) => a.x === b.x) || pair((a) => NAMELESS.includes(a.k)) || sorts > 3 && pair((a) => a.k === 'task') || pair((a) => a.k === 'kill')) continue;
-    l.splice(Math.max(0, l.findIndex((q) => q.k !== 'story')), 1);
+    l.splice(Math.max(0, l.findIndex((q) => q.k !== 'story' && !BEAST.includes(q.k))), 1);
   }
 }
 /** The other way about: an entry that covers more than one day, as its first days and its last. */
@@ -86,9 +89,14 @@ export function mood(l: readonly Deed[], t: number): Mood {
 }
 
 // ---- what there is to see --------------------------------------------------------------------------------------
-export type ChangeKind = 'fear' | 'hero' | 'meal' | 'feud' | 'grave' | 'watch' | 'raidlost' | 'cart' | 'rob' | 'mend' | 'scrap' | 'thanks' | 'den' | 'camp' | 'tended' | 'lit' | 'story';
+export type ChangeKind = 'fear' | 'hero' | 'meal' | 'feud' | 'grave' | 'watch' | 'raidlost' | 'cart' | 'rob' | 'mend' | 'scrap' | 'thanks' | 'den' | 'camp' | 'tended' | 'lit' | 'story' | 'beast';
 export interface Change { k: ChangeKind; lvl: Level; x?: string; days: number }
 interface Who { id: string; dispute?: { id: string; side: 'a' | 'b'; other: string } }
+/** What’s living here because of you, and how long it’s been. With somebody about to mind, it gets to be a nuisance after five days, till you see to it. */
+export function beast(d: S.WorldDelta | undefined, t: number, minded: boolean): { id: string; lvl: Level; days: number; calm: boolean } | undefined {
+  const l = d?.deeds; if (!l) return undefined; const q = l.find((o) => o.k === 'loose' && o.d <= t); if (!q?.x || l.some((o) => o.k === 'took' && o.d <= t)) return undefined;
+  const calm = l.some((o) => o.k === 'calm' && o.d <= t), n = step(t - q.d); return { id: q.x, lvl: n === 3 && (calm || !minded) ? 2 : n, days: t - q.d, calm };
+}
 /** Everything ordinary that has changed in one world, by the deeds done there and who is left to have noticed. The hand-made worlds add their own on top. */
 export function changes(d: S.WorldDelta, t: number, people: readonly Who[]): Change[] {
   const l = spread(d.deeds ?? []), out: Change[] = [], here = (id: string) => { const m = d.people[id]; return people.some((p) => p.id === id) && !m?.dead && !m?.away && !m?.moved; };
@@ -114,6 +122,7 @@ export function changes(d: S.WorldDelta, t: number, people: readonly Who[]): Cha
   const g = last('guardian')[0]; if (g) add('den', t - g.d);
   const c = [...last('camp'), ...(anyone ? [] : last('guardian')), ...(anyone ? [] : last('mend'))].sort((a, b) => a.d - b.d)[0]; if (c && !anyone) add('camp', t - c.d);
   const r = last('respect')[0]; if (r) add('tended', t - r.d, r.x);
+  const pet = beast(d, t, anyone); if (pet?.lvl) add('beast', pet.days, pet.id, pet.lvl);
   return out;
 }
 

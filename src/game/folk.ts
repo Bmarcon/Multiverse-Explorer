@@ -12,6 +12,8 @@ import { folkDef } from './foes.ts';
 import { did } from './deeds.ts';
 import { FIRM, grip } from './footing.ts';
 import { fleet, leaks } from './ground.ts';
+import { pace } from './pace.ts';
+import { turned } from './wane.ts';
 import { G } from './game.ts';
 import { closeFor } from './quests.ts';
 import * as S from './state.ts';
@@ -58,7 +60,10 @@ export const hushed = (a: Actor): boolean => !!a.person?.quiet || !!G.d?.flags.q
 const BREATHS = HUSHED.filter((t) => !t.startsWith('('));
 /** Speech has just come back, or just gone: nobody should be left holding half a sentence. */
 export function clearBubbles(): void { for (const a of [...G.actors, ...(G.outside?.actors ?? [])]) if (a.person) a.bubble = undefined; chats.clear(); }
-const bed = () => (G.hour >= 22 || G.hour < 6) && G.kind === 'world';
+/** Nobody here’s been to bed in years. ideas.ts knows where. */
+export const late = { f: (): boolean => false };
+export const abed = (): boolean => (G.hour >= 22 || G.hour < 6) && !late.f();
+const bed = () => abed() && G.kind === 'world';
 
 /** Something the person walking with you may want to remark on. True if they will. */
 export const witness = { f: (_on: Happening, _x?: string): boolean => false };
@@ -152,11 +157,14 @@ const HOME = () => G.kind === 'world';
 /** They’ve stopped walking. Their feet haven’t. */
 function coast(a: Actor, dt: number): void { const g = grip(a); if (g >= FIRM || a.moving) { if (g >= FIRM) a.vx = a.vy = 0; return; } a.vx = damp(a.vx, 0, g, dt); a.vy = damp(a.vy, 0, g, dt); if (Math.hypot(a.vx, a.vy) < 3) a.vx = a.vy = 0; else move(G.map, a, a.vx * dt, a.vy * dt); }
 
-export function updateFolk(dt: number): void {
+export function updateFolk(real: number): void {
   const p = G.player, night = bed(), talking = G.talking, wild = HOME() && gust.v > 0.12;
   for (const a of G.actors) {
     if (a.gone || a === p) continue;
     if (a.team === 'foe') { if (a.person) checkYield(a); continue; }
+    // Stood where you left them, in the middle of whatever it was. What they were saying carries on, and so does anybody who’s talking to you.
+    const dt = a.script || a === talking || a.mode === 'script' ? real : real * pace(a);
+    if (dt < real * 0.02) { if (a.bubble && (a.bubble.t += real) > a.bubble.dur) a.bubble = undefined; continue; }
     a.t += dt;
     a.flash = Math.max(0, a.flash - dt);
     a.hurtT = Math.max(0, a.hurtT - dt * 0.4);
@@ -236,7 +244,7 @@ const chats = new Map<number, [readonly string[], number]>();
 /** Picks something nobody has said for a while. In a crowd, the same joke twice in a minute is worse than no joke. */
 const lately: string[] = [];
 export function unheard<T>(l: readonly T[], key: (q: T) => string): T {
-  const fresh = l.filter((q) => !lately.includes(key(q))), q = pick(fresh.length ? fresh : l), k = key(q), at = lately.indexOf(k);
+  const fresh = l.filter((q) => !lately.includes(key(q))), old = fresh.length ? fresh : [...l].sort((a, b) => lately.indexOf(key(a)) - lately.indexOf(key(b))).slice(0, Math.max(1, l.length >> 2)), q = pick(old), k = key(q), at = lately.indexOf(k);
   if (at >= 0) lately.splice(at, 1); lately.push(k); if (lately.length > 24) lately.shift(); return q;
 }
 function endChat(a: Actor): void { const b = a.partner; for (const q of [a, b]) if (q) { q.partner = undefined; if (q.mode === 'chat') q.mode = 'idle'; q.modeT = 4 + Math.random() * 8; } chats.delete(a.id); }
@@ -287,7 +295,7 @@ function follower(a: Actor, dt: number): void {
   a.cd -= dt;
   if (a.act !== 'idle') { a.actT += dt; if (a.actT > a.actDur) a.act = 'idle'; }
   let f: Actor | undefined, fd = Infinity;
-  if (G.inCombat()) for (const q of G.actors) if (q.team === 'foe' && !q.dead && q.aggro && !q.hidden) { const k = dist(q.x, q.y, a.x, a.y) + dist(q.x, q.y, p.x, p.y) * 0.4; if (k < fd && k < 330) { fd = k; f = q; } }
+  if (G.inCombat()) for (const q of G.actors) if (q.team === 'foe' && !q.dead && q.aggro && !q.hidden && !(q.hp < q.maxHp && turned(q))) { const k = dist(q.x, q.y, a.x, a.y) + dist(q.x, q.y, p.x, p.y) * 0.4; if (k < fd && k < 330) { fd = k; f = q; } }
   if (f && !G.busy) {
     const e = dist(a.x, a.y, f.x, f.y), gun = !a.pet && ['guard', 'hunter', 'smith', 'drifter'].includes(a.person!.job), reach = gun ? 150 : 26 + f.r;
     a.face(f.x, f.y);
