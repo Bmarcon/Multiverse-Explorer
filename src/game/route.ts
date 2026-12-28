@@ -7,7 +7,7 @@ import { CHALK, LETTER, LENGTH, NOTES, OPINION, STRANGE, TODAY } from '../conten
 import { POI_NAME } from '../content/voices.ts';
 import { FlowField, type GameMap, type Prop } from '../world/map.ts';
 import { odd } from '../world/profile.ts';
-import { ahead, changed, daily, deal, shared, solve, steps, walkable, type Length, type Route, type Shared, LO, towards } from '../world/routes.ts';
+import { ahead, changed, daily, deal, shared, solve, skirts, steps, walkable, type Length, type Route, type Shared, LO, towards } from '../world/routes.ts';
 import { altName } from '../world/variants.ts';
 import { crewOf } from './crew.ts';
 import { today } from './daily.ts';
@@ -54,7 +54,12 @@ export function cards(s = G.save): Card[] {
   return l;
 }
 const kept = new Map<string, Route>();
-function rackCard(born: number, i: number, n: number, k: Length, zero: number): Route { const key = `${born}:${i}:${n}:${zero}`; let q = kept.get(key); if (!q) kept.set(key, (q = deal(new Rng(hash32(hash32(born, 0x10ca + i), n)), k, zero))); return q; }
+/** The middling card goes past somewhere strange if there’s one like that to be had. The other two are left to luck. */
+function rackCard(born: number, i: number, n: number, k: Length, zero: number): Route {
+  const key = `${born}:${i}:${n}:${zero}`; let q = kept.get(key); if (q) return q; const h = hash32(hash32(born, 0x10ca + i), n);
+  for (let t = 0; t < (k === 'plain' ? 8 : 1); t++) { const d = deal(new Rng(t ? hash32(h, t) : h), k, zero), odd = skirts(d, zero); q ??= d; if (odd) { q = { ...d, odd }; break; } }
+  kept.set(key, q!); return q!;
+}
 export function another(i: number, s = G.save): void { const q = (s.routes ??= { done: 0, dealt: [0, 0, 0] }); if (i < 3) q.dealt[i] = (q.dealt[i] ?? 0) + 1; }
 
 /** Sets off. The ring takes you to the first of the two, and nothing before that has changed. */
@@ -159,8 +164,8 @@ function arrive(): void {
     if (!walkable(n, s.zero)) { delete s.route; paid = null; G.toast('You’ve come off the route. You keep what you’ve found', 62); return; }
     const been = r.on.includes(n); if (paid?.n === n) r.ch = Math.max(0, r.ch - paid.cost); paid = null; r.on.push(n); if (!been) r.from[n] = was;
     if (n === r.b) { finish(s, r); const up = (): void => { if (G.busy) later(0.6, up); else void show(); }; later(1.1, up); return; }
-    if (!been && !G.resumed) { chalk = 1.4; opine = hops(r) > 1 && (hops(r) + n) % 2 === 0 ? 5 : 0; }
-  } else if (!G.resumed && r.on.length === 1) chalk = 1.4;
+    if (!been && !G.resumed) { chalk = 3.4; opine = hops(r) > 1 && (hops(r) + n) % 2 === 0 ? 5 : 0; }
+  } else if (!G.resumed && r.on.length === 1) chalk = 3.4;
   if (!G.map.loop) lay();
 }
 

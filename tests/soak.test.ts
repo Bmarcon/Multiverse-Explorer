@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G, P, S, clicks, fullBag, fullShelves, heard, reload, start as open, talkTo, tick, toasts } from './help/play.ts';
 import { FOUR } from '../src/content/company.ts';
+import { LODGERS } from '../src/content/strays.ts';
 import { ask } from '../src/game/aid.ts';
 import { annotate, atlas, favour, rename } from '../src/game/atlas.ts';
 import { happen } from '../src/game/company.ts';
@@ -15,6 +16,15 @@ import { accept, offer } from '../src/game/quests.ts';
 import { objective, plot } from '../src/game/story.ts';
 import { aim, follow, tasks } from '../src/game/track.ts';
 import { Rng } from '../src/engine/rng.ts';
+import { frame } from './help/walk.ts';
+import { makeFoe } from '../src/game/foes.ts';
+import { fold } from '../src/game/gun.ts';
+import * as ideas from '../src/game/ideas.ts';
+import { holding, keep, letGo, letOut } from '../src/game/pocket.ts';
+import { callIn, cards, setOff, ways } from '../src/game/route.ts';
+import { leaveAjar } from '../src/game/wedge.ts';
+import { IDEA_LIST } from '../src/world/ideas.ts';
+import { findRare, type Rare } from '../src/world/profile.ts';
 
 const TOWNS = [3, 47, 112, 808, 2600, 7, 42, 1000, 1060, 1111, 1003, 1008], BORN = { runa: 3, sable: 47, thessaly: 112, juno: 2600 };
 /** The story, a step at a time and in the order it can happen, stopping wherever this player stopped. */
@@ -52,15 +62,20 @@ async function scene(f: Promise<unknown>, r: Rng, steps: number, at: string): Pr
   for (let i = 0; i < steps && !done; i++) { await new Promise((k) => setImmediate(k)); for (const w of G.waits.splice(0)) w.ok(); }
   if (bad) throw new Error(`${at}: ${(bad as Error).stack}`); void r; return done;
 }
-async function soak(go: number, days: number): Promise<number> {
+const ODD = (['still', 'backwards', 'flooded', 'endless', 'midnight', 'mirror', 'sleeping'] as Rare[]).flatMap((k, i) => [findRare(new Rng(70 + i), k), findRare(new Rng(90 + i), k, undefined, 10000, 99999)]);
+/** The door wedge and everything that came with it, on top of all the rest. */
+const LATER = [['ajar', 7], ['odd', 3], ['route', 3], ['hop', 5], ['callin', 0.8], ['catch', 3], ['let', 3], ['idea', 3], ['wander', 7], ['won', 1.5]] as const;
+async function soak(go: number, days: number, later = false): Promise<number> {
   const r = new Rng(4000 + go), real = Math.random, was = G.ui.choose; Math.random = () => r.next(); let n = 0, step = 0;
   G.ui.choose = async (o) => { const l = o.map((x, i) => (x.off ? -1 : i)).filter((i) => i >= 0); return l.length ? (r.chance(0.35) ? l[l.length - 1]! : r.pick(l)) : -1; };
   try {
     for (const f of G.hooks.end) f(); let s = open(P.GARAGE); clicks.length = 0; const did_: string[] = [];
     const go_ = (x: string) => { did_.push(x); if (did_.length > 14) did_.shift(); };
+    const kitted = () => { s = G.save; s.act = Math.max(2, s.act) as typeof s.act; Object.assign(s.story, { gun: 1, wire: 1, ex: 3, wired: JSON.stringify(TOWNS.slice(0, 6)) }); Object.assign(s.up, { scan1: true, scan2: true, wedge: true, wedge2: r.chance(0.5), trap: true, pocket: true, pocket2: r.chance(0.5) }); if (S.count(s, 'rift') < 8) S.give(s, 'rift', 8); for (const n of TOWNS) S.delta(s, n).visits ||= 1; };
+    const roam = (secs: number) => { const a = r.range(0, 6.28); for (let t = 0; t < secs && !G.dead; t += 1 / 30) { const p = G.player, x = p.x + Math.cos(a) * 4, y = p.y + Math.sin(a) * 4; if (!G.map.blocked(x, y, 8)) { p.x = x; p.y = y; } frame(1 / 30); } };
     for (let i = 0; i < days; i++) {
-      s = G.save; const at = () => `run ${go}, step ${i}, after ${did_.join(' > ')}`, live = G.actors.filter((a) => a.person && !a.dead && !a.gone && !a.hidden);
-      const k = r.weighted([['go', 6], ['story', 2.5], ['time', 2], ['deed', 3], ['talk', 6], ['prop', 5], ['crew', 2.5], ['kill', 0.7], ['stuff', 0.8], ['names', 1.2], ['follow', 1.5], ['ask', 1.5], ['happen', 1.5], ['show', 0.7], ['load', 1.6], ['die', 0.5], ['room', 1.5]] as const);
+      if (later) kitted(); s = G.save; const at = () => `run ${go}, step ${i}, after ${did_.join(' > ')}`, live = G.actors.filter((a) => a.person && !a.dead && !a.gone && !a.hidden);
+      const k = r.weighted([['go', 6], ['story', 2.5], ['time', 2], ['deed', 3], ['talk', 6], ['prop', 5], ['crew', 2.5], ['kill', 0.7], ['stuff', 0.8], ['names', 1.2], ['follow', 1.5], ['ask', 1.5], ['happen', 1.5], ['show', 0.7], ['load', 1.6], ['die', 0.5], ['room', 1.5], ...(later ? LATER : [])] as const);
       if (k === 'go') { const to = r.chance(0.3) ? -1 : r.chance(0.15) && s.story.citadel ? -2 : r.pick(TOWNS); go_(`go ${to}`); G.busy = 0; to === -1 ? P.enterGarage() : to === -2 ? P.enterCitadel() : P.enterWorld(to); }
       else if (k === 'story') { if (step < STEPS.length) { go_(`story ${step}`); STEPS[step++]!(s, r); milestones(s); } }
       else if (k === 'time') { go_('time'); s.clock += Math.round(S.DAY * r.pick([0.1, 0.4, 1, 1, 3, 9, 400])); }
@@ -78,6 +93,16 @@ async function soak(go: number, days: number): Promise<number> {
       else if (k === 'load') { go_('load'); await reload(); }
       else if (k === 'die') { if (G.kind === 'world') { go_('die'); G.busy = 0; await scene(P.die(), r, 60, at()); G.dead = false; G.waits.length = 0; } }
       else if (k === 'room') { if (G.kind === 'world' && G.map.buildings.length) { go_('indoors'); G.busy = 0; P.enterRoom(r.pick(G.map.buildings)); } else if (G.kind === 'interior') { go_('outdoors'); P.leaveRoom(); } }
+      else if (k === 'ajar') { if (G.kind === 'world') { const n = r.pick([...TOWNS, ...ODD]); S.delta(s, n).visits ||= 1; go_(`ajar ${n}`); G.busy = 0; leaveAjar(n); roam(1.5); } }
+      else if (k === 'odd') { const n = r.pick(ODD); go_(`odd ${n}`); G.busy = 0; P.enterWorld(n); roam(1); }
+      else if (k === 'route') { if (!s.route) { go_('set off'); G.busy = 0; P.enterGarage(); await scene(setOff(r.pick(cards(s))), r, 80, at()); } }
+      else if (k === 'hop') { const w = s.route && r.pick(ways(s)); if (w) { go_(`hop ${w.n}`); s.route!.ch = Math.max(2, s.route!.ch); G.busy = 0; await scene(P.travel(w.n), r, r.chance(0.8) ? 200 : 3, at()); G.waits.length = 0; roam(1); } }
+      else if (k === 'callin') { if (s.route) { go_('call it in'); G.busy = 0; await scene(callIn(), r, 200, at()); assert.equal(G.kind, 'garage', at()); assert.equal(s.route, undefined, at()); } }
+      else if (k === 'catch') { if (G.kind === 'world') { const id = r.pick(Object.keys(LODGERS)); go_(`catch ${id}`); const a = makeFoe(id, G.player.x + 30, G.player.y, { tag: 'stray', danger: 4 }); a.stray = r.pick(TOWNS); if (!G.actors.includes(a)) G.actors.push(a); fold(a); if (a.away > 0) keep(a); } }
+      else if (k === 'let') { const n = holding(s).length; if (n && G.kind === 'world') { const j = r.int(0, n - 1); if (r.chance(0.5)) { go_('let out'); letOut(j); roam(1.5); } else { go_('let go'); G.busy = 0; await scene(letGo(j), r, 200, at()); G.waits.length = 0; } } }
+      else if (k === 'idea') { const n = r.pick(TOWNS), q = r.pick(IDEA_LIST); go_(`tell ${n} ${q}`); if (!ideas.cant(n, q, s)) ideas.tell(n, q, undefined, s); ideas.start(s); if (s.rumour) ideas.hear(r.pick(TOWNS), s); }
+      else if (k === 'wander') { go_('wander'); if (G.kind === 'world') roam(r.range(0.5, 4)); }
+      else if (k === 'won') { if (G.kind === 'world' && G.prof?.rare) { go_('got through it'); G.d!.flags.won = 1; } }
       if (G.busy && !G.talking) G.busy = 0;
       try { for (let t = 0; t < 20; t++) { G.time += 0.1; tick(0.1); } } catch (e) { throw new Error(`${at()}: ${(e as Error).stack}`); }
       for (let j = 0; j < 3; j++) await new Promise((q) => setImmediate(q)); sane(at()); n++;
@@ -86,4 +111,5 @@ async function soak(go: number, days: number): Promise<number> {
   return n;
 }
 const RUNS = Number(process.env.SOAK ?? 6);
+test('nor with doors left ajar, half way through a route, with something in your pocket', async () => { let n = 0; for (let i = 0; i < RUNS; i++) n += await soak(500 + i + Number(process.env.FROM ?? 0), 60, true); assert.equal(n, RUNS * 60); });
 test('nothing breaks, whatever order it is done in', async () => { let n = 0; for (let i = 0; i < RUNS; i++) n += await soak(i + Number(process.env.FROM ?? 0), 60); assert.equal(n, RUNS * 60); });

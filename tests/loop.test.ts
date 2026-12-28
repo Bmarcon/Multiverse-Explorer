@@ -53,6 +53,9 @@ test('what you fold up on the way is one of the things you stand to lose, and it
 test('a rumour can be about any of them, and you can always walk there', async () => {
   const seen = new Set<string>(); let walks = 0; const { s } = await onway('still'); delete s.route; for (let n = 706; !open(s); n++) S.delta(s, n).visits = 1; for (let i = 0; i < 60 && seen.size < 7; i++) { delete s.rumour; s.story.rumourNext = 0; s.clock += S.DAY; s.zero = 5000 + i; const q = I.start(s); if (!q) continue; seen.add(q.k); assert.equal(rareOf(q.n), q.k); q.got = [0, 1, 2, 3, 4]; const c = cards(s).find((x) => x.cousin); if (c) { walks++; assert.ok(solve(c.a, c.b, s.zero)); } } for (const k of NEW) assert.ok(seen.has(k), `nobody’s cousin’s been to ${k}`); assert.ok(walks > 5);
 });
+test('the middling card nearly always goes past somewhere odd, and it’s the only one that leans', async () => {
+  const { s } = await onway('still'); delete s.route; for (let n = 706; !open(s); n++) S.delta(s, n).visits = 1; const n = [0, 0, 0], was = s.born; for (let i = 0; i < 24; i++) { s.born = 900 + i * 31; for (const c of cards(s).slice(0, 3)) { const near = solve(c.a, c.b, s.zero)!.some((m) => steps(m, s.zero).some((x) => rareOf(x))); if (near) n[c.at]!++; if (c.odd) assert.ok(near); } } s.born = was; assert.ok(n[1]! > 16, `${n}`); assert.ok(n[0]! < 15 && n[2]! < 15, `${n}`);
+});
 test('somebody new to it doesn’t meet any of this till they’ve found their feet', () => {
   const s = start(P.GARAGE); P.enterGarage(); assert.ok(!open(s)); assert.ok(!s.up.wedge); assert.equal(s.rumour, undefined); assert.ok(!G.map.byTag.get('rack')?.label || !open(s)); s.story.gun = 1; P.enterWorld(4242); calm(); for (let i = 0; i < 30; i++) frame(); assert.equal(s.route, undefined); assert.equal(s.pocket, undefined); assert.equal(I.start({ ...s, story: { ...s.story, rumourNext: 9e9 } } as S.Save), undefined); assert.ok(!leaveAjar(4242)); assert.equal(G.ajar.length, 0); void wedgeOf;
 });

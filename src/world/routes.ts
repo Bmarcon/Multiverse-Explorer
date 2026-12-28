@@ -57,7 +57,7 @@ export function ring(a: number, far: number, not = -1): number[] {
 
 // ---- making them up ------------------------------------------------------------------------------------------------------
 export type Length = 'short' | 'plain' | 'long';
-export interface Route { a: number; b: number; /** The fewest hops it can be done in. */ par: number; kind: Length }
+export interface Route { a: number; b: number; /** The fewest hops it can be done in. */ par: number; kind: Length; /** The quick way goes past somewhere that won’t settle. */ odd?: boolean }
 export const PAR: Record<Length, number> = { short: 4, plain: 5, long: 6 };
 /** How bad the first world and the last may be. What’s in between is up to whoever’s walking. */
 const FIRST: Record<Length, number> = { short: 3, plain: 5, long: 7 }, LAST: Record<Length, [number, number]> = { short: [1, 6], plain: [2, 9], long: [5, 10] };
@@ -84,5 +84,7 @@ export function daily(day: string, not = -1): Route {
   let q: Route | undefined; for (let i = 0; i < 6 && !q; i++) { const d = deal(new Rng(hash32(k, 0x10a9 + i)), hash32(k, 0x3c) % 3 ? 'plain' : 'long'), w = not < 0 ? null : solve(d.a, d.b, not); if (not < 0) q = d; else if (w) q = { ...d, par: w.length - 1 }; }
   q ??= deal(new Rng(hash32(k, 0x7e)), 'plain', not); dealt.set(key, q); return q;
 }
+/** Whether the quick way there goes past a number that won’t settle, a digit off. */
+export function skirts(q: Route, not = -1): boolean { return !!solve(q.a, q.b, not)?.some((n) => steps(n, not).some(odd)); }
 /** A way through from here to there that starts by going somewhere further on, for a stairway to come up in. */
 export function ahead(n: number, to: number, not = -1): number | null { const w = solve(n, to, not); return !w || w.length < 4 ? null : w[2]!; }

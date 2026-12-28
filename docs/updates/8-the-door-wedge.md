@@ -1,6 +1,8 @@
-# The Door Wedge (being built)
+# 1.8.0 · The Door Wedge
 
-Leave a door ajar on a world you’ve been to, and a circle of the ground here goes by the rules over there. No version number yet: it gets one, and a page in What’s new, when all of it’s done. Where it’s got to is in `PLAN-PROGRESS.md`.
+Leave a door ajar on a world you’ve been to, and a circle of the ground here goes by the rules over there. Everything else in this one grew out of that.
+
+Good doors make long walks possible. Long walks go past strange places, and strange places give you strange doors. Things come out of the doors, and you can take them to towns. Towns pass ideas on to each other, which changes what their doors do, and now and then somebody’s heard of the next strange place. Then you set out again.
 
 ## The first wedge
 
@@ -27,9 +29,9 @@ Leave a door ajar on a world you’ve been to, and a circle of the ground here g
 ## The Long Way Home
 
 - **How you get it.** Once you’ve got the gun, a scanner and a few worlds behind you, there’s a rack of cards by the ring at home, with a note from Linnet Rule. Nothing changes until you pick a card and set off.
-- **The rule.** A card’s two numbers. You get from one to the other a digit at a time, and the gun only catches where two places share a country or a law. Either country will do if a world’s stitched from two (`steps` in `src/world/routes.ts`). Every card has been solved before it’s dealt, and any step can be taken backwards.
+- **The rule.** A card’s two numbers. You get from one to the other a digit at a time, and the gun only catches where two places share a country or a law. Either country will do if a world’s stitched from two (`steps` in `src/world/routes.ts`). Every card has been solved before it’s dealt, and any step can be taken backwards. The middling card nearly always goes past somewhere that won’t settle, and says the needle shook. The other two are left to luck.
 - **The dial on a route** shows where you can go from here and what you’d have in common with it. The better the scanner, the more it says: how bad it is, how many ways on there are from there, and then which ones.
-- **Charges.** Every new world costs one, and you earn them by doing something where you are: gathering, fighting, helping somebody, opening something that’s shut. Two to a world and no more. The number’s on the portal gun’s own button.
+- **Charges.** Every new world costs one, and you earn them by doing something where you are: gathering, fighting, helping somebody, opening something that’s shut. Two to a world and no more. The number’s on the portal gun’s own button. Somewhere that won’t settle takes two to get into, and gives you both back for getting through it.
 - **Call it in.** It’s where Go home was, and it works from anywhere at once. It lists what stays behind first: half of what you’ve found since you set off and still have, and half the credits. Never what you started with, never your key ring, and never anything you’ve learned.
 - **Falling** costs the same, and half of what you dropped is lying where you fell.
 - **Getting there** pays by how bad the places were that you went through, and the button goes back to taking you home.
@@ -101,6 +103,15 @@ One street, laid by hand, and the same street whichever of its numbers you call.
 - **Calling it in always works.** So does putting the game down half way.
 - **Left ajar.** You walk out of one side of the ring and come in at the other, and so do your friends, your shots and whatever’s after you. Whoever’s chasing works it out after a go or two. A shot goes round three times at the most, and one that was meant for you can hit whoever fired it. You can see a faint copy of yourself where you’d come in.
 - **Getting out of the ring.** Stand still at the edge for a moment and it lets go of you. It lets everybody go when it’s closing, and it’s never got hold of you till you’ve gone in.
+
+## All of it together
+
+- **A strange world on a route** pays for itself. The door to it is yours there and then, and you can use it for the rest of the walk.
+- **Something you fold up on a route** is one of the things you stand to lose, until you get where you’re going.
+- **A rumour ends in a number**, and once you’ve got the rack there’s a card that walks you there.
+- **It comes along a bit at a time.** The rack waits for the gun, a scanner and five worlds. The wedge waits for the last of the surveys. Creatures wait for the wedge, and ideas for the switchboard.
+- **There’s no new button on the playing screen.** It’s all in the dial, the garage, the desk and the Citadel.
+- `tests/loop.test.ts` tries the ways these meet. `tests/soak.test.ts` has careless players do all of it in no order, and shut the game in the middle.
 
 ## How it’s made
 

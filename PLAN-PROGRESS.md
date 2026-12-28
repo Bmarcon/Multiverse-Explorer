@@ -1,18 +1,18 @@
 # The Door Wedge: where it’s got to
 
-Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 9 are being built one after another on the branch, and stay there until they’re asked for. No secrets in here. What’s been built is written up in `docs/updates/8-the-door-wedge.md`.
+Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 9 were built one after another on the branch, and stay there until they’re asked for. No secrets in here. What’s been built is written up in `docs/updates/8-the-door-wedge.md`.
 
 | Step | | |
 |---|---|---|
 | 1 | The first wedge: the ring, the look, the dial, opening, closing, everybody in it | Done. It’s fun |
-| 2 | The rest of the ordinary wedges: every world does something | Built, tested and merged. In the preview, and in an Android package still numbered 1.7.0 |
+| 2 | The rest of the ordinary wedges: every world does something | Built, tested and merged |
 | 3 | The Long Way Home: the card rack, charges, calling it in, today’s route | Built and tested |
 | 4 | Still and Backwards | Built and tested |
 | 5 | Creatures from wedges | Built and tested |
 | 6 | What They Know | Built and tested |
 | 7 | Flooded | Built and tested |
 | 8 | The Endless Road | Built and tested |
-| 9 | All of it together | |
+| 9 | All of it together | Tested all mixed together, balanced, and numbered 1.8.0. Nobody’s played it on a real phone yet |
 
 ## Decided so far
 
@@ -27,7 +27,8 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 - **Routes.** A stitched world counts for either of its countries. That gives about five ways on from anywhere, which is what the plan guessed.
 - Three cards on the rack, a short one, a middling one and a long one, plus today’s. A finished card’s dealt again. One you called in is still there.
 - You set off with one charge. Each world has two to give, the first quicker than the second. Anywhere you’ve already been on the route is free, so you can always go back.
-- A number the needle won’t settle on costs two charges.
+- A number the needle won’t settle on costs two charges, and you get both of them back for getting through it.
+- The middling card leans towards going past one of those, about nine times in ten. The others are left to luck, which is about three in ten.
 - Falling costs what calling it in does, and never on top of the usual price for falling.
 - **Strange worlds.** You earn a strange number’s door by seeing that number through, once for each.
 - Holding the forcefield up counts as moving in Still, so there’s a way to let something come to you. Standing still doesn’t mend you or fill you up.
@@ -55,7 +56,6 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 - Afterwards the number’s own ordinary town is at the end of the road, and stays there.
 - In the ring, you go round for as long as you like, things chasing you go round twice, and a guardian once. Stand still at the edge to be let go.
 - **New pictures** are made with PixelLab from step 6 on, in the style of the ones that are here. Effects are still drawn in code.
-- The version number, What’s new and the README wait for the last step.
 
 ## To do later, so it isn’t forgotten
 

@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { begin, open, talk } from '../tests/e2e/lib.mjs';
-const NAME = 'Idea test', out = resolve(process.argv[2] ?? 'release/page'), { page, errors, close } = await open();
+const NAME = 'Whole test', out = resolve(process.argv[2] ?? 'release/page'), { page, errors, close } = await open();
 await begin(page); await talk(page);
 const told = await page.evaluate((name) => {
   const { G, S, places, profile, wedge, wedgeOf, rare, idea, ideas, yard } = MVX, RARES = rare.RARE, s = G.save; s.name = name; s.act = 3; Object.assign(s.story, { citadel: 1, ex: 3, ideaDay: 6 });
@@ -20,7 +20,7 @@ const told = await page.evaluate((name) => {
   let mate; for (let n = 3000; !mate && n < 3400; n++) { const p = plain(n); if (p) { mate = places.buildWorld(n).people.find((q) => q.canJoin && !q.story && q.species === 'human'); if (mate) { s.crew.push({ seed: n, id: mate.id, name: mate.name, sprite: mate.sprite, portrait: mate.portrait, danger: mate.danger, species: mate.species, traits: mate.traits, job: mate.job, mood: 70, pitch: mate.pitch, hue: mate.hue }); s.active = `${n}:${mate.id}`; } } }
   S.delta(s, here).visits = 1; S.delta(s, here).name = 'By the water'; s.dialled.push(here);
   // Two of each kind that won’t settle: one you’ve seen through, to leave ajar, and one you haven’t been to.
-  for (const [i, k] of ['still', 'backwards', 'flooded', 'endless'].entries()) { let n = 20000; const next = () => { for (n++; rare.rareOf(n) !== k || profile(n, s.zero).danger > 5; n++); return n; }; const a = next(), b = next(); S.delta(s, a).visits = 1; S.delta(s, a).flags.won = 1; S.delta(s, a).name = `${RARES[k].name}, already seen through`; s.dialled.push(a); s.marks[b] = `Won’t settle. ${['One', 'Another', 'A third', 'The last one'][i]} to go and see`; wedge.keep(a, true); }
+  for (const [i, k] of ['still', 'backwards', 'flooded', 'endless'].entries()) { let n = 20000; const next = () => { for (n++; rare.rareOf(n) !== k || profile(n, s.zero).danger > 5; n++); return n; }; const a = next(), b = next(); S.delta(s, a).visits = 1; S.delta(s, a).flags.won = 1; if (k === 'endless') Object.assign(S.delta(s, a).flags, { met: 1, out: 1 }); /* Whoever lives there is in the one you haven’t been to. */ s.story['rare:' + k] = b; S.delta(s, a).name = `${RARES[k].name}, done`; s.dialled.push(a); s.marks[b] = `Won’t settle. ${['One', 'Another', 'A third', 'The last one'][i]} to go and see`; wedge.keep(a, true); }
   // Places with something living in them because of you, and one with somebody who ought to be given a fright.
   const town = (n, name, id, ago) => { const d = S.delta(s, n); d.visits = 1; d.name = name; d.lastDay = 0; s.dialled.push(n); if (id) d.deeds = [{ k: 'loose', d: s.clock / S.DAY - ago, x: id }]; }, calm = (p) => p.state === 'village' && !p.second && !p.law && p.danger >= 3 && p.danger <= 5;
   town(pick(40000, (p) => calm(p) && p.biome === 'autumn'), 'A moss golem, three days in', 'golem', 3.2); town(pick(41000, (p) => calm(p) && p.biome === 'crystal'), 'An advert, six days in', 'adbot', 6.2); town(pick(42000, (p) => calm(p) && p.biome === 'autumn'), 'A bone slime, six days in', 'slime', 6.2);
