@@ -11,7 +11,7 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 | 5 | Creatures from wedges | Built and tested |
 | 6 | What They Know | Built and tested |
 | 7 | Flooded | Built and tested |
-| 8 | The Endless Road | |
+| 8 | The Endless Road | Built and tested |
 | 9 | All of it together | |
 
 ## Decided so far
@@ -50,10 +50,13 @@ Branch `claude/gracious-einstein-xofpq0`. Steps 1 and 2 are on main. Steps 3 to 
 - In a ring the roads do go under, because there’s nowhere to stand otherwise. Doorsteps don’t.
 - An ordinary door opened in Flooded holds the sea back. It’s the only way to stand on the bottom at high water.
 - The tide stops while anybody’s talking to you.
+- **The Endless Road.** One street for all of them. It joins at the two ends only, with a hedge and a fence along the sides. No fights, and nothing turns up there by itself.
+- A change you miss goes back and comes round again, so you can’t get stuck by not noticing.
+- Afterwards the number’s own ordinary town is at the end of the road, and stays there.
+- In the ring, you go round for as long as you like, things chasing you go round twice, and a guardian once. Stand still at the edge to be let go.
 - **New pictures** are made with PixelLab from step 6 on, in the style of the ones that are here. Effects are still drawn in code.
 - The version number, What’s new and the README wait for the last step.
 
 ## To do later, so it isn’t forgotten
 
-- Strange and rare worlds only do what the ordinary country under them would, until their own steps (only the Endless Road’s left).
 - Sounds have been checked for playing at the right moments. Nobody’s listened to them yet.

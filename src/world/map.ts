@@ -61,6 +61,8 @@ export class GameMap {
   readonly flooded = new Set<number>(); readonly held = new Set<number>();
   /** The sea, where it won’t keep still. */
   tide?: Tide;
+  /** How far it is once round, in pixels, where walking off one end brings you in at the other. */
+  loop?: number;
   /** Whether any of the bottom shows by itself. */
   flats = false;
   tiles2?: string;                                        // the other half of a stitched world

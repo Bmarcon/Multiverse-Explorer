@@ -27,11 +27,11 @@ export const theirs = (id: string): boolean => { const st = G.save.story, k = 'r
 export const flag = (k: string): number => Number(G.d?.flags[k] ?? 0);
 export const setFlag = (k: string, v = 1): void => { if (G.d) G.d.flags[k] = v; };
 /** What’s left behind in a world like this once you’ve been all the way through it. */
-export const DONE: Record<Rare, readonly string[]> = { midnight: ['dawn'], mirror: ['mirror'], sleeping: ['woke', 'sat'], still: ['won'], backwards: ['won'], flooded: ['won'] };
+export const DONE: Record<Rare, readonly string[]> = { midnight: ['dawn'], mirror: ['mirror'], sleeping: ['woke', 'sat'], still: ['won'], backwards: ['won'], flooded: ['won'], endless: ['won'] };
 export const seenThrough = (s: S.Save, id: Rare): boolean => Object.values(s.worlds).some((w) => w.visits > 0 && DONE[id].some((k) => !!w.flags[k]));
 /** You’ve been through it once, so what goes on here will come along if you leave the door ajar. */
 export function earn(name: string): void {
-  if (flag('won')) return; const s = G.save; setFlag('won', S.day(s) + 1); s.helped++; G.fame(10);
+  if (flag('won')) return; const s = G.save; setFlag('won', S.day(s) + 1); s.helped++; G.fame(10); /* On a route it took two charges to get in, so it gives you both of them back. */ G.worked(15);
   if (theirs(G.prof!.rare!)) { G.gain('credits', 120 + G.danger * 15); G.award('rift', 4); } else { G.gain('credits', 120 + G.danger * 20); G.award('rift', 3); }
   if (s.up.wedge) { G.toast(`Leave ${G.seed} ajar and this comes with it`, 249); S.log(s, `I could prop ${G.seed} open now, and what goes on in ${name} would come out with the rest of it.`); }
 }

@@ -210,7 +210,7 @@ export function matches(p: WorldProfile, q: TipQuery): boolean {
     (!q.minRich || p.richness >= q.minRich) && (!q.maxDanger || p.danger <= q.maxDanger) && (!q.minDanger || p.danger >= q.minDanger) && (!q.echo || p.echo === q.echo) && (q.hush === undefined || !!p.hush === q.hush);
 }
 // ---- the needle won't settle --------------------------------------------------------------------------
-export type Rare = 'midnight' | 'mirror' | 'sleeping' | 'still' | 'backwards' | 'flooded';
+export type Rare = 'midnight' | 'mirror' | 'sleeping' | 'still' | 'backwards' | 'flooded' | 'endless';
 /** The first of them were drawn from this list, so it can never get any longer: a longer one would move the ones that are already out there. */
 const FIRST: readonly Rare[] = ['midnight', 'mirror', 'sleeping'];
 /** The ones that came later. Each has dice of its own and only ever takes a number that was ordinary. Another would go on the end, and nothing above it would move. */
@@ -218,6 +218,7 @@ const LATER: { id: Rare; salt: number; one: number; fits: (p: WorldProfile) => b
   { id: 'still', salt: 0x571c, one: 1 / 380, fits: (p) => lived(p) && !p.law },
   { id: 'backwards', salt: 0xbac4, one: 1 / 530, fits: (p) => lived(p) && p.danger >= 2 && p.law !== 'gentle' && p.law !== 'garden' && p.law !== 'giants' && p.law !== 'tiny' },
   { id: 'flooded', salt: 0xf100, one: 1 / 88, fits: (p) => lived(p) && !p.law && !p.second && COAST.includes(p.landform) && SEAS.includes(p.biome) },
+  { id: 'endless', salt: 0xe4d1, one: 1 / 380, fits: (p) => lived(p) && !p.law },
 ];
 /** Where there’s enough of a shore for it to matter, and water that’s water. */
 const COAST: readonly Landform[] = ['lakes', 'archipelago', 'causeway', 'spiral', 'island', 'valley'], SEAS: readonly Biome[] = ['meadow', 'verdant', 'autumn', 'drowned', 'reef', 'bloom', 'crystal', 'city'];

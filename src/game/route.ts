@@ -161,7 +161,7 @@ function arrive(): void {
     if (n === r.b) { finish(s, r); const up = (): void => { if (G.busy) later(0.6, up); else void show(); }; later(1.1, up); return; }
     if (!been && !G.resumed) { chalk = 1.4; opine = hops(r) > 1 && (hops(r) + n) % 2 === 0 ? 5 : 0; }
   } else if (!G.resumed && r.on.length === 1) chalk = 1.4;
-  lay();
+  if (!G.map.loop) lay();
 }
 
 // ---- what other people left ------------------------------------------------------------------------------------------------------------
@@ -241,7 +241,7 @@ export async function rack(): Promise<void> {
 }
 export { LENGTH, TODAY, solve, steps };
 export function initRoutes(): void {
-  G.hooks.enter.push(arrive); G.hooks.tick.push(tick); G.hooks.work.push(earn);
+  G.hooks.enter.push(arrive); G.hooks.road.push(arrive); G.hooks.tick.push(tick); G.hooks.work.push(earn);
   G.hooks.kill.push((a) => { if (G.save.route && a.def && a.team === 'foe') earn((a.def.boss ? 8 : a.elite ? 3 : 1) + (G.danger >= 7 ? 1 : 0)); });
   G.hooks.pickup.push((id, n) => { const r = G.save.route; if (r) r.found[id] = (r.found[id] ?? 0) + n; });
   const was = told.f; told.f = (seed, k, x) => { was(seed, k, x); if (G.save.route && seed === G.seed && HELP[k]) earn(HELP[k]!); };

@@ -206,7 +206,7 @@ function sing(dt: number): void {
 export function initIdeas(): void {
   knows.f = taken;
   const lay = overlay.f; overlay.f = (m, p, d) => { lay(m, p, d); relay(m, p, d); };
-  G.hooks.enter.push(arrive); G.hooks.end.push(() => { here = []; both = undefined; late.f = () => false; day = -1; });
+  G.hooks.enter.push(arrive); G.hooks.road.push(followed); G.hooks.end.push(() => { here = []; both = undefined; late.f = () => false; day = -1; });
   G.hooks.tick.push((dt) => {
     if (today() !== day) { day = today(); wander(); } if (G.kind !== 'world') return; tickMatch(dt); if (here.length) sing(dt);
     // It’s paid for till this time tomorrow, but it won’t go out from under you.

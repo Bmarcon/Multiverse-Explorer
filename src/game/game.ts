@@ -98,7 +98,7 @@ export class Game {
   view = { w: 480, h: 270 };
   /** Systems register here so that files stay independent. */
   /** `work` is for anything that counts as having done something where you are: gathered it, opened it, put it right. */
-  hooks = { work: [] as ((n: number) => void)[], kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[], end: [] as (() => void)[] };
+  hooks = { work: [] as ((n: number) => void)[], kill: [] as ((a: Actor) => void)[], enter: [] as (() => void)[], /** The few that still count when there’s no town to arrive in. */ road: [] as (() => void)[], under: [] as (() => void)[], tick: [] as ((dt: number) => void)[], pickup: [] as ((id: string, n: number) => void)[], end: [] as (() => void)[] };
 
   worked(n: number): void { for (const f of this.hooks.work) f(n); }
 
@@ -106,7 +106,7 @@ export class Game {
   known: (sprite: string) => boolean = () => true;
   law(id: string): boolean { return this.prof?.law === id; }
   wears(id: string): boolean { return S.wears(this.save, id); }
-  get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.rare === 'midnight') return 0; if (this.prof?.rare === 'still' && this.d && !this.d.flags.ran) return 15 + 56 / 60; if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
+  get hour(): number { if (this.kind === 'world' || this.kind === 'interior') { if (this.prof?.rare === 'midnight') return 0; if (this.prof?.rare === 'still' && this.d && !this.d.flags.ran) return 15 + 56 / 60; if (this.map?.loop) return this.d?.flags.met ? 16.02 : 15 + 51 / 60; if (this.prof?.law === 'night') return 21.5; if (this.prof?.law === 'noon') return 12; } return ((this.save.clock / 60 + (this.kind === 'world' || this.kind === 'interior' ? (this.prof?.night ?? 0) - 19 : 0)) % 24 + 24) % 24; }
   get night(): boolean { const h = this.hour; return h < 6 || h >= 20; }
   get danger(): number { return (this.prof?.danger ?? 1) + (this.kind === 'under' && this.deep ? (this.deep.depth - 1) * 1.5 : 0); }
   private lit = new Map<number, WorldProfile>(); private odd = new Map<number, Rare | null>(); private strange = new Map<number, WorldProfile>();
@@ -266,7 +266,7 @@ export class Game {
   forget(): void { this.lit.clear(); this.odd.clear(); this.strange.clear(); }
 
   explore(): void {
-    if (!this.d || this.kind !== 'world') return;
+    if (!this.d || this.kind !== 'world' || this.map.loop) return;
     const k = (this.map.w * TILE) / S.SEEN_W;
     S.markSeen(this.d, Math.floor(this.player.x / k), Math.floor(this.player.y / k));
   }

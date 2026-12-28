@@ -91,6 +91,17 @@ The sea goes out and comes back, all day long, and the people who live there set
 - **Left ajar.** The water’s out when the ring opens, for about four seconds. Then it comes in from the middle, stops for about four more, and goes out again. A lake shows its bottom while it’s out. Whatever’s in there when it comes in gets carried to the side that’s furthest from you, and doesn’t enjoy it. Doorsteps stay dry.
 - **A door on anywhere ordinary, opened in Flooded,** keeps the sea out of it for as long as it’s open.
 
+## The Endless Road
+
+One street, laid by hand, and the same street whichever of its numbers you call. You walk off one end and come in at the other. It’s quiet, and it’s always ten to four.
+
+- **Getting off it.** Each time round, something’s a little bit different. If you go and look at what’s changed, that counts. If you walk past, it goes back to how it was, and it comes round again later. Miss it twice and there’s a gentle hint. Looking at the wrong thing costs nothing.
+- **Nothing changes while you’re watching.** It’s always out of sight when it does.
+- **Who’s on it.** Nobody who wants to hurt you. There’s somebody to meet and something to decide, and afterwards the road’s got an end, with that number’s own town on it. Any other road with the same trouble is shorter and different.
+- **Calling it in always works.** So does putting the game down half way.
+- **Left ajar.** You walk out of one side of the ring and come in at the other, and so do your friends, your shots and whatever’s after you. Whoever’s chasing works it out after a go or two. A shot goes round three times at the most, and one that was meant for you can hit whoever fired it. You can see a faint copy of yourself where you’d come in.
+- **Getting out of the ring.** Stand still at the edge for a moment and it lets go of you. It lets everybody go when it’s closing, and it’s never got hold of you till you’ve gone in.
+
 ## How it’s made
 
 - What comes out, keeping it and letting it go is `src/game/pocket.ts`. How a place changes around one is `src/game/lodgers.ts`, which is told by the same code that remembers everything else you’ve done somewhere (`src/game/deeds.ts`). What each of the eight is like is in `src/content/strays.ts`. Something let out of the gun is still an enemy, and it only chooses who to go for differently (`marks` in `src/game/combat.ts`).
@@ -103,6 +114,7 @@ The sea goes out and comes back, all day long, and the people who live there set
 - A route’s one record on the save, and everything about it is in `src/game/route.ts`. Other parts of the game only tell it when something’s been done (`G.worked`), ask it whether a way out goes the right way (`detour`), and let it say what falling costs (`fallen`). With no route, none of them do anything.
 - Time in Still is `src/game/pace.ts`: one answer to how much of a frame anybody gets, whoever’s asking. Backwards is `src/game/wane.ts`. Both ask about the ground under somebody’s feet, so the world and the ring are the same code.
 - The tide is `src/world/tide.ts`. Nothing in a map says how high the ground is, so it’s worked out from how far each square is from the shore: two tiles out and two tiles in. Three cut towns in half. `src/game/swept.ts` carries off whoever it catches, in the world or in a ring.
+- The road is `src/world/road.ts`: one length of it, with half as much again of the same at each end, so you never see where it’s joined. `src/game/rare/endless.ts` moves you back a length when you pass the end, and the picture with you, and everything else to wherever it’s nearest to you. The town at the end is that number’s ordinary world and hasn’t been touched. The ring is `src/game/again.ts`.
 - The bottom’s painted once, with the water out. The water is drawn over it (`src/game/tidewater.ts`), one square of the screen at a time.
 - The map is never laid again. Only the squares in the ring are changed, and changed back (`freeze` and `thaw` in `src/world/map.ts`). Everything that asks about the ground gets the right answer without knowing why: walking, creatures finding their way, shots, the Pocket Door.
 - The picture is the other world’s own ground, painted on the shape of this one’s, a bit each frame while the ring opens (`windows` in `src/game/render.ts`). The weather, the light and the dark over there are drawn on top, inside the edge only (`spill`).

@@ -11,6 +11,7 @@ import { hurt } from './combat.ts';
 import { ring, walk } from './folk.ts';
 import { G, type Ajar } from './game.ts';
 import { GOES, ajarAt, front, leaks, leftOf, rim, sideOf, within } from './ground.ts';
+import { initAgain } from './again.ts';
 import { caught, dips, feet, floats, initSwept, light } from './swept.ts';
 import { noise2 } from '../engine/rng.ts';
 import { DRY } from '../world/tide.ts';
@@ -25,7 +26,7 @@ const HEEL = 26;
 
 // ---- what the dial wants to know ------------------------------------------------------------------------------------
 /** The worse the world, the harder it is to hold the door. A rich one costs more, so that it never pays for itself. */
-export const costOf = (w: Wedge): number => 1 + Math.round(w.hard * 2) + (w.does.some((d) => d === 'bounty' || d === 'still' || d === 'back' || d === 'tide') ? 1 : 0);
+export const costOf = (w: Wedge): number => 1 + Math.round(w.hard * 2) + (w.does.some((d) => d === 'bounty' || d === 'still' || d === 'back' || d === 'tide' || d === 'loop') ? 1 : 0);
 /** What this number does for you. A strange one only does the ordinary thing till you’ve seen it through, and `more` says so. */
 export function mine(n: number, s = G.save): { w: Wedge; more: boolean } { const p = G.profile(n), d = p.rare && BEYOND[p.rare], won = !!s.worlds[n]?.flags.won; return { w: d && won ? strange(p, d) : carry(wedgeOf(p), knows.f(n, s)), more: !!d && !won }; }
 /** What the people there have taken to, and brought along. ideas.ts keeps count. */
@@ -49,8 +50,8 @@ export function keep(n: number, on: boolean, s = G.save): void {
 }
 
 /** What it sounds like when it takes hold, and what colour it kicks up. */
-const ARRIVES: Partial<Record<Does, [Sfx, number]>> = { still: ['tick', 0.45], back: ['unfold', 0.55], tide: ['splash', 0.45], ice: ['freeze', 0.8], storm: ['thunder', 1.1], embers: ['burn', 0.8], spores: ['acid', 0.7], wet: ['splash', 1.2], thick: ['splash', 0.7], wind: ['dodge', 0.5], night: ['quiet', 1.2], noon: ['perfect', 0.7], fog: ['quiet', 1.6], roots: ['rustle', 0.5], live: ['zap', 0.7], split: ['catch', 1.2], brittle: ['break', 1.5], mend: ['heal', 1], thirst: ['heal', 0.8], bounty: ['coin', 0.8], gentle: ['heal', 1.2], half: ['catch', 1.6], ebb: ['splash', 0.5], song: ['level', 0.8], cheer: ['level', 1.2], late: ['tick', 0.8], party: ['level', 1.4], snowballs: ['throw', 1], shanty: ['splash', 0.4], loose: ['rustle', 0.8], finish: ['hollow', 1], giants: ['growl', 0.8], tiny: ['blink', 1.4], swift: ['blink', 1], doubles: ['pulse', 1], lowgrav: ['unfold', 0.6] };
-const DUST: Partial<Record<Does, string>> = { still: '#cfe4ff', back: '#d7b8ff', tide: '#a9e4ee', embers: '#ff9a4a', spores: '#c8a0ff', roots: '#8ac05a', wet: '#a9d3ee', thick: '#b8fff0', mend: '#b6ff9a', split: '#d8c0ff', live: '#ffe45e', loose: '#ffb23e', thirst: '#ff8fb4', finish: '#f0e2c0', night: '#8a80d0', noon: '#ffe9a8', bounty: '#ffd75e', storm: '#fff08a', giants: '#ffcf9a', ebb: '#a9d3ee', song: '#ffe9a8', cheer: '#ffb4d8', fog: '#dfe6ee' };
+const ARRIVES: Partial<Record<Does, [Sfx, number]>> = { still: ['tick', 0.45], back: ['unfold', 0.55], tide: ['splash', 0.45], loop: ['unfold', 1.35], ice: ['freeze', 0.8], storm: ['thunder', 1.1], embers: ['burn', 0.8], spores: ['acid', 0.7], wet: ['splash', 1.2], thick: ['splash', 0.7], wind: ['dodge', 0.5], night: ['quiet', 1.2], noon: ['perfect', 0.7], fog: ['quiet', 1.6], roots: ['rustle', 0.5], live: ['zap', 0.7], split: ['catch', 1.2], brittle: ['break', 1.5], mend: ['heal', 1], thirst: ['heal', 0.8], bounty: ['coin', 0.8], gentle: ['heal', 1.2], half: ['catch', 1.6], ebb: ['splash', 0.5], song: ['level', 0.8], cheer: ['level', 1.2], late: ['tick', 0.8], party: ['level', 1.4], snowballs: ['throw', 1], shanty: ['splash', 0.4], loose: ['rustle', 0.8], finish: ['hollow', 1], giants: ['growl', 0.8], tiny: ['blink', 1.4], swift: ['blink', 1], doubles: ['pulse', 1], lowgrav: ['unfold', 0.6] };
+const DUST: Partial<Record<Does, string>> = { still: '#cfe4ff', back: '#d7b8ff', tide: '#a9e4ee', loop: '#c9d2e0', embers: '#ff9a4a', spores: '#c8a0ff', roots: '#8ac05a', wet: '#a9d3ee', thick: '#b8fff0', mend: '#b6ff9a', split: '#d8c0ff', live: '#ffe45e', loose: '#ffb23e', thirst: '#ff8fb4', finish: '#f0e2c0', night: '#8a80d0', noon: '#ffe9a8', bounty: '#ffd75e', storm: '#fff08a', giants: '#ffcf9a', ebb: '#a9d3ee', song: '#ffe9a8', cheer: '#ffb4d8', fog: '#dfe6ee' };
 const sorts = (w: Ajar): Does[] => [...w.does, ...(w.other?.does ?? [])];
 
 // ---- the circle ---------------------------------------------------------------------------------------------------------
@@ -187,7 +188,7 @@ function tick(dt: number): void {
 // ---- people --------------------------------------------------------------------------------------------------------------------
 const AWAY = ['Is that supposed to be there?', 'There’s weather in it.', 'I’ll stand over here, thanks.', 'Mind the edge! Is there an edge?', 'Were you born in a barn?', 'Whose is that?', 'I’m not stepping in somebody else’s weather.'];
 const ABOUT: Partial<Record<Does, string[]>> = {
-  tide: ['Is that the sea? We’re forty miles from the sea.', 'It’s gone. No, it’s back.', 'There’s a crab in my window box.'], still: ['Is that a photograph?', 'It moved. When you did. Do that again.', 'I left my cup in there. I can see it. It’s still steaming the same steam.'], back: ['That one’s got up again.', 'It’s making me want to say goodbye.', 'I felt better before I looked at it.'],
+  loop: ['He went out of that side. He’s come in at this one.', 'I’ve lost my hat in there four times. It keeps coming back.', 'Is it one person going round, or a lot of people?'], tide: ['Is that the sea? We’re forty miles from the sea.', 'It’s gone. No, it’s back.', 'There’s a crab in my window box.'], still: ['Is that a photograph?', 'It moved. When you did. Do that again.', 'I left my cup in there. I can see it. It’s still steaming the same steam.'], back: ['That one’s got up again.', 'It’s making me want to say goodbye.', 'I felt better before I looked at it.'],
   ice: ['Shut the door, you’re letting the cold in.', 'My feet have gone numb looking at it.', 'You’ll catch your death in there.'], storm: ['My washing’s out!', 'That one had somebody’s name on it.'], embers: ['Is somebody burning toast?', 'Watch your sleeves.'], spores: ['Don’t breathe in. Don’t breathe out either.', 'I’ll be sneezing till Thursday.'],
   wet: ['It’s only raining there. Only there.', 'You’ll want a hat.'], thick: ['There’s a bubble. Why’s there a bubble?', 'It’s like looking into a tank.'], wind: ['Hold on to your hat. That was my hat.', 'It’s blowing one way. Just the one.'], night: ['Who turned that bit off?', 'It’s gone bedtime in there.'], noon: ['It’s lunchtime in there.', 'I burn easily.'], fog: ['Did you see where the pump went?', 'I can’t see my own gate.'],
   giants: ['Don’t come out that size.', 'I can see up your nose.'], tiny: ['Ooh, look at him. Don’t tread on him.', 'I had a doll’s house like that.'], gentle: ['Why’s it gone so polite?', 'The wolf’s sat down. I don’t like it.'], bounty: ['It smells of money.', 'Finders keepers, is it?'], mend: ['It smells of mint sauce.', 'My knee feels better just looking at it.'], thirst: ['Those flowers are looking at me.', 'I wouldn’t pick one.'],
@@ -203,5 +204,5 @@ function backOff(a: Actor, dt: number): boolean {
   if (!a.still && within(w, a.x, a.y, 22)) { walk(a, a.x + ((a.x - w.x) / d) * 40, a.y + ((a.y - w.y) / d) * 40, 74, dt); return true; }
   a.moving = false; a.face(w.x, w.y); return true;
 }
-export function initWedge(): void { initSwept(); G.hooks.tick.push(tick); ring.f = backOff; initLeaks(); }
+export function initWedge(): void { initSwept(); G.hooks.tick.push(tick); initAgain(); ring.f = backOff; initLeaks(); }
 export { GOES, ajarAt, front, leftOf, rim, within };

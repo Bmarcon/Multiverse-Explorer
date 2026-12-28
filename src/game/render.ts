@@ -12,10 +12,12 @@ import type { Act, Actor } from './actor.ts';
 import { decoy } from './aid.ts';
 import { MINUTE, playerState, setMouseWorld } from './combat.ts';
 import { edges } from './edges.ts';
+import { ROUND, SPARE } from '../world/road.ts';
 import { between } from '../world/tide.ts';
+import { coming, letGo } from './again.ts';
 import { fill, patches, sheet, stale, type Sheet } from './tidewater.ts';
 import { lay, wash } from './floor.ts';
-import { gust, lean, panes, prints, PRINT_LIFE, star } from './ambient.ts';
+import { gust, lean, panes, prints, PRINT_LIFE, star, trail } from './ambient.ts';
 import { indoors } from './home.ts';
 import { cardRack, homeFlash, homeThing, homeWalls } from './homeart.ts';
 import { G, type Ajar, type Fx } from './game.ts';
@@ -67,6 +69,7 @@ export const viewNow = () => view;
 let job: { k: string; it: Generator<void, void> } | null = null;
 function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
   if (chunkMap !== m) { chunks.clear(); seas.clear(); chunkMap = m; job = null; }
+  if (m.loop) i = turn(m, i);
   const k = i + ',' + j, hit = chunks.get(k);
   if (hit) return hit;
   // Wanted now. Whatever was half done is finished first.
@@ -78,13 +81,22 @@ function chunk(m: GameMap, i: number, j: number): HTMLCanvasElement {
 function ahead(m: GameMap, i0: number, j0: number, i1: number, j1: number): void {
   if (!job) {
     let best = 1e9, at: [number, number] | null = null; const px = G.player.x + G.player.fx * 160, py = G.player.y + G.player.fy * 160;
-    for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has(i + ',' + j)) { const d = Math.hypot((i + 0.5) * CH - px, (j + 0.5) * CH - py); if (d < best) { best = d; at = [i, j]; } }
-    if (!at) return; job = { k: at.join(), it: paint(m, at[0], at[1]) };
+    for (let j = Math.max(0, j0 - 1); j <= j1 + 1; j++) for (let i = Math.max(0, i0 - 1); i <= i1 + 1; i++) if (i * CH < m.pw && j * CH < m.ph && !chunks.has((m.loop ? turn(m, i) : i) + ',' + j)) { const d = Math.hypot((i + 0.5) * CH - px, (j + 0.5) * CH - py); if (d < best) { best = d; at = [i, j]; } }
+    if (!at) return; if (m.loop) at = [turn(m, at[0]), at[1]]; job = { k: at.join(), it: paint(m, at[0], at[1]) };
   }
   for (const until = performance.now() + 3.5; performance.now() < until;) if (job.it.next().done) { job = null; return; }
 }
+/** Where the road goes round there are only so many squares, and they come up again. */
+const turn = (m: GameMap, i: number): number => { const n = m.loop! / CH; return ((i % n) + n) % n; };
 /** Paints one square, stopping for breath wherever it says `yield`. */
 function* paint(m: GameMap, i: number, j: number): Generator<void, void> {
+  const c = yield* square(m, i, j);
+  // The first square’s left edge has to meet the last one’s right. So the ground that would have come next is laid over it, and thins out.
+  if (m.loop && i === 0) { const o = yield* square(m, m.loop / CH, j), q = o.getContext('2d')!, g = q.createLinearGradient(0, 0, 220, 0); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); q.globalCompositeOperation = 'destination-in'; q.fillStyle = g; q.fillRect(0, 0, CH, CH); c.getContext('2d')!.drawImage(o, 0, 0); }
+  if (chunks.size > 26) { const old = chunks.keys().next().value!; chunks.delete(old); seas.delete(old); }
+  chunks.set(i + ',' + j, c);
+}
+function* square(m: GameMap, i: number, j: number): Generator<void, HTMLCanvasElement> {
   const c = document.createElement('canvas'), x = c.getContext('2d')!, r = rect('tiles_' + m.tiles)!, pg = atlasPage(r[0]), n = CH / TILE, raw = m.profile?.tint ?? 0, tint = m.tiles === 'fire' ? clamp(raw, -10, 10) : raw;  // lava is lava, wherever you are
   c.width = c.height = CH;
   if (tint) x.filter = `hue-rotate(${tint}deg)`;
@@ -101,8 +113,7 @@ function* paint(m: GameMap, i: number, j: number): Generator<void, void> {
   const s = (m.profile?.seed ?? 7) & 0xffff;
   wash(x, i * CH, j * CH, CH, (X, Y) => { const v = noise2(s, X / 150, Y / 130) * 0.65 + noise2(s + 5, X / 46, Y / 40) * 0.35 - 0.5, a = Math.min(0.15, Math.abs(v) * 0.3); return v < 0 ? [28, 18, 51, a] : [255, 243, 208, a]; });
   if (m.tide) seas.set(i + ',' + j, yield* sheet(atlasPage, CH, i * CH, j * CH, (X, Y) => m.tide!.at(X, Y), m.tiles, m.profile?.seed ?? 7, tint, patches(s, i * CH, j * CH, CH)));
-  if (chunks.size > 26) { const old = chunks.keys().next().value!; chunks.delete(old); seas.delete(old); }
-  chunks.set(i + ',' + j, c);
+  return c;
 }
 /** The water for each square, in a world where it comes and goes. */
 const seas = new Map<string, Sheet>();
@@ -271,7 +282,7 @@ function ground(m: GameMap): void {
 }
 // ---- a door left ajar ---------------------------------------------------------------------------------------------
 /** The ground on the other side, laid over the shape of the ground on this one: their snow, and their ice wherever there’s water here. */
-interface Win { sea?: Sheet; c: HTMLCanvasElement; X0: number; Y0: number; done: boolean; flakes: { x: number; y: number; v: number; t: number; s: number }[] }
+interface Win { /** Where the middle of it was, the last time anybody looked. */ at: number; sea?: Sheet; c: HTMLCanvasElement; X0: number; Y0: number; done: boolean; flakes: { x: number; y: number; v: number; t: number; s: number }[] }
 const wins = new Map<Ajar, Win>();
 /** What each country’s air does to the colour of the ground, and the light that comes off it. */
 const VEIL: Record<Biome, [number, number, number, number]> = { frost: [206, 230, 255, 0.13], glass: [255, 206, 130, 0.14], ash: [255, 120, 60, 0.12], verdant: [150, 230, 120, 0.1], fungal: [190, 140, 255, 0.14], drowned: [110, 170, 190, 0.16], meadow: [255, 244, 170, 0.12], crystal: [170, 200, 255, 0.14], city: [180, 180, 200, 0.12], neon: [255, 120, 220, 0.12], reef: [80, 220, 230, 0.18], autumn: [255, 170, 80, 0.13], sky: [220, 240, 255, 0.14], bloom: [255, 170, 210, 0.13], bone: [240, 214, 170, 0.14] };
@@ -313,10 +324,11 @@ function windows(m: GameMap): void {
   for (const w of G.ajar) {
     let q = wins.get(w);
     if (!q) {
-      const X0 = Math.floor((w.x - w.r * 1.1 - 6) / TILE) * TILE, Y0 = Math.floor((w.y - w.r * 1.1 - 6) / TILE) * TILE, c = document.createElement('canvas'); c.width = c.height = Math.ceil((w.r * 2.2 + 12) / TILE + 1) * TILE; q = { c, X0, Y0, done: false, flakes: [] }; wins.set(w, q);
+      const X0 = Math.floor((w.x - w.r * 1.1 - 6) / TILE) * TILE, Y0 = Math.floor((w.y - w.r * 1.1 - 6) / TILE) * TILE, c = document.createElement('canvas'); c.width = c.height = Math.ceil((w.r * 2.2 + 12) / TILE + 1) * TILE; q = { at: w.x, c, X0, Y0, done: false, flakes: [] }; wins.set(w, q);
       // It goes to the front of the queue for the painter, who only has the one set of paper. Whatever was on it is finished first.
       if (job) while (!job.it.next().done); job = { k: 'win', it: paintWin(m, w, q) };
     }
+    if (q.at !== w.x) { q.X0 += w.x - q.at; q.at = w.x; }
     if (!q.done && !job) job = { k: 'win', it: paintWin(m, w, q) };
     if (!q.done && w.k >= 1 && job) { while (!job.it.next().done); job = null; }
     // What’s gone back is broken off a piece at a time, and leaves a white edge on whatever’s still there.
@@ -337,7 +349,14 @@ function windows(m: GameMap): void {
     // Beads of it, running round.
     cx.globalAlpha = g; for (let i = 0; i < 18; i++) { const an = (i / 18) * TAU * 3 + G.time * (i % 2 ? 0.9 : -0.6) + i, r = rimOf(w, an) * w.k + Math.sin(G.time * 5 + i * 2) * 3; cx.fillStyle = i % 3 ? '#ffffff' : '#9ff5e4'; cx.fillRect(Math.round(X + Math.cos(an) * r) - 1, Math.round(Y + Math.sin(an) * r) - 1, 2, 2); }
     cx.restore(); cx.globalAlpha = 1;
+    if (w.does.includes('loop')) round(w, X, Y);
   }
+}
+/** Where you’d come in if you kept walking, faintly. And the bit of the edge by you going slack, once it’s nearly let go. */
+function round(w: Ajar, X: number, Y: number): void {
+  const p = G.player, q = coming(), l = within(w, p.x, p.y) ? letGo() : 0;
+  if (q) { const x = q.x - ox, y = q.y - oy; cx.save(); shadow(x, y - 1, 10, 4, 0.12 * q.k); draw(cx, `ch_${p.sprite}_${dir8(p.fx, p.fy)}`, x, y, { alpha: 0.42 * q.k * (0.85 + 0.15 * Math.sin(G.time * 5)) }); cx.restore(); }
+  if (l > 0.05) { const an = Math.atan2(p.y - w.y, p.x - w.x), h = 0.14 + 0.3 * l; cx.save(); cx.lineCap = 'round'; for (const [lw, c, a] of [[11, '#e6fffa', 0.18], [3.4, '#ffffff', 0.9]] as const) { cx.lineWidth = lw; cx.strokeStyle = c; cx.globalAlpha = a * l; cx.beginPath(); for (let i = 0; i <= 10; i++) { const t = an - h + (h * 2 * i) / 10, r = rimOf(w, t) + 7 * l * Math.cos(((i - 5) / 5) * 1.57); if (i) cx.lineTo(X + Math.cos(t) * r, Y + Math.sin(t) * r); else cx.moveTo(X + Math.cos(t) * r, Y + Math.sin(t) * r); } cx.stroke(); } cx.restore(); }
 }
 /** What twinkles, and in what colour. */
 const GLINT: Partial<Record<Does, string>> = { ice: '#ffffff', bounty: '#ffd75e', split: '#e6d0ff', live: '#fff08a', noon: '#fff6d0', thirst: '#ffc8dc', tide: '#e8fbff' };
@@ -387,14 +406,14 @@ function spill(dt: number): void {
 export const bgUrl = (n: string) => `${(globalThis as { MVX_BASE?: string }).MVX_BASE ?? 'assets/'}bg/${n}.png`;
 
 // ---- who has been here ------------------------------------------------------------------------------------------
-const DENT = { snow: ['#6489bd', '#ffffff', 0.74], sand: ['#7d5231', '#ffeec2', 0.52], ash: ['#120a10', '#8a7a80', 0.4] } as const;
+const DENT = { snow: ['#6489bd', '#ffffff', 0.74], sand: ['#7d5231', '#ffeec2', 0.52], ash: ['#120a10', '#8a7a80', 0.4], mud: ['#2a1a12', '#c9a877', 0.85] } as const;
 function tracks(): void {
-  for (const q of prints) {
+  for (const q of trail.length ? [...prints, ...trail] : prints) {
     const x = Math.round(q.x - ox), y = Math.round(q.y - oy), left = 1 - q.t / PRINT_LIFE; if (left <= 0 || x < -4 || y < -4 || x > cv.width + 4 || y > cv.height + 4 || G.map.underAt(q.x, q.y)) continue;
     const [dark, lip, k] = DENT[q.on], up = Math.abs(Math.sin(q.a)) > 0.7, a = k * Math.min(1, left * 2.2);
     cx.globalAlpha = a; cx.fillStyle = dark;
     if (q.paw) { cx.fillRect(x - 1, y, 2, 2); cx.fillRect(x + (up ? -2 : Math.cos(q.a) > 0 ? 2 : -3), y - 1, 1, 1); cx.fillRect(x + (up ? 1 : Math.cos(q.a) > 0 ? 2 : -3), y + (up ? -1 : 1), 1, 1); }
-    else { cx.fillRect(x - (up ? 1 : 2), y - (up ? 2 : 1), up ? 3 : 5, up ? 4 : 2); cx.globalAlpha = a * 0.7; cx.fillStyle = lip; cx.fillRect(x - (up ? 1 : 2), y + (up ? 2 : 1), up ? 3 : 5, 1); }
+    else { if (q.on === 'mud') cx.fillRect(x - 2, y - 2, 5, 3); cx.fillRect(x - (up ? 1 : 2), y - (up ? 2 : 1), up ? 3 : 5, up ? 4 : 2); cx.globalAlpha = a * 0.7; cx.fillStyle = lip; cx.fillRect(x - (up ? 1 : 2), y + (up ? 2 : 1), up ? 3 : 5, 1); }
   }
   cx.globalAlpha = 1;
 }
@@ -543,6 +562,16 @@ function hatch(): CanvasPattern {
   return (hatched = cx.createPattern(c, 'repeat')!);
 }
 /** A ring that closes on whoever is about to strike, and a dotted line to whoever they are aiming at. */
+/** On the road you can only see so far, whichever way you look. Once somebody’s stopped, it thins, and there’s a bright place in it at the end. */
+function haze(W: number, H: number): void {
+  const m = G.map, met = !!G.d?.flags.met, top = met ? 0.3 : 0.74, wide = (x0: number, x1: number, k: number) => { const g = cx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, 'rgba(222,230,236,0)'); g.addColorStop(0.55, `rgba(222,230,236,${k * 0.42})`); g.addColorStop(1, `rgba(222,230,236,${k})`); cx.fillStyle = g; cx.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), H); };
+  const mid = G.player.x - ox, half = Math.min(300, W / 2 - 8), from = half * 0.4; wide(mid + from, mid + half + 30, top); wide(mid - from, mid - half - 30, top); cx.fillStyle = `rgba(222,230,236,${top})`; if (mid + half + 30 < W) cx.fillRect(mid + half + 30, 0, W, H); if (mid - half - 30 > 0) cx.fillRect(0, 0, mid - half - 30, H);
+  for (const [a, b] of [[430, 270], [690, 860]] as const) { const g = cx.createLinearGradient(0, a - oy, 0, b - oy); g.addColorStop(0, 'rgba(222,230,236,0)'); g.addColorStop(1, `rgba(226,233,238,${met ? 0.5 : 0.92})`); cx.fillStyle = g; if (b < a) cx.fillRect(0, 0, W, a - oy); else cx.fillRect(0, a - oy, W, H); }
+  if (met) for (let x = SPARE - ROUND; x < m.pw + 300; x += ROUND) {
+    const X = x - ox; if (X < -330 || X > W + 330) continue;
+    for (const [w, k, v] of [[300, 0.42, 0.5], [190, 0.6, -0.8], [90, 0.85, 1.1]] as const) { const c = X + Math.sin(G.time * v) * 9, g = cx.createLinearGradient(c - w, 0, c + w, 0); g.addColorStop(0, 'rgba(251,253,246,0)'); g.addColorStop(0.5, `rgba(251,253,246,${k})`); g.addColorStop(1, 'rgba(251,253,246,0)'); cx.fillStyle = g; cx.fillRect(c - w, 0, w * 2, H); }
+  }
+}
 function warnings(): void {
   for (const a of G.actors) {
     if (a.team !== 'foe' || a.dead || a.gone || a.hidden || a.act !== 'wind') continue;
@@ -898,7 +927,7 @@ export function render(dt: number): void {
   const blowing = G.kind === 'world' && gust.v > 0.15, sky = rule.back ? -dt : dt * slowly(); if (!blowing) weather(sky);
   // It gets colder to look at, the longer nothing happens.
   if ((rule.still || rule.back) && G.kind === 'world') { cx.globalAlpha = rule.back ? 0.08 : 0.05 + 0.13 * (1 - rate()); cx.fillStyle = rule.back ? '#8a5ad0' : '#8fb6ff'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
-  lighting(); if (rule.dark && G.prof?.rare === 'midnight') eyes(); if (blowing) weather(sky);
+  lighting(); if (rule.dark && G.prof?.rare === 'midnight') eyes(); if (blowing) weather(sky); if (G.map.loop) haze(W, H);
   if (G.kind === 'garage') homeFlash(cx, W, H);
   if (star.t >= 0 && G.kind === 'world') wish(W, H);
   if (G.kind === 'world' && (G.prof?.hush || G.d?.flags.quiet)) { cx.globalCompositeOperation = 'saturation'; cx.globalAlpha = G.d?.flags.quiet ? 0.75 : 0.5; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }

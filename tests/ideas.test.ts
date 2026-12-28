@@ -115,7 +115,7 @@ test('half-time: people stop, animals don’t, and hitting anybody calls it off'
 });
 test('the song’s for you and yours', () => {
   const lose = (l: Idea[]) => { ring(l); const p = G.player, r = makeFoe('raider', p.x + 20, p.y, { danger: 3 }); p.hurtT = 0; p.hp = 900; hurt(p, 100, { from: r }); return 900 - p.hp; }, a = lose([]), b = lose(['song']); assert.ok(b < a * 0.8, `${a} then ${b}`); assert.ok(flung(G.player) < 0.3);
-  ring(['song']); const f = makeFoe('raider', G.ajar[0]!.x, G.ajar[0]!.y, { danger: 3 }); assert.ok(flung(f) >= 1, 'they don’t know the words');
+  ring(['song']); const f = makeFoe('raider', G.ajar[0]!.x, G.ajar[0]!.y, { danger: 3 }); assert.ok(flung(f) > flung(G.player) * 2, 'they don’t know the words');
 });
 test('a party stops everybody now and then, and a shanty shows them the way out', () => {
   ring(['wake', 'cake']); let w = G.ajar[0]!; assert.deepEqual([...w.does].slice(1), ['party']); const f = makeFoe('raider', w.x + 40, w.y, { danger: 3 }); f.aggro = true; f.maxHp = f.hp = 900; G.actors.push(f); let still = 0; run(9.5, () => { if (f.hop > 0) still++; }); assert.ok(still > 40, 'nobody danced');

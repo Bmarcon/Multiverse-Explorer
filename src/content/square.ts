@@ -96,6 +96,7 @@ export const CASES: { id: string; name: string; pieces: Piece[] }[] = [
     { id: 'p.still', art: 'icons_152', name: 'Still', card: 'One brass cog. Please walk past at your own speed.', blank: 'There’s a clock in this case. It’s only ever right when you’re looking for the way out.' },
     { id: 'p.backwards', art: 'icons_39', name: 'Backwards', card: 'A dog’s lead. It’s been washed.', blank: 'The card for this one says “Thank you for coming.” It’s been put up on the way in.' },
     { id: 'p.flooded', art: 'icons_38', name: 'Flooded', card: 'A letter, addressed to the sea. It’s been read a great many times.', blank: 'This case is dry. It’s been dry for a little while now.' },
+    { id: 'p.endless', art: 'pr_road_1', name: 'Endless Road', card: 'A wooden chair. It’s been wiped. You can sit on it, if you’re early.', blank: 'You’ve walked past this case before. You’re almost sure of it.' },
     { id: 's.one', art: 'pr_life_1', name: 'Hill', card: 'A stone with a note in it. A musical note, not a written one.', blank: 'This plinth goes up through the ceiling. There’s a very small ladder.' },
     { id: 's.dogs', art: 'pr_life_21', name: 'Barking', card: 'One dog lead. You were the one on the end of it.', blank: 'Something has been chewing the corner of this one. Those are tooth marks.' },
     { id: 's.street', art: 'pr_life_18', name: 'Larch Close', card: 'A garden gnome with a key underneath. Please put the key back.', blank: 'Someone has mown the velvet in this case, in stripes.' },

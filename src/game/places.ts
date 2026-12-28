@@ -4,6 +4,7 @@ import { TAU, dist } from '../engine/math.ts';
 import { Rng, hash32 } from '../engine/rng.ts';
 import { FlowField, GameMap, TILE, T_GROUND, T_LIQUID, T_PATH, type Building, type Prop } from '../world/map.ts';
 import { generate, carve } from '../world/gen.ts';
+import { street } from '../world/road.ts';
 import { dungeon } from '../world/dungeon.ts';
 import { profile, type WorldProfile } from '../world/profile.ts';
 import { chamber, type Chamber } from '../world/chamber.ts';
@@ -178,7 +179,7 @@ function setScene(kind: typeof G.kind, seed: number, m: GameMap, x: number, y: n
   if (kind === 'garage' || kind === 'citadel') G.gloom = 0;
   clearTimers(); resetCombat(); audio.air({}); audio.setSpace(ECHO[kind]); plainRules();
   G.d = S.delta(G.save, seed); cool();
-  G.prof = seed >= 0 ? G.profile(seed) : null;
+  G.prof = m.loop ? m.profile! : seed >= 0 ? G.profile(seed) : null;
   const p = new Actor('player', G.save.look, x, y);
   p.r = 8; p.maxHp = S.maxHp(G.save); p.hp = Math.min(p.maxHp, Math.max(1, hp));
   G.player = p;
@@ -293,7 +294,10 @@ export function enterHall(h: Hall, dress: (m: GameMap) => Person[]): void {
 
 /** Out of the side door. The dog’s been here first. Kept as part of the garage: nothing has been travelled. */
 export function enterYard(m: GameMap): void { m.hall = 'yard'; setScene('citadel', GARAGE, m, m.spawn.x, m.spawn.y); G.people = []; addCrew(); addPet(m.spawn.x - 60, m.spawn.y - 20); G.player.fy = -1; G.sfx('door'); }
-export function buildWorld(seed: number): { map: GameMap; people: Person[] } {
+/** Whether you’re still on the road that this number’s at the end of. */
+const onRoad = (seed: number): boolean => G.profile(seed).rare === 'endless' && !G.save.worlds[seed]?.flags.out;
+export function buildWorld(seed: number, there = false): { map: GameMap; people: Person[] } {
+  if (!there && onRoad(seed)) return { map: street(G.profile(seed)), people: [] };
   const prof = G.profile(seed), map = generate(prof.secret ? prof : profile(seed, G.save.zero));
   if (prof.secret) return { map, people: story.secret(prof, map) };
   return { map, people: prof.authored ? story.people(seed, map) : townsfolk(prof, map) };
@@ -303,7 +307,7 @@ const rosters = new Map<string, Person[]>();
 export function roster(seed: number): Person[] {
   if (seed < 0) return [];
   const k = `${seed}:${G.save.zero}:${G.save.lit.includes(seed)}:${G.save.plain?.includes(seed)}:${!!G.save.worlds[seed]?.flags.named}`; const p = G.profile(seed); let l = p.authored && !p.secret ? undefined : rosters.get(k);
-  if (!l) { l = buildWorld(seed).people; if (rosters.size > 40) rosters.clear(); rosters.set(k, l); }
+  if (!l) { l = buildWorld(seed, true).people; if (rosters.size > 40) rosters.clear(); rosters.set(k, l); }
   return l;
 }
 setRoster(roster);
@@ -324,12 +328,12 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
   G.people = people;
   overlay.f(map, prof, d);
   // What you changed last time.
-  for (const [id, until] of Object.entries(d.gone)) { const q = map.props[Number(id)]; if (!q) continue; if (until !== -1 && until <= today) delete d.gone[Number(id)]; else map.removeProp(q); }
+  if (!map.loop) for (const [id, until] of Object.entries(d.gone)) { const q = map.props[Number(id)]; if (!q) continue; if (until !== -1 && until <= today) delete d.gone[Number(id)]; else map.removeProp(q); }
   for (const q of map.props) if (q.kind === 'chest' && q.tag && d.opened[q.tag]) { q.sprite = q.sprite === 'pr_common_2' ? 'pr_common_3' : 'pr_common_1'; q.label = undefined; }
   for (const q of map.props) if (q.tag && /p\d$/.test(q.tag) && d.opened[q.tag]) { q.sprite = 'lm_pylon1'; q.light = { r: 80, c: '#4fe8d0', dy: -50 }; }
   vaultFace(map, d);
   story.dress(seed, map);
-  placeQuestProps();
+  if (!map.loop) placeQuestProps();
   if (d.flags.satchel) dropSatchel();
   map.rebuildSolid();
   if (at) foothold();
@@ -348,7 +352,8 @@ export function enterWorld(seed: number, at?: { x: number; y: number }, back = f
   addCrew();
   refreshFetch(); checkClears();
   G.explore();
-  G.hooks.enter.forEach((f) => f());
+  // On the road there’s no town to set out. Everybody who’d see to that is told you’re somewhere else, so all they do is tidy up after the last place.
+  if (map.loop) { G.kind = 'under'; G.hooks.enter.forEach((f) => f()); G.kind = 'world'; G.hooks.road.forEach((f) => f()); } else G.hooks.enter.forEach((f) => f());
   // Things have been put down since, and one of them may be where you were standing. Whatever chased you off may be there too.
   if (at) { foothold(); if (map.groups.some((g) => !d.cleared[g.i] && dist(g.x, g.y, G.player.x, G.player.y) < 420)) G.player.hurtT = 1.6; }
   songOf();

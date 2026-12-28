@@ -35,7 +35,7 @@ const LOOK: Record<Way, Partial<Prop> & { sprite: string }> = {
 };
 function placeFinds(): void {
   const d = G.d!, p = G.prof!, m = G.map, span = Math.floor(today() / 3), r = new Rng(hash32(G.seed, 0xf1d + span)), n = r.int(2, 4) + (p.size > 120 ? 2 : 0);
-  if (p.authored) return;
+  if (p.authored || m.loop) return;
   for (let i = 0; i < n; i++) {
     const kind = r.weighted<Way>([['cart', p.state === 'lonely' ? 0 : 2], ['robot', 2], ['bottle', 2], ['dig', 3], ['picnic', 1.5], ['meteor', 2]]), tag = `way${span}:${i}:${kind}`;
     let at: { x: number; y: number } | null = null;

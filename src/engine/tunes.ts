@@ -209,6 +209,13 @@ export const TUNES: Record<string, Tune> = {
     B: ['6 3 4 1 6 3 2 5', '1\' - - 7 6 - | 5 - - - - - | 4 - 5 6 - 4 | 3 - - - - - | 1\' - - 2\' 3\' - | 2\' - - 7 - - | 6 - 5 4 - 3 | 5 - - - . .'],
     form: ['A l', 'A lpa', 'B lspa', 'A lpab', 'B lpa'], lead: ['reed', 'whistle'], second: 'mallet', pad: 'strings', arp: ['harp'], pats: ['1 3 5 8 5 3'], bass: 'bass', low: ['1 - - 5 - -'], fight: 'q..t..q.t.t.',
   },
+  endless: {
+    // The same eight bars again. There’s only ever the one note different.
+    key: 62, mode: 'maj', bpm: 74, bar: 6, wet: 0.72, gain: 0.7,
+    A: ['1 6 4 5 1 6 4 1', '3 - 2 1 - - | 3 - 2 1 - - | 4 - 3 1 - - | 2 - - - - - | 3 - 2 1 - - | 3 - 2 6 - - | 4 - 3 1 - - | 1 - - - . .'],
+    B: ['1 6 4 5 1 6 4 1', '3 - 2 1 - - | 3 - 2 6, - - | 4 - 3 6 - - | 2 - - 5 - - | 3 - 2 5 - - | 3 - 2 1\' - - | 4 - 3 4 - - | 1 - - - . .'],
+    form: ['A l', 'A lp', 'B lp', 'A lpa', 'B lpa'], lead: ['kalimba', 'box'], pad: 'warm', arp: ['harp'], pats: ['1 . 5 . 3 .'], bass: 'bass', low: ['1 - - - - -'], fight: 'q..t..q.t.t.',
+  },
   backwards: {
     // Two notes, going up. You’ve heard them go down.
     key: 64, mode: 'maj', bpm: 92, wet: 0.5, gain: 0.7, swing: 0.12,
